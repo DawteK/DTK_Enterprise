@@ -503,24 +503,34 @@ const _FN=["Noah","Léna","Marius","Inès","Tom","Jade","Hugo","Lina","Eliott","
 const _LN=["Besson","Perret","Keller","Fontaine","Bianchi","Nowak","Haddad","Berger","Costa","Ricci","Schmid","Lambert","Olsen","Mendes"];
 const _ROLES=[["Ingénieur·e propulsion","Propulsion"],["Technicien·ne d'intégration","Structures"],["Analyste trajectoires","Dynamique de vol"],["Ingénieur·e satellites","Satellites"],["Opérateur·rice de lancement","Opérations"],["Technicien·ne réseau sol","Réseau sol"],["Ingénieur·e qualité","Qualité"]];
 function hrRecruit(){ hrInit(); const fn=pick(_FN),ln=pick(_LN),rr=pick(_ROLES); const id="rec"+Date.now().toString(36); const p={id,name:fn+" "+ln,role:rr[0],dept:rr[1],recruit:true}; S.hr.recruits.push(p); S.hr.status[id]="active"; S.employes+=1; logAdd("good",p.name+" ("+p.role+") rejoint "+(S.company||"l'entreprise")+"."); syncStaff(id,{status:"active",name:p.name,role:p.role,dept:p.dept}); if(S.sfx)beep(680,.12,"sine"); save(); return p; }
-function openStaff(){
+let _kerbals=[]; // astronautes Kerbals synchronisés par le pont (serveur self-hébergé)
+function openStaff(skipFetch){
   hrInit();
   const act=rosterActive(), pool=rosterPool(), fired=rosterFired();
   const mini=(label,actn,id)=>`<button class="choice" style="padding:4px 11px;font-size:12px" data-act="${actn}" data-id="${id}">${label}</button>`;
   const roleOf=p=> p.id==="noemie" ? rpDisplayRole({id:"noemie"}) : p.role;
   const row=(p,right)=>`<div class="row"><span class="l">${esc(p.name)} <span class="faint">· ${esc(roleOf(p))}</span>${S.hr.firedOn[p.id]?` <span class="faint">(${esc(S.hr.firedOn[p.id])})</span>`:""}</span><span class="r">${right}</span></div>`;
+  const krow=k=>`<div class="row"><span class="l">${esc(k.name)} <span class="faint">· ${esc(k.role||'Astronaute')}</span></span><span class="r faint" style="font-size:12px">${k.status==='deceased'?'† perdu en mission':esc(k.state==='Assigned'?'en mission':'disponible')}</span></div>`;
   openModal(`<div class="tag" style="color:var(--accent)">Personnel</div>
     <h2>Équipe de ${esc(S.company||"l'entreprise")}</h2>
     <p class="faint" style="font-size:13px;margin-top:-4px">${act.length} en poste · ${pool.length} recrutables · ${fired.length} anciens · effectif total ${S.employes}</p>
     <h3 class="actsHead">En poste</h3><div class="rows">${act.map(p=>row(p, p.id==="noemie"?'<span class="faint" style="font-size:12px">secrétaire</span>':mini("Renvoyer","fire",p.id))).join("")}</div>
     ${pool.length?`<h3 class="actsHead">Recrutables</h3><div class="rows">${pool.map(p=>row(p,mini("Embaucher","hire",p.id))).join("")}</div>`:""}
     ${fired.length?`<h3 class="actsHead">Anciens</h3><div class="rows">${fired.map(p=>row(p,mini("Réembaucher","hire",p.id))).join("")}</div>`:""}
+    ${_kerbals.length?`<h3 class="actsHead">Astronautes (depuis KSP)</h3><div class="rows">${_kerbals.map(krow).join("")}</div>`:""}
     <div class="choices" style="margin-top:12px">
       <button class="choice" data-a="recruit">Embaucher une recrue</button>
       <button class="choice" data-a="close" style="color:var(--dim)">Fermer</button></div>`);
-  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire")hrFire(id); else hrHire(id); render(); openStaff(); });
-  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); openStaff(); };
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire")hrFire(id); else hrHire(id); render(); openStaff(true); });
+  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); openStaff(true); };
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
+  // Récupère les astronautes Kerbals depuis la base serveur (si le pont tourne).
+  if(!skipFetch){ fetch('/api/staff').then(r=>r.ok?r.json():null).then(j=>{
+      if(!j||!j.people)return;
+      const ks=j.people.filter(p=>p&&(p.kerbal||p.dept==="Astronautes"));
+      const sig=JSON.stringify(ks.map(k=>[k.name,k.status,k.state]));
+      if(sig!==JSON.stringify(_kerbals.map(k=>[k.name,k.status,k.state]))){ _kerbals=ks; if($("modal").classList.contains("on")) openStaff(true); }
+    }).catch(()=>{}); }
 }
 let rpChar=null, rpMsgs=[];
 let rpRec=null, rpListening=false, rpHands=false;

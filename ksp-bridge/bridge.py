@@ -17,7 +17,7 @@ Config : ksp-bridge/config.ini (voir config.example.ini). Les variables
 d'environnement du même nom (KSP_SHIPS_DIR, DTK_SERVER, ANTHROPIC_API_KEY, ...)
 l'emportent. Lis le README pour l'installation.
 """
-import argparse, configparser, os, sys, time, glob
+import argparse, configparser, os, sys, time, glob, json
 
 import craft as craftmod
 import partsindex
@@ -191,11 +191,31 @@ def mode_play(cfg):
         print("\n" + reply + "\n")
 
 
+_KERBAL_ROLE = {"Pilot": "Pilote astronaute", "Engineer": "Ingénieur·e de bord",
+                "Scientist": "Scientifique de mission", "Tourist": "Passager"}
+
+def _kslug(name):
+    return "k_" + "".join(c.lower() if c.isalnum() else "_" for c in name)
+
+def push_crew(server, crew):
+    """Chaque Kerbal devient un employé de DTK (fiche dans la base), décès inclus."""
+    for k in crew or []:
+        dead = k.get("state") in ("Dead", "Missing")
+        rpmod.push_staff(server, _kslug(k["name"]), {
+            "name": k["name"],
+            "role": _KERBAL_ROLE.get(k.get("trait"), "Astronaute"),
+            "dept": "Astronautes",
+            "status": "deceased" if dead else "active",
+            "kerbal": True,
+            "state": k.get("state", ""),
+        })
+
 def mode_serve(cfg):
     server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
     period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
     print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")
     last = None
+    last_crew = None
     while True:
         try:
             summary, data = build_state(cfg)
@@ -204,6 +224,13 @@ def mode_serve(cfg):
                 stamp = time.strftime("%H:%M:%S")
                 print(f"[{stamp}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {summary[:120]}")
                 last = summary
+            # Synchronise les Kerbals vers la base du personnel quand ils changent.
+            crew = ((data.get("save") or {}).get("crew")) or []
+            sig = json.dumps([(k["name"], k.get("state")) for k in crew], ensure_ascii=False)
+            if crew and sig != last_crew:
+                push_crew(server, crew)
+                print(f"           {len(crew)} astronaute(s) Kerbal synchronisé(s) vers la base.")
+                last_crew = sig
             time.sleep(period)
         except KeyboardInterrupt:
             print("\nArrêt du pont."); break

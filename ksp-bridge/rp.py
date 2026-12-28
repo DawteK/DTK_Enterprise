@@ -9,11 +9,24 @@ Stdlib uniquement (urllib) : aucune dépendance à installer pour cette partie.
 import json
 import urllib.request
 import urllib.error
+import urllib.parse
 
 
 def push_state(server_url, summary, data=None):
     url = server_url.rstrip("/") + "/api/ksp"
     body = json.dumps({"summary": summary, "data": data or {}}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def push_staff(server_url, sid, patch):
+    """Crée/met à jour une fiche de personnel sur le serveur DTK (upsert)."""
+    url = server_url.rstrip("/") + "/api/staff/" + urllib.parse.quote(sid)
+    body = json.dumps(patch).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=8) as r:

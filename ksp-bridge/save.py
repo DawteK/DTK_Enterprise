@@ -76,6 +76,22 @@ def read_save(path, max_vessels=40):
     out["vessels"] = vessels
     if active_idx is not None and 0 <= active_idx < len(vessels):
         out["active_vessel"] = vessels[active_idx]["name"]
+
+    # Roster des Kerbals (astronautes) : nom, métier, état (vivant / en mission / mort).
+    crew = []
+    for roster in _blocks(text, "ROSTER"):
+        for kb in _blocks(roster, "KERBAL"):
+            ktype = (_first(kb, "type") or "").strip()
+            if ktype not in ("Crew", "Tourist"):
+                continue  # on ignore Applicant/Unowned (pas encore recrutés)
+            crew.append({
+                "name": _first(kb, "name") or "Kerbal",
+                "trait": (_first(kb, "trait") or "").strip(),      # Pilot / Engineer / Scientist / Tourist
+                "state": (_first(kb, "state") or "").strip(),      # Available / Assigned / Dead / Missing
+                "type": ktype,
+            })
+        break  # un seul ROSTER
+    out["crew"] = crew
     return out
 
 
@@ -103,6 +119,17 @@ def summary_fr(s):
         show = (flying or vs)[:6]
         bits.append("notamment : " + "; ".join(
             f"{v['name']} ({_SIT_FR.get(v['situation'], v['situation'].lower() or '—')})" for v in show))
+    crew = s.get("crew", [])
+    if crew:
+        living = [k for k in crew if k["state"] not in ("Dead", "Missing")]
+        lost = [k for k in crew if k["state"] in ("Dead", "Missing")]
+        assigned = [k for k in living if k["state"] == "Assigned"]
+        cb = f"Astronautes : {len(living)} actif(s)"
+        if assigned:
+            cb += f", dont {len(assigned)} en mission"
+        bits.append(cb)
+        if lost:
+            bits.append("DEUIL à " + "l'entreprise : " + ", ".join(k["name"] for k in lost) + " perdu(s) en mission")
     return ". ".join(bits) + ("." if bits else "")
 
 

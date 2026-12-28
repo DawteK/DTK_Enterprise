@@ -105,3 +105,13 @@ l'ingénieur peuvent te les présenter en RP, à la voix.
 **À venir (prochaine étape) :** exporter une quête acceptée en contrat natif via le
 mod **Contract Configurator**, pour qu'elle apparaisse directement dans les contrats
 de KSP. C'est une couche en plus, à écrire et tester avec ton install.
+
+## Les Kerbals deviennent tes employés
+
+Le pont lit aussi le **roster d'astronautes** de ta sauvegarde (nom, métier, état). En
+mode `serve`, chaque Kerbal est enregistré comme employé de DTK dans la base du
+personnel : pilote, ingénieur ou scientifique selon son métier. S'il est en mission,
+c'est indiqué ; **s'il meurt en vol, sa fiche passe « disparu en mission »** et le RP
+le sait (deuil dans l'entreprise, moral, réactions des collègues). Dans le jeu, une
+section « Astronautes (depuis KSP) » du panneau Personnel les affiche. Note : pour
+renommer un Kerbal, il faut éditer la sauvegarde jeu fermé.
