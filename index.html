@@ -1,0 +1,497 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>DTK Enterprise — Simulateur de direction</title>
+<meta name="claude:search" content="Jeu de gestion au tour par tour où l'on dirige DTK Enterprise, une startup spatiale privée fictive. Le joueur gère une trésorerie au franc près, lance des satellites, investit dans un arbre de R&D (moteur, satellite, récupération), recrute, renforce la sécurité, signe des contrats et peut racheter Kane Dynamics. Objectif: compléter deux anneaux de 20 satellites (équatorial puis polaire) avec un visuel d'orbite, sans faire faillite. Simulateur d'entreprise spatiale, tycoon / management sim en français, thème sombre spatial.">
+<style>
+:root{
+  --bg:#070b13; --bg2:#0b1220; --panel:#111a2b; --panel2:#0c1422; --line:#1e2a40;
+  --ink:#eaf1fb; --dim:#8da3c0; --faint:#56688a;
+  --accent:#4da3ff; --accent2:#7b61ff; --good:#38d39f; --warn:#ffce5a; --bad:#ff6b6b; --gold:#f4c04a;
+}
+*{box-sizing:border-box}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+html,body{margin:0}
+body{background:radial-gradient(1200px 600px at 80% -10%,#15213a 0%,var(--bg) 55%),var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
+.muted{color:var(--dim)} .faint{color:var(--faint)}
+button{font:inherit;cursor:pointer;border:0;border-radius:10px}
+.wrap{max-width:900px;margin:0 auto;padding:16px 16px 56px}
+</style>
+</head>
+<body>
+<div class="wrap" id="app">
+
+<style>
+.topbar{display:flex;align-items:center;gap:13px;margin:4px 0 14px}
+.logo{width:44px;height:44px;border-radius:12px;background:linear-gradient(135deg,#4da3ff,#7b61ff);display:grid;place-items:center;font-weight:800;color:#fff;letter-spacing:-1px;box-shadow:0 6px 20px rgba(77,163,255,.3)}
+.topbar h1{font-size:20px}
+.topbar .sub{font-size:12.5px;margin-top:1px}
+.phasePill{display:inline-block;font-size:11px;font-weight:700;padding:2px 9px;border-radius:999px;background:rgba(77,163,255,.14);color:var(--accent);margin-top:4px;letter-spacing:.02em}
+.moisBox{text-align:right}
+.moisBox .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.moisBox .v{font-size:24px;font-weight:800}
+
+.hero{display:grid;grid-template-columns:1.1fr .9fr;gap:14px;margin-bottom:14px}
+@media(max-width:680px){.hero{grid-template-columns:1fr}}
+.tres{background:linear-gradient(135deg,#132038,#0d1526);border:1px solid var(--line);border-radius:16px;padding:16px 18px;display:flex;flex-direction:column;justify-content:center}
+.tres .k{font-size:11px;text-transform:uppercase;letter-spacing:.07em;color:var(--faint)}
+.tres .big{font-size:30px;font-weight:800;margin:2px 0;letter-spacing:-.02em}
+.tres .flow{font-size:12.5px;color:var(--dim)}
+.tres .flow b{color:var(--ink);font-weight:600}
+.orbitBox{background:var(--panel);border:1px solid var(--line);border-radius:16px;padding:10px;display:flex;align-items:center;justify-content:center;position:relative;min-height:170px}
+.orbitBox .cap{position:absolute;top:10px;left:12px;font-size:11px;text-transform:uppercase;letter-spacing:.06em;color:var(--faint)}
+.orbitBox .count{position:absolute;bottom:10px;right:13px;font-size:13px;font-weight:700;color:var(--dim)}
+</style>
+<div class="topbar">
+  <div class="logo">DTK</div>
+  <div style="flex:1">
+    <h1>DTK Enterprise</h1>
+    <div class="sub muted">Direction générale — Esteban</div>
+    <div class="phasePill" id="phasePill">Anneau équatorial</div>
+  </div>
+  <div class="moisBox"><div class="k">Mois</div><div class="v" id="mois">1</div></div>
+</div>
+
+<div class="hero">
+  <div class="tres">
+    <div class="k">Trésorerie</div>
+    <div class="big" id="tresVal">30 000 000 CHF</div>
+    <div class="flow" id="tresFlow"></div>
+    <div class="flow faint" id="persoLine" style="margin-top:6px"></div>
+  </div>
+  <div class="orbitBox">
+    <div class="cap">Réseau orbital</div>
+    <div id="orbit"></div>
+    <div class="count" id="orbitCount">0 / 40</div>
+  </div>
+</div>
+
+<style>
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:16px}
+@media(max-width:680px){.stats{grid-template-columns:repeat(2,1fr)}}
+.stat{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:10px 12px}
+.stat .k{font-size:10.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--faint);display:flex;gap:5px;align-items:center}
+.stat .v{font-size:19px;font-weight:700;margin-top:2px}
+.stat .v small{font-size:12px;font-weight:500;color:var(--dim)}
+.bar{height:5px;border-radius:3px;background:#17223a;margin-top:7px;overflow:hidden}
+.bar>span{display:block;height:100%;border-radius:3px;transition:width .4s}
+</style>
+<div class="stats" id="stats"></div>
+
+<style>
+.board{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:15px;margin-bottom:16px}
+.board h3{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin-bottom:10px}
+.log{max-height:210px;overflow:auto;display:flex;flex-direction:column;gap:7px}
+.entry{font-size:13.5px;padding:8px 11px;border-radius:9px;background:var(--panel2);border-left:3px solid var(--line)}
+.entry.good{border-left-color:var(--good)} .entry.bad{border-left-color:var(--bad)}
+.entry.warn{border-left-color:var(--warn)} .entry.info{border-left-color:var(--accent)}
+.entry .t{font-size:10.5px;color:var(--faint);margin-bottom:1px}
+</style>
+<div class="board">
+  <h3>Journal de bord</h3>
+  <div class="log" id="log"></div>
+</div>
+
+<style>
+.actsHead{font-size:12px;text-transform:uppercase;letter-spacing:.06em;color:var(--dim);margin:0 0 10px 2px}
+.actions{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:14px}
+@media(max-width:680px){.actions{grid-template-columns:1fr}}
+.act{background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:12px 13px;text-align:left;color:var(--ink);transition:border-color .15s,transform .05s,background .15s}
+.act:hover:not(:disabled){border-color:var(--accent);background:#13203a}
+.act:active:not(:disabled){transform:translateY(1px)}
+.act:disabled{opacity:.4;cursor:not-allowed}
+.act.special{border-color:var(--accent2);background:linear-gradient(135deg,#1a1836,#121a2d)}
+.act.special:hover:not(:disabled){border-color:#9a86ff}
+.act .n{font-weight:700;display:flex;justify-content:space-between;gap:8px;align-items:baseline}
+.act .n .cost{font-size:12px;color:var(--gold);font-weight:600;white-space:nowrap}
+.act .d{font-size:12px;color:var(--dim);margin-top:3px}
+.footer{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
+.endturn{flex:1;background:linear-gradient(135deg,#38d39f,#1f9e78);color:#04120c;font-weight:800;padding:14px;font-size:15px;min-width:200px}
+.endturn:active{transform:translateY(1px)}
+.ap{font-size:13px;color:var(--dim)} .ap b{color:var(--ink)}
+.ghost{background:var(--panel2);border:1px solid var(--line);color:var(--dim);padding:14px 16px;font-weight:600}
+</style>
+<h3 class="actsHead">Décisions du mois</h3>
+<div class="actions" id="actions"></div>
+<div class="footer">
+  <div class="ap">Décisions restantes&nbsp;: <b id="ap">2</b> <span class="faint" style="font-size:11px">· sauvegarde auto</span></div>
+  <button class="ghost" id="reset">Nouvelle partie</button>
+  <button class="endturn" id="end">Clôturer le mois ▸</button>
+</div>
+
+<style>
+.modal{position:fixed;inset:0;background:rgba(4,7,13,.74);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px;z-index:50}
+.modal.on{display:flex}
+.card{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:470px;width:100%;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.55)}
+.card .tag{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:8px}
+.card h2{font-size:19px;margin-bottom:8px}
+.card p{color:var(--dim);margin:0 0 16px}
+.choices{display:flex;flex-direction:column;gap:9px}
+.choice{background:var(--panel2);border:1px solid var(--line);color:var(--ink);padding:12px 14px;text-align:left;font-weight:600;transition:border-color .15s,background .15s}
+.choice:hover{border-color:var(--accent);background:#13203a}
+.choice small{display:block;font-weight:400;color:var(--dim);margin-top:2px;font-size:12.5px}
+</style>
+<div class="modal" id="modal"><div class="card" id="card"></div></div>
+
+</div>
+
+<script>
+"use strict";
+const $=id=>document.getElementById(id);
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const rnd=n=>Math.floor(Math.random()*n);
+const chance=p=>Math.random()*100<p;
+const SAVE_V=2;
+const fmtCHF=v=>Math.round(v*1e6).toLocaleString('fr-CH')+" CHF";
+const fmtShort=v=>{ if(Math.abs(v)>=1000)return (Math.round(v/100)/10)+" Md"; return (Math.round(v*10)/10)+" M"; };
+
+function freshState(){
+  return {
+    v:SAVE_V, mois:1, ap:2,
+    tresorerie:30, fortunePerso:95000,
+    reputation:50, moral:70, securite:45,
+    techMoteur:1, techSat:0, recup:false,
+    employes:41,
+    phase:"equatorial", satEq:4, satPol:0,
+    menaceKane:20, kaneLibre:false, kaneNeutralise:false,
+    revenu:0, clients:0,
+    log:[{t:"Mois 1",c:"info",m:"Bounty 1 a atteint l'espace. Quatre satellites sont en orbite sur l'anneau équatorial. Victor Kane est en garde à vue. À vous de bâtir le réseau, monsieur le directeur."}],
+    over:false
+  };
+}
+let S=freshState();
+
+function save(){ try{ localStorage.setItem("dtk_save_v2",JSON.stringify(S)); }catch(e){} }
+function loadLocal(){ try{ const r=localStorage.getItem("dtk_save_v2"); if(r){const o=JSON.parse(r); if(o&&o.v===SAVE_V) return o;} }catch(e){} return freshState(); }
+
+function burn(){ return (1200000 + S.employes*38500)/1e6; }
+function totalSats(){ return S.satEq + S.satPol; }
+function ringSats(){ return S.phase==="polaire"?S.satPol:S.satEq; }
+function launchCost(){ let c=8 - S.techSat*1; if(S.recup)c-=3; return Math.max(3,c); }
+function launchChance(){ return clamp(Math.round(40 + S.techMoteur*10 + (S.securite-50)*0.22 + (S.moral-50)*0.2),15,95); }
+
+function logAdd(c,m){ S.log.unshift({t:"Mois "+S.mois,c,m}); if(S.log.length>50)S.log.pop(); }
+
+function placeSat(){
+  if(S.phase==="polaire"){ S.satPol++; if(S.satPol>=20){ S.phase="fini"; } }
+  else { S.satEq++; if(S.satEq>=20){ ringDonePopup(); } }
+}
+
+/* ---------- ACTIONS ---------- */
+function actionList(){
+  const list=[
+    {id:"launch",n:"Lancer un satellite",cost:fmtShort(launchCost()),cls:"",
+     d:()=>"Anneau "+(S.phase==="polaire"?"polaire":"équatorial")+" · réussite "+launchChance()+"%"+(S.recup?" · récup. active":""),
+     can:()=>S.tresorerie>=launchCost()&&S.phase!=="fini",
+     run(){ const cost=launchCost(); S.tresorerie-=cost; const p=launchChance(); const wasPhase=S.phase;
+       if(chance(p)){ placeSat(); S.reputation=clamp(S.reputation+5,0,100); S.moral=clamp(S.moral+2,0,100);
+         const n=wasPhase==="polaire"?S.satPol:S.satEq, rn=wasPhase==="polaire"?"polaire":"équatorial";
+         logAdd("good","Tir réussi — satellite placé ("+n+"/20, anneau "+rn+").");
+       } else { S.reputation=clamp(S.reputation-9,0,100); S.moral=clamp(S.moral-6,0,100);
+         logAdd("bad","Échec au lancement. Satellite perdu, réputation entamée."); } }},
+    {id:"rd",n:"Recherche & développement",cost:"6 M",cls:"",
+     d:()=>"Moteur "+S.techMoteur+"/5 · Satellite "+S.techSat+"/3 · Récup. "+(S.recup?"✓":"—"),
+     can:()=>S.tresorerie>=6,
+     run(){ openRD(); return "noap"; }},
+    {id:"hire",n:"Recruter 5 vétérans",cost:"2 M",cls:"",
+     d:()=>"Capacité + moral, mais alourdit les charges mensuelles.",
+     can:()=>S.tresorerie>=2,
+     run(){ S.tresorerie-=2; S.employes+=5; S.moral=clamp(S.moral+4,0,100); S.securite=clamp(S.securite+2,0,100);
+       logAdd("info","Cinq vétérans vérifiés rejoignent DTK ("+S.employes+" employés)."); }},
+    {id:"sec",n:"Renforcer la sécurité",cost:"4 M",cls:"",
+     d:()=>"Sécurité "+S.securite+"/100 — contre l'espionnage et Kane.",
+     can:()=>S.tresorerie>=4,
+     run(){ S.tresorerie-=4; S.securite=clamp(S.securite+13,0,100); S.menaceKane=clamp(S.menaceKane-10,0,100);
+       logAdd("info","Sécurité renforcée : badges biométriques, caméras H24."); }},
+    {id:"deal",n:"Signer un contrat de lancement",cost:"—",cls:"",
+     d:()=>"Réputation ≥ 40 et ≥ 5 satellites. Avance + revenu récurrent.",
+     can:()=>S.reputation>=40&&totalSats()>=5,
+     run(){ S.revenu=Math.round((S.revenu+1.5)*10)/10; S.clients++; S.tresorerie+=5; S.reputation=clamp(S.reputation+3,0,100);
+       logAdd("good","Contrat signé : +5 M d'avance, +1,5 M/mois ("+S.clients+" client"+(S.clients>1?"s":"")+")."); }},
+    {id:"pr",n:"Campagne de communication",cost:"3 M",cls:"",
+     d:()=>"Réputation "+S.reputation+"/100. Attire clients et investisseurs.",
+     can:()=>S.tresorerie>=3,
+     run(){ S.tresorerie-=3; S.reputation=clamp(S.reputation+8,0,100);
+       logAdd("info","Campagne de com' : DTK fait la une, réputation en hausse."); }},
+    {id:"inject",n:"Injecter des fonds personnels",cost:"perso",cls:"",
+     d:()=>"Fortune perso : "+fmtShort(S.fortunePerso)+" CHF. Renflouer la caisse.",
+     can:()=>S.fortunePerso>0,
+     run(){ openInject(); return "noap"; }},
+  ];
+  if(!S.kaneNeutralise){
+    list.push({id:"opa",n:"OPA sur Kane Dynamics",cost:"2 Md",cls:"special",
+      d:()=>S.reputation>=55?"Racheter l'empire de Kane et le neutraliser pour de bon.":"Nécessite réputation ≥ 55.",
+      can:()=>S.reputation>=55&&S.fortunePerso>=2000,
+      run(){ openOPA(); return "noap"; }});
+  }
+  return list;
+}
+
+/* ---------- MODALES D'ACTION ---------- */
+function openRD(){
+  openModal(`<div class="tag" style="color:var(--accent)">Recherche & développement</div>
+    <h2>Dans quoi investir ? (−6 M)</h2>
+    <p>Chaque axe améliore durablement le programme.</p>
+    <div class="choices">
+      <button class="choice" data-b="moteur" ${S.techMoteur>=5?"disabled":""}>Moteur — fiabilité des tirs<small>Niveau ${S.techMoteur}/5 · +10% de réussite</small></button>
+      <button class="choice" data-b="sat" ${S.techSat>=3?"disabled":""}>Satellite — production<small>Niveau ${S.techSat}/3 · −1 M par lancement</small></button>
+      <button class="choice" data-b="recup" ${S.recup?"disabled":""}>Récupération d'étage<small>${S.recup?"Déjà débloquée":"−3 M par lancement (façon SpaceX)"}</small></button>
+      <button class="choice" data-b="cancel" style="color:var(--dim)">Annuler</button>
+    </div>`);
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+    const v=b.dataset.b; if(b.disabled)return;
+    if(v==="cancel"){ closeModal(); return; }
+    S.tresorerie-=6; S.ap--;
+    if(v==="moteur"){ S.techMoteur=clamp(S.techMoteur+1,1,5); logAdd("info","R&D moteur : fiabilité portée à "+S.techMoteur+"/5."); }
+    if(v==="sat"){ S.techSat=clamp(S.techSat+1,0,3); logAdd("info","R&D satellite : production optimisée ("+S.techSat+"/3)."); }
+    if(v==="recup"){ S.recup=true; logAdd("good","Récupération d'étage débloquée — Rafael exulte. Tirs moins chers."); }
+    closeModal(); save(); render();
+  });
+}
+function openInject(){
+  openModal(`<div class="tag" style="color:var(--gold)">Fonds personnels</div>
+    <h2>Injecter du capital</h2>
+    <p>Fortune personnelle : <b>${fmtCHF(S.fortunePerso)}</b>. Combien verser à DTK&nbsp;?</p>
+    <div class="choices">
+      <button class="choice" data-b="10">10 M</button>
+      <button class="choice" data-b="50">50 M</button>
+      <button class="choice" data-b="200">200 M</button>
+      <button class="choice" data-b="cancel" style="color:var(--dim)">Annuler</button>
+    </div>`);
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+    const v=b.dataset.b;
+    if(v!=="cancel"){ const a=Math.min(+v,S.fortunePerso); S.fortunePerso-=a; S.tresorerie+=a; S.ap--; logAdd("info","Capital injecté : +"+fmtCHF(a)+" en trésorerie."); }
+    closeModal(); save(); render();
+  });
+}
+function openOPA(){
+  openModal(`<div class="tag" style="color:var(--accent2)">Opération financière</div>
+    <h2>OPA sur Kane Dynamics</h2>
+    <p>Lancer une offre publique d'achat sur l'empire de Victor Kane, financée sur votre fortune personnelle. Coût : <b>2 Md CHF</b>. Kane perd sa société, et sa menace disparaît.</p>
+    <div class="choices">
+      <button class="choice" data-b="go">Lancer l'OPA (−2 Md perso)<small>Kane neutralisé · +30 employés · +3 M/mois · +10 réputation</small></button>
+      <button class="choice" data-b="cancel" style="color:var(--dim)">Pas maintenant</button>
+    </div>`);
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+    if(b.dataset.b==="go"){
+      S.fortunePerso-=2000; S.kaneNeutralise=true; S.menaceKane=0; S.kaneLibre=false;
+      S.employes+=30; S.revenu=Math.round((S.revenu+3)*10)/10; S.reputation=clamp(S.reputation+10,0,100); S.ap--;
+      logAdd("good","OPA réussie : Kane Dynamics devient filiale de DTK. Victor Kane est écarté pour de bon.");
+    }
+    closeModal(); save(); render();
+  });
+}
+
+/* ---------- ÉVÉNEMENTS ---------- */
+const EVENTS=[
+  ()=>({w:3,c:"good",tag:"Opportunité",titre:"Contrat surprise",
+    texte:"Un opérateur télécom veut réserver un lancement. Avance immédiate contre un engagement de calendrier.",
+    choix:[{l:"Accepter (+6 M, +1 M/mois)",s:"Soren valide la charge utile.",go(){S.tresorerie+=6;S.revenu+=1;S.clients++;S.reputation=clamp(S.reputation+2,0,100);logAdd("good","Contrat télécom signé : +6 M et +1 M/mois.");}},
+           {l:"Refuser",s:"Garder le calendrier libre.",go(){logAdd("info","Contrat télécom refusé.");}}]}),
+  ()=>({w:2,c:"bad",tag:"Incident",titre:"Panne en orbite",
+    texte:"Un satellite envoie des signaux erratiques. Marco tente une récupération à distance.",
+    auto(){ if(S.techSat>=2||chance(55)){logAdd("good","Panne corrigée à distance — satellite sauvé.");}
+      else {if(S.phase==="polaire"&&S.satPol>0)S.satPol--;else if(S.satEq>0)S.satEq--;S.reputation=clamp(S.reputation-4,0,100);logAdd("bad","Satellite perdu : un maillon de moins dans l'anneau.");} }}),
+  ()=>({w:2,c:"warn",tag:"Sécurité",titre:"Tentative d'espionnage",
+    texte:"Un badge réactivé s'est connecté à la salle blanche cette nuit. Ingrid lance l'alerte.",
+    auto(){ if(S.securite>=60){S.reputation=clamp(S.reputation+3,0,100);S.menaceKane=clamp(S.menaceKane-5,0,100);logAdd("good","Intrusion bloquée net. La taupe est prise.");}
+      else {S.securite=clamp(S.securite-4,0,100);S.moral=clamp(S.moral-4,0,100);logAdd("bad","Données volées. La méfiance monte dans le hangar.");} }}),
+  ()=>({w:2,c:"info",tag:"Direction",titre:"Noémie optimise l'agenda",
+    texte:"Votre directrice du secrétariat a réorganisé la semaine. Vous gagnez une décision ce mois-ci.",
+    auto(){ S.ap+=1; logAdd("good","Noémie dégage du temps : +1 décision ce mois-ci."); }}),
+  ()=>({w:2,c:"warn",tag:"Équipe",titre:"Moral en berne",
+    texte:"Les semaines s'enchaînent sans répit. Hélène suggère de souffler.",
+    choix:[{l:"Soirée d'équipe (−2 M)",s:"Le moral remonte.",go(){S.tresorerie-=2;S.moral=clamp(S.moral+12,0,100);logAdd("good","Soirée DTK : le moral repart.");}},
+           {l:"On garde le cap",s:"Pas de pause.",go(){S.moral=clamp(S.moral-6,0,100);logAdd("warn","L'équipe serre les dents, le moral s'effrite.");}}]}),
+  ()=>({w:2,c:"info",tag:"Finance",titre:"Un investisseur frappe à la porte",
+    texte:"Un fonds propose 15 M contre une petite part. Argent frais, mais un œil de plus dans vos comptes.",
+    choix:[{l:"Accepter (+15 M)",s:"Léa enregistre l'entrée.",go(){S.tresorerie+=15;logAdd("good","Fonds entré au capital : +15 M.");}},
+           {l:"Décliner",s:"Rester maître chez soi.",go(){S.reputation=clamp(S.reputation+1,0,100);logAdd("info","Investisseur décliné. DTK reste indépendante.");}}]}),
+  ()=>({w:1,c:"good",tag:"Médias",titre:"La presse encense DTK",
+    texte:"Un reportage présente DTK comme la relève après la chute de l'ancienne agence.",
+    auto(){ S.reputation=clamp(S.reputation+7,0,100); logAdd("good","Couverture presse élogieuse : +7 de réputation."); }}),
+  ()=>({w:1,c:"bad",tag:"Logistique",titre:"Grève des fournisseurs",
+    texte:"Un sous-traitant bloque une livraison de propergol. Il faut payer pour débloquer.",
+    choix:[{l:"Payer le surcoût (−4 M)",s:"La chaîne repart.",go(){S.tresorerie-=4;logAdd("warn","Surcoût réglé, production relancée.");}},
+           {l:"Changer de fournisseur",s:"Un peu de friction.",go(){S.moral=clamp(S.moral-3,0,100);logAdd("warn","Nouveau fournisseur : du retard, un peu de friction.");}}]}),
+  ()=>({w:1,c:"warn",tag:"Clients",titre:"Un client menace de partir",
+    texte:"Un opérateur trouve vos délais longs et parle de vous lâcher.",
+    auto(){ if(S.clients<=0){logAdd("info","Fausse alerte : aucun contrat ferme concerné.");return;}
+      if(S.reputation>=60){logAdd("good","Rassuré par votre réputation, le client reste.");}
+      else {S.clients--;S.revenu=Math.max(0,Math.round((S.revenu-1.5)*10)/10);logAdd("bad","Client perdu : −1,5 M/mois de revenu.");} }}),
+  ()=>({w:1,c:"good",tag:"Technique",titre:"Percée en labo",
+    texte:"L'équipe de Dimitri débloque un gain de fiabilité inattendu sur le moteur.",
+    auto(){ S.techMoteur=clamp(S.techMoteur+1,1,5); logAdd("good","Bonus R&D : fiabilité moteur +1 ("+S.techMoteur+"/5)."); }}),
+];
+function kaneEvent(){
+  return {w:0,c:"bad",tag:"Menace Kane",titre:S.kaneLibre?"Kane contre-attaque":"Kane manœuvre depuis sa cellule",
+    texte:S.kaneLibre?"Libéré sous caution, Victor Kane débauche vos talents et attaque DTK en justice.":"Même en garde à vue, Kane tire des ficelles via un contact interne.",
+    choix:[{l:"Frappe préventive sécurité (−5 M)",s:"Couper ses relais internes.",go(){S.tresorerie-=5;S.securite=clamp(S.securite+8,0,100);S.menaceKane=clamp(S.menaceKane-18,0,100);logAdd("good","Relais de Kane neutralisés. Menace en net recul.");}},
+           {l:"L'ignorer",s:"Se concentrer sur le réseau.",go(){
+             if(S.securite>=65){S.menaceKane=clamp(S.menaceKane-4,0,100);logAdd("info","Kane tente un coup, la sécurité tient. Sans dégât.");}
+             else {const b=rnd(2); if(b===0){if(S.phase==="polaire"&&S.satPol>0)S.satPol--;else if(S.satEq>0)S.satEq--;logAdd("bad","Kane sabote un satellite : un maillon perdu.");}
+               else {S.reputation=clamp(S.reputation-6,0,100);S.moral=clamp(S.moral-4,0,100);logAdd("bad","Fuite orchestrée par Kane : réputation et moral entamés.");}}
+           }}]};
+}
+
+/* ---------- FIN DE MOIS ---------- */
+function endMonth(){
+  if(S.over) return;
+  const b=burn();
+  S.tresorerie=Math.round((S.tresorerie - b + S.revenu)*1e6)/1e6;
+  logAdd("info","Clôture du mois "+S.mois+" : −"+fmtCHF(b)+" de charges, +"+fmtCHF(S.revenu)+" de revenus.");
+  if(!S.kaneNeutralise){
+    S.menaceKane=clamp(S.menaceKane + rnd(5) + (S.securite<40?3:0),0,100);
+    if(!S.kaneLibre && S.menaceKane>=70 && chance(35)){ S.kaneLibre=true; logAdd("bad","Victor Kane est libéré sous caution. Il revient dans la partie."); }
+  }
+  if(S.tresorerie<0){ offerBailout(); return; }
+  advance();
+}
+function advance(){
+  S.mois++; S.ap=2;
+  if(S.phase==="fini"){ S.over=true; save(); render(); return winScreen(); }
+  let ev=null;
+  if(!S.kaneNeutralise && S.menaceKane>=45 && chance(S.menaceKane*0.6)) ev=kaneEvent();
+  else if(chance(72)){ const pool=[]; EVENTS.forEach(f=>{const e=f(); for(let i=0;i<e.w;i++)pool.push(e);}); ev=pool[rnd(pool.length)]; }
+  save(); render();
+  if(ev) showEvent(ev);
+}
+function offerBailout(){
+  openModal(`<div class="tag" style="color:var(--bad)">Trésorerie négative</div>
+    <h2>DTK est à sec</h2>
+    <p>Les caisses sont vides (${fmtCHF(S.tresorerie)}). Puiser dans la fortune personnelle, ou laisser couler&nbsp;?</p>
+    <div class="choices">
+      <button class="choice" data-b="50">Injecter 50 M<small>Fortune perso : ${fmtCHF(S.fortunePerso)}</small></button>
+      <button class="choice" data-b="200">Injecter 200 M<small>De quoi voir venir</small></button>
+      <button class="choice" data-b="fail">Laisser couler<small>Fin de la partie</small></button>
+    </div>`);
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{
+    const v=b.dataset.b;
+    if(v==="fail"){ S.over=true; closeModal(); loseScreen(); return; }
+    const a=+v; S.fortunePerso-=a; S.tresorerie+=a; logAdd("warn","Renflouement perso : +"+fmtCHF(a)+".");
+    closeModal(); advance();
+  });
+}
+
+/* ---------- MODALES ÉVÉNEMENT / FIN ---------- */
+function col(c){ return c==='good'?'good':c==='bad'?'bad':c==='warn'?'warn':'accent'; }
+function showEvent(ev){
+  if(ev.auto){ ev.auto(); save(); render();
+    openModal(`<div class="tag" style="color:var(--${col(ev.c)})">${ev.tag}</div><h2>${ev.titre}</h2><p>${ev.texte}</p>
+      <div class="choices"><button class="choice" data-x="1">Continuer</button></div>`);
+    $("card").querySelector(".choice").onclick=()=>closeModal(); return;
+  }
+  openModal(`<div class="tag" style="color:var(--${col(ev.c)})">${ev.tag}</div><h2>${ev.titre}</h2><p>${ev.texte}</p>
+    <div class="choices">${ev.choix.map((c,i)=>`<button class="choice" data-i="${i}">${c.l}${c.s?`<small>${c.s}</small>`:""}</button>`).join("")}</div>`);
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ ev.choix[+b.dataset.i].go(); closeModal(); save(); render(); });
+}
+function ringDonePopup(){
+  S.phase="polaire";
+  logAdd("good","🛰️ Anneau équatorial complet — 20 satellites ! On passe à l'anneau polaire.");
+  setTimeout(()=>{
+    openModal(`<div class="tag" style="color:var(--good)">Jalon atteint</div>
+    <h2>🛰️ Anneau équatorial complet</h2>
+    <p>Vingt satellites répartis au-dessus de l'équateur. Le premier anneau est vivant. Reste l'anneau polaire pour couvrir toute la Terre.</p>
+    <div class="choices"><button class="choice" data-x="1">En avant</button></div>`);
+    const b=$("card").querySelector(".choice"); if(b)b.onclick=()=>closeModal();
+  },60);
+}
+function winScreen(){
+  openModal(`<div class="tag" style="color:var(--good)">Mission accomplie</div>
+    <h2>🌍 Réseau mondial complet</h2>
+    <p>Quarante satellites, deux anneaux — équatorial et polaire. DTK couvre toute la Terre, en <b>${S.mois} mois</b>, réputation ${S.reputation}/100. L'ancienne agence est oubliée. Le monde regarde DTK.</p>
+    <div class="choices"><button class="choice" data-x="1">Rejouer</button></div>`);
+  $("card").querySelector(".choice").onclick=()=>{ S=freshState(); closeModal(); save(); render(); };
+}
+function loseScreen(){
+  openModal(`<div class="tag" style="color:var(--bad)">Partie terminée</div>
+    <h2>DTK dépose le bilan</h2>
+    <p>Les fonds sont épuisés et personne ne remet au pot. L'aventure s'arrête au mois ${S.mois}, avec ${totalSats()} satellites en orbite. Kane doit bien rire.</p>
+    <div class="choices"><button class="choice" data-x="1">Rejouer</button></div>`);
+  $("card").querySelector(".choice").onclick=()=>{ S=freshState(); closeModal(); save(); render(); };
+}
+function openModal(h){ $("card").innerHTML=h; $("modal").classList.add("on"); }
+function closeModal(){ $("modal").classList.remove("on"); }
+
+/* ---------- VISUEL ORBITE ---------- */
+function orbitSVG(){
+  const cx=85,cy=85, R=72;
+  function ring(rx,ry,count,active){
+    let dots="";
+    for(let i=0;i<20;i++){
+      const a=(i/20)*Math.PI*2 - Math.PI/2;
+      const x=cx+Math.cos(a)*rx, y=cy+Math.sin(a)*ry;
+      const on=i<count;
+      dots+=`<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${on?3.2:1.6}" fill="${on?(active?'#4da3ff':'#38d39f'):'#2a3a56'}"/>`;
+    }
+    return `<ellipse cx="${cx}" cy="${cy}" rx="${rx}" ry="${ry}" fill="none" stroke="#22304a" stroke-width="1"/>`+dots;
+  }
+  const eqActive=S.phase==="equatorial";
+  const polActive=S.phase==="polaire";
+  return `<svg width="170" height="170" viewBox="0 0 170 170" xmlns="http://www.w3.org/2000/svg">
+    <defs><radialGradient id="earth" cx="38%" cy="35%" r="75%">
+      <stop offset="0%" stop-color="#3b7edb"/><stop offset="60%" stop-color="#1f4f94"/><stop offset="100%" stop-color="#13203a"/>
+    </radialGradient></defs>
+    ${ring(R,24,S.satEq,eqActive)}
+    ${ring(24,R,S.satPol,polActive)}
+    <circle cx="${cx}" cy="${cy}" r="20" fill="url(#earth)" stroke="#2b5fae" stroke-width="1"/>
+  </svg>`;
+}
+
+/* ---------- RENDER ---------- */
+function statBar(v,c){ return `<div class="bar"><span style="width:${v}%;background:var(--${c})"></span></div>`; }
+function render(){
+  $("mois").textContent=S.mois;
+  $("ap").textContent=S.ap;
+  $("phasePill").textContent = S.phase==="fini"?"Réseau complet":(S.phase==="polaire"?"Anneau polaire · "+S.satPol+"/20":"Anneau équatorial · "+S.satEq+"/20");
+  $("tresVal").textContent=fmtCHF(S.tresorerie);
+  $("tresFlow").innerHTML=`charges <b>−${fmtCHF(burn())}</b>/mois · revenus <b>+${fmtCHF(S.revenu)}</b>/mois`;
+  $("persoLine").textContent="Fortune personnelle : "+fmtCHF(S.fortunePerso);
+  $("orbit").innerHTML=orbitSVG();
+  $("orbitCount").textContent=totalSats()+" / 40";
+
+  const kCol=S.kaneNeutralise?"good":(S.menaceKane>=60?"bad":S.menaceKane>=35?"warn":"good");
+  const kVal=S.kaneNeutralise?"écarté":(S.menaceKane+(S.kaneLibre?" ⚠":""));
+  $("stats").innerHTML=`
+    <div class="stat"><div class="k">🛰️ Satellites</div><div class="v">${totalSats()}<small> / 40</small></div>${statBar(totalSats()/40*100,"accent")}</div>
+    <div class="stat"><div class="k">⭐ Réputation</div><div class="v">${S.reputation}</div>${statBar(S.reputation,"good")}</div>
+    <div class="stat"><div class="k">💪 Moral</div><div class="v">${S.moral}</div>${statBar(S.moral,"good")}</div>
+    <div class="stat"><div class="k">🔒 Sécurité</div><div class="v">${S.securite}</div>${statBar(S.securite,"accent")}</div>
+    <div class="stat"><div class="k">🚀 Moteur</div><div class="v">${S.techMoteur}<small> / 5</small></div>${statBar(S.techMoteur/5*100,"accent")}</div>
+    <div class="stat"><div class="k">📡 Satellite R&D</div><div class="v">${S.techSat}<small> / 3</small></div>${statBar(S.techSat/3*100,"accent")}</div>
+    <div class="stat"><div class="k">👥 Employés</div><div class="v">${S.employes}</div><div class="faint" style="font-size:11px;margin-top:5px">${S.clients} client${S.clients>1?"s":""} · récup. ${S.recup?"✓":"—"}</div></div>
+    <div class="stat"><div class="k">🎯 Menace Kane</div><div class="v">${kVal}</div>${statBar(S.kaneNeutralise?0:S.menaceKane,kCol)}</div>`;
+
+  $("log").innerHTML=S.log.map(e=>`<div class="entry ${e.c}"><div class="t">${e.t}</div>${e.m}</div>`).join("");
+
+  const noAp=S.ap<=0||S.over;
+  const acts=actionList();
+  $("actions").innerHTML=acts.map(a=>{
+    const ok=a.can()&&!noAp;
+    return `<button class="act ${a.cls}" data-id="${a.id}" ${ok?"":"disabled"}>
+      <div class="n"><span>${a.n}</span><span class="cost">${a.cost}</span></div>
+      <div class="d">${a.d()}</div></button>`;
+  }).join("");
+  $("actions").querySelectorAll(".act").forEach(btn=>btn.onclick=()=>{
+    const a=acts.find(x=>x.id===btn.dataset.id);
+    if(!a.can()||S.ap<=0||S.over) return;
+    const r=a.run();
+    if(r!=="noap"){ S.ap--; save(); render(); }
+  });
+  $("end").disabled=S.over;
+}
+
+/* ---------- WIRE + BOOT ---------- */
+$("end").onclick=endMonth;
+$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ?")){ S=freshState(); save(); render(); } };
+$("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
+
+function start(data){ if(data&&data.v===SAVE_V){ S=data; } else { S=loadLocal(); } render(); }
+window.claude?.hot?.snapshot?.(()=>S);
+if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);
+</script>
+</body>
+</html>
