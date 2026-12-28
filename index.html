@@ -119,6 +119,7 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 <div class="actions" id="actions"></div>
 <div class="footer">
   <div class="ap">Décisions restantes&nbsp;: <b id="ap">2</b> <span class="faint" style="font-size:11px">· sauvegarde auto</span></div>
+  <button class="ghost" id="savemenu">Sauvegarde</button>
   <button class="ghost" id="reset">Nouvelle partie</button>
   <button class="endturn" id="end">Clôturer le mois ▸</button>
 </div>
@@ -422,6 +423,29 @@ function loseScreen(){
     <div class="choices"><button class="choice" data-x="1">Rejouer</button></div>`);
   $("card").querySelector(".choice").onclick=()=>{ S=freshState(); closeModal(); save(); render(); };
 }
+function openSaveMenu(){
+  const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  openModal(`<div class="tag" style="color:var(--gold)">Sauvegarde</div>
+    <h2>Transférer ta partie</h2>
+    <p>Ta partie est enregistrée dans ce navigateur. Pour la reprendre sur un autre appareil : copie ce code, puis colle-le ici là-bas et clique « Restaurer ».</p>
+    <textarea id="savecode" spellcheck="false" style="width:100%;height:84px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:9px;margin-bottom:12px">${code}</textarea>
+    <div class="choices">
+      <button class="choice" data-a="copy">Copier le code</button>
+      <button class="choice" data-a="restore">Restaurer depuis le code ci-dessus</button>
+      <button class="choice" data-a="dl">Télécharger un fichier de sauvegarde</button>
+      <button class="choice" data-a="cancel" style="color:var(--dim)">Fermer</button>
+    </div>`);
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=async()=>{
+    const a=b.dataset.a, ta=$("savecode");
+    if(a==="copy"){ try{ await navigator.clipboard.writeText(ta.value); b.textContent="Copié ✓"; }catch(e){ ta.focus(); ta.select(); b.textContent="Sélectionné — Ctrl/Cmd+C"; } return; }
+    if(a==="dl"){ try{ const blob=new Blob([ta.value],{type:"text/plain"}); const u=URL.createObjectURL(blob); const link=document.createElement("a"); link.href=u; link.download="dtk-sauvegarde-mois"+S.mois+".txt"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); b.textContent="Téléchargé ✓"; }catch(e){ b.textContent="Indisponible ici"; } return; }
+    if(a==="restore"){
+      try{ const o=JSON.parse(decodeURIComponent(escape(atob(ta.value.trim())))); if(o&&o.v===SAVE_V){ S=o; closeModal(); save(); render(); } else { b.textContent="Code invalide"; } }
+      catch(e){ b.textContent="Code illisible"; } return;
+    }
+    closeModal();
+  });
+}
 function openModal(h){ $("card").innerHTML=h; $("modal").classList.add("on"); }
 function closeModal(){ $("modal").classList.remove("on"); }
 
@@ -496,6 +520,7 @@ function render(){
 /* ---------- WIRE + BOOT ---------- */
 $("end").onclick=endMonth;
 $("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ?")){ S=freshState(); save(); render(); } };
+$("savemenu").onclick=openSaveMenu;
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!$("modal").classList.contains('on')&&!S.over){ e.preventDefault(); endMonth(); } });
 
