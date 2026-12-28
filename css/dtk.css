@@ -190,3 +190,9 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
   .endturn{min-width:140px;padding:12px;font-size:14px}
   .footer{gap:8px}
 }
+
+/* ===== animations de lancement ===== */
+.orbitBox.launch{animation:orbitlaunch .9s ease}
+@keyframes orbitlaunch{0%{box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}22%{box-shadow:0 0 0 3px rgba(56,211,159,.35),inset 0 0 44px rgba(56,211,159,.22)}100%{box-shadow:inset 0 1px 0 rgba(255,255,255,.04)}}
+.orbitBox.fail{animation:orbitfail .5s ease}
+@keyframes orbitfail{0%,100%{transform:translateX(0)}18%{transform:translateX(-5px)}38%{transform:translateX(5px)}58%{transform:translateX(-3px)}78%{transform:translateX(3px)}}

@@ -71,6 +71,22 @@ function beep(freq,dur,type){
     o.stop(AC.currentTime+dur);
   }catch(e){}
 }
+// Balayage de fréquence (ascension d'un lanceur / chute).
+function sweep(f1,f2,dur,type){
+  if(!S.sfx) return;
+  try{ AC=AC||new (window.AudioContext||window.webkitAudioContext)();
+    const o=AC.createOscillator(), g=AC.createGain();
+    o.type=type||"sawtooth"; o.frequency.setValueAtTime(f1,AC.currentTime);
+    o.frequency.exponentialRampToValueAtTime(Math.max(1,f2),AC.currentTime+dur);
+    g.gain.value=.05; o.connect(g); g.connect(AC.destination);
+    o.start(); g.gain.exponentialRampToValueAtTime(.0001,AC.currentTime+dur);
+    o.stop(AC.currentTime+dur);
+  }catch(e){}
+}
+// Petit accord de réussite.
+function chord(freqs,dur){ (freqs||[523,659,784]).forEach((f,i)=>setTimeout(()=>beep(f,dur||.22,"triangle"),i*70)); }
+// Flash/secousse du panneau orbital au lancement.
+function flashOrbit(kind){ const b=document.querySelector(".orbitBox"); if(!b)return; b.classList.remove("launch","fail"); void b.offsetWidth; b.classList.add(kind==="fail"?"fail":"launch"); setTimeout(()=>b.classList.remove("launch","fail"), kind==="fail"?550:950); }
 
 /* ===== toasts ===== */
 function toast(msg,cls){ const t=document.createElement("div"); t.className="toast "+(cls||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>{ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(()=>t.remove(),400); },2600); }
@@ -124,9 +140,9 @@ function actionList(){
        if(chance(p)){ S.stats.reussites++; placeSat(); S.reputation=clamp(S.reputation+5,0,100); S.moral=clamp(S.moral+2,0,100);
          const n=wasPhase==="polaire"?S.satPol:S.satEq, rn=wasPhase==="polaire"?"polaire":"équatorial";
          logAdd("good","Tir réussi — satellite placé ("+n+"/20, anneau "+rn+")."); toast("Satellite en orbite ✓","ok");
-         beep(560,.12,"sine"); setTimeout(()=>beep(780,.16,"sine"),100);
+         sweep(200,900,.55,"sawtooth"); setTimeout(()=>chord([523,659,784],.2),480); flashOrbit("go");
        } else { S.stats.echecs++; S.reputation=clamp(S.reputation-9,0,100); S.moral=clamp(S.moral-6,0,100);
-         logAdd("bad","Échec au lancement. Satellite perdu, réputation entamée."); toast("Échec au lancement"); beep(180,.3,"sawtooth"); } }},
+         logAdd("bad","Échec au lancement. Satellite perdu, réputation entamée."); toast("Échec au lancement"); sweep(320,70,.5,"sawtooth"); setTimeout(()=>beep(90,.26,"square"),300); flashOrbit("fail"); } }},
     {id:"rd",n:"Recherche & développement",cost:"6 M",cls:"",
      d:()=>"Moteur "+S.techMoteur+"/5 · Satellite "+S.techSat+"/3 · Récup. "+(S.recup?"✓":"—"),
      can:()=>S.tresorerie>=6,
