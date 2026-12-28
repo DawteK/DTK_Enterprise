@@ -14,7 +14,8 @@
 *{box-sizing:border-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 html,body{margin:0}
-body{background:radial-gradient(1200px 600px at 80% -10%,#15213a 0%,var(--bg) 55%),var(--bg);color:var(--ink);font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
+body{background:radial-gradient(1100px 520px at 85% -12%,#13203a 0%,var(--bg) 58%),var(--bg);color:var(--ink);font:15px/1.5 ui-sans-serif,-apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,system-ui,sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh;font-feature-settings:"tnum" 1,"ss01" 1;letter-spacing:-.006em}
+.num{font-variant-numeric:tabular-nums}
 h1,h2,h3{margin:0;font-weight:700;letter-spacing:-.01em}
 .muted{color:var(--dim)} .faint{color:var(--faint)}
 button{font:inherit;cursor:pointer;border:0;border-radius:10px}
@@ -168,6 +169,7 @@ function save(){ try{ localStorage.setItem("dtk_save_v2",JSON.stringify(S)); }ca
 function loadLocal(){ try{ const r=localStorage.getItem("dtk_save_v2"); if(r){const o=JSON.parse(r); if(o&&o.v===SAVE_V) return o;} }catch(e){} return freshState(); }
 
 function burn(){ return (1200000 + S.employes*38500)/1e6; }
+function networkRevenue(){ return Math.round(Math.max(0,totalSats()-4)*0.3*10)/10; } // chaque sat au-delà des 4 initiaux rapporte
 function totalSats(){ return S.satEq + S.satPol; }
 function ringSats(){ return S.phase==="polaire"?S.satPol:S.satEq; }
 function launchCost(){ let c=8 - S.techSat*1; if(S.recup)c-=3; return Math.max(3,c); }
@@ -325,6 +327,13 @@ const EVENTS=[
   ()=>({w:1,c:"good",tag:"Technique",titre:"Percée en labo",
     texte:"L'équipe de Dimitri débloque un gain de fiabilité inattendu sur le moteur.",
     auto(){ S.techMoteur=clamp(S.techMoteur+1,1,5); logAdd("good","Bonus R&D : fiabilité moteur +1 ("+S.techMoteur+"/5)."); }}),
+  ()=>({w:1,c:"good",tag:"Institutionnel",titre:"Subvention spatiale",
+    texte:"Reconnaissant l'intérêt stratégique de DTK, un fonds public accorde une aide.",
+    auto(){ const g=S.reputation>=55?12:6; S.tresorerie+=g; logAdd("good","Subvention accordée : +"+g+" M en trésorerie."); }}),
+  ()=>({w:2,c:"warn",tag:"Opérations",titre:"Fenêtre de tir serrée",
+    texte:"Sofia signale une météo capricieuse. Lancer ce mois-ci, c'est prendre un risque.",
+    choix:[{l:"Attendre, par prudence",s:"On ne force pas.",go(){S.moral=clamp(S.moral+2,0,100);logAdd("info","Tir reporté par prudence. L'équipe approuve.");}},
+           {l:"Forcer le calendrier",s:"Risque accru.",go(){if(S.securite<50||chance(40)){S.moral=clamp(S.moral-5,0,100);logAdd("warn","Pression sur les équipes : le moral baisse.");}else{S.reputation=clamp(S.reputation+3,0,100);logAdd("good","Pari tenu : le calendrier impressionne les clients.");}}}]}),
 ];
 function kaneEvent(){
   return {w:0,c:"bad",tag:"Menace Kane",titre:S.kaneLibre?"Kane contre-attaque":"Kane manœuvre depuis sa cellule",
@@ -340,9 +349,9 @@ function kaneEvent(){
 /* ---------- FIN DE MOIS ---------- */
 function endMonth(){
   if(S.over) return;
-  const b=burn();
-  S.tresorerie=Math.round((S.tresorerie - b + S.revenu)*1e6)/1e6;
-  logAdd("info","Clôture du mois "+S.mois+" : −"+fmtCHF(b)+" de charges, +"+fmtCHF(S.revenu)+" de revenus.");
+  const b=burn(); const inc=Math.round((S.revenu+networkRevenue())*1e6)/1e6;
+  S.tresorerie=Math.round((S.tresorerie - b + inc)*1e6)/1e6;
+  logAdd("info","Clôture du mois "+S.mois+" : −"+fmtCHF(b)+" de charges, +"+fmtCHF(inc)+" de revenus.");
   if(!S.kaneNeutralise){
     S.menaceKane=clamp(S.menaceKane + rnd(5) + (S.securite<40?3:0),0,100);
     if(!S.kaneLibre && S.menaceKane>=70 && chance(35)){ S.kaneLibre=true; logAdd("bad","Victor Kane est libéré sous caution. Il revient dans la partie."); }
@@ -448,7 +457,7 @@ function render(){
   $("ap").textContent=S.ap;
   $("phasePill").textContent = S.phase==="fini"?"Réseau complet":(S.phase==="polaire"?"Anneau polaire · "+S.satPol+"/20":"Anneau équatorial · "+S.satEq+"/20");
   $("tresVal").textContent=fmtCHF(S.tresorerie);
-  $("tresFlow").innerHTML=`charges <b>−${fmtCHF(burn())}</b>/mois · revenus <b>+${fmtCHF(S.revenu)}</b>/mois`;
+  $("tresFlow").innerHTML=`charges <b class="num">−${fmtCHF(burn())}</b>/mois · revenus <b class="num">+${fmtCHF(S.revenu+networkRevenue())}</b>/mois`;
   $("persoLine").textContent="Fortune personnelle : "+fmtCHF(S.fortunePerso);
   $("orbit").innerHTML=orbitSVG();
   $("orbitCount").textContent=totalSats()+" / 40";
@@ -456,14 +465,14 @@ function render(){
   const kCol=S.kaneNeutralise?"good":(S.menaceKane>=60?"bad":S.menaceKane>=35?"warn":"good");
   const kVal=S.kaneNeutralise?"écarté":(S.menaceKane+(S.kaneLibre?" ⚠":""));
   $("stats").innerHTML=`
-    <div class="stat"><div class="k">🛰️ Satellites</div><div class="v">${totalSats()}<small> / 40</small></div>${statBar(totalSats()/40*100,"accent")}</div>
-    <div class="stat"><div class="k">⭐ Réputation</div><div class="v">${S.reputation}</div>${statBar(S.reputation,"good")}</div>
-    <div class="stat"><div class="k">💪 Moral</div><div class="v">${S.moral}</div>${statBar(S.moral,"good")}</div>
-    <div class="stat"><div class="k">🔒 Sécurité</div><div class="v">${S.securite}</div>${statBar(S.securite,"accent")}</div>
-    <div class="stat"><div class="k">🚀 Moteur</div><div class="v">${S.techMoteur}<small> / 5</small></div>${statBar(S.techMoteur/5*100,"accent")}</div>
-    <div class="stat"><div class="k">📡 Satellite R&D</div><div class="v">${S.techSat}<small> / 3</small></div>${statBar(S.techSat/3*100,"accent")}</div>
-    <div class="stat"><div class="k">👥 Employés</div><div class="v">${S.employes}</div><div class="faint" style="font-size:11px;margin-top:5px">${S.clients} client${S.clients>1?"s":""} · récup. ${S.recup?"✓":"—"}</div></div>
-    <div class="stat"><div class="k">🎯 Menace Kane</div><div class="v">${kVal}</div>${statBar(S.kaneNeutralise?0:S.menaceKane,kCol)}</div>`;
+    <div class="stat"><div class="k">Satellites</div><div class="v num">${totalSats()}<small> / 40</small></div>${statBar(totalSats()/40*100,"accent")}</div>
+    <div class="stat"><div class="k">Réputation</div><div class="v num">${S.reputation}</div>${statBar(S.reputation,"good")}</div>
+    <div class="stat"><div class="k">Moral équipe</div><div class="v num">${S.moral}</div>${statBar(S.moral,"good")}</div>
+    <div class="stat"><div class="k">Sécurité</div><div class="v num">${S.securite}</div>${statBar(S.securite,"accent")}</div>
+    <div class="stat"><div class="k">R&amp;D moteur</div><div class="v num">${S.techMoteur}<small> / 5</small></div>${statBar(S.techMoteur/5*100,"accent")}</div>
+    <div class="stat"><div class="k">R&amp;D satellite</div><div class="v num">${S.techSat}<small> / 3</small></div>${statBar(S.techSat/3*100,"accent")}</div>
+    <div class="stat"><div class="k">Employés</div><div class="v num">${S.employes}</div><div class="faint" style="font-size:11px;margin-top:5px">${S.clients} client${S.clients>1?"s":""} · récup. ${S.recup?"active":"—"}</div></div>
+    <div class="stat"><div class="k">Menace Kane</div><div class="v num">${kVal}</div>${statBar(S.kaneNeutralise?0:S.menaceKane,kCol)}</div>`;
 
   $("log").innerHTML=S.log.map(e=>`<div class="entry ${e.c}"><div class="t">${e.t}</div>${e.m}</div>`).join("");
 
@@ -488,6 +497,7 @@ function render(){
 $("end").onclick=endMonth;
 $("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ?")){ S=freshState(); save(); render(); } };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
+document.addEventListener('keydown',e=>{ if(e.key==='Enter'&&!$("modal").classList.contains('on')&&!S.over){ e.preventDefault(); endMonth(); } });
 
 function start(data){ if(data&&data.v===SAVE_V){ S=data; } else { S=loadLocal(); } render(); }
 window.claude?.hot?.snapshot?.(()=>S);
