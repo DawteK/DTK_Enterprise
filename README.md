@@ -83,7 +83,7 @@ Les personnages répondent par **texte** via l'API Claude ; la **voix** est ajou
 2. Renseigne la clé correspondante (`OPENAI_API_KEY` ou `ELEVENLABS_API_KEY`) et, si tu veux, la voix de la secrétaire (`VOICE_SECRETARY_OPENAI`, ex. `coral`, ou `VOICE_SECRETARY_11` pour un ID ElevenLabs).
 3. Lance le serveur, ouvre le jeu, puis active **« Voix »** dans la barre d'outils.
 
-La secrétaire parle alors dès l'accueil et dans les scènes RP. Le coût de la voix est estimé et compté dans `MONTHLY_BUDGET`, comme le RP. Sans serveur (sur GitHub Pages) ou sans clé TTS, le jeu reste **silencieux, sans erreur**. On commence par la secrétaire ; les autres personnages pourront recevoir leur propre voix ensuite.
+Chaque personnage a **sa propre voix** (attribuée automatiquement, **max 2 voix par sexe** : féminines coral/shimmer, masculines onyx/ash), avec un ton adapté. Tu peux surcharger un perso via `VOICE_<ID>_OPENAI` dans `server/.env`. La secrétaire parle dès l'accueil et dans les scènes RP ; les autres parlent dans leurs scènes. Le coût est estimé et compté dans `MONTHLY_BUDGET`. Sans serveur (GitHub Pages) ou sans clé TTS, le jeu reste **silencieux, sans erreur**.
 
 ## Parler au micro (RP vocal)
 

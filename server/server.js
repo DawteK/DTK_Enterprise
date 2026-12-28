@@ -185,17 +185,35 @@ app.post("/api/rp/forget", (req, res) => {
 });
 
 // ---- Voix de synthèse (TTS) : chaque joueur avec SA propre clé, fournisseur au choix ----
+// Une voix distincte par personnage (role = id du perso, ou "secretary" pour la secrétaire).
+// Voix OpenAI dispo : alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer, verse.
+// Max 2 voix par sexe : féminines = coral, shimmer ; masculines = onyx, ash.
+const VOICE_OPENAI = {
+  secretary: "coral", noemie: "coral",
+  helene: "shimmer", lea: "coral", sofia: "shimmer", clara: "coral",
+  yara: "shimmer", priya: "coral", ingrid: "shimmer", amara: "coral",
+  dimitri: "onyx", rafael: "ash", soren: "onyx", marco: "ash",
+  viktor: "onyx", tomas: "ash", julien: "onyx",
+};
+// Ton/consigne par personnage (OpenAI gpt-4o-mini-tts). Générique par défaut.
+const VOICE_STYLE = {
+  secretary: "Voix féminine chaleureuse, posée et professionnelle, secrétaire de direction. Français naturel.",
+  rafael: "Voix masculine directe et passionnée d'ingénieur. Français naturel.",
+  dimitri: "Voix masculine calme et technique. Français naturel.",
+};
 function ttsVoice(role) {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
+  const up = String(role || "").toUpperCase().replace(/[^A-Z0-9]/g, "_");
   if (prov === "openai") {
-    const map = { secretary: process.env.VOICE_SECRETARY_OPENAI || "coral" };
-    return map[role] || process.env.VOICE_DEFAULT_OPENAI || "coral";
+    return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "coral";
   }
   if (prov === "elevenlabs") {
-    const map = { secretary: process.env.VOICE_SECRETARY_11 || "21m00Tcm4TlvDq8ikWAM" };
-    return map[role] || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
+    return process.env["VOICE_" + up + "_11"] || process.env.VOICE_SECRETARY_11 || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
   }
   return null;
+}
+function ttsStyle(role) {
+  return process.env.TTS_INSTRUCTIONS || VOICE_STYLE[role] || "Voix incarnée et naturelle, en français, ton professionnel.";
 }
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
@@ -217,7 +235,7 @@ app.post("/api/tts", async (req, res) => {
         body: JSON.stringify({
           model: process.env.TTS_MODEL_OPENAI || "gpt-4o-mini-tts",
           input: text, voice, response_format: "mp3",
-          instructions: process.env.TTS_INSTRUCTIONS || "Voix féminine chaleureuse, posée et professionnelle, secrétaire de direction. Parle un français naturel."
+          instructions: ttsStyle(role)
         })
       });
       if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI TTS : " + t.slice(0, 300) }); }
