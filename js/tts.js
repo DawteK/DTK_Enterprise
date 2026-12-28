@@ -24,10 +24,13 @@
     cur = null; curUrl = null;
   }
 
-  async function speak(text, role) {
-    if (!enabled() || unavailable) return;
+  // onend() est appelé quand la lecture est finie — ou tout de suite si la voix
+  // ne joue pas (désactivée, pas de serveur, lecture bloquée). Sert au mode mains libres.
+  async function speak(text, role, onend) {
+    var done = typeof onend === "function" ? onend : function () {};
+    if (!enabled() || unavailable) { done(); return; }
     var t = clean(text);
-    if (!t) return;
+    if (!t) { done(); return; }
     try {
       var r = await fetch("/api/tts", {
         method: "POST",
@@ -37,17 +40,20 @@
       if (!r.ok) {
         // 400 = voix désactivée / clé manquante, 404 = pas de serveur : on se tait proprement
         if (r.status === 400 || r.status === 404) unavailable = true;
-        return;
+        done(); return;
       }
       var ct = r.headers.get("content-type") || "";
-      if (ct.indexOf("audio") === -1) { unavailable = true; return; }
+      if (ct.indexOf("audio") === -1) { unavailable = true; done(); return; }
       var blob = await r.blob();
       stop();
       curUrl = URL.createObjectURL(blob);
       cur = new Audio(curUrl);
-      cur.play().catch(function () {}); // autoplay bloqué hors geste : on ignore
+      var fired = false, fire = function () { if (fired) return; fired = true; done(); };
+      cur.onended = fire; cur.onerror = fire;
+      cur.play().then(function () {}).catch(function () { fire(); }); // autoplay bloqué hors geste
     } catch (e) {
       unavailable = true; // pas de serveur (GitHub Pages) : silencieux
+      done();
     }
   }
 

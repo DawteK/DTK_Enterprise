@@ -366,7 +366,7 @@ function loseScreen(){
   $("card").querySelector(".choice").onclick=()=>{ S=freshState(); closeModal(); save(); render(); startTicker(); };
 }
 function openModal(h){ $("card").innerHTML=h; $("modal").classList.add("on"); }
-function closeModal(){ $("modal").classList.remove("on"); }
+function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rpStopListen(); }catch(e){} }
 
 /* ===== panneaux outils ===== */
 function openDossier(){
@@ -462,7 +462,48 @@ const CHARS=[
   {id:"amara",n:"Amara Diallo",r:"Contrôle de mission"}
 ];
 let rpChar=null, rpMsgs=[];
+let rpRec=null, rpListening=false, rpHands=false;
 function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function rpVoiceOk(){ return !!(window.SpeechRecognition||window.webkitSpeechRecognition); }
+function rpSyncMic(){
+  const c=$("card"); if(!c)return;
+  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent=rpListening?"● Écoute…":"Parler"; mic.classList.toggle("rec",rpListening); }
+  const hf=c.querySelector('[data-a="hands"]'); if(hf){ hf.textContent="Mains libres : "+(rpHands?"on":"off"); hf.classList.toggle("on",rpHands); }
+}
+function rpStopListen(){ rpListening=false; try{ if(rpRec)rpRec.stop(); }catch(e){} rpSyncMic(); }
+function rpStartListen(){
+  if(!rpVoiceOk()||!rpChar)return;
+  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
+  try{ if(rpRec)rpRec.abort(); }catch(e){}
+  rpRec=new SR(); rpRec.lang="fr-FR"; rpRec.interimResults=true; rpRec.continuous=false; rpRec.maxAlternatives=1;
+  let finalTxt="";
+  rpRec.onresult=(ev)=>{ let interim=""; finalTxt=""; for(let i=0;i<ev.results.length;i++){ const t=ev.results[i][0].transcript; if(ev.results[i].isFinal)finalTxt+=t; else interim+=t; } const ta=$("rpin"); if(ta)ta.value=(finalTxt||interim); };
+  rpRec.onerror=()=>{ rpListening=false; rpSyncMic(); };
+  rpRec.onend=()=>{ rpListening=false; rpSyncMic(); const ta=$("rpin"); const txt=((ta&&ta.value)||finalTxt||"").trim(); if(txt)rpDoSend(txt); };
+  rpListening=true; rpSyncMic();
+  try{ rpRec.start(); }catch(e){ rpListening=false; rpSyncMic(); }
+}
+async function rpDoSend(txt){
+  txt=(txt||"").trim(); if(!txt)return;
+  rpStopListen();
+  rpMsgs.push({role:"user",content:txt}); rpView();
+  const btn=$("card")&&$("card").querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
+  let spoke=false;
+  try{
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({character:rpChar.id,messages:rpMsgs})});
+    const j=await r.json();
+    if(r.ok && j && j.reply){
+      rpMsgs.push({role:"assistant",content:j.reply}); rpView();
+      spoke=true;
+      const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
+      if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
+      return;
+    }
+    else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer les scènes.)"}); }
+  }catch(e){ rpMsgs.push({role:"assistant",content:"(Les scènes RP fonctionnent sur le serveur auto-hébergé, avec ta clé API Claude. En ligne sur GitHub Pages, cette partie est inactive.)"}); }
+  rpView();
+  if(!spoke && rpHands && rpChar) rpStartListen();
+}
 function rpPicker(){
   openModal(`<div class="tag" style="color:var(--accent2)">Scènes RP</div>
     <h2>Avec qui ?</h2>
@@ -478,21 +519,18 @@ function rpView(){
       rpMsgs.length?rpMsgs.map(m=>`<div class="entry" style="border-left-color:${m.role==='user'?'var(--accent)':'var(--accent2)'}"><div class="t">${m.role==='user'?'Vous':rpChar.n}</div>${esc(m.content)}</div>`).join(""):'<div class="faint" style="font-size:13px">Entre dans la scène…</div>'
     }</div>
     <textarea id="rpin" placeholder="Ce que tu dis ou fais…  (préfixe HRP: pour une remarque hors-RP)" style="width:100%;height:62px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px/1.4 inherit;padding:9px;margin-bottom:9px"></textarea>
-    <div class="choices"><button class="choice" data-a="send">Envoyer</button><button class="choice" data-a="back" style="color:var(--dim)">Changer de personnage</button></div>`);
+    <div class="choices">
+      <button class="choice" data-a="send">Envoyer</button>
+      ${rpVoiceOk()?'<button class="choice mic" data-a="mic">Parler</button><button class="choice" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:11px;align-self:center">🎤 vocal : ouvre le jeu dans Chrome</span>'}
+      <button class="choice" data-a="back" style="color:var(--dim)">Changer de personnage</button>
+    </div>`);
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
-  $("card").querySelector('[data-a="back"]').onclick=rpPicker;
-  $("card").querySelector('[data-a="send"]').onclick=async()=>{
-    const ta=$("rpin"); const txt=(ta.value||"").trim(); if(!txt)return;
-    rpMsgs.push({role:"user",content:txt}); rpView();
-    const btn=$("card").querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
-    try{
-      const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({character:rpChar.id,messages:rpMsgs})});
-      const j=await r.json();
-      if(r.ok && j && j.reply){ rpMsgs.push({role:"assistant",content:j.reply}); if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id); }
-      else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer les scènes.)"}); }
-    }catch(e){ rpMsgs.push({role:"assistant",content:"(Les scènes RP fonctionnent sur le serveur auto-hébergé, avec ta clé API Claude. En ligne sur GitHub Pages, cette partie est inactive.)"}); }
-    rpView();
-  };
+  const C=$("card");
+  C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
+  C.querySelector('[data-a="send"]').onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
+  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(); else rpStartListen(); };
+  const hfB=C.querySelector('[data-a="hands"]'); if(hfB) hfB.onclick=()=>{ rpHands=!rpHands; if(rpHands&&!rpListening)rpStartListen(); else if(!rpHands)rpStopListen(); rpSyncMic(); };
+  rpSyncMic();
 }
 
 /* ===== confetti ===== */

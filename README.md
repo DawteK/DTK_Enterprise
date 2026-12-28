@@ -84,3 +84,9 @@ Les personnages répondent par **texte** via l'API Claude ; la **voix** est ajou
 3. Lance le serveur, ouvre le jeu, puis active **« Voix »** dans la barre d'outils.
 
 La secrétaire parle alors dès l'accueil et dans les scènes RP. Le coût de la voix est estimé et compté dans `MONTHLY_BUDGET`, comme le RP. Sans serveur (sur GitHub Pages) ou sans clé TTS, le jeu reste **silencieux, sans erreur**. On commence par la secrétaire ; les autres personnages pourront recevoir leur propre voix ensuite.
+
+## Parler au micro (RP vocal)
+
+Dans une scène RP, si tu ouvres le jeu dans **Chrome**, un bouton **« Parler »** apparaît : clique, parle en français, et ta phrase part automatiquement au personnage, qui répond — à voix haute si la voix est activée. La reconnaissance se fait **dans le navigateur** (gratuite, aucune clé ni coût en plus).
+
+Le bouton **« Mains libres »** enchaîne tout seul : après chaque réponse (une fois la voix finie de parler, pour ne pas s'entendre elle-même), le micro se réarme et t'écoute à nouveau. Pratique pour jouer sans toucher au clavier. Hors Chrome, la saisie clavier reste disponible.
