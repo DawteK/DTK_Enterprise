@@ -1,0 +1,2 @@
+# Lecture en direct de KSP via le mod kRPC (optionnel : sans lui, le pont lit juste le .craft).
+krpc>=0.4.8

@@ -1,0 +1,225 @@
+#!/usr/bin/env python3
+"""
+Pont KSP 1 <-> DTK Enterprise.
+
+Relie ta partie Kerbal Space Program à l'IA de DTK : les personnages (secrétaire,
+ingénieur en chef) savent quelle fusée tu construis et ce qui se passe en vol, pour
+un RP cohérent — jouable aussi à la voix via le jeu web.
+
+Modes :
+  index   Construit l'index des pièces depuis GameData (titres, masses, poussées).
+  once    Affiche l'état courant (fusée en cours + vol) une fois.
+  serve   Surveille en continu et pousse l'état au serveur DTK (/api/ksp) : en jeu,
+          les persos commentent ta vraie fusée. C'est le mode « on joue ».
+  play    Compagnon RP en console : tu discutes avec un perso qui connaît ton KSP.
+
+Config : ksp-bridge/config.ini (voir config.example.ini). Les variables
+d'environnement du même nom (KSP_SHIPS_DIR, DTK_SERVER, ANTHROPIC_API_KEY, ...)
+l'emportent. Lis le README pour l'installation.
+"""
+import argparse, configparser, os, sys, time, glob
+
+import craft as craftmod
+import partsindex
+import live as livemod
+import save as savemod
+import rp as rpmod
+
+# Cache par (chemin -> (mtime, valeur)) : on ne reparse un fichier que s'il a changé.
+_cache = {}
+def _read_cached(path, parser):
+    try:
+        mt = os.path.getmtime(path)
+    except OSError:
+        return None
+    hit = _cache.get(path)
+    if hit and hit[0] == mt:
+        return hit[1]
+    try:
+        val = parser(path)
+    except Exception:
+        val = None
+    _cache[path] = (mt, val)
+    return val
+
+
+def cfg_get(cfg, section, key, env, default=None):
+    if os.environ.get(env):
+        return os.environ[env]
+    if cfg.has_option(section, key):
+        return cfg.get(section, key)
+    return default
+
+
+def load_config(path):
+    cfg = configparser.ConfigParser()
+    if os.path.exists(path):
+        cfg.read(path, encoding="utf-8")
+    for s in ("ksp", "server", "api", "bridge"):
+        if not cfg.has_section(s):
+            cfg.add_section(s)
+    return cfg
+
+
+def find_active_craft(ships_dir):
+    """Le .craft le plus récemment modifié dans VAB/ et SPH/ (+ Auto-Saved Ship)."""
+    if not ships_dir:
+        return None
+    cands = []
+    for sub in ("VAB", "SPH", "."):
+        cands += glob.glob(os.path.join(ships_dir, sub, "*.craft"))
+    cands = [c for c in cands if os.path.isfile(c)]
+    if not cands:
+        return None
+    return max(cands, key=os.path.getmtime)
+
+
+def _derive_save_path(cfg, ships):
+    p = cfg_get(cfg, "ksp", "save_file", "KSP_SAVE")
+    if p:
+        return p
+    if ships:  # .../saves/NOM/Ships  ->  .../saves/NOM/persistent.sfs
+        cand = os.path.join(os.path.dirname(ships.rstrip("/\\")), "persistent.sfs")
+        if os.path.exists(cand):
+            return cand
+    return None
+
+
+def build_state(cfg):
+    """Assemble l'état courant, le plus complet possible, en ne relisant que les fichiers
+    qui ont changé (cache par mtime) :
+      - persistent.sfs : fonds/science/réputation + vaisseaux et situations ;
+      - .craft actif : fusée en cours (pièces réelles, masse, TWR) ;
+      - la flotte : tous les plans .craft (VAB/SPH) ;
+      - kRPC : vol en direct (toujours relu, c'est le temps réel)."""
+    ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
+    index = partsindex.load_index(cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json"))
+    data = {}
+    texts = []
+
+    # 1) Sauvegarde (programme complet)
+    save_path = _derive_save_path(cfg, ships)
+    if save_path:
+        s = _read_cached(save_path, savemod.read_save)
+        if s:
+            data["save"] = s
+            st = savemod.summary_fr(s)
+            if st: texts.append(st)
+
+    # 2) Fusée en cours de conception (.craft actif, détail complet)
+    craft_path = os.environ.get("KSP_CRAFT") or find_active_craft(ships)
+    if craft_path and os.path.exists(craft_path):
+        c = _read_cached(craft_path, lambda p: craftmod.read_craft(p, index=index))
+        if c:
+            data["craft"] = c
+            data["craft_file"] = os.path.basename(craft_path)
+            texts.append("Au bureau d'études : " + craftmod.summary_fr(c))
+
+    # 3) Flotte : tous les plans .craft (noms + pièces + étages)
+    fleet = []
+    for sub in ("VAB", "SPH"):
+        for f in sorted(glob.glob(os.path.join(ships or "", sub, "*.craft"))):
+            cc = _read_cached(f, lambda p: craftmod.read_craft(p, index=index))
+            if cc:
+                fleet.append({"file": os.path.basename(f), "bay": sub,
+                              "ship": cc["ship"], "parts": cc["part_count"], "stages": cc["stages"]})
+    if fleet:
+        data["fleet"] = fleet
+        names = "; ".join(f"{x['ship']} ({x['parts']} pièces)" for x in fleet[:10])
+        texts.append(f"Hangar : {len(fleet)} plan(s) — " + names)
+
+    # 4) Vol en direct (kRPC) — toujours relu
+    addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
+    l = livemod.read_live(address=addr)
+    data["live"] = l
+    lt = livemod.summary_fr(l)
+    if lt:
+        texts.append(lt)
+    elif l and not l.get("available"):
+        data["live_note"] = l.get("reason")
+
+    summary = "  ".join(texts) if texts else "Aucune donnée KSP pour l'instant (lance KSP, ou vérifie le dossier Ships, persistent.sfs et kRPC)."
+    return summary, data
+
+
+# ---- personas pour le mode console `play` (le jeu web a la base complète du personnel) ----
+PERSONAS = {
+    "secretaire": "Tu es Noémie Carron, secrétaire de direction de l'entreprise spatiale DTK Enterprise. "
+                  "Chaleureuse, efficace, un brin complice. Tu t'adresses au directeur. Tu restes TOUJOURS en RP "
+                  "(préfixe 'HRP :' seulement si le directeur l'utilise). Réponses courtes et vivantes.",
+    "ingenieur": "Tu es Rafael Dos Santos, ingénieur en chef de DTK Enterprise, ex-propulsion. Direct, passionné, "
+                 "technique mais clair. Tu commentes les choix de conception et de vol de façon crédible. Toujours en RP.",
+}
+
+
+def mode_play(cfg):
+    key = cfg_get(cfg, "api", "anthropic_api_key", "ANTHROPIC_API_KEY")
+    model = cfg_get(cfg, "api", "model", "DTK_MODEL", "claude-3-5-haiku-latest")
+    who = (cfg_get(cfg, "bridge", "character", "DTK_CHARACTER", "secretaire") or "secretaire").lower()
+    persona = PERSONAS.get(who, PERSONAS["secretaire"])
+    if not key:
+        print("Pas de clé API (ANTHROPIC_API_KEY ou config.ini [api]). Mode play indisponible.")
+        return
+    print(f"— Compagnon RP ({who}). Tape ta réplique, 'quit' pour sortir. —\n")
+    history = []
+    while True:
+        try:
+            user = input("> ").strip()
+        except (EOFError, KeyboardInterrupt):
+            print(); break
+        if user.lower() in ("quit", "exit", "q"):
+            break
+        summary, _ = build_state(cfg)
+        system = persona + "\n\n[Contexte KSP en temps réel, à intégrer naturellement sans le réciter : " + summary + "]"
+        history.append({"role": "user", "content": user})
+        reply = rpmod.ask_claude(key, model, system, history[-12:])
+        history.append({"role": "assistant", "content": reply})
+        print("\n" + reply + "\n")
+
+
+def mode_serve(cfg):
+    server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
+    period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
+    print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")
+    last = None
+    while True:
+        try:
+            summary, data = build_state(cfg)
+            if summary != last:
+                ok = rpmod.push_state(server, summary, data)
+                stamp = time.strftime("%H:%M:%S")
+                print(f"[{stamp}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {summary[:120]}")
+                last = summary
+            time.sleep(period)
+        except KeyboardInterrupt:
+            print("\nArrêt du pont."); break
+        except Exception as e:
+            print("erreur:", str(e)[:120]); time.sleep(period)
+
+
+def main():
+    ap = argparse.ArgumentParser(description="Pont KSP 1 <-> DTK Enterprise")
+    ap.add_argument("mode", choices=["index", "once", "serve", "play"])
+    ap.add_argument("--config", default=os.path.join(os.path.dirname(__file__), "config.ini"))
+    ap.add_argument("--gamedata", help="(mode index) chemin du dossier GameData de KSP")
+    args = ap.parse_args()
+    cfg = load_config(args.config)
+
+    if args.mode == "index":
+        gd = args.gamedata or cfg_get(cfg, "ksp", "gamedata", "KSP_GAMEDATA")
+        if not gd:
+            print("Donne le chemin GameData : --gamedata \"...\\Kerbal Space Program\\GameData\""); return
+        out = cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json")
+        idx, n = partsindex.build_index(gd, out=out)
+        print(f"{len(idx)} entrées depuis {n} fichiers .cfg -> {out}")
+    elif args.mode == "once":
+        summary, _ = build_state(cfg)
+        print(summary)
+    elif args.mode == "serve":
+        mode_serve(cfg)
+    elif args.mode == "play":
+        mode_play(cfg)
+
+
+if __name__ == "__main__":
+    main()

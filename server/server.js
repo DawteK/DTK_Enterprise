@@ -51,6 +51,20 @@ const priceFor = u => {
 };
 app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
 
+// ---- État KSP en direct, poussé par le pont ksp-bridge ----
+let kspState = null; // { summary, data, at }
+app.post("/api/ksp", (req, res) => {
+  const b = req.body || {};
+  kspState = { summary: String(b.summary || "").slice(0, 4000), data: b.data || {}, at: Date.now() };
+  res.json({ ok: true });
+});
+app.get("/api/ksp", (req, res) => res.json(kspState || { summary: "", at: 0 }));
+function kspInject() {
+  if (!kspState || !kspState.summary) return "";
+  if (Date.now() - kspState.at > 15 * 60 * 1000) return ""; // périmé (>15 min) : on ignore
+  return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]";
+}
+
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
 function sysFor(p) {
   const fam = p.family ? [p.family.situation, p.family.enfants, p.family.autres].filter(Boolean).join(" · ") : "—";
@@ -76,7 +90,7 @@ app.post("/api/rp", async (req, res) => {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: process.env.MODEL || "claude-3-5-haiku-latest", max_tokens: +(process.env.MAX_TOKENS || 400), system: sysFor(p), messages: msgs })
+      body: JSON.stringify({ model: process.env.MODEL || "claude-3-5-haiku-latest", max_tokens: +(process.env.MAX_TOKENS || 400), system: sysFor(p) + kspInject(), messages: msgs })
     });
     const j = await r.json();
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });

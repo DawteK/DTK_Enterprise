@@ -100,3 +100,11 @@ Sur le site (GitHub Pages) comme en local, tu peux relier ta sauvegarde à **ton
 3. Ta partie est alors écrite dans un **Gist privé** sur ton compte, et se **synchronise automatiquement** à chaque changement. Reconnecte-toi avec le même jeton sur un autre appareil pour la retrouver (« Charger depuis GitHub »).
 
 C'est le moyen le plus simple d'avoir une sauvegarde cloud sans faire tourner quoi que ce soit. Le serveur local reste utile pour l'IA (persos, voix) et une sauvegarde sur ton propre disque.
+
+## Lien avec Kerbal Space Program (dossier `ksp-bridge/`)
+
+Un pont optionnel relie ta partie **KSP 1** à l'IA de DTK : les personnages
+connaissent en direct la fusée que tu construis, ta flotte et ton programme (fonds,
+science, réputation), pour un RP cohérent — à la voix aussi. Il lit le fichier de
+sauvegarde, les plans `.craft` et, via le mod **kRPC**, le vol en temps réel, puis
+pousse le tout au serveur DTK. Voir `ksp-bridge/README.md`.

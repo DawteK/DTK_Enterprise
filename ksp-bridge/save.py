@@ -1,0 +1,116 @@
+"""
+Lecture du fichier de sauvegarde KSP (persistent.sfs) : fonds, science, réputation,
+et la liste des vaisseaux existants avec leur situation. Marche même sans kRPC :
+c'est la source "tous les fichiers / en direct" quand le jeu écrit sa sauvegarde.
+
+Extraction par balayage ciblé (pas de parse complet du fichier, qui peut faire plusieurs Mo).
+"""
+import re
+
+
+def _blocks(text, name):
+    """Rend le contenu de chaque bloc `name { ... }` en suivant la profondeur d'accolades."""
+    i, n = 0, len(text)
+    pat = re.compile(r"\b" + re.escape(name) + r"\b\s*\{")
+    while True:
+        m = pat.search(text, i)
+        if not m:
+            return
+        start = m.end()
+        depth, j = 1, start
+        while j < n and depth:
+            c = text[j]
+            if c == "{": depth += 1
+            elif c == "}": depth -= 1
+            j += 1
+        yield text[start:j-1]
+        i = j
+
+
+def _first(text, key):
+    m = re.search(r"(?m)^\s*" + re.escape(key) + r"\s*=\s*(.+?)\s*$", text)
+    return m.group(1) if m else None
+
+
+def _num(text, key):
+    v = _first(text, key)
+    if v is None:
+        return None
+    try:
+        return float(v)
+    except ValueError:
+        return None
+
+
+def read_save(path, max_vessels=40):
+    with open(path, "r", encoding="utf-8", errors="replace") as f:
+        text = f.read()
+
+    out = {}
+    # Fonds / science / réputation : on cible le bon SCENARIO pour éviter les faux positifs
+    for block in _blocks(text, "SCENARIO"):
+        nm = _first(block, "name")
+        if nm == "Funding" and out.get("funds") is None:
+            out["funds"] = _num(block, "funds")
+        elif nm == "ResearchAndDevelopment" and out.get("science") is None:
+            out["science"] = _num(block, "sci")
+        elif nm == "Reputation" and out.get("reputation") is None:
+            out["reputation"] = _num(block, "reputation")
+
+    active_idx = None
+    vessels = []
+    for fs in _blocks(text, "FLIGHTSTATE"):
+        ai = _first(fs, "activeVessel")
+        if ai is not None:
+            try: active_idx = int(ai)
+            except ValueError: pass
+        for i, vb in enumerate(_blocks(fs, "VESSEL")):
+            if len(vessels) >= max_vessels:
+                break
+            vessels.append({
+                "name": _first(vb, "name") or "sans nom",
+                "type": _first(vb, "type") or "",
+                "situation": (_first(vb, "sit") or "").upper(),
+            })
+        break  # un seul FLIGHTSTATE
+    out["vessels"] = vessels
+    if active_idx is not None and 0 <= active_idx < len(vessels):
+        out["active_vessel"] = vessels[active_idx]["name"]
+    return out
+
+
+_SIT_FR = {
+    "PRELAUNCH": "sur le pas de tir", "FLYING": "en vol", "SUB_ORBITAL": "suborbital",
+    "ORBITING": "en orbite", "ESCAPING": "en échappement", "LANDED": "posé",
+    "SPLASHED": "amerri", "DOCKED": "amarré",
+}
+
+
+def summary_fr(s):
+    if not s:
+        return ""
+    bits = []
+    econ = []
+    if s.get("funds") is not None: econ.append(f"fonds {s['funds']:.0f}")
+    if s.get("science") is not None: econ.append(f"science {s['science']:.0f}")
+    if s.get("reputation") is not None: econ.append(f"réputation {s['reputation']:.0f}")
+    if econ:
+        bits.append("Programme : " + ", ".join(econ))
+    vs = s.get("vessels", [])
+    if vs:
+        flying = [v for v in vs if v["situation"] in ("ORBITING", "FLYING", "SUB_ORBITAL", "ESCAPING", "DOCKED")]
+        bits.append(f"{len(vs)} vaisseau(x) enregistré(s)" + (f", dont {len(flying)} en vol" if flying else ""))
+        show = (flying or vs)[:6]
+        bits.append("notamment : " + "; ".join(
+            f"{v['name']} ({_SIT_FR.get(v['situation'], v['situation'].lower() or '—')})" for v in show))
+    return ". ".join(bits) + ("." if bits else "")
+
+
+if __name__ == "__main__":
+    import sys, json
+    if len(sys.argv) > 1:
+        s = read_save(sys.argv[1])
+        print(json.dumps(s, ensure_ascii=False, indent=2))
+        print(summary_fr(s))
+    else:
+        print("usage: python save.py chemin/vers/persistent.sfs")

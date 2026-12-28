@@ -1,0 +1,44 @@
+"""
+Deux usages :
+1) push_state() : envoie l'état KSP au serveur DTK (/api/ksp), pour que les persos
+   du jeu web (secrétaire, ingénieur) connaissent ta vraie fusée dans leurs répliques.
+2) ask_claude() : appelle directement l'API Claude (ta clé) pour le mode console `play`.
+
+Stdlib uniquement (urllib) : aucune dépendance à installer pour cette partie.
+"""
+import json
+import urllib.request
+import urllib.error
+
+
+def push_state(server_url, summary, data=None):
+    url = server_url.rstrip("/") + "/api/ksp"
+    body = json.dumps({"summary": summary, "data": data or {}}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
+def ask_claude(api_key, model, system, messages, max_tokens=400):
+    body = json.dumps({
+        "model": model, "max_tokens": max_tokens,
+        "system": system, "messages": messages,
+    }).encode("utf-8")
+    req = urllib.request.Request(
+        "https://api.anthropic.com/v1/messages", data=body, method="POST",
+        headers={"content-type": "application/json", "x-api-key": api_key,
+                 "anthropic-version": "2023-06-01"})
+    try:
+        with urllib.request.urlopen(req, timeout=60) as r:
+            j = json.loads(r.read().decode("utf-8"))
+            parts = j.get("content", [])
+            return "".join(p.get("text", "") for p in parts if p.get("type") == "text").strip()
+    except urllib.error.HTTPError as e:
+        try: detail = e.read().decode("utf-8")[:200]
+        except Exception: detail = str(e)
+        return "(API Claude : " + detail + ")"
+    except Exception as e:
+        return "(API Claude injoignable : " + str(e)[:120] + ")"

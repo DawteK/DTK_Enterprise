@@ -1,0 +1,73 @@
+# Pont KSP 1 ↔ DTK Enterprise
+
+Relie ta partie **Kerbal Space Program 1** à l'IA de DTK : les personnages
+(secrétaire, ingénieur en chef…) connaissent **en direct** ta vraie fusée et ton
+programme spatial, pour un RP cohérent — y compris à la voix via le jeu web.
+
+Le pont lit, le plus complet possible, et ne reparse que ce qui a changé (cache par
+date de modification, donc précis **et** réactif en quelques secondes) :
+
+- **`persistent.sfs`** — fonds, science, réputation, et tous les vaisseaux avec leur situation ;
+- **le `.craft` en cours** — la fusée que tu conçois : vraies pièces (noms lisibles), masse et TWR estimés, étages ;
+- **la flotte** — tous les plans `.craft` du VAB et du SPH ;
+- **le vol en direct** via le mod **kRPC** (altitude, vitesse, apoapside/périapside, situation…).
+
+Sans kRPC, le pont marche quand même avec les fichiers. Tout tourne **chez toi**,
+avec **ta** clé API ; rien ne transite par le dépôt.
+
+## Installation
+
+1. **Python 3.9+**. Dans ce dossier :
+   ```
+   pip install -r requirements.txt       # installe le client kRPC (optionnel mais recommandé)
+   ```
+2. **Mod kRPC** (pour le vol en direct) : installe-le dans KSP (`GameData/kRPC`), lance
+   KSP, ouvre la fenêtre kRPC et clique **Start server** (port 50000 par défaut).
+3. Copie `config.example.ini` en `config.ini` et renseigne :
+   - `ships_dir` = le dossier `Ships` de ta sauvegarde (contient `VAB/` et `SPH/`) ;
+   - `gamedata` = le dossier `GameData` (pour l'index des pièces) ;
+   - `[api] anthropic_api_key` = ta clé (pour le mode `play` console ; dans le jeu web, c'est le serveur DTK qui l'utilise) ;
+   - `[server] url` = l'adresse de ton serveur DTK local (`http://localhost:8787`).
+
+## Construire l'index des pièces (une fois, et après ajout de mods)
+
+Relie les noms internes des pièces (`liquidEngineLV909`) à leurs vrais titres,
+masses et poussées — stock **et** mods type RO/RP-1 :
+
+```
+python bridge.py index --gamedata "C:\...\Kerbal Space Program\GameData"
+```
+
+## Utilisation
+
+- **Voir l'état courant une fois :**
+  ```
+  python bridge.py once
+  ```
+- **Jouer (le mode principal) :** pousse l'état KSP en direct vers le jeu web DTK,
+  pour que les persos commentent ta vraie fusée. Lance d'abord le serveur DTK
+  (`server/`), puis :
+  ```
+  python bridge.py serve
+  ```
+  Ouvre le jeu, va dans une scène RP : la secrétaire/l'ingénieur savent ce que tu
+  construis et ce qui se passe en vol. Avec la voix activée, ça se joue à l'oral.
+- **Compagnon RP en console (sans le jeu web) :**
+  ```
+  python bridge.py play
+  ```
+
+## Comment ça se branche au jeu
+
+`serve` envoie un résumé à `POST /api/ksp` du serveur DTK. Le serveur l'injecte
+dans le prompt des scènes RP (`/api/rp`) tant qu'il est frais (< 15 min). Les
+personnages intègrent ces données naturellement, sans les réciter.
+
+## Remarques
+
+- kRPC couvre **KSP 1** (versions 1.8.x à 1.12.x). Pour le vol en direct, le serveur
+  kRPC doit tourner dans le jeu.
+- Masse et TWR du `.craft` sont des **estimations** (somme des masses de pièces de
+  l'index + carburant) : l'ordre de grandeur est bon, pas le chiffre exact du jeu.
+- L'API Claude ne renvoie que du texte ; la voix passe par le serveur DTK (voir le
+  README principal, section voix).
