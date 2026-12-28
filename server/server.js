@@ -128,7 +128,8 @@ Famille : ${fam}.
 Passé : ${p.past}
 Personnalité : ${p.personality}
 Rapport au directeur : ${p.relationToDirector}${extra}
-Le joueur est ${director}, directeur général et fondateur de ${company}. Parle en français, reste toujours dans ton personnage, vivant et réactif ; décris brièvement l'ambiance et tes gestes quand c'est utile. Si un message commence par "HRP:", réponds hors jeu en une phrase puis reprends la scène. Ne contredis pas l'univers : Victor Kane (Kane Dynamics) est le rival, et ${company} vise un réseau de 40 satellites.`;
+Le joueur est ${director}, directeur général et fondateur de ${company}. Parle en français, reste toujours dans ton personnage, vivant et réactif ; décris brièvement l'ambiance et tes gestes quand c'est utile. Si un message commence par "HRP:", réponds hors jeu en une phrase puis reprends la scène. Ne contredis pas l'univers : Victor Kane (Kane Dynamics) est le rival, et ${company} vise un réseau de 40 satellites.
+Tu peux aussi aider le directeur à COMPRENDRE et RÉUSSIR ses missions et contrats KSP : expliquer clairement quoi faire, dans quel ordre, et avec quel matériel (type de fusée, étages, Δv approximatif, manœuvres comme la mise en orbite ou le rendez-vous), en t'appuyant sur les données KSP en direct et les missions ci-dessus quand elles sont fournies. Reste concret et dans ton rôle ; si tu n'es pas sûr d'un chiffre, dis-le plutôt que d'inventer.`;
 }
 app.post("/api/rp", async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
