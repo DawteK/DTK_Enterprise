@@ -115,3 +115,7 @@ c'est indiqué ; **s'il meurt en vol, sa fiche passe « disparu en mission »** 
 le sait (deuil dans l'entreprise, moral, réactions des collègues). Dans le jeu, une
 section « Astronautes (depuis KSP) » du panneau Personnel les affiche. Note : pour
 renommer un Kerbal, il faut éditer la sauvegarde jeu fermé.
+
+## Lien avec la carte & directeur de vol
+
+Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre et dans quelle situation (une ligne « Carte : N engins — X autour de Kerbin, 1 autour de Mun… »). En mode `serve`, il détecte les **moments clés** d'un relevé à l'autre — décollage, mise en orbite, changement de sphère d'influence, atterrissage, perte d'un engin — et les signale en priorité au RP (préfixe « DIRECTEUR DE VOL »), pour que l'équipe réagisse en direct à ce qui se passe sur la carte.

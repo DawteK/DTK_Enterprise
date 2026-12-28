@@ -138,6 +138,9 @@ def build_state(cfg):
         texts.append(lt)
     elif l and not l.get("available"):
         data["live_note"] = l.get("reason")
+    mt = livemod.map_summary_fr(l)
+    if mt:
+        texts.append(mt)
 
     # 5) Missions DTK : l'IA pioche dans la banque selon la progression + l'état courant
     try:
@@ -216,13 +219,20 @@ def mode_serve(cfg):
     print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")
     last = None
     last_crew = None
+    last_vessels = None
     while True:
         try:
             summary, data = build_state(cfg)
-            if summary != last:
-                ok = rpmod.push_state(server, summary, data)
+            # Directeur de vol : détecte les moments clés sur la carte et les signale en priorité.
+            vessels = ((data.get("live") or {}).get("vessels_all")) or []
+            events = livemod.flight_events(last_vessels, vessels) if last_vessels is not None else []
+            last_vessels = vessels
+            push_summary = ("DIRECTEUR DE VOL — " + " ".join(events) + "  " + summary) if events else summary
+            if events or summary != last:
+                ok = rpmod.push_state(server, push_summary, data)
                 stamp = time.strftime("%H:%M:%S")
-                print(f"[{stamp}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {summary[:120]}")
+                tag = ("⚑ " + " | ".join(events)) if events else summary[:120]
+                print(f"[{stamp}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {tag}")
                 last = summary
             # Synchronise les Kerbals vers la base du personnel quand ils changent.
             crew = ((data.get("save") or {}).get("crew")) or []

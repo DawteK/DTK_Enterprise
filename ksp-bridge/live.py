@@ -53,9 +53,73 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
     except Exception: pass
     try: out["part_count"] = len(v.parts.all)
     except Exception: pass
+    # Carte : tous les vaisseaux, autour de quel astre et dans quelle situation.
+    try:
+        allv = []
+        for vv in sc.vessels:
+            try:
+                allv.append({
+                    "name": vv.name,
+                    "type": str(vv.type).replace("VesselType.", ""),
+                    "situation": str(vv.situation).replace("VesselSituation.", ""),
+                    "body": vv.orbit.body.name,
+                })
+            except Exception:
+                pass
+            if len(allv) >= 40:
+                break
+        out["vessels_all"] = allv
+    except Exception:
+        pass
     try: conn.close()
     except Exception: pass
     return out
+
+
+_SIT_CHANGE = {
+    "orbiting": "a atteint l'orbite", "sub_orbital": "est en vol suborbital",
+    "landed": "s'est posé", "splashed": "a amerri", "flying": "est en vol",
+    "escaping": "file vers une autre sphère d'influence", "docked": "s'est amarré",
+    "pre_launch": "est sur le pas de tir",
+}
+
+def flight_events(prev, curr):
+    """Compare deux relevés de la carte et renvoie les moments clés, en français
+    (décollage, mise en orbite, changement de sphère d'influence, atterrissage, perte).
+    Fonction pure, pour que le directeur de vol réagisse en temps réel."""
+    pm = {v["name"]: v for v in (prev or [])}
+    cm = {v["name"]: v for v in (curr or [])}
+    ev = []
+    for name, c in cm.items():
+        sit = (c.get("situation") or "").lower()
+        body = c.get("body")
+        p = pm.get(name)
+        if not p:
+            if sit in ("pre_launch", "flying"):
+                ev.append(f"Décollage : {name} s'élance.")
+            continue
+        if (p.get("situation") or "").lower() != sit and sit in _SIT_CHANGE:
+            around = f" autour de {body}" if body and body not in ("Kerbin", "Earth") else ""
+            ev.append(f"{name} {_SIT_CHANGE[sit]}{around}.")
+        if body and p.get("body") and p.get("body") != body:
+            ev.append(f"{name} entre dans la sphère d'influence de {body}.")
+    for name, p in pm.items():
+        if name not in cm:
+            ev.append(f"{name} a disparu de la carte (récupéré, ou perdu).")
+    return ev
+
+
+def map_summary_fr(live):
+    """Résumé « carte » : répartition des vaisseaux par astre."""
+    allv = (live or {}).get("vessels_all") or []
+    if not allv:
+        return ""
+    by_body = {}
+    for v in allv:
+        by_body.setdefault(v.get("body") or "?", 0)
+        by_body[v.get("body") or "?"] += 1
+    parts = ", ".join(f"{n} autour de {b}" for b, n in sorted(by_body.items(), key=lambda x: -x[1]))
+    return f"Carte : {len(allv)} engins en vol — {parts}."
 
 
 def summary_fr(live):
