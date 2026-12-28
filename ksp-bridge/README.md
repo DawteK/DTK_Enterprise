@@ -168,3 +168,23 @@ toujours dans CKAN), il tente CKAN puis, en repli, télécharge la dernière rel
 GitHub et copie `KRPC.MechJeb.dll` dans `GameData/kRPC`. Si CKAN n'est pas installé, le
 script te donne le lien officiel et fait quand même le repli GitHub. Ensuite : lance KSP,
 « Start server » dans la fenêtre kRPC, puis `python bridge.py serve`.
+
+## Contrats KSP natifs (Contract Configurator)
+
+Les 55 quêtes DTK peuvent apparaître comme de **vrais contrats dans KSP**, via le mod
+**Contract Configurator**. Le générateur crée un fichier de config prêt à l'emploi :
+
+```
+python contracts.py                 # écrit ksp-bridge/DTKContracts/DTKEnterprise.cfg
+python contracts.py "<...>/GameData" # écrit directement dans ton GameData
+```
+
+Puis copie le dossier `DTKContracts/` dans le `GameData` de KSP (le mod Contract
+Configurator doit être installé). Les contrats DTK forment un **groupe séparé** : ils
+s'ajoutent à ceux de RP-1 sans les remplacer. Chaque contrat reprend le titre, la
+description RP, les récompenses (fonds/réputation/science) et **chaîne les prérequis**
+(un contrat ne s'ouvre qu'une fois les précédents validés). L'objectif est mappé au mieux
+vers un paramètre `ReachState` (orbite, suborbital, atterrissage, survol, + équipage si
+besoin) ; comme les objectifs sont rédigés en français, ce mapping est une **base** à
+ajuster en jeu si un contrat ne se valide pas exactement comme tu veux. Un fichier
+`DTKContracts/DTKEnterprise.cfg` déjà généré est fourni dans le dépôt.
