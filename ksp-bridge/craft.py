@@ -112,7 +112,6 @@ def read_craft(path, index=None):
     enriched = []
     total_mass = 0.0
     total_thrust = 0.0
-    have_mass = index is not None
     for base, n in counts.items():
         info = (index or {}).get(base, {})
         title = info.get("title", base)
@@ -121,13 +120,15 @@ def read_craft(path, index=None):
         thr = info.get("maxThrust")
         if mass is not None:
             try: total_mass += float(mass) * n
-            except (TypeError, ValueError): have_mass = have_mass
+            except (TypeError, ValueError): pass
         if thr:
             try: total_thrust += float(thr) * n
             except (TypeError, ValueError): pass
         enriched.append({"name": base, "title": title, "category": cat, "count": n,
                          "mass": mass, "maxThrust": thr})
 
+    # On ne donne masse/TWR que si des pièces ont vraiment été reconnues (sinon valeurs trompeuses).
+    have_mass = (index is not None) and (total_mass > 0)
     # masse des ressources (approx : densités standard carburant KSP ~ 5 kg/u LF/Ox)
     res_mass = 0.0
     for name, amt in resources.items():

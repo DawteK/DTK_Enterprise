@@ -167,7 +167,8 @@ app.post("/api/rp", async (req, res) => {
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
       if (j.usage) addSpent(priceFor(j.usage));
     }
-    const reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
+    let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
+    if (!reply.trim()) reply = "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     // Mémoire durable du personnage : on enregistre la transcription (échange inclus).
     try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     res.json({ reply });
