@@ -745,6 +745,7 @@ function render(){
     const r=a.run(); if(r!=="noap"){ S.ap--; checkAch(); save(); render(); }
   });
   $("end").disabled=S.over;
+  if(window.DTK_applyKsp) try{ window.DTK_applyKsp(); }catch(e){}
 }
 
 /* ===== wire ===== */
