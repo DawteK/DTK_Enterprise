@@ -149,3 +149,22 @@ le pont exécute MechJeb pour de vrai, puis l'ingénieur te fait son **compte-re
 propose la suite. C'est le centre de contrôle : l'équipe fait le travail, te rend compte,
 et attend ta validation aux moments clés. (Nécessite le serveur + le mod kRPC.MechJeb ;
 le mode `serve` du pont doit tourner pour exécuter les manœuvres validées.)
+
+## Installer les mods KSP automatiquement (via CKAN)
+
+Pas besoin d'installer les mods à la main : `setup_ksp.py` passe par **CKAN** (le
+gestionnaire de mods de KSP, qui gère versions et dépendances).
+
+1. Dans `config.ini`, renseigne `[ksp] ksp_root` (le dossier d'install KSP, celui qui
+   contient `GameData/`). Si tu as déjà CKAN, tu peux donner `ckan_path`.
+2. Lance :
+   ```
+   python setup_ksp.py            # installe kRPC + MechJeb2 via CKAN, puis kRPC.MechJeb
+   python setup_ksp.py --check    # vérifie seulement ce qui est déjà en place
+   ```
+
+Le script installe **kRPC** et **MechJeb2** depuis CKAN. Pour **kRPC.MechJeb** (pas
+toujours dans CKAN), il tente CKAN puis, en repli, télécharge la dernière release
+GitHub et copie `KRPC.MechJeb.dll` dans `GameData/kRPC`. Si CKAN n'est pas installé, le
+script te donne le lien officiel et fait quand même le repli GitHub. Ensuite : lance KSP,
+« Start server » dans la fenêtre kRPC, puis `python bridge.py serve`.
