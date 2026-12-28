@@ -90,3 +90,13 @@ La secrétaire parle alors dès l'accueil et dans les scènes RP. Le coût de la
 Dans une scène RP, si tu ouvres le jeu dans **Chrome**, un bouton **« Parler »** apparaît : clique, parle en français, et ta phrase part automatiquement au personnage, qui répond — à voix haute si la voix est activée. La reconnaissance se fait **dans le navigateur** (gratuite, aucune clé ni coût en plus).
 
 Le bouton **« Mains libres »** enchaîne tout seul : après chaque réponse (une fois la voix finie de parler, pour ne pas s'entendre elle-même), le micro se réarme et t'écoute à nouveau. Pratique pour jouer sans toucher au clavier. Hors Chrome, la saisie clavier reste disponible.
+
+## Sauvegarde liée à ton compte GitHub (en ligne, gratuite, sans serveur)
+
+Sur le site (GitHub Pages) comme en local, tu peux relier ta sauvegarde à **ton compte GitHub** — gratuitement et sans serveur. Dans **Sauvegarde → Compte GitHub** :
+
+1. Crée un **jeton personnel** avec le seul scope `gist` (lien fourni dans le jeu).
+2. Colle-le une fois : il reste **dans ton navigateur uniquement**, jamais dans le dépôt.
+3. Ta partie est alors écrite dans un **Gist privé** sur ton compte, et se **synchronise automatiquement** à chaque changement. Reconnecte-toi avec le même jeton sur un autre appareil pour la retrouver (« Charger depuis GitHub »).
+
+C'est le moyen le plus simple d'avoir une sauvegarde cloud sans faire tourner quoi que ce soit. Le serveur local reste utile pour l'IA (persos, voix) et une sauvegarde sur ton propre disque.

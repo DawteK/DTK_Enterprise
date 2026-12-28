@@ -44,7 +44,9 @@ function migrate(o){
   if(o.v===2){ o.v=3; o.stats=o.stats||{tirs:0,reussites:0,echecs:0,injecte:0}; o.done=o.done||{}; if(typeof o.sfx!=="boolean")o.sfx=true; return o; }
   return null;
 }
-function save(){ try{ localStorage.setItem("dtk_save_v3",JSON.stringify(S)); }catch(e){} }
+let _cloudTimer=null;
+function cloudAutoSync(){ if(!(window.DTK_CLOUD&&window.DTK_CLOUD.login()))return; clearTimeout(_cloudTimer); _cloudTimer=setTimeout(()=>{ try{ window.DTK_CLOUD.push(S); }catch(e){} },4000); }
+function save(){ try{ localStorage.setItem("dtk_save_v3",JSON.stringify(S)); }catch(e){} cloudAutoSync(); }
 function loadLocal(){ try{ const r=localStorage.getItem("dtk_save_v3")||localStorage.getItem("dtk_save_v2"); if(r){ const m=migrate(JSON.parse(r)); if(m) return m; } }catch(e){} return freshState(); }
 
 /* ===== helpers ===== */
@@ -421,6 +423,17 @@ function openAide(){
 }
 function openSaveMenu(){
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
+  const ghLogin = (window.DTK_CLOUD && window.DTK_CLOUD.login()) || "";
+  const ghBlock = ghLogin
+    ? `<div class="faint" style="font-size:12px;margin-bottom:8px">Compte GitHub : <b style="color:var(--good)">connecté — ${esc(ghLogin)}</b>. Ta partie se range dans un Gist privé sur ton compte ; reprends-la sur n'importe quel appareil.</div>
+       <div class="choices">
+         <button class="choice" data-a="ghpush">Sauver sur GitHub</button>
+         <button class="choice" data-a="ghpull">Charger depuis GitHub</button>
+         <button class="choice" data-a="ghout" style="color:var(--dim)">Se déconnecter</button>
+       </div>`
+    : `<div class="faint" style="font-size:12px;margin-bottom:8px">Compte GitHub : lie ta sauvegarde à ton compte (gratuit, sans serveur). Crée un <a href="https://github.com/settings/tokens/new?scopes=gist&description=DTK%20Enterprise" target="_blank" rel="noopener" style="color:var(--accent)">jeton perso (scope « gist »)</a>, colle-le ci-dessous. Il reste dans CE navigateur, et ne sert qu'à tes Gists.</div>
+       <input id="ghtok" type="password" spellcheck="false" placeholder="jeton GitHub (ghp_…)" autocomplete="off" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px ui-monospace,Menlo,monospace;padding:9px;margin-bottom:9px">
+       <div class="choices"><button class="choice" data-a="ghconnect">Connecter GitHub</button></div>`;
   openModal(`<div class="tag" style="color:var(--gold)">Sauvegarde</div>
     <h2>Transférer ta partie</h2>
     <p>Ta partie est enregistrée dans ce navigateur. Pour la reprendre ailleurs : copie ce code, colle-le là-bas et clique « Restaurer ».</p>
@@ -438,6 +451,7 @@ function openSaveMenu(){
         <button class="choice" data-a="pull">Charger depuis le serveur</button>
       </div>
     </div>
+    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${ghBlock}</div>
     <div class="choices" style="margin-top:9px"><button class="choice" data-a="cancel" style="color:var(--dim)">Fermer</button></div>`);
   $("card").querySelectorAll(".choice").forEach(b=>b.onclick=async()=>{
     const a=b.dataset.a, ta=$("savecode");
@@ -446,6 +460,10 @@ function openSaveMenu(){
     if(a==="restore"){ try{ const o=migrate(JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))))); if(o){ S=o; closeModal(); save(); render(); startTicker(); toast("Partie restaurée ✓","ok"); } else b.textContent="Code invalide"; }catch(e){ b.textContent="Code illisible"; } return; }
     if(a==="push"){ const key=$("srvkey").value.trim(); if(!key){ b.textContent="Entre une clé"; return; } localStorage.setItem('dtk_key',key); b.textContent="Envoi…"; try{ const r=await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,data:S})}); b.textContent=r.ok?"Envoyé ✓":"Serveur indisponible"; }catch(e){ b.textContent="Serveur indisponible"; } return; }
     if(a==="pull"){ const key=$("srvkey").value.trim(); if(!key){ b.textContent="Entre une clé"; return; } localStorage.setItem('dtk_key',key); b.textContent="Chargement…"; try{ const r=await fetch('/api/save?key='+encodeURIComponent(key)); const j=await r.json(); const o=migrate(j&&j.data); if(o){ S=o; closeModal(); save(); render(); startTicker(); toast("Partie chargée du serveur ✓","ok"); } else b.textContent="Aucune sauvegarde pour cette clé"; }catch(e){ b.textContent="Serveur indisponible"; } return; }
+    if(a==="ghconnect"){ const tok=($("ghtok").value||"").trim(); if(!tok){ b.textContent="Colle ton jeton"; return; } b.textContent="Connexion…"; b.disabled=true; const res=await window.DTK_CLOUD.connect(tok); if(res.ok){ toast("GitHub connecté — "+res.login+" ✓","ok"); openSaveMenu(); } else { b.disabled=false; b.textContent=res.error||"Échec"; } return; }
+    if(a==="ghpush"){ b.textContent="Sauvegarde…"; b.disabled=true; const res=await window.DTK_CLOUD.push(S); b.disabled=false; b.textContent=res.ok?"Sauvé sur GitHub ✓":(res.error||"Échec"); if(res.ok)toast("Partie sauvée sur GitHub ✓","ok"); return; }
+    if(a==="ghpull"){ b.textContent="Chargement…"; b.disabled=true; const res=await window.DTK_CLOUD.pull(); if(res.ok){ const o=migrate(res.data); if(o){ S=o; closeModal(); save(); render(); startTicker(); toast("Partie chargée depuis GitHub ✓","ok"); return; } b.disabled=false; b.textContent="Sauvegarde illisible"; } else { b.disabled=false; b.textContent=res.error||"Échec"; } return; }
+    if(a==="ghout"){ window.DTK_CLOUD.disconnect(); toast("GitHub déconnecté","ok"); openSaveMenu(); return; }
     closeModal();
   });
 }
