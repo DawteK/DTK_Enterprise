@@ -1,1 +1,6 @@
 .DS_Store
+node_modules/
+server/node_modules/
+server/.env
+server/saves.json
+server/usage.json

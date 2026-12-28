@@ -1,33 +1,76 @@
 # DTK Enterprise — Simulateur de direction
 
-Jeu de gestion au tour par tour : dirigez **DTK Enterprise**, une startup spatiale privée (univers de jeu de rôle entièrement fictif), et bâtissez un réseau mondial de satellites.
+Jeu de gestion au tour par tour : dirigez **DTK Enterprise**, une startup spatiale privée (univers de jeu de rôle entièrement fictif), bâtissez un réseau mondial de satellites, et vivez des scènes RP avec votre équipe.
 
-## Jouer
+Deux façons de jouer :
+- **En ligne (vitrine, gratuit)** — via GitHub Pages, sauvegarde dans le navigateur. Les scènes RP IA sont inactives.
+- **En auto-hébergé (complet)** — vous lancez un petit serveur chez vous : sauvegarde sur votre disque + scènes RP avec vos employés, propulsées par **votre propre clé API Claude**.
 
-Ouvrez `index.html` dans un navigateur. Aucune dépendance, tout tient en un seul fichier. La partie se sauvegarde automatiquement dans le navigateur.
+---
 
-## Principe
+## 1. Jouer en ligne (sans rien installer)
 
-On joue **mois par mois**, 2 décisions par mois, jusqu'à compléter le réseau (deux anneaux de 20 satellites) ou faire faillite.
+Ouvrez la page GitHub Pages du dépôt. La partie se sauvegarde automatiquement dans votre navigateur. Pour la transférer sur un autre appareil : bouton **Sauvegarde → Copier le code**, puis **Restaurer** le code ailleurs.
 
-### Indicateurs
-- **Trésorerie** au franc près, charges mensuelles (salaires), revenus (contrats + réseau), fortune personnelle
-- Satellites en orbite · réputation · moral · sécurité · R&D moteur · R&D satellite · menace Kane
+## 2. Jouer en complet (serveur local)
 
-### Décisions
-- Lancer un satellite (réussite selon techno / sécurité / moral)
-- R&D : moteur, satellite, ou récupération d'étage
-- Recruter · renforcer la sécurité · signer un contrat · campagne de com'
-- Injecter des fonds personnels
-- OPA sur Kane Dynamics (neutralise le rival Victor Kane)
+Prérequis : [Node.js 18+](https://nodejs.org).
 
-### Objectif — réseau orbital
-Cible totale : **40 satellites** (2 anneaux de 20 : équatorial puis polaire) pour couvrir toute la Terre. La partie démarre avec **4 satellites** déjà en orbite (état canon après le premier tir). Chaque satellite au-delà des 4 initiaux génère un revenu mensuel.
+```bash
+git clone https://github.com/DawteK/DTK_Enterprise
+cd DTK_Enterprise
+./setup.sh        # Windows : setup.bat
+```
 
-## Univers
+Une seule commande installe les dépendances, crée le fichier de config et lance le serveur. Ouvrez ensuite **http://localhost:8787**.
 
-Monde fictif : après la chute de l'ancienne agence spatiale, DTK Enterprise reprend tout de zéro. Dossier d'entreprise, personnel, finances et chronologie maintenus à part.
+### Activer les scènes RP (IA)
 
-## Technique
+1. Récupérez une clé API sur <https://console.anthropic.com>.
+2. Ouvrez `server/.env` et collez-la dans `ANTHROPIC_API_KEY=`.
+3. Relancez `./setup.sh`. Le bouton **Scènes RP** du jeu devient fonctionnel.
 
-HTML / CSS / JS pur, un seul fichier, sauvegarde automatique (localStorage), chiffres au franc près.
+> **Chaque joueur utilise SA PROPRE clé API, et la paie lui-même.** Votre clé reste dans `server/.env`, qui n'est jamais commité (voir `.gitignore`). Ne mettez jamais de clé dans le dépôt : il est public.
+
+---
+
+## Contenu du jeu
+
+- **Trésorerie au franc près**, charges (salaires), revenus (contrats + réseau), fortune personnelle.
+- **Réseau orbital** : deux anneaux de 20 satellites (équatorial puis polaire), visuel de Terre, objectif 40.
+- **Décisions mensuelles** : lancer un satellite, R&D (moteur / satellite / récupération), recruter, sécurité, contrats, com', fonds perso, OPA sur Kane Dynamics.
+- **Événements** avec l'état-major, menace Kane, pannes, clients, subventions…
+- **Succès**, **bilan de carrière**, **bandeau de presse**, **dossier d'entreprise**, effets de victoire, sauvegarde transférable.
+- **Scènes RP** (serveur) : dialoguez avec chaque employé, qui reste en personnage ; préfixe `HRP:` pour une remarque hors-jeu.
+
+## Base de données du personnel
+
+`server/staff.json` est la base permanente des employés : fiche complète pour chacun (âge, date d'embauche, ancienneté, école, diplôme, compétences, famille, passé professionnel, personnalité, statut actif/viré). Les personnages RP s'appuient sur leur fiche pour rester cohérents.
+
+- Lire le personnel : `GET /api/staff`
+- Modifier / embaucher / virer : `POST /api/staff/:id` (corps JSON partiel)
+
+## Budget
+
+L'API Claude est facturée à l'usage (pas d'offre illimitée). Le serveur applique un **plafond mensuel** (`MONTHLY_BUDGET`, défaut 50) : au-delà, les scènes RP se coupent jusqu'au mois suivant. Choisissez un **modèle éco** (`MODEL`) et ajustez les prix (`PRICE_IN`, `PRICE_OUT`) selon le tarif en vigueur. Suivi : `GET /api/usage`.
+
+## Architecture
+
+```
+index.html          le jeu (un seul fichier, autonome)
+server/
+  server.js         sauvegarde + personnel + proxy RP (API Claude) + sert le jeu
+  staff.json        base de données du personnel
+  .env.example      config (copier en .env, clé API locale)
+setup.sh / setup.bat  installation + lancement en une commande
+```
+
+## Feuille de route
+
+- Scènes RP **vocales** (voix par personnage) via le serveur local.
+- Mémoire longue des personnages, embauches/renvois en jeu reliés à la base.
+- Version avancée (payante) distincte de cette vitrine gratuite.
+
+## Licence
+
+Code sous **PolyForm Noncommercial License 1.0.0** (voir `LICENSE.md`) : libre pour jouer, modifier et partager **sans but commercial**. Toute **utilisation commerciale** (vente, produit/service payant) nécessite une autorisation de l'auteur — contactez **Esteban (DawteK)**. Ceci n'est pas un avis juridique.
