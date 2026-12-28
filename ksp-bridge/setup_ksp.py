@@ -19,7 +19,8 @@ import urllib.request
 
 CKAN_LATEST = "https://github.com/KSP-CKAN/CKAN/releases/latest"
 MECHJEB_API = "https://api.github.com/repos/Genhis/KRPC.MechJeb/releases/latest"
-CKAN_IDS = ["kRPC", "MechJeb2"]            # identifiants CKAN sûrs
+HERE = os.path.dirname(os.path.abspath(__file__))
+CKAN_IDS = ["kRPC", "MechJeb2", "ContractConfigurator"]  # mods requis, identifiants CKAN sûrs
 CKAN_IDS_TRY = ["KRPC.MechJeb", "kRPC-MechJeb"]  # kRPC.MechJeb : pas toujours dans CKAN
 
 
@@ -85,6 +86,28 @@ def check(gamedata):
         print(f"  {label:12}: {'présent ✓' if mod_present(gamedata, folder) else 'absent'}")
     dll = gamedata and os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll"))
     print(f"  {'kRPC.MechJeb':12}: {'présent ✓' if dll else 'absent'}")
+    print(f"  {'ContractConf':12}: {'présent ✓' if mod_present(gamedata, 'ContractConfigurator') else 'absent'}")
+    cfg_ok = gamedata and os.path.exists(os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg"))
+    print(f"  {'Contrats DTK':12}: {'présent ✓' if cfg_ok else 'absent'}")
+
+
+def all_installed(gamedata):
+    if not gamedata:
+        return False
+    return (mod_present(gamedata, "kRPC") and mod_present(gamedata, "MechJeb2")
+            and mod_present(gamedata, "ContractConfigurator")
+            and os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll"))
+            and os.path.exists(os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg")))
+
+
+def install_contracts(gamedata):
+    """Écrit les 55 contrats DTK dans <GameData>/DTKContracts/ (Contract Configurator requis)."""
+    try:
+        subprocess.run([sys.executable, "-I", os.path.join(HERE, "contracts.py"), gamedata], check=False)
+    except Exception as e:
+        return False, str(e)[:120]
+    p = os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg")
+    return os.path.exists(p), p
 
 
 def install_mechjeb_github(gamedata):
@@ -128,6 +151,10 @@ def main():
     if not gamedata:
         print("Renseigne [ksp] ksp_root (ou gamedata) dans config.ini, puis relance."); return
 
+    if all_installed(gamedata) and "--force" not in sys.argv:
+        print("Tout est déjà en place (mods + contrats DTK). --force pour réinstaller.")
+        check(gamedata); return
+
     ckan = find_ckan(cfg)
     if not ckan:
         print("CKAN introuvable. Installe-le (c'est LE gestionnaire de mods KSP) :")
@@ -155,6 +182,10 @@ def main():
         print("kRPC.MechJeb non détecté — repli GitHub…")
         ok, msg = install_mechjeb_github(gamedata)
         print(("✓ " if ok else "✗ ") + msg)
+
+    # Contrats DTK dans GameData (Contract Configurator posé juste au-dessus)
+    ok, p = install_contracts(gamedata)
+    print(("✓ Contrats DTK -> " if ok else "✗ Contrats DTK : ") + str(p))
 
     print("\nVérification finale :")
     check(gamedata)

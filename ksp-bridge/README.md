@@ -198,3 +198,17 @@ quêtes) ; s'il passe **« Failed »**, l'échec est enregistré. À chaque fois
 en RP (félicitations et étape suivante, ou revers encaissé). Aucune progression inventée :
 tout vient de ce qui se passe vraiment dans le jeu. (Nécessite les contrats natifs
 installés — voir la section Contract Configurator.)
+
+## Installer tous les mods d'un coup (le « pack »)
+
+Deux façons, au choix :
+
+- **Automatique (recommandé)** : lance `play.sh` / `play.bat`. Si `ksp_root` est
+  renseigné dans `ksp-bridge/config.ini`, il installe via CKAN le pack complet
+  (kRPC, MechJeb2, kRPC.MechJeb, Contract Configurator) **et** copie les 55 contrats
+  DTK dans `GameData/DTKContracts/`. Déjà en place → il saute l'étape (rapide).
+- **En un fichier** : ouvre CKAN → *File ▸ Install from .ckan…* et choisis
+  `ksp-bridge/DTK-Enterprise.ckan`. Ce métapaquet tire tous les mods utiles, et rien
+  d'autre. Les contrats DTK se copient ensuite avec `python setup_ksp.py` (ou le lanceur).
+
+Pour réinstaller de force : `python setup_ksp.py --force`.

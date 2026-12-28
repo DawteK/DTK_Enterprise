@@ -22,6 +22,10 @@ fi
 if command -v python3 >/dev/null 2>&1; then
   [ -f "$ROOT/ksp-bridge/config.ini" ] || cp "$ROOT/ksp-bridge/config.example.ini" "$ROOT/ksp-bridge/config.ini"
   python3 -m pip install -q -r "$ROOT/ksp-bridge/requirements.txt" >/dev/null 2>&1 || true
+  # Mods KSP : installe le pack (kRPC, MechJeb, Contract Configurator) + les contrats DTK
+  # dans GameData, si ksp_root est renseigné. Rapide et sans effet si déjà en place.
+  echo "→ Vérif/install des mods KSP…"
+  ( cd "$ROOT/ksp-bridge" && python3 setup_ksp.py ) || true
 fi
 
 SRV=""; BRG=""

@@ -1,0 +1,21 @@
+{
+  "spec_version": "v1.18",
+  "identifier": "DTK-Enterprise-Pack",
+  "name": "DTK Enterprise — pack de mods",
+  "abstract": "Un seul paquet : installe tous les mods utiles à DTK Enterprise (liaison KSP, pilotage, contrats) et rien d'autre.",
+  "author": "DawteK",
+  "version": "1.0.0",
+  "kind": "metapackage",
+  "license": "MIT",
+  "ksp_version_min": "1.8",
+  "ksp_version_max": "1.12.99",
+  "depends": [
+    { "name": "kRPC" },
+    { "name": "MechJeb2" },
+    { "name": "KRPC.MechJeb" },
+    { "name": "ContractConfigurator" }
+  ],
+  "resources": {
+    "repository": "https://github.com/DawteK/DTK_Enterprise"
+  }
+}

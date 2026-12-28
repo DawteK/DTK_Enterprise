@@ -24,6 +24,10 @@ if not exist ksp-bridge\config.ini (
 where python >nul 2>nul
 if not errorlevel 1 (
   python -m pip install -q -r ksp-bridge\requirements.txt >nul 2>nul
+  echo Verif/install des mods KSP...
+  pushd ksp-bridge
+  python setup_ksp.py
+  popd
 )
 
 echo Demarrage du serveur...
