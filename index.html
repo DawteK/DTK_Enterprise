@@ -19,7 +19,10 @@
     <div class="sub muted" id="coSub">Direction générale — Esteban</div>
     <div class="phasePill" id="phasePill">Anneau équatorial</div>
   </div>
-  <div class="moisBox"><div class="k">Mois</div><div class="v num" id="mois">1</div></div>
+  <div class="moisBox">
+    <div class="k">Mois</div><div class="v num" id="mois">1</div>
+    <div class="clock" title="Journée de bureau"><span class="tick" id="clockTick"></span><span class="num" id="heure">09:00</span></div>
+  </div>
 </div>
 <div class="tools">
   <button class="tool" id="t-dossier">Dossier</button>
@@ -54,6 +57,7 @@
 
 <h3 class="actsHead">Décisions du mois</h3>
 <div class="actions" id="actions"></div>
+<div class="dayNudge" id="dayNudge" hidden></div>
 <div class="footer">
   <div class="ap">Décisions restantes&nbsp;: <b id="ap">2</b> <span class="faint" style="font-size:11px">· sauvegarde auto</span></div>
   <button class="ghost" id="savemenu">Sauvegarde</button>

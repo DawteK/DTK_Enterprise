@@ -124,3 +124,19 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 .ob-nav{display:flex;gap:9px;justify-content:flex-end;margin-top:4px}
 .ob-back{background:var(--panel2);border:1px solid var(--line);color:var(--dim);padding:11px 15px;border-radius:10px;font-weight:600}
 .ob-next{background:linear-gradient(135deg,#38d39f,#1f9e78);color:#04120c;padding:11px 17px;border-radius:10px;font-weight:800}
+
+/* ===== horloge de bureau + relance secrétaire ===== */
+.moisBox .clock{display:inline-flex;align-items:center;gap:5px;margin-top:5px;padding:2px 8px;border-radius:999px;background:var(--panel2);border:1px solid var(--line);font-size:12px;font-weight:700;color:var(--dim)}
+.moisBox .clock .num{color:var(--ink);font-size:12px}
+.moisBox .clock .tick{width:7px;height:7px;border-radius:50%;background:var(--good);box-shadow:0 0 0 0 rgba(56,211,159,.5);animation:clocktick 1.8s ease-out infinite}
+@keyframes clocktick{0%{box-shadow:0 0 0 0 rgba(56,211,159,.5)}70%{box-shadow:0 0 0 6px rgba(56,211,159,0)}100%{box-shadow:0 0 0 0 rgba(56,211,159,0)}}
+.moisBox .clock.late .tick{background:var(--warn);animation-duration:1s}
+.moisBox .clock.late .num{color:var(--warn)}
+
+.dayNudge{display:flex;gap:10px;align-items:flex-start;background:linear-gradient(90deg,rgba(123,97,255,.12),rgba(77,163,255,.06));border:1px solid var(--line2);border-left:3px solid var(--accent2);border-radius:11px;padding:11px 13px;margin:2px 0 12px;font-size:13.5px;color:var(--ink);animation:nudgein .35s ease}
+.dayNudge .who{flex-shrink:0;width:30px;height:30px;border-radius:50%;background:var(--accent2);display:grid;place-items:center;font-size:12px;font-weight:800;color:#fff}
+.dayNudge .msg{line-height:1.45}
+.dayNudge .msg b{color:var(--accent2)}
+@keyframes nudgein{from{opacity:0;transform:translateY(-4px)}to{opacity:1;transform:none}}
+.endturn.ready{animation:endpulse 1.6s ease-in-out infinite}
+@keyframes endpulse{0%,100%{box-shadow:0 0 0 0 rgba(56,211,159,.0)}50%{box-shadow:0 0 0 5px rgba(56,211,159,.22)}}

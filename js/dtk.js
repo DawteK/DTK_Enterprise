@@ -8,6 +8,7 @@ const SAVE_V=3;
 let CUR="CHF";
 const fmtCHF=v=>Math.round(v*1e6).toLocaleString('fr-CH')+" "+CUR;
 const fmtShort=v=>{ if(Math.abs(v)>=1000)return (Math.round(v/100)/10)+" Md"; return (Math.round(v*10)/10)+" M"; };
+const fmtClock=h=>{ const hh=Math.floor(h), mm=Math.round((h-hh)*60); return String(hh).padStart(2,'0')+":"+String(mm).padStart(2,'0'); };
 
 /* ===== starfield ===== */
 (function(){ const s=$("stars"); let h=""; for(let i=0;i<70;i++){ h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*100).toFixed(1)}%;animation-delay:${(Math.random()*4).toFixed(1)}s"></i>`; } s.innerHTML=h; })();
@@ -16,7 +17,7 @@ const fmtShort=v=>{ if(Math.abs(v)>=1000)return (Math.round(v/100)/10)+" Md"; re
 function freshState(opts){
   opts=opts||{};
   return {
-    v:SAVE_V, mois:1, ap:2,
+    v:SAVE_V, mois:1, ap:2, apMax:2,
     company: opts.company||"DTK Enterprise",
     currency: opts.currency||"CHF",
     director: opts.director||"Esteban",
@@ -148,7 +149,7 @@ function actionList(){
      run(){ S.tresorerie-=3; S.reputation=clamp(S.reputation+8,0,100);
        logAdd("info","Campagne de com' : DTK fait la une, réputation en hausse."); }},
     {id:"inject",n:"Injecter des fonds personnels",cost:"perso",cls:"",
-     d:()=>"Fortune perso : "+fmtShort(S.fortunePerso)+" CHF. Renflouer la caisse.",
+     d:()=>"Fortune perso : "+fmtShort(S.fortunePerso)+" "+CUR+". Renflouer la caisse.",
      can:()=>S.fortunePerso>0,
      run(){ openInject(); return "noap"; }},
   ];
@@ -204,7 +205,7 @@ function openInject(){
 function openOPA(){
   openModal(`<div class="tag" style="color:var(--accent2)">Opération financière</div>
     <div class="evhead"><div class="ava" style="background:${AV.p}">LM</div><div><h2 style="margin:0">OPA sur Kane Dynamics</h2><div class="faint" style="font-size:12px">Léa Morel, directrice financière</div></div></div>
-    <p>Offre publique d'achat sur l'empire de Victor Kane, financée sur votre fortune personnelle. Coût : <b>2 Md CHF</b>. Kane perd sa société, et sa menace disparaît.</p>
+    <p>Offre publique d'achat sur l'empire de Victor Kane, financée sur votre fortune personnelle. Coût : <b>2 Md ${CUR}</b>. Kane perd sa société, et sa menace disparaît.</p>
     <div class="choices">
       <button class="choice" data-b="go">Lancer l'OPA (−2 Md perso)<small>Kane neutralisé · +30 employés · +3 M/mois · +10 réputation</small></button>
       <button class="choice" data-b="cancel" style="color:var(--dim)">Pas maintenant</button>
@@ -236,7 +237,7 @@ const EVENTS=[
       else {S.securite=clamp(S.securite-4,0,100);S.moral=clamp(S.moral-4,0,100);logAdd("bad","Données volées. La méfiance monte dans le hangar.");} }}),
   ()=>({w:2,c:"info",tag:"Direction",titre:"Noémie optimise l'agenda",who:["NC",AV.p,"Noémie Carron, secrétariat"],
     texte:"Votre directrice du secrétariat a réorganisé la semaine. Vous gagnez une décision ce mois-ci.",
-    auto(){ S.ap+=1; logAdd("good","Noémie dégage du temps : +1 décision ce mois-ci."); }}),
+    auto(){ S.ap+=1; S.apMax=(S.apMax||2)+1; logAdd("good","Noémie dégage du temps : +1 décision ce mois-ci."); }}),
   ()=>({w:2,c:"warn",tag:"Équipe",titre:"Moral en berne",who:["HV",AV.accent,"Hélène Vasseur, CTO"],
     texte:"Les semaines s'enchaînent sans répit. Hélène suggère de souffler.",
     choix:[{l:"Soirée d'équipe (−2 M)",go(){S.tresorerie-=2;S.moral=clamp(S.moral+12,0,100);logAdd("good","Soirée DTK : le moral repart.");}},
@@ -296,7 +297,7 @@ function endMonth(){
   advance();
 }
 function advance(){
-  S.mois++; S.ap=2; checkAch();
+  S.mois++; S.ap=2; S.apMax=2; checkAch();
   if(S.phase==="fini"){ S.over=true; save(); render(); return winScreen(); }
   let ev=null;
   if(!S.kaneNeutralise && S.menaceKane>=45 && chance(S.menaceKane*0.6)) ev=kaneEvent();
@@ -376,7 +377,7 @@ function openDossier(){
       <div class="row"><span class="l">Programme</span><span class="r">Bounty Prime · 2 anneaux × 20 sats</span></div>
       <div class="row"><span class="l">État-major</span><span class="r">Vasseur · Rohan · Diallo · Solberg…</span></div>
       <div class="row"><span class="l">Rival</span><span class="r">Victor Kane / Kane Dynamics</span></div>
-      <div class="row"><span class="l">Valorisation</span><span class="r">~120 M CHF (pré-orbital)</span></div>
+      <div class="row"><span class="l">Valorisation</span><span class="r">~120 M ${CUR} (pré-orbital)</span></div>
     </div>
     <div class="choices"><button class="choice" data-x="1">Fermer</button></div>`);
   $("card").querySelector(".choice").onclick=()=>closeModal();
@@ -408,7 +409,7 @@ function openBilan(){
 function openAide(){
   openModal(`<div class="tag" style="color:var(--accent)">Aide</div>
     <h2>Comment jouer</h2>
-    <p>Chaque mois, 2 décisions. Clôturez le mois pour avancer : les charges tombent, les revenus rentrent, un événement peut survenir.</p>
+    <p>Chaque mois, 2 décisions. L'horloge de bureau avance quand vous décidez — jamais toute seule, et sans pénalité si vous prenez votre temps. Quand vos décisions sont prises, votre secrétaire signale que la journée touche à sa fin ; clôturez le mois quand vous le sentez. Les charges tombent, les revenus rentrent, un événement peut survenir.</p>
     <div class="rows">
       <div class="row"><span class="l">Objectif</span><span class="r">40 satellites (2 anneaux)</span></div>
       <div class="row"><span class="l">Défaite</span><span class="r">trésorerie à sec sans renflouement</span></div>
@@ -533,12 +534,33 @@ function orbitSVG(){
 function statBar(v,c){ return `<div class="bar"><span style="width:${v}%;background:var(--${c})"></span></div>`; }
 function render(){
   CUR=S.currency||"CHF";
+  if(typeof S.apMax!=="number") S.apMax=Math.max(2,S.ap||2);
   const cn=S.company||"DTK Enterprise";
   $("coName").textContent=cn;
   $("coSub").textContent="Direction générale — "+(S.director||"Esteban");
   $("logo").textContent=(cn.replace(/[^A-Za-zÀ-ÿ ]/g,'').split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join('')||"DTK").slice(0,3);
   $("mois").textContent=S.mois;
   $("ap").textContent=S.ap;
+  /* horloge de bureau : le temps avance quand on décide, jamais de lui-même */
+  const apMax=Math.max(S.apMax||2,S.ap);
+  const spent=Math.max(0,apMax-S.ap);
+  const hour=clamp(9+spent*(9/Math.max(1,apMax)),9,18);
+  const heureEl=$("heure"); if(heureEl) heureEl.textContent=fmtClock(hour);
+  const clockEl=document.querySelector(".moisBox .clock"); if(clockEl) clockEl.classList.toggle("late",S.ap<=0&&!S.over);
+  /* relance de la secrétaire : aucune pénalité, c'est le joueur qui clôture */
+  const nudge=$("dayNudge");
+  if(nudge){
+    if(S.ap<=0&&!S.over){
+      const sec=(S.secretary&&S.secretary.name)||"Noémie Carron";
+      const parts=sec.split(/\s+/).filter(Boolean);
+      const secFirst=parts[0]||"Noémie";
+      const ini=parts.slice(0,2).map(w=>w[0].toUpperCase()).join('')||"NC";
+      const dir=S.director||"Esteban";
+      nudge.hidden=false;
+      nudge.innerHTML=`<div class="who">${ini}</div><div class="msg"><b>${secFirst}</b> : « La journée touche à sa fin, ${dir}. On a bien avancé — vous clôturez le mois quand vous le sentez, rien ne presse. »</div>`;
+    } else { nudge.hidden=true; nudge.innerHTML=""; }
+  }
+  const endBtn2=$("end"); if(endBtn2) endBtn2.classList.toggle("ready",S.ap<=0&&!S.over);
   $("t-son").textContent="Son : "+(S.sfx?"on":"off");
   $("phasePill").textContent = S.phase==="fini"?"Réseau complet":(S.phase==="polaire"?"Anneau polaire · "+S.satPol+"/20":"Anneau équatorial · "+S.satEq+"/20");
   $("tresVal").textContent=fmtCHF(S.tresorerie);
