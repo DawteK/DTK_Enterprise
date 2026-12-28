@@ -1,35 +1,35 @@
-# DTK Enterprise — Simulateur de direction
+# DTK Enterprise — Programme Orion
 
-Jeu de gestion au tour par tour : dirigez **DTK Enterprise**, une startup spatiale privée (fictive), et bâtissez un réseau mondial de satellites.
+**Orion** est le nom de code du programme spatial de **DTK Enterprise**. Ce dépôt héberge le simulateur de direction : un jeu de gestion au tour par tour où l'on dirige DTK, une startup spatiale privée (univers de jeu de rôle entièrement fictif), et où l'on bâtit un réseau mondial de satellites.
 
-Univers de jeu de rôle entièrement fictif.
+> Dépôt du projet DTK. À ne pas confondre avec `projet-Orion`, utilisé pour autre chose.
 
 ## Jouer
 
-Ouvrez `index.html` dans un navigateur. Aucune dépendance, tout est en un seul fichier.
+Ouvrez `index.html` dans un navigateur. Aucune dépendance, tout tient en un seul fichier.
 
 ## Principe
 
-Vous jouez **mois par mois**, 2 décisions par mois, jusqu'à compléter le réseau (deux anneaux de 20 satellites) ou faire faillite.
+On joue **mois par mois**, 2 décisions par mois, jusqu'à compléter le réseau (deux anneaux de 20 satellites) ou faire faillite. La partie se sauvegarde automatiquement dans le navigateur.
 
 ### Indicateurs
-- **Trésorerie** (au franc près), charges mensuelles, fortune personnelle
+- **Trésorerie** au franc près, charges mensuelles (salaires), revenus (contrats + réseau), fortune personnelle
 - Satellites en orbite · réputation · moral · sécurité · R&D moteur · R&D satellite · menace Kane
 
 ### Décisions
-- Lancer un satellite (réussite selon techno/sécurité/moral)
+- Lancer un satellite (réussite selon techno / sécurité / moral)
 - R&D : moteur, satellite, ou récupération d'étage
 - Recruter · renforcer la sécurité · signer un contrat · campagne de com'
 - Injecter des fonds personnels
-- OPA sur Kane Dynamics (neutralise le rival)
+- OPA sur Kane Dynamics (neutralise le rival Victor Kane)
 
-### Objectif
-Compléter l'**anneau équatorial** (20 satellites) puis l'**anneau polaire** (20) — 40 au total — pour couvrir toute la Terre.
+### Objectif — réseau orbital cohérent
+Cible totale : **40 satellites** (2 anneaux de 20 : équatorial puis polaire) pour couvrir toute la Terre. La partie démarre avec **4 satellites** déjà en orbite (état canon après le premier tir de Bounty Prime). Chaque satellite au-delà des 4 initiaux génère un revenu mensuel.
 
-## Réseau orbital — cohérence
+## Univers
 
-La cible totale est **40 satellites** (2 × 20). La partie démarre avec **4 satellites** déjà en orbite (état canon après le premier tir de Bounty Prime). La progression et le visuel d'orbite se calent sur ces besoins totaux.
+Programme Orion / DTK Enterprise. Monde fictif : après la chute de l'ancienne agence spatiale, DTK reprend tout de zéro. Dossier d'entreprise, personnel, finances et chronologie maintenus à part.
 
 ## Technique
 
-HTML/CSS/JS pur, un seul fichier, sauvegarde automatique dans le navigateur (localStorage).
+HTML / CSS / JS pur, un seul fichier, sauvegarde automatique (localStorage), chiffres au franc près.
