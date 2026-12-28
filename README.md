@@ -116,3 +116,7 @@ pousse le tout au serveur DTK. Voir `ksp-bridge/README.md`.
 - **Mémoire des personnages** : chaque personnage se souvient de vos échanges d'une session à l'autre. Côté serveur auto-hébergé, c'est stocké via **SQLite intégré à Node** (Node 22+, rien à installer ; repli automatique en JSON sinon), ce qui permet aussi de reprendre une conversation sur un autre appareil. Hors serveur (GitHub Pages), la mémoire reste dans ton navigateur. Un bouton « Oublier la conversation » efface une discussion.
 
 - **Embauches / renvois reliés à la base du personnel** : un panneau **Personnel** liste l'équipe en poste, les profils recrutables et les anciens. Tu embauches, réembauches ou renvoies des personnes nommées ; l'effectif et la liste des interlocuteurs RP se mettent à jour, et si le serveur auto-hébergé tourne, la base `staff.json` est modifiée en conséquence.
+
+## Lancer en un clic
+
+Le plus simple : **`play.sh`** (Mac/Linux) ou **double-clic sur `play.bat`** (Windows). Il installe ce qu'il faut, démarre le serveur **et** le pont KSP, et ouvre le jeu dans ton navigateur — plus besoin de lancer trois choses à la main. (`setup.sh`/`setup.bat` restent dispo pour ne lancer que le serveur.)
