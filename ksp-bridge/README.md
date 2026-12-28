@@ -71,3 +71,31 @@ personnages intègrent ces données naturellement, sans les réciter.
   l'index + carburant) : l'ordre de grandeur est bon, pas le chiffre exact du jeu.
 - L'API Claude ne renvoie que du texte ; la voix passe par le serveur DTK (voir le
   README principal, section voix).
+
+## Mode carrière DTK : banque de quêtes (quests.json)
+
+En plus des contrats de ta carrière RP-1 (qu'on **ne remplace pas** : son équilibrage
+reste intact), DTK ajoute sa propre **banque de quêtes** scénarisées — `quests.json`,
+41 quêtes rangées en 8 directions (conquête de l'orbite, le réseau de 40 satellites,
+clients privés, contrats d'État, science, vol habité, guerre contre Kane,
+renseignement). Chaque quête a une fiche complète : contexte RP, qui la donne,
+l'objectif concret à réaliser dans KSP, ses prérequis, ses récompenses et les
+conséquences d'un échec sur l'entreprise.
+
+Rien n'est inventé en direct : l'IA **pioche** dans cette banque les 2-3 quêtes les
+plus logiques selon ta progression (quêtes déjà accomplies → palier courant) et
+l'état de ta partie, en variant les directions. Tu acceptes le contrat et tu le
+réalises pour de vrai dans KSP.
+
+```
+python bridge.py quests              # voir les quêtes proposées maintenant
+python bridge.py quests --accept sub1  # tu prends la mission
+python bridge.py quests --done sub1    # tu l'as réussie -> débloque la suite
+```
+
+En mode `serve`, ces propositions partent aussi au jeu DTK : la secrétaire et
+l'ingénieur peuvent te les présenter en RP, à la voix.
+
+**À venir (prochaine étape) :** exporter une quête acceptée en contrat natif via le
+mod **Contract Configurator**, pour qu'elle apparaisse directement dans les contrats
+de KSP. C'est une couche en plus, à écrire et tester avec ton install.

@@ -9,3 +9,4 @@ server/usage.json
 ksp-bridge/config.ini
 ksp-bridge/parts_index.json
 ksp-bridge/__pycache__/
+ksp-bridge/dtk_progress.json

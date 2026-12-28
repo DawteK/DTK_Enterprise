@@ -24,6 +24,7 @@ import partsindex
 import live as livemod
 import save as savemod
 import rp as rpmod
+import quests as questsmod
 
 # Cache par (chemin -> (mtime, valeur)) : on ne reparse un fichier que s'il a changé.
 _cache = {}
@@ -138,6 +139,18 @@ def build_state(cfg):
     elif l and not l.get("available"):
         data["live_note"] = l.get("reason")
 
+    # 5) Missions DTK : l'IA pioche dans la banque selon la progression + l'état courant
+    try:
+        bank = questsmod.load_bank()
+        prog = questsmod.load_progress()
+        qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 3)
+        if qtext:
+            texts.append(qtext)
+            data["quests"] = [{"id": q["id"], "title": q["title"], "direction": q["direction"],
+                               "objective": q["ksp_objective"], "giver": q["giver"]} for q in chosen]
+    except Exception as e:
+        data["quests_note"] = str(e)[:100]
+
     summary = "  ".join(texts) if texts else "Aucune donnée KSP pour l'instant (lance KSP, ou vérifie le dossier Ships, persistent.sfs et kRPC)."
     return summary, data
 
@@ -199,9 +212,11 @@ def mode_serve(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description="Pont KSP 1 <-> DTK Enterprise")
-    ap.add_argument("mode", choices=["index", "once", "serve", "play"])
+    ap.add_argument("mode", choices=["index", "once", "serve", "play", "quests"])
     ap.add_argument("--config", default=os.path.join(os.path.dirname(__file__), "config.ini"))
     ap.add_argument("--gamedata", help="(mode index) chemin du dossier GameData de KSP")
+    ap.add_argument("--done", help="(mode quests) marque une quête accomplie par son id")
+    ap.add_argument("--accept", help="(mode quests) marque une quête acceptée par son id")
     args = ap.parse_args()
     cfg = load_config(args.config)
 
@@ -219,6 +234,19 @@ def main():
         mode_serve(cfg)
     elif args.mode == "play":
         mode_play(cfg)
+    elif args.mode == "quests":
+        bank = questsmod.load_bank(); prog = questsmod.load_progress()
+        if args.done:
+            if args.done not in prog["done"]: prog["done"].append(args.done)
+            questsmod.save_progress(prog); print("Accomplie :", args.done)
+        if args.accept:
+            if args.accept not in prog["accepted"]: prog["accepted"].append(args.accept)
+            questsmod.save_progress(prog); print("Acceptée :", args.accept)
+        if not args.done and not args.accept:
+            _, data = build_state(cfg)
+            print(f"Palier {questsmod.current_tier(bank, prog)} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
+            for q in questsmod.select(bank, prog, {"data": data}, 3):
+                print(questsmod.briefing_fr(q, bank)); print()
 
 
 if __name__ == "__main__":

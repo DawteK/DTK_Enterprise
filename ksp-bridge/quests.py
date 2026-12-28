@@ -1,0 +1,159 @@
+"""
+Banque de quêtes DTK + sélecteur.
+
+La banque (quests.json) est écrite à l'avance : beaucoup de quêtes, rangées par
+« directions » RP et par paliers (stage). L'IA/jeu n'invente rien en direct ; il
+PIOCHE les quêtes les plus logiques selon ta progression (quêtes faites) et l'état
+de ta partie KSP. Les quêtes DTK s'ajoutent aux contrats RP-1, sans les remplacer.
+
+Progression suivie dans dtk_progress.json : {done:[ids], accepted:[ids]}.
+"""
+import json, os
+
+HERE = os.path.dirname(__file__)
+BANK = os.path.join(HERE, "quests.json")
+PROGRESS = os.path.join(HERE, "dtk_progress.json")
+
+
+def load_bank(path=BANK):
+    with open(path, "r", encoding="utf-8") as f:
+        return json.load(f)
+
+
+def load_progress(path=PROGRESS):
+    if os.path.exists(path):
+        try:
+            with open(path, "r", encoding="utf-8") as f:
+                p = json.load(f)
+        except (OSError, ValueError):
+            p = {}
+    else:
+        p = {}
+    p.setdefault("done", [])
+    p.setdefault("accepted", [])
+    return p
+
+
+def save_progress(p, path=PROGRESS):
+    with open(path, "w", encoding="utf-8") as f:
+        json.dump(p, f, ensure_ascii=False, indent=2)
+
+
+def _by_id(bank):
+    return {q["id"]: q for q in bank["quests"]}
+
+
+def current_tier(bank, progress):
+    """Palier courant = palier le plus haut déjà accompli + 1 (1 par défaut)."""
+    idx = _by_id(bank)
+    done_stages = [idx[i]["stage"] for i in progress.get("done", []) if i in idx]
+    return (max(done_stages) + 1) if done_stages else 1
+
+
+def available(bank, progress):
+    """Quêtes dont tous les prérequis sont faits et qui ne sont pas déjà accomplies."""
+    done = set(progress.get("done", []))
+    out = []
+    for q in bank["quests"]:
+        if q["id"] in done:
+            continue
+        if all(r in done for r in q.get("requires", [])):
+            out.append(q)
+    return out
+
+
+def _capability_bonus(q, state):
+    """Petit bonus si l'état KSP suggère que la quête est faisable/pertinente maintenant."""
+    if not state:
+        return 0
+    save = (state.get("data") or {}).get("save") or {}
+    sits = {v.get("situation") for v in save.get("vessels", [])}
+    orbited = "ORBITING" in sits
+    b = 0
+    # Si le joueur a déjà atteint l'orbite, pousser un peu les quêtes au-delà du suborbital.
+    if orbited and q["direction"] != "orbite":
+        b += 1
+    if not orbited and q["stage"] <= 2:
+        b += 1
+    return b
+
+
+def select(bank, progress, state=None, n=3):
+    """Choisit jusqu'à n quêtes : proches du palier courant, avec diversité de directions."""
+    tier = current_tier(bank, progress)
+    avail = available(bank, progress)
+    recent_dirs = set()
+    acc = set(progress.get("accepted", []))
+    idx = _by_id(bank)
+    for i in acc:
+        if i in idx:
+            recent_dirs.add(idx[i]["direction"])
+
+    def score(q):
+        s = -abs(q["stage"] - tier) * 3          # proximité du palier
+        s += _capability_bonus(q, state)
+        if q["direction"] in recent_dirs:
+            s -= 1                                # éviter de reproposer la même direction
+        s -= q["stage"] * 0.1                     # léger biais : avancer dans l'ordre
+        return s
+
+    ranked = sorted(avail, key=score, reverse=True)
+    chosen, seen_dir = [], set()
+    for q in ranked:                              # 1er passage : une par direction
+        if q["direction"] in seen_dir:
+            continue
+        chosen.append(q); seen_dir.add(q["direction"])
+        if len(chosen) >= n:
+            return chosen
+    for q in ranked:                              # 2e passage : compléter si besoin
+        if q not in chosen:
+            chosen.append(q)
+        if len(chosen) >= n:
+            break
+    return chosen
+
+
+def briefing_fr(q, bank, short=False):
+    d = bank["directions"].get(q["direction"], q["direction"])
+    if short:
+        return f"[{d}] {q['title']} — {q['ksp_objective']}"
+    rw = q.get("rewards", {})
+    parts = []
+    if rw.get("funds"): parts.append(f"+{rw['funds']} fonds")
+    if rw.get("rep"): parts.append(f"+{rw['rep']} réputation")
+    if rw.get("science"): parts.append(f"+{rw['science']} science")
+    if rw.get("moral"): parts.append(f"+{rw['moral']} moral")
+    if rw.get("menaceKane"): parts.append(f"{rw['menaceKane']} menace Kane")
+    return (f"« {q['title']} » [{d}] — proposée par {q['giver']}\n"
+            f"  Contexte : {q['rp']}\n"
+            f"  Objectif KSP : {q['ksp_objective']}\n"
+            f"  Récompenses : {', '.join(parts) or '—'}\n"
+            f"  En cas d'échec : {q['consequences_fail']}\n"
+            f"  (id: {q['id']})")
+
+
+def proposals_text(bank, progress, state=None, n=3):
+    chosen = select(bank, progress, state, n)
+    if not chosen:
+        return "", []
+    lines = [briefing_fr(q, bank, short=True) for q in chosen]
+    return "Missions DTK envisageables : " + " | ".join(lines) + ".", chosen
+
+
+if __name__ == "__main__":
+    import sys
+    bank = load_bank(); prog = load_progress()
+    if len(sys.argv) > 1 and sys.argv[1] == "--done" and len(sys.argv) > 2:
+        qid = sys.argv[2]
+        if qid not in prog["done"]:
+            prog["done"].append(qid); save_progress(prog)
+        print("Marquée accomplie :", qid)
+    elif len(sys.argv) > 1 and sys.argv[1] == "--accept" and len(sys.argv) > 2:
+        qid = sys.argv[2]
+        if qid not in prog["accepted"]:
+            prog["accepted"].append(qid); save_progress(prog)
+        print("Acceptée :", qid)
+    else:
+        print(f"Palier courant : {current_tier(bank, prog)} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
+        for q in select(bank, prog, None, 3):
+            print(briefing_fr(q, bank)); print()
