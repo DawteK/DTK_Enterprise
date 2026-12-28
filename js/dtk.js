@@ -575,7 +575,7 @@ function render(){
 
 /* ===== wire ===== */
 $("end").onclick=endMonth;
-$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ?")){ S=freshState(); save(); render(); startTicker(); } };
+$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ?")){ if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; save(); render(); startTicker(); }); } else { S=freshState(); save(); render(); startTicker(); } } };
 $("savemenu").onclick=openSaveMenu;
 $("t-dossier").onclick=openDossier;
 $("t-succes").onclick=openSucces;
