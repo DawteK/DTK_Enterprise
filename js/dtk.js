@@ -488,7 +488,7 @@ function rpView(){
     try{
       const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({character:rpChar.id,messages:rpMsgs})});
       const j=await r.json();
-      if(r.ok && j && j.reply){ rpMsgs.push({role:"assistant",content:j.reply}); }
+      if(r.ok && j && j.reply){ rpMsgs.push({role:"assistant",content:j.reply}); if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id); }
       else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer les scènes.)"}); }
     }catch(e){ rpMsgs.push({role:"assistant",content:"(Les scènes RP fonctionnent sur le serveur auto-hébergé, avec ta clé API Claude. En ligne sur GitHub Pages, cette partie est inactive.)"}); }
     rpView();
@@ -562,6 +562,7 @@ function render(){
   }
   const endBtn2=$("end"); if(endBtn2) endBtn2.classList.toggle("ready",S.ap<=0&&!S.over);
   $("t-son").textContent="Son : "+(S.sfx?"on":"off");
+  { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"on":"off"); }
   $("phasePill").textContent = S.phase==="fini"?"Réseau complet":(S.phase==="polaire"?"Anneau polaire · "+S.satPol+"/20":"Anneau équatorial · "+S.satEq+"/20");
   $("tresVal").textContent=fmtCHF(S.tresorerie);
   $("tresFlow").innerHTML=`charges <b class="num">−${fmtCHF(burn())}</b>/mois · revenus <b class="num">+${fmtCHF(S.revenu+networkRevenue())}</b>/mois`;
@@ -605,6 +606,7 @@ $("t-bilan").onclick=openBilan;
 $("t-aide").onclick=openAide;
 $("t-rp").onclick=rpPicker;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
+$("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée — nécessite le serveur auto-hébergé + une clé TTS","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
 document.addEventListener('keydown',e=>{
   if(e.key==='Escape'){ closeModal(); return; }

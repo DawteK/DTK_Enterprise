@@ -74,3 +74,13 @@ setup.sh / setup.bat  installation + lancement en une commande
 ## Licence
 
 Code sous **PolyForm Noncommercial License 1.0.0** (voir `LICENSE.md`) : libre pour jouer, modifier et partager **sans but commercial**. Toute **utilisation commerciale** (vente, produit/service payant) nécessite une autorisation de l'auteur — contactez **Esteban (DawteK)**. Ceci n'est pas un avis juridique.
+
+## Voix de la secrétaire (synthèse vocale)
+
+Les personnages répondent par **texte** via l'API Claude ; la **voix** est ajoutée par un service tiers de synthèse vocale, car l'API Claude ne produit pas d'audio. Comme pour le RP, **chaque joueur utilise sa propre clé** — elle reste dans `server/.env`, jamais dans le dépôt.
+
+1. Dans `server/.env`, choisis `TTS_PROVIDER=openai` (bon rapport qualité/prix) ou `TTS_PROVIDER=elevenlabs` (voix très réalistes, plus cher).
+2. Renseigne la clé correspondante (`OPENAI_API_KEY` ou `ELEVENLABS_API_KEY`) et, si tu veux, la voix de la secrétaire (`VOICE_SECRETARY_OPENAI`, ex. `coral`, ou `VOICE_SECRETARY_11` pour un ID ElevenLabs).
+3. Lance le serveur, ouvre le jeu, puis active **« Voix »** dans la barre d'outils.
+
+La secrétaire parle alors dès l'accueil et dans les scènes RP. Le coût de la voix est estimé et compté dans `MONTHLY_BUDGET`, comme le RP. Sans serveur (sur GitHub Pages) ou sans clé TTS, le jeu reste **silencieux, sans erreur**. On commence par la secrétaire ; les autres personnages pourront recevoir leur propre voix ensuite.

@@ -85,6 +85,61 @@ app.post("/api/rp", async (req, res) => {
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
 });
 
+// ---- Voix de synthèse (TTS) : chaque joueur avec SA propre clé, fournisseur au choix ----
+function ttsVoice(role) {
+  const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
+  if (prov === "openai") {
+    const map = { secretary: process.env.VOICE_SECRETARY_OPENAI || "coral" };
+    return map[role] || process.env.VOICE_DEFAULT_OPENAI || "coral";
+  }
+  if (prov === "elevenlabs") {
+    const map = { secretary: process.env.VOICE_SECRETARY_11 || "21m00Tcm4TlvDq8ikWAM" };
+    return map[role] || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
+  }
+  return null;
+}
+app.post("/api/tts", async (req, res) => {
+  const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
+  if (prov === "none") return res.status(400).json({ error: "voix désactivée (règle TTS_PROVIDER=openai ou elevenlabs dans server/.env)" });
+  const text = String((req.body && req.body.text) || "").trim().slice(0, 1200);
+  const role = (req.body && req.body.role) || "secretary";
+  if (!text) return res.status(400).json({ error: "texte vide" });
+  const budget = +(process.env.MONTHLY_BUDGET || 50);
+  if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
+  const voice = ttsVoice(role);
+  try {
+    let audio;
+    if (prov === "openai") {
+      const key = process.env.OPENAI_API_KEY;
+      if (!key) return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" });
+      const r = await fetch("https://api.openai.com/v1/audio/speech", {
+        method: "POST",
+        headers: { "content-type": "application/json", "authorization": "Bearer " + key },
+        body: JSON.stringify({
+          model: process.env.TTS_MODEL_OPENAI || "gpt-4o-mini-tts",
+          input: text, voice, response_format: "mp3",
+          instructions: process.env.TTS_INSTRUCTIONS || "Voix féminine chaleureuse, posée et professionnelle, secrétaire de direction. Parle un français naturel."
+        })
+      });
+      if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI TTS : " + t.slice(0, 300) }); }
+      audio = Buffer.from(await r.arrayBuffer());
+    } else {
+      const key = process.env.ELEVENLABS_API_KEY;
+      if (!key) return res.status(400).json({ error: "ELEVENLABS_API_KEY absente dans server/.env" });
+      const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voice) + "?output_format=mp3_44100_128", {
+        method: "POST",
+        headers: { "content-type": "application/json", "xi-api-key": key },
+        body: JSON.stringify({ text, model_id: process.env.TTS_MODEL_11 || "eleven_multilingual_v2" })
+      });
+      if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "ElevenLabs : " + t.slice(0, 300) }); }
+      audio = Buffer.from(await r.arrayBuffer());
+    }
+    addSpent((text.length / 1000) * +(process.env.TTS_PRICE_PER_1K_CHARS || 0.015));
+    res.set("Content-Type", "audio/mpeg");
+    res.send(audio);
+  } catch (e) { res.status(502).json({ error: "TTS échoué : " + e.message }); }
+});
+
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
 app.use(express.static(ROOT));
 
@@ -94,5 +149,7 @@ app.listen(PORT, () => {
   console.log("  Jeu     : http://localhost:" + PORT);
   console.log("  Sauvegardes : locales (server/saves.json)");
   console.log("  Scènes RP   : " + (process.env.ANTHROPIC_API_KEY ? "actives (clé API détectée)" : "inactives (ajoute ta clé dans server/.env)"));
+  const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
+  console.log("  Voix (TTS)  : " + (tp === "none" ? "désactivée (règle TTS_PROVIDER dans server/.env)" : tp + ((tp === "openai" ? process.env.OPENAI_API_KEY : process.env.ELEVENLABS_API_KEY) ? " (clé détectée)" : " — clé manquante")));
   console.log("  Budget  : " + (process.env.MONTHLY_BUDGET || 50) + " / mois\n");
 });

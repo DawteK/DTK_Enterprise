@@ -8,12 +8,15 @@
   window.DTK_onboarding=function(done){
     const d={ secGender:"f", secName:"", director:"", company:"", currency:"CHF", fortune:150000, inject:30 };
     const ov=h("div","ob"); const card=h("div","ob-card"); ov.appendChild(card); document.body.appendChild(ov);
-    let step=0;
+    let step=0, lastSpoke="";
 
     const av=()=> d.secName ? d.secName.slice(0,2).toUpperCase() : "·";
     const she=()=> d.secGender==="h" ? "il" : "elle";
     const secTitle=()=> d.secGender==="h" ? "votre secrétaire" : "votre secrétaire";
-    function line(txt){ return `<div class="ob-line"><div class="ob-ava">${av()}</div><div class="ob-bubble">${txt}</div></div>`; }
+    function line(txt){
+      if(window.DTK_TTS && txt!==lastSpoke){ lastSpoke=txt; try{ window.DTK_TTS.speak(txt,"secretary"); }catch(e){} }
+      return `<div class="ob-line"><div class="ob-ava">${av()}</div><div class="ob-bubble">${txt}</div></div>`;
+    }
 
     function go(n){ step=n; render(); }
     function finish(){
