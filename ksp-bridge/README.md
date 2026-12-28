@@ -76,7 +76,7 @@ personnages intègrent ces données naturellement, sans les réciter.
 
 En plus des contrats de ta carrière RP-1 (qu'on **ne remplace pas** : son équilibrage
 reste intact), DTK ajoute sa propre **banque de quêtes** scénarisées — `quests.json`,
-41 quêtes rangées en 8 directions (conquête de l'orbite, le réseau de 40 satellites,
+55 quêtes rangées en 8 directions (conquête de l'orbite, le réseau de 40 satellites,
 clients privés, contrats d'État, science, vol habité, guerre contre Kane,
 renseignement). Chaque quête a une fiche complète : contexte RP, qui la donne,
 l'objectif concret à réaliser dans KSP, ses prérequis, ses récompenses et les
@@ -86,6 +86,12 @@ Rien n'est inventé en direct : l'IA **pioche** dans cette banque les 2-3 quête
 plus logiques selon ta progression (quêtes déjà accomplies → palier courant) et
 l'état de ta partie, en variant les directions. Tu acceptes le contrat et tu le
 réalises pour de vrai dans KSP.
+
+Chaque quête est **rattachée à un jalon de la carrière de base** (RP-1 / KSP :
+premiers pas, orbite, satellites et rentrée, réseaux, vol habité, au-delà de
+Kerbin). Les quêtes DTK s'alignent ainsi sur la progression principale du jeu, pour
+que tout reste cohérent — elles racontent l'histoire DTK par-dessus les jalons que
+tu franchis de toute façon.
 
 ```
 python bridge.py quests              # voir les quêtes proposées maintenant

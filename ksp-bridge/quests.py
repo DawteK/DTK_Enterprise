@@ -43,6 +43,15 @@ def _by_id(bank):
     return {q["id"]: q for q in bank["quests"]}
 
 
+def base_milestone_for(bank, quest):
+    """Jalon de carrière du jeu (RP-1/KSP) auquel la quête DTK se rattache, par palier."""
+    ms = bank.get("base_milestones", [])
+    if not ms:
+        return None
+    cand = [m for m in ms if m.get("stage", 0) <= quest["stage"]]
+    return (cand[-1] if cand else ms[0])
+
+
 def current_tier(bank, progress):
     """Palier courant = palier le plus haut déjà accompli + 1 (1 par défaut)."""
     idx = _by_id(bank)
@@ -124,9 +133,12 @@ def briefing_fr(q, bank, short=False):
     if rw.get("science"): parts.append(f"+{rw['science']} science")
     if rw.get("moral"): parts.append(f"+{rw['moral']} moral")
     if rw.get("menaceKane"): parts.append(f"{rw['menaceKane']} menace Kane")
+    mstone = base_milestone_for(bank, q)
+    mline = f"  S'inscrit dans (jeu de base) : {mstone['title']}\n" if mstone else ""
     return (f"« {q['title']} » [{d}] — proposée par {q['giver']}\n"
             f"  Contexte : {q['rp']}\n"
             f"  Objectif KSP : {q['ksp_objective']}\n"
+            + mline +
             f"  Récompenses : {', '.join(parts) or '—'}\n"
             f"  En cas d'échec : {q['consequences_fail']}\n"
             f"  (id: {q['id']})")

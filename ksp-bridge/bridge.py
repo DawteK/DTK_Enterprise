@@ -147,7 +147,8 @@ def build_state(cfg):
         if qtext:
             texts.append(qtext)
             data["quests"] = [{"id": q["id"], "title": q["title"], "direction": q["direction"],
-                               "objective": q["ksp_objective"], "giver": q["giver"]} for q in chosen]
+                               "objective": q["ksp_objective"], "giver": q["giver"],
+                               "base_milestone": (questsmod.base_milestone_for(bank, q) or {}).get("title")} for q in chosen]
     except Exception as e:
         data["quests_note"] = str(e)[:100]
 
