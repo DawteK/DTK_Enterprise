@@ -108,3 +108,9 @@ connaissent en direct la fusée que tu construis, ta flotte et ton programme (fo
 science, réputation), pour un RP cohérent — à la voix aussi. Il lit le fichier de
 sauvegarde, les plans `.craft` et, via le mod **kRPC**, le vol en temps réel, puis
 pousse le tout au serveur DTK. Voir `ksp-bridge/README.md`.
+
+## Cohérence & mémoire (mises à jour récentes)
+
+- **Démarrage petit et cohérent** : une nouvelle partie commence avec une petite équipe et une caisse à remplir (plus de valeurs figées de l'histoire). Tu fondes vraiment ton entreprise.
+- **RP à ton nom** : les scènes RP utilisent le nom du directeur, de l'entreprise et de la secrétaire que tu as choisis au premier jour (plus de « Esteban » / « DTK » en dur).
+- **Mémoire des personnages** : chaque personnage se souvient de vos échanges d'une session à l'autre. Côté serveur auto-hébergé, c'est stocké via **SQLite intégré à Node** (Node 22+, rien à installer ; repli automatique en JSON sinon), ce qui permet aussi de reprendre une conversation sur un autre appareil. Hors serveur (GitHub Pages), la mémoire reste dans ton navigateur. Un bouton « Oublier la conversation » efface une discussion.

@@ -37,7 +37,7 @@
     {
       "id": "orb1", "direction": "orbite", "stage": 2,
       "title": "Première orbite",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Rafael, l'ingénieur en chef, estime que la fenêtre est bonne : il est temps de prouver que DTK sait mettre quelque chose en orbite stable, pas juste de faire un feu d'artifice. C'est le vrai ticket d'entrée du secteur.",
       "ksp_objective": "Placer un vaisseau en orbite stable autour de Kerbin (périapside au-dessus de l'atmosphère).",
       "requires": ["sub1"], "unlocks": ["sat1", "client1", "etat1", "sci1", "kane1"],
@@ -57,7 +57,7 @@
     {
       "id": "sat1", "direction": "anneau", "stage": 3,
       "title": "SAT-1, premier maillon",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Le projet d'anneau de satellites commence ici. SAT-1 doit être opérationnel sur une orbite propre : c'est la preuve de concept du réseau qui fera vivre DTK.",
       "ksp_objective": "Placer un satellite (sonde avec panneaux et antenne) sur une orbite quasi circulaire stable.",
       "requires": ["orb1"], "unlocks": ["ring3", "kane2", "esp1", "client2"],
@@ -87,7 +87,7 @@
     {
       "id": "sci1", "direction": "science", "stage": 3,
       "title": "Première moisson scientifique",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Rafael veut financer la R&D de DTK par la science : une sonde qui collecte des données en haute altitude et en orbite rapporterait des points de recherche précieux.",
       "ksp_objective": "Collecter et transmettre des données scientifiques depuis la haute atmosphère et l'orbite.",
       "requires": ["orb1"], "unlocks": ["sci2"],
@@ -97,7 +97,7 @@
     {
       "id": "ring3", "direction": "anneau", "stage": 4,
       "title": "Les trois premiers de l'anneau",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Après SAT-1, il faut amorcer vraiment l'anneau équatorial. Trois satellites régulièrement espacés : la première portion du réseau qui, un jour, en comptera quarante.",
       "ksp_objective": "Placer 3 satellites sur des orbites équatoriales proches, bien réparties.",
       "requires": ["sat1"], "unlocks": ["ring20"],
@@ -137,7 +137,7 @@
     {
       "id": "ring20", "direction": "anneau", "stage": 5,
       "title": "L'anneau prend forme — 20 satellites",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "La moitié du réseau. Vingt satellites en orbite, c'est le moment où DTK devient un acteur qui compte, et où la couverture commence à rapporter gros.",
       "ksp_objective": "Porter le total de satellites opérationnels de l'anneau équatorial à 20.",
       "requires": ["ring3"], "unlocks": ["ring40", "human1"],
@@ -147,7 +147,7 @@
     {
       "id": "human1", "direction": "humain", "stage": 5,
       "title": "Le premier Kerbal de DTK",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Envoyer un équipage, c'est un autre monde : la sécurité devient la priorité absolue. Mais un vol habité réussi ferait de DTK bien plus qu'un lanceur de satellites.",
       "ksp_objective": "Envoyer un équipage en orbite et le ramener sain et sauf.",
       "requires": ["orb1", "sat1"], "unlocks": ["human2", "sci2"],
@@ -177,7 +177,7 @@
     {
       "id": "ring40", "direction": "anneau", "stage": 6,
       "title": "Le réseau complet — 40 satellites",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "L'aboutissement du rêve de DTK : quarante satellites, anneau équatorial et couronne polaire réunis, une couverture totale de Kerbin. Le projet qui t'a fait fonder l'entreprise.",
       "ksp_objective": "Compléter le réseau à 40 satellites opérationnels (équatorial + polaire).",
       "requires": ["ring20"], "unlocks": [],
@@ -187,7 +187,7 @@
     {
       "id": "human2", "direction": "humain", "stage": 6,
       "title": "Station orbitale DTK",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Une station habitée en orbite : laboratoire, point de ravitaillement, et symbole. DTK ne vend plus seulement des lancements, elle habite l'espace.",
       "ksp_objective": "Assembler en orbite une station habitée et y maintenir un équipage.",
       "requires": ["human1", "ring20"], "unlocks": [],
@@ -207,7 +207,7 @@
     {
       "id": "sci2", "direction": "science", "stage": 6,
       "title": "Au-delà de Kerbin",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Une sonde interplanétaire : la science de pointe qui place DTK dans la cour des grands et débloque les technologies qui feront la décennie suivante.",
       "ksp_objective": "Envoyer une sonde vers un autre corps (Mun, Minmus ou au-delà) et transmettre ses données.",
       "requires": ["sci1", "human1"], "unlocks": [],
@@ -217,7 +217,7 @@
     {
       "id": "orb2", "direction": "orbite", "stage": 2,
       "title": "Orbite de précision",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Mettre quelque chose en orbite, c'est bien ; viser une altitude précise, c'est le vrai métier. Rafael veut valider la précision des équipes avant d'accepter des contrats exigeants.",
       "ksp_objective": "Atteindre une orbite ciblée (apoapside et périapside à une altitude donnée, à faible écart).",
       "requires": ["sub1"], "unlocks": [],
@@ -227,7 +227,7 @@
     {
       "id": "promo1", "direction": "clients", "stage": 2,
       "title": "Lancement sponsorisé",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Une marque veut associer son image à un lancement spectaculaire et filmé. Peu d'exigences techniques, mais tout doit être propre et photogénique : c'est de l'argent facile et de la visibilité.",
       "ksp_objective": "Réaliser un lancement réussi et le mener jusqu'en orbite ou retour contrôlé, sans incident visible.",
       "requires": ["sub1"], "unlocks": [],
@@ -237,7 +237,7 @@
     {
       "id": "atmo1", "direction": "science", "stage": 2,
       "title": "Sondage atmosphérique",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Des mesures de haute atmosphère se vendent bien aux labos. Une fusée-sonde suffit : peu de risque, de la science à la clé.",
       "ksp_objective": "Collecter des données scientifiques à très haute altitude et les transmettre.",
       "requires": ["sub1"], "unlocks": ["sci1"],
@@ -267,7 +267,7 @@
     {
       "id": "live1", "direction": "clients", "stage": 3,
       "title": "Opération com en direct",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Hélène veut un grand show : un lancement retransmis en direct, avec enjeu réel. Si tout se passe bien, DTK gagne un capital sympathie énorme auprès du public.",
       "ksp_objective": "Réussir une mise en orbite sans incident, du décollage à la satellisation.",
       "requires": ["orb1"], "unlocks": [],
@@ -277,7 +277,7 @@
     {
       "id": "ringp3", "direction": "anneau", "stage": 4,
       "title": "Amorcer la couronne polaire",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "L'anneau n'est pas qu'équatorial : il lui faut une couronne polaire pour une vraie couverture globale. Les trois premiers satellites polaires posent cette seconde colonne vertébrale.",
       "ksp_objective": "Placer 3 satellites sur des orbites polaires réparties.",
       "requires": ["sat1"], "unlocks": ["ringp10"],
@@ -287,7 +287,7 @@
     {
       "id": "geo1", "direction": "clients", "stage": 4,
       "title": "Diffusion haute orbite",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Un diffuseur veut un satellite très haut, quasi fixe au-dessus d'une région, pour couvrir un marché entier. Techniquement exigeant : il faut monter loin et se stabiliser.",
       "ksp_objective": "Placer un satellite sur une orbite haute (type géostationnaire) stable au-dessus d'une zone.",
       "requires": ["sat1"], "unlocks": [],
@@ -297,7 +297,7 @@
     {
       "id": "scope1", "direction": "science", "stage": 4,
       "title": "Télescope orbital",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Un télescope en orbite, c'est du prestige scientifique et une rente de données. Un beau projet pour asseoir la crédibilité R&D de DTK.",
       "ksp_objective": "Mettre en orbite stable un satellite d'observation scientifique et transmettre ses données.",
       "requires": ["sci1"], "unlocks": ["sci2"],
@@ -327,7 +327,7 @@
     {
       "id": "rescue1", "direction": "humain", "stage": 4,
       "title": "Sauvetage en orbite",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Un Kerbal est bloqué en orbite après l'échec d'un vol concurrent. DTK peut jouer les héros : une mission de sauvetage filmée, c'est de la réputation en or — si elle réussit.",
       "ksp_objective": "Rejoindre un vaisseau en orbite, récupérer l'équipage et le ramener sain et sauf.",
       "requires": ["orb1"], "unlocks": ["human1"],
@@ -337,7 +337,7 @@
     {
       "id": "ringp10", "direction": "anneau", "stage": 5,
       "title": "Couronne polaire à 10",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "La couronne polaire monte en puissance : dix satellites pour compléter la couverture des hautes latitudes, en parallèle de l'anneau équatorial.",
       "ksp_objective": "Porter la couronne polaire à 10 satellites opérationnels.",
       "requires": ["ringp3"], "unlocks": ["ring40"],
@@ -347,7 +347,7 @@
     {
       "id": "mine1", "direction": "clients", "stage": 5,
       "title": "Prospection minière",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Un groupe minier veut un satellite de prospection pour repérer les gisements. Contrat gras, exigences précises sur l'orbite et les instruments.",
       "ksp_objective": "Placer un satellite de prospection sur une orbite basse définie et transmettre ses relevés.",
       "requires": ["client2"], "unlocks": [],
@@ -367,7 +367,7 @@
     {
       "id": "eva1", "direction": "humain", "stage": 5,
       "title": "Première sortie extravéhiculaire",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Faire sortir un Kerbal dans le vide, c'est un cap symbolique et technique. La sécurité prime, mais la réussite ouvre la voie aux grandes missions habitées.",
       "ksp_objective": "Réaliser une sortie extravéhiculaire en orbite et ramener l'équipage intact.",
       "requires": ["human1"], "unlocks": ["human2"],
@@ -377,7 +377,7 @@
     {
       "id": "labo1", "direction": "science", "stage": 5,
       "title": "Laboratoire orbital",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Un petit laboratoire en orbite basse produirait de la science en continu et des revenus de recherche réguliers. Un socle pour la future station.",
       "ksp_objective": "Mettre en orbite un module de laboratoire scientifique et le maintenir opérationnel.",
       "requires": ["scope1"], "unlocks": ["human2"],
@@ -397,7 +397,7 @@
     {
       "id": "munflyby", "direction": "science", "stage": 6,
       "title": "Survol de Mun",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Envoyer une sonde frôler Mun et renvoyer ses images : le premier pas de DTK au-delà de l'orbite de Kerbin, et un énorme coup médiatique.",
       "ksp_objective": "Faire survoler Mun par une sonde et transmettre ses données.",
       "requires": ["sci2"], "unlocks": ["munland"],
@@ -407,7 +407,7 @@
     {
       "id": "munland", "direction": "humain", "stage": 6,
       "title": "Un pas sur Mun",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Poser un équipage sur Mun et le ramener : le genre d'exploit qui fait entrer DTK dans l'histoire et éclipse définitivement Kane.",
       "ksp_objective": "Poser un équipage sur Mun et le ramener vivant sur Kerbin.",
       "requires": ["munflyby", "human1"], "unlocks": [],
@@ -417,7 +417,7 @@
     {
       "id": "megaconst", "direction": "clients", "stage": 6,
       "title": "Internet mondial",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Un géant veut une méga-constellation pour couvrir toute la planète en connexion. Le plus gros contrat jamais signé par DTK, au prix d'une logistique de déploiement colossale.",
       "ksp_objective": "Déployer une grande constellation de satellites répartis en plusieurs plans orbitaux.",
       "requires": ["ring20"], "unlocks": [],
@@ -437,7 +437,7 @@
     {
       "id": "cheap1", "direction": "clients", "stage": 2,
       "title": "Lancement low-cost en rafale",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Un client veut le tarif le plus bas du marché pour un petit satellite. Peu de marge : il faut un lancement sobre et sans gâchis. L'occasion de montrer que DTK sait aussi être économe.",
       "ksp_objective": "Réussir une mise en orbite avec un lanceur simple et peu coûteux.",
       "requires": ["sub1"], "unlocks": [],
@@ -447,7 +447,7 @@
     {
       "id": "reentry1", "direction": "orbite", "stage": 3,
       "title": "Rentrée maîtrisée",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Savoir ramener une capsule entière, c'est la clé des missions habitées et de la réutilisation. Rafael veut valider une rentrée atmosphérique propre avant d'aller plus loin.",
       "ksp_objective": "Faire revenir une capsule depuis l'orbite et la poser intacte (rentrée contrôlée).",
       "requires": ["orb1"], "unlocks": ["rescue1", "human1"],
@@ -467,7 +467,7 @@
     {
       "id": "weather_agri", "direction": "clients", "stage": 3,
       "title": "Météo agricole",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Une coopérative agricole veut ses propres prévisions fines. Marché de niche, mais fidèle et récurrent si DTK livre une couverture fiable.",
       "ksp_objective": "Mettre en orbite un satellite d'observation météo sur une orbite adaptée.",
       "requires": ["orb1"], "unlocks": [],
@@ -477,7 +477,7 @@
     {
       "id": "kane_pr", "direction": "kane", "stage": 3,
       "title": "Guerre de communication",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Kane inonde les médias de pubs agressives contre DTK. Hélène veut répliquer par un lancement propre, filmé, qui parle de lui-même et retourne l'opinion.",
       "ksp_objective": "Réussir un lancement public sans le moindre incident, de bout en bout.",
       "requires": ["orb1"], "unlocks": ["kane2"],
@@ -507,7 +507,7 @@
     {
       "id": "relay_deep", "direction": "science", "stage": 4,
       "title": "Relais longue portée",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Pour viser plus loin que l'orbite de Kerbin, il faut un réseau de relais capable de garder le contact avec des sondes lointaines. Un investissement d'avenir.",
       "ksp_objective": "Déployer des satellites-relais à haute altitude pour une couverture de communication étendue.",
       "requires": ["sci1"], "unlocks": ["sci2"],
@@ -517,7 +517,7 @@
     {
       "id": "ringmaint1", "direction": "anneau", "stage": 5,
       "title": "Maintenance de l'anneau",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Un satellite de l'anneau est tombé en panne et laisse un trou dans la couverture. Il faut le remplacer vite, proprement, sans perturber les autres.",
       "ksp_objective": "Remplacer un satellite défaillant sur son orbite exacte dans l'anneau.",
       "requires": ["ring3"], "unlocks": [],
@@ -537,7 +537,7 @@
     {
       "id": "tourist1", "direction": "humain", "stage": 5,
       "title": "Premier touriste en orbite",
-      "giver": "Hélène Varga",
+      "giver": "Hélène Vasseur",
       "rp": "Un client fortuné veut voir Kerbin depuis l'orbite. Le tourisme spatial, c'est une manne et une vitrine — à condition de le ramener enchanté et entier.",
       "ksp_objective": "Emmener un passager en orbite et le ramener sain et sauf.",
       "requires": ["human1"], "unlocks": [],
@@ -547,7 +547,7 @@
     {
       "id": "sample1", "direction": "science", "stage": 6,
       "title": "Retour d'échantillons de Mun",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Ramener des échantillons de Mun, c'est le Graal scientifique : prestige, données inédites, et un bond technologique pour DTK.",
       "ksp_objective": "Poser une sonde sur Mun, prélever des échantillons et les ramener sur Kerbin.",
       "requires": ["munflyby"], "unlocks": [],
@@ -557,7 +557,7 @@
     {
       "id": "minmus1", "direction": "science", "stage": 6,
       "title": "Cap sur Minmus",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "Minmus, plus loin et plus délicat que Mun. Une sonde qui s'y pose place DTK parmi les rares à maîtriser les trajectoires interplanétaires fines.",
       "ksp_objective": "Envoyer une sonde se poser sur Minmus et transmettre ses données.",
       "requires": ["sci2"], "unlocks": [],
@@ -567,7 +567,7 @@
     {
       "id": "resupply1", "direction": "humain", "stage": 6,
       "title": "Ravitailler la station",
-      "giver": "Rafael Dos Santos",
+      "giver": "Rafael Ortega",
       "rp": "La station DTK a besoin de vivres et de carburant. Un rendez-vous et un amarrage précis : la logistique habitée de routine, mais vitale.",
       "ksp_objective": "Lancer un cargo, rejoindre la station et s'y amarrer pour la ravitailler.",
       "requires": ["human2"], "unlocks": [],

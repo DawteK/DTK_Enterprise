@@ -24,15 +24,15 @@ function freshState(opts){
     secretary: opts.secretary||{name:"Noémie Carron",gender:"f"},
     tresorerie: opts.tresorerie!=null?opts.tresorerie:30,
     fortunePerso: opts.fortunePerso!=null?opts.fortunePerso:95000,
-    reputation:50, moral:70, securite:45,
+    reputation: opts.reputation!=null?opts.reputation:40, moral:70, securite:45,
     techMoteur:1, techSat:0, recup:false,
-    employes:41,
-    phase:"equatorial", satEq:4, satPol:0,
-    menaceKane:20, kaneLibre:false, kaneNeutralise:false,
+    employes: opts.employes!=null?opts.employes:6,
+    phase:"equatorial", satEq: opts.satEq!=null?opts.satEq:0, satPol: opts.satPol!=null?opts.satPol:0,
+    menaceKane: opts.menaceKane!=null?opts.menaceKane:0, kaneLibre:false, kaneNeutralise:false,
     revenu:0, clients:0,
     stats:{ tirs:0, reussites:0, echecs:0, injecte:0 },
     done:{}, sfx:true,
-    log:[{t:"Mois 1",c:"info",m:"Bounty 1 a atteint l'espace. Quatre satellites sont en orbite sur l'anneau équatorial. Victor Kane est en garde à vue. À vous de bâtir le réseau, monsieur le directeur."}],
+    log:[{t:"Mois 1",c:"info",m:(opts.company||"Votre entreprise")+" est fondée. Une petite équipe, une caisse à remplir, et tout l'espace à conquérir. À vous de jouer."}],
     over:false
   };
 }
@@ -51,7 +51,7 @@ function loadLocal(){ try{ const r=localStorage.getItem("dtk_save_v3")||localSto
 
 /* ===== helpers ===== */
 function burn(){ return (1200000 + S.employes*38500)/1e6; }
-function networkRevenue(){ return Math.round(Math.max(0,totalSats()-4)*0.3*10)/10; }
+function networkRevenue(){ return Math.round(Math.max(0,totalSats())*0.3*10)/10; }
 function totalSats(){ return S.satEq + S.satPol; }
 function ringSats(){ return S.phase==="polaire"?S.satPol:S.satEq; }
 function launchCost(){ let c=8 - S.techSat*1; if(S.recup)c-=3; return Math.max(3,c); }
@@ -237,9 +237,9 @@ const EVENTS=[
     texte:"Un badge réactivé s'est connecté à la salle blanche cette nuit. Ingrid lance l'alerte.",
     auto(){ if(S.securite>=60){S.reputation=clamp(S.reputation+3,0,100);S.menaceKane=clamp(S.menaceKane-5,0,100);logAdd("good","Intrusion bloquée net. La taupe est prise.");}
       else {S.securite=clamp(S.securite-4,0,100);S.moral=clamp(S.moral-4,0,100);logAdd("bad","Données volées. La méfiance monte dans le hangar.");} }}),
-  ()=>({w:2,c:"info",tag:"Direction",titre:"Noémie optimise l'agenda",who:["NC",AV.p,"Noémie Carron, secrétariat"],
-    texte:"Votre directrice du secrétariat a réorganisé la semaine. Vous gagnez une décision ce mois-ci.",
-    auto(){ S.ap+=1; S.apMax=(S.apMax||2)+1; logAdd("good","Noémie dégage du temps : +1 décision ce mois-ci."); }}),
+  ()=>({w:2,c:"info",tag:"Direction",titre:secName().split(/\s+/)[0]+" optimise l'agenda",who:[secIni(),AV.p,secName()+", secrétariat"],
+    texte:"Votre secrétariat a réorganisé la semaine. Vous gagnez une décision ce mois-ci.",
+    auto(){ S.ap+=1; S.apMax=(S.apMax||2)+1; logAdd("good",secName().split(/\s+/)[0]+" dégage du temps : +1 décision ce mois-ci."); }}),
   ()=>({w:2,c:"warn",tag:"Équipe",titre:"Moral en berne",who:["HV",AV.accent,"Hélène Vasseur, CTO"],
     texte:"Les semaines s'enchaînent sans répit. Hélène suggère de souffler.",
     choix:[{l:"Soirée d'équipe (−2 M)",go(){S.tresorerie-=2;S.moral=clamp(S.moral+12,0,100);logAdd("good","Soirée DTK : le moral repart.");}},
@@ -373,8 +373,8 @@ function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rp
 /* ===== panneaux outils ===== */
 function openDossier(){
   openModal(`<div class="tag" style="color:var(--accent)">Dossier d'entreprise</div>
-    <h2>DTK Enterprise</h2>
-    <p>Startup spatiale privée fondée par Esteban (90 % du capital) après la chute de l'ancienne agence. Objectif : un réseau mondial de satellites. Univers de jeu de rôle fictif.</p>
+    <h2>${esc(S.company||"DTK Enterprise")}</h2>
+    <p>Startup spatiale privée fondée par ${esc(S.director||"le directeur")} (90 % du capital). Objectif : un réseau mondial de satellites. Univers de jeu de rôle fictif.</p>
     <div class="rows">
       <div class="row"><span class="l">Programme</span><span class="r">Bounty Prime · 2 anneaux × 20 sats</span></div>
       <div class="row"><span class="l">État-major</span><span class="r">Vasseur · Rohan · Diallo · Solberg…</span></div>
@@ -482,6 +482,26 @@ const CHARS=[
 let rpChar=null, rpMsgs=[];
 let rpRec=null, rpListening=false, rpHands=false;
 function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+// La secrétaire porte le nom/genre choisis par le joueur ; les autres gardent leur fiche.
+function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary.name) ? S.secretary.name : c.n; }
+function rpDisplayRole(c){ if(c.id==="noemie" && S.secretary){ return S.secretary.gender==="h"?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur"; } return c.r; }
+// Mémoire persistante par personnage (et par entreprise), pour qu'ils se souviennent d'une session à l'autre.
+function secName(){ return (S.secretary&&S.secretary.name)||"Noémie Carron"; }
+function secIni(){ return secName().split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('')||"NC"; }
+function rpKey(id){ return "dtk_rp:"+((S&&S.company)||"")+":"+id; }
+function rpLoad(id){ try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return a; } }catch(e){} return []; }
+function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
+// Reprise de la mémoire côté serveur (self-hébergé) : si le serveur en a plus, on l'adopte.
+async function rpSyncFromServer(id){
+  try{
+    const r=await fetch('/api/rp/history?company='+encodeURIComponent(S.company||'')+'&character='+encodeURIComponent(id));
+    if(!r.ok) return;
+    const j=await r.json();
+    if(j && Array.isArray(j.messages) && j.messages.length>rpMsgs.length && rpChar && rpChar.id===id){
+      rpMsgs=j.messages; rpSaveMsgs(id); rpView();
+    }
+  }catch(e){ /* pas de serveur : on garde la mémoire locale */ }
+}
 function rpVoiceOk(){ return !!(window.SpeechRecognition||window.webkitSpeechRecognition); }
 function rpSyncMic(){
   const c=$("card"); if(!c)return;
@@ -508,10 +528,13 @@ async function rpDoSend(txt){
   const btn=$("card")&&$("card").querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
   let spoke=false;
   try{
-    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({character:rpChar.id,messages:rpMsgs})});
+    const payload={ character:rpChar.id, messages:rpMsgs,
+      director:S.director, company:S.company };
+    if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
     if(r.ok && j && j.reply){
-      rpMsgs.push({role:"assistant",content:j.reply}); rpView();
+      rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
       if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
@@ -519,32 +542,35 @@ async function rpDoSend(txt){
     }
     else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer les scènes.)"}); }
   }catch(e){ rpMsgs.push({role:"assistant",content:"(Les scènes RP fonctionnent sur le serveur auto-hébergé, avec ta clé API Claude. En ligne sur GitHub Pages, cette partie est inactive.)"}); }
-  rpView();
+  rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
 }
 function rpPicker(){
   openModal(`<div class="tag" style="color:var(--accent2)">Scènes RP</div>
     <h2>Avec qui ?</h2>
     <p>Discute en jeu de rôle avec un membre de l'équipe. Les personnages restent en RP ; préfixe un message par <b>HRP:</b> pour une remarque hors-jeu. Nécessite le serveur auto-hébergé (ta clé API Claude).</p>
-    <div class="choices">${CHARS.map(c=>`<button class="choice" data-c="${c.id}">${c.n}<small>${c.r}</small></button>`).join("")}
+    <div class="choices">${CHARS.map(c=>`<button class="choice" data-c="${c.id}">${esc(rpDisplayName(c))}<small>${esc(rpDisplayRole(c))}</small></button>`).join("")}
       <button class="choice" data-c="cancel" style="color:var(--dim)">Fermer</button></div>`);
-  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; if(c==="cancel"){closeModal();return;} rpChar=CHARS.find(x=>x.id===c); rpMsgs=[]; rpView(); });
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; if(c==="cancel"){closeModal();return;} rpChar=CHARS.find(x=>x.id===c); rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); });
 }
 function rpView(){
-  openModal(`<div class="tag" style="color:var(--accent2)">RP — ${rpChar.n}</div>
-    <div class="faint" style="font-size:12px;margin:-4px 0 10px">${rpChar.r}</div>
+  const dispName=rpDisplayName(rpChar);
+  openModal(`<div class="tag" style="color:var(--accent2)">RP — ${esc(dispName)}</div>
+    <div class="faint" style="font-size:12px;margin:-4px 0 10px">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div>
     <div id="rplog" style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px">${
-      rpMsgs.length?rpMsgs.map(m=>`<div class="entry" style="border-left-color:${m.role==='user'?'var(--accent)':'var(--accent2)'}"><div class="t">${m.role==='user'?'Vous':rpChar.n}</div>${esc(m.content)}</div>`).join(""):'<div class="faint" style="font-size:13px">Entre dans la scène…</div>'
+      rpMsgs.length?rpMsgs.map(m=>`<div class="entry" style="border-left-color:${m.role==='user'?'var(--accent)':'var(--accent2)'}"><div class="t">${m.role==='user'?'Vous':esc(dispName)}</div>${esc(m.content)}</div>`).join(""):'<div class="faint" style="font-size:13px">Entre dans la scène…</div>'
     }</div>
     <textarea id="rpin" placeholder="Ce que tu dis ou fais…  (préfixe HRP: pour une remarque hors-RP)" style="width:100%;height:62px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px/1.4 inherit;padding:9px;margin-bottom:9px"></textarea>
     <div class="choices">
       <button class="choice" data-a="send">Envoyer</button>
       ${rpVoiceOk()?'<button class="choice mic" data-a="mic">Parler</button><button class="choice" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:11px;align-self:center">🎤 vocal : ouvre le jeu dans Chrome</span>'}
       <button class="choice" data-a="back" style="color:var(--dim)">Changer de personnage</button>
+      ${rpMsgs.length?'<button class="choice" data-a="forget" style="color:var(--dim)">Oublier la conversation</button>':''}
     </div>`);
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   const C=$("card");
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
+  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
   C.querySelector('[data-a="send"]').onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
   const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(); else rpStartListen(); };
   const hfB=C.querySelector('[data-a="hands"]'); if(hfB) hfB.onclick=()=>{ rpHands=!rpHands; if(rpHands&&!rpListening)rpStartListen(); else if(!rpHands)rpStopListen(); rpSyncMic(); };

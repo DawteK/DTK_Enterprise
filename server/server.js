@@ -15,6 +15,8 @@ const ROOT = path.join(__dirname, "..");
 const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
+const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
+const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
 const wr = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch (e) {} };
@@ -66,23 +68,34 @@ function kspInject() {
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
-function sysFor(p) {
+function sysFor(p, ctx) {
+  ctx = ctx || {};
+  const company = (ctx.company || "DTK Enterprise").toString().slice(0, 60);
+  const director = (ctx.director || "Esteban").toString().slice(0, 40);
   const fam = p.family ? [p.family.situation, p.family.enfants, p.family.autres].filter(Boolean).join(" · ") : "—";
-  return `Tu es ${p.name}, ${p.role} chez DTK Enterprise (univers de fiction).
+  // La secrétaire est configurée par le joueur (nom + genre) : on l'utilise si fournie.
+  let name = p.name, extra = "";
+  if (p.id === "noemie" && ctx.secretaryName) {
+    name = ctx.secretaryName.toString().slice(0, 40);
+    const g = ctx.secretaryGender === "h" ? "un homme" : "une femme";
+    extra = `\nTu es ${g} ; le joueur t'a donné ce nom et ce genre au premier jour.`;
+  }
+  return `Tu es ${name}, ${p.role} chez ${company} (univers de fiction).
 Âge : ${p.age} ans. Service : ${p.dept}. Embauché(e) le ${p.hired}${p.status === "fired" ? ", viré(e) le " + p.firedOn : ""}.
 Formation : ${p.diploma} (${p.school}). Compétences : ${(p.skills || []).join(", ")}.
 Famille : ${fam}.
 Passé : ${p.past}
 Personnalité : ${p.personality}
-Rapport au directeur : ${p.relationToDirector}
-Le joueur est Esteban, directeur général et fondateur (DawteK). Parle en français, reste toujours dans ton personnage, vivant et réactif ; décris brièvement l'ambiance et tes gestes quand c'est utile. Si un message commence par "HRP:", réponds hors jeu en une phrase puis reprends la scène. Ne contredis pas l'univers : l'ancienne agence est tombée, Victor Kane est le rival, le réseau DTK vise 40 satellites.`;
+Rapport au directeur : ${p.relationToDirector}${extra}
+Le joueur est ${director}, directeur général et fondateur de ${company}. Parle en français, reste toujours dans ton personnage, vivant et réactif ; décris brièvement l'ambiance et tes gestes quand c'est utile. Si un message commence par "HRP:", réponds hors jeu en une phrase puis reprends la scène. Ne contredis pas l'univers : Victor Kane (Kane Dynamics) est le rival, et ${company} vise un réseau de 40 satellites.`;
 }
 app.post("/api/rp", async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(400).json({ error: "clé API absente (copie .env.example en .env et renseigne ANTHROPIC_API_KEY)" });
-  const { character, messages } = req.body || {};
+  const { character, messages, director, company, secretaryName, secretaryGender } = req.body || {};
   const p = rd(STAFF, { people: [] }).people.find(x => x.id === character);
   if (!p) return res.status(400).json({ error: "personnage inconnu" });
+  const ctx = { director, company, secretaryName, secretaryGender };
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-24).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
@@ -90,13 +103,26 @@ app.post("/api/rp", async (req, res) => {
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: process.env.MODEL || "claude-3-5-haiku-latest", max_tokens: +(process.env.MAX_TOKENS || 400), system: sysFor(p) + kspInject(), messages: msgs })
+      body: JSON.stringify({ model: process.env.MODEL || "claude-3-5-haiku-latest", max_tokens: +(process.env.MAX_TOKENS || 400), system: sysFor(p, ctx) + kspInject(), messages: msgs })
     });
     const j = await r.json();
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     if (j.usage) addSpent(priceFor(j.usage));
-    res.json({ reply: (j.content && j.content[0] && j.content[0].text) || "" });
+    const reply = (j.content && j.content[0] && j.content[0].text) || "";
+    // Mémoire durable du personnage : on enregistre la transcription (échange inclus).
+    try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+    res.json({ reply });
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
+});
+
+// Historique mémorisé d'un personnage (reprise multi-appareils via le serveur).
+app.get("/api/rp/history", (req, res) => {
+  res.json({ messages: store.getMemory(req.query.company || "", req.query.character || "") });
+});
+app.post("/api/rp/forget", (req, res) => {
+  const b = req.body || {};
+  store.clearMemory(b.company || "", b.character || "");
+  res.json({ ok: true });
 });
 
 // ---- Voix de synthèse (TTS) : chaque joueur avec SA propre clé, fournisseur au choix ----
@@ -165,5 +191,6 @@ app.listen(PORT, () => {
   console.log("  Scènes RP   : " + (process.env.ANTHROPIC_API_KEY ? "actives (clé API détectée)" : "inactives (ajoute ta clé dans server/.env)"));
   const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
   console.log("  Voix (TTS)  : " + (tp === "none" ? "désactivée (règle TTS_PROVIDER dans server/.env)" : tp + ((tp === "openai" ? process.env.OPENAI_API_KEY : process.env.ELEVENLABS_API_KEY) ? " (clé détectée)" : " — clé manquante")));
+  console.log("  Mémoire RP  : " + (STORE_BACKEND === "sqlite" ? "SQLite (dtk.db)" : "JSON (rpmem.json)"));
   console.log("  Budget  : " + (process.env.MONTHLY_BUDGET || 50) + " / mois\n");
 });
