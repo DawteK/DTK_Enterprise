@@ -188,3 +188,13 @@ vers un paramètre `ReachState` (orbite, suborbital, atterrissage, survol, + éq
 besoin) ; comme les objectifs sont rédigés en français, ce mapping est une **base** à
 ajuster en jeu si un contrat ne se valide pas exactement comme tu veux. Un fichier
 `DTKContracts/DTKEnterprise.cfg` déjà généré est fourni dans le dépôt.
+
+## Le lien KSP → entreprise (rien au hasard)
+
+C'est **KSP qui décide**. En mode `serve`, le pont lit l'état réel des contrats dans ta
+sauvegarde : dès qu'un contrat DTK passe **« Completed »**, la quête correspondante est
+**validée côté entreprise** (et débloque automatiquement la suite dans l'arbre des
+quêtes) ; s'il passe **« Failed »**, l'échec est enregistré. À chaque fois, l'équipe réagit
+en RP (félicitations et étape suivante, ou revers encaissé). Aucune progression inventée :
+tout vient de ce qui se passe vraiment dans le jeu. (Nécessite les contrats natifs
+installés — voir la section Contract Configurator.)

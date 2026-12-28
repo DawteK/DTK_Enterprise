@@ -92,6 +92,23 @@ def read_save(path, max_vessels=40):
             })
         break  # un seul ROSTER
     out["crew"] = crew
+
+    # Contrats : état des contrats DTK (ceux nommés DTK_<id>) dans le système de contrats.
+    contracts = []
+    seen = set()
+    for cs in _blocks(text, "CONTRACTS"):
+        for c in _blocks(cs, "CONTRACT"):
+            m = re.search(r"DTK_([A-Za-z0-9_]+)", c)
+            if not m:
+                continue
+            qid = m.group(1)
+            state = (_first(c, "state") or "").strip()
+            key = (qid, state)
+            if key in seen:
+                continue
+            seen.add(key)
+            contracts.append({"id": qid, "state": state})
+    out["contracts"] = contracts
     return out
 
 

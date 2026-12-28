@@ -324,6 +324,31 @@ def mode_serve(cfg):
                 push_crew(server, crew)
                 print(f"           {len(crew)} astronaute(s) Kerbal synchronisé(s) vers la base.")
                 last_crew = sig
+
+            # LIEN KSP -> entreprise : l'état RÉEL des contrats KSP décide des quêtes.
+            # Contrat DTK « Completed » => quête validée (débloque la suite) ; « Failed » => noté.
+            contracts = ((data.get("save") or {}).get("contracts")) or []
+            if contracts:
+                bank = questsmod.load_bank(); prog = questsmod.load_progress()
+                prog.setdefault("failed", [])
+                titles = {q["id"]: q["title"] for q in bank["quests"]}
+                changed = False
+                for c in contracts:
+                    qid = c.get("id"); state = (c.get("state") or "").lower()
+                    if qid not in titles:
+                        continue
+                    if state == "completed" and qid not in prog["done"]:
+                        prog["done"].append(qid); changed = True
+                        if qid in prog["failed"]:
+                            prog["failed"].remove(qid)
+                        rpmod.push_state(server, f"CONTRAT VALIDÉ DANS KSP : « {titles[qid]} » est réussi. L'entreprise en tient compte : l'équipe félicite le directeur et enchaîne sur la suite logique.", {})
+                        print(f"           Contrat KSP réussi -> quête validée : {qid}")
+                    elif state == "failed" and qid not in prog["done"] and qid not in prog["failed"]:
+                        prog["failed"].append(qid); changed = True
+                        rpmod.push_state(server, f"ÉCHEC DE CONTRAT DANS KSP : « {titles[qid]} » a échoué. L'entreprise encaisse le revers ; l'équipe réagit et propose de réessayer.", {})
+                        print(f"           Contrat KSP échoué -> noté : {qid}")
+                if changed:
+                    questsmod.save_progress(prog)
             time.sleep(period)
         except KeyboardInterrupt:
             print("\nArrêt du pont."); break
