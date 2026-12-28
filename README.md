@@ -1,16 +1,14 @@
-# DTK Enterprise — Programme Orion
+# DTK Enterprise — Simulateur de direction
 
-**Orion** est le nom de code du programme spatial de **DTK Enterprise**. Ce dépôt héberge le simulateur de direction : un jeu de gestion au tour par tour où l'on dirige DTK, une startup spatiale privée (univers de jeu de rôle entièrement fictif), et où l'on bâtit un réseau mondial de satellites.
-
-> Dépôt du projet DTK. À ne pas confondre avec `projet-Orion`, utilisé pour autre chose.
+Jeu de gestion au tour par tour : dirigez **DTK Enterprise**, une startup spatiale privée (univers de jeu de rôle entièrement fictif), et bâtissez un réseau mondial de satellites.
 
 ## Jouer
 
-Ouvrez `index.html` dans un navigateur. Aucune dépendance, tout tient en un seul fichier.
+Ouvrez `index.html` dans un navigateur. Aucune dépendance, tout tient en un seul fichier. La partie se sauvegarde automatiquement dans le navigateur.
 
 ## Principe
 
-On joue **mois par mois**, 2 décisions par mois, jusqu'à compléter le réseau (deux anneaux de 20 satellites) ou faire faillite. La partie se sauvegarde automatiquement dans le navigateur.
+On joue **mois par mois**, 2 décisions par mois, jusqu'à compléter le réseau (deux anneaux de 20 satellites) ou faire faillite.
 
 ### Indicateurs
 - **Trésorerie** au franc près, charges mensuelles (salaires), revenus (contrats + réseau), fortune personnelle
@@ -23,12 +21,12 @@ On joue **mois par mois**, 2 décisions par mois, jusqu'à compléter le réseau
 - Injecter des fonds personnels
 - OPA sur Kane Dynamics (neutralise le rival Victor Kane)
 
-### Objectif — réseau orbital cohérent
-Cible totale : **40 satellites** (2 anneaux de 20 : équatorial puis polaire) pour couvrir toute la Terre. La partie démarre avec **4 satellites** déjà en orbite (état canon après le premier tir de Bounty Prime). Chaque satellite au-delà des 4 initiaux génère un revenu mensuel.
+### Objectif — réseau orbital
+Cible totale : **40 satellites** (2 anneaux de 20 : équatorial puis polaire) pour couvrir toute la Terre. La partie démarre avec **4 satellites** déjà en orbite (état canon après le premier tir). Chaque satellite au-delà des 4 initiaux génère un revenu mensuel.
 
 ## Univers
 
-Programme Orion / DTK Enterprise. Monde fictif : après la chute de l'ancienne agence spatiale, DTK reprend tout de zéro. Dossier d'entreprise, personnel, finances et chronologie maintenus à part.
+Monde fictif : après la chute de l'ancienne agence spatiale, DTK Enterprise reprend tout de zéro. Dossier d'entreprise, personnel, finances et chronologie maintenus à part.
 
 ## Technique
 
