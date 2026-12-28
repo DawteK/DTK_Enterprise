@@ -67,6 +67,47 @@ function kspInject() {
   return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]";
 }
 
+// ---- Pilotage de vol (MechJeb) : garde-fou propose -> le directeur valide -> le pont exécute -> rapport ----
+let flyState = null; // { action, params, label, status: pending|confirmed|done|failed|cancelled, result, at }
+const FLIGHT_CREW = ["rafael", "sofia", "yara", "dimitri"]; // qui peut piloter en RP
+app.get("/api/fly", (req, res) => res.json(flyState || { status: "idle" }));
+app.post("/api/fly/cancel", (req, res) => { if (flyState && ["pending", "confirmed"].includes(flyState.status)) flyState.status = "cancelled"; res.json({ ok: true }); });
+app.post("/api/fly/report", (req, res) => { const b = req.body || {}; if (flyState) { flyState.status = b.ok ? "done" : "failed"; flyState.result = String(b.msg || "").slice(0, 300); } res.json({ ok: true }); });
+// Propose/valide aussi en direct (test, ou commande manuelle) — mêmes effets que les outils RP.
+app.post("/api/fly/propose", (req, res) => res.json({ ok: true, msg: flyToolRun("propose_flight", req.body || {}), flyState }));
+app.post("/api/fly/confirm", (req, res) => res.json({ ok: true, msg: flyToolRun("confirm_flight", {}), flyState }));
+function flyInject() {
+  if (!flyState) return "";
+  if (flyState.status === "pending") return `\n\n[VOL : une action est PROPOSÉE et attend le feu vert explicite du directeur : « ${flyState.label} ». Rappelle-la et attends sa validation ; ne l'exécute pas d'office.]`;
+  if (flyState.status === "confirmed") return `\n\n[VOL : le directeur a validé « ${flyState.label} » ; l'exécution est en cours côté pilotage.]`;
+  if (flyState.status === "done") { const r = "\n\n[VOL : l'action « " + flyState.label + " » est terminée : " + (flyState.result || "ok") + ". Fais-en le compte-rendu au directeur et propose la suite.]"; flyState = null; return r; }
+  if (flyState.status === "failed") { const r = "\n\n[VOL : l'action « " + flyState.label + " » a échoué : " + (flyState.result || "") + ". Explique-le au directeur.]"; flyState = null; return r; }
+  return "";
+}
+function flyTools() {
+  return [
+    { name: "propose_flight", description: "Proposer une manœuvre pilotée par MechJeb. NE lance RIEN : enregistre une proposition que le directeur doit valider. À utiliser quand le directeur demande une opération de vol (mise en orbite, manœuvre, atterrissage).", input_schema: { type: "object", properties: { action: { type: "string", enum: ["ascent", "exec_node", "land", "abort"] }, altitude_km: { type: "number" }, inclination: { type: "number" } }, required: ["action"] } },
+    { name: "confirm_flight", description: "Valider et lancer la proposition de vol EN ATTENTE. À n'appeler QUE si le directeur vient de donner un feu vert explicite (« go », « validez », « lancez »). Sinon ne l'appelle jamais.", input_schema: { type: "object", properties: {}, required: [] } }
+  ];
+}
+function flyToolRun(name, input) {
+  input = input || {};
+  if (name === "propose_flight") {
+    const a = input.action;
+    const labels = { ascent: "Mise en orbite (ascension)", exec_node: "Exécuter les manœuvres planifiées", land: "Atterrissage automatique", abort: "Couper le pilote automatique" };
+    const params = {};
+    let label = labels[a] || a;
+    if (a === "ascent") { params.altitude_m = (+input.altitude_km || 100) * 1000; params.inclination = +input.inclination || 0; label += ` — ${Math.round(params.altitude_m / 1000)} km, inc ${params.inclination}°`; }
+    flyState = { action: a, params, label, status: "pending", at: Date.now() };
+    return "Proposition enregistrée, en attente du feu vert du directeur : " + label;
+  }
+  if (name === "confirm_flight") {
+    if (flyState && flyState.status === "pending") { flyState.status = "confirmed"; return "Feu vert reçu : exécution lancée côté pilotage (" + flyState.label + ")."; }
+    return "Aucune proposition de vol en attente.";
+  }
+  return "Outil inconnu.";
+}
+
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
 function sysFor(p, ctx) {
   ctx = ctx || {};
@@ -99,16 +140,34 @@ app.post("/api/rp", async (req, res) => {
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-24).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
-  try {
+  const model = process.env.MODEL || "claude-3-5-haiku-latest";
+  const maxt = +(process.env.MAX_TOKENS || 400);
+  const system = sysFor(p, ctx) + kspInject() + flyInject();
+  const tools = FLIGHT_CREW.includes(character) ? flyTools() : null; // pilotage RP pour l'équipe de vol
+  const callAPI = async (mm) => {
+    const body = { model, max_tokens: maxt, system, messages: mm };
+    if (tools) body.tools = tools;
     const r = await fetch("https://api.anthropic.com/v1/messages", {
       method: "POST",
       headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify({ model: process.env.MODEL || "claude-3-5-haiku-latest", max_tokens: +(process.env.MAX_TOKENS || 400), system: sysFor(p, ctx) + kspInject(), messages: msgs })
+      body: JSON.stringify(body)
     });
-    const j = await r.json();
+    return r.json();
+  };
+  try {
+    let j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     if (j.usage) addSpent(priceFor(j.usage));
-    const reply = (j.content && j.content[0] && j.content[0].text) || "";
+    // Un tour d'outil au plus : l'ingénieur propose ou valide une manœuvre, puis répond en RP.
+    if (j.stop_reason === "tool_use") {
+      const tus = (j.content || []).filter(c => c.type === "tool_use");
+      const toolResults = tus.map(t => ({ type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) }));
+      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
+      j = await callAPI(mm2);
+      if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
+      if (j.usage) addSpent(priceFor(j.usage));
+    }
+    const reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     // Mémoire durable du personnage : on enregistre la transcription (échange inclus).
     try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     res.json({ reply });

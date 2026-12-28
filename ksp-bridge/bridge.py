@@ -291,11 +291,20 @@ def mode_serve(cfg):
     server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
     period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
     print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")
+    addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
     last = None
     last_crew = None
     last_vessels = None
+    fly_done_at = None
     while True:
         try:
+            # Pilotage : si le directeur a validé une manœuvre en RP, on l'exécute puis on rend compte.
+            fly = rpmod.get_fly(server)
+            if fly and fly.get("status") == "confirmed" and fly.get("at") != fly_done_at:
+                fly_done_at = fly.get("at")
+                ok, msg = mjmod.do_action(fly.get("action"), fly.get("params"), addr)
+                rpmod.report_fly(server, ok, msg)
+                print(f"           Pilotage {'✓' if ok else '✗'} : {msg}")
             summary, data = build_state(cfg)
             # Directeur de vol : détecte les moments clés sur la carte et les signale en priorité.
             vessels = ((data.get("live") or {}).get("vessels_all")) or []

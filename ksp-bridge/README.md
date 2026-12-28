@@ -138,3 +138,14 @@ Actions : `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `la
 À la proposition, l'ingénieur l'annonce en RP (« en attente de validation ») ; après ton
 feu vert, il confirme et demande la prochaine étape. Sans kRPC.MechJeb, la commande le dit
 et ne lance rien.
+
+### Piloter en RP (à la voix)
+
+Plus besoin des commandes : parle à ton **ingénieur** (ou à l'équipe de vol — Rafael,
+Sofia, Yara, Dimitri) dans une scène RP. Si tu dis « préparez la mise en orbite à 180 km »,
+il **propose** la manœuvre (outil `propose_flight`) et attend ; il ne lance rien. Quand tu
+donnes ton feu vert (« go », « validez », « lancez »), il **confirme** (`confirm_flight`),
+le pont exécute MechJeb pour de vrai, puis l'ingénieur te fait son **compte-rendu** et
+propose la suite. C'est le centre de contrôle : l'équipe fait le travail, te rend compte,
+et attend ta validation aux moments clés. (Nécessite le serveur + le mod kRPC.MechJeb ;
+le mode `serve` du pont doit tourner pour exécuter les manœuvres validées.)

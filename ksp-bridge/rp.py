@@ -23,6 +23,25 @@ def push_state(server_url, summary, data=None):
         return False
 
 
+def get_fly(server_url):
+    """Lit l'état de vol courant du serveur (proposition en attente / validée / etc.)."""
+    try:
+        with urllib.request.urlopen(server_url.rstrip("/") + "/api/fly", timeout=6) as r:
+            return json.loads(r.read().decode("utf-8"))
+    except Exception:
+        return None
+
+def report_fly(server_url, ok, msg):
+    """Renvoie au serveur le résultat d'une manœuvre exécutée (pour le compte-rendu RP)."""
+    url = server_url.rstrip("/") + "/api/fly/report"
+    body = json.dumps({"ok": bool(ok), "msg": msg}).encode("utf-8")
+    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
 def push_staff(server_url, sid, patch):
     """Crée/met à jour une fiche de personnel sur le serveur DTK (upsert)."""
     url = server_url.rstrip("/") + "/api/staff/" + urllib.parse.quote(sid)
