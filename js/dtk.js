@@ -31,6 +31,7 @@ function freshState(opts){
     menaceKane: opts.menaceKane!=null?opts.menaceKane:0, kaneLibre:false, kaneNeutralise:false,
     revenu:0, clients:0,
     stats:{ tirs:0, reussites:0, echecs:0, injecte:0 },
+    hr:{ status:{}, firedOn:{}, recruits:[] },
     done:{}, sfx:true,
     log:[{t:"Mois 1",c:"info",m:(opts.company||"Votre entreprise")+" est fondée. Une petite équipe, une caisse à remplir, et tout l'espace à conquérir. À vous de jouer."}],
     over:false
@@ -469,16 +470,58 @@ function openSaveMenu(){
 }
 
 /* ===== scènes RP (via serveur auto-hébergé + API Claude) ===== */
-const CHARS=[
-  {id:"noemie",n:"Noémie Carron",r:"Directrice du secrétariat"},
-  {id:"helene",n:"Hélène Vasseur",r:"Directrice technique (CTO)"},
-  {id:"dimitri",n:"Dimitri Rohan",r:"Chef propulsion"},
-  {id:"lea",n:"Léa Morel",r:"Directrice financière"},
-  {id:"sofia",n:"Sofia Marchetti",r:"Opérations de lancement"},
-  {id:"rafael",n:"Rafael Ortega",r:"Chef récupération"},
-  {id:"ingrid",n:"Ingrid Solberg",r:"Qualité & sécurité"},
-  {id:"amara",n:"Amara Diallo",r:"Contrôle de mission"}
+// Base du personnel (mêmes noms/rôles que server/staff.json). "start" = en poste dès la fondation.
+const SEED_STAFF=[
+  {id:"noemie",name:"Noémie Carron",role:"Direction du secrétariat",dept:"Direction",start:true},
+  {id:"helene",name:"Hélène Vasseur",role:"Directrice technique (CTO)",dept:"Technique",start:true},
+  {id:"dimitri",name:"Dimitri Rohan",role:"Chef propulsion",dept:"Propulsion",start:true},
+  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",start:true},
+  {id:"clara",name:"Clara Nieminen",role:"Cheffe structures & lanceurs",dept:"Structures"},
+  {id:"lea",name:"Léa Morel",role:"Directrice financière",dept:"Finance"},
+  {id:"sofia",name:"Sofia Marchetti",role:"Directrice des opérations de lancement",dept:"Opérations"},
+  {id:"yara",name:"Yara Okonkwo",role:"Responsable dynamique de vol",dept:"Dynamique de vol"},
+  {id:"soren",name:"Soren Haugen",role:"Chef satellites & charge utile",dept:"Satellites"},
+  {id:"priya",name:"Priya Deshmukh",role:"Cheffe réseau sol & communications",dept:"Réseau sol"},
+  {id:"ingrid",name:"Ingrid Solberg",role:"Qualité & sécurité",dept:"Qualité"},
+  {id:"amara",name:"Amara Diallo",role:"Contrôle de mission",dept:"Contrôle mission"},
+  {id:"marco",name:"Marco Ferri",role:"Sécurité informatique",dept:"IT"},
+  {id:"viktor",name:"Viktor Lindqvist",role:"Ex-directeur des opérations",dept:"Opérations",fired:true},
+  {id:"tomas",name:"Tomas Belkacem",role:"Ex-chef guidage & pilotage",dept:"Guidage",fired:true},
+  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",fired:true}
 ];
+function hrInit(){ if(!S.hr) S.hr={status:{},firedOn:{},recruits:[]}; S.hr.status=S.hr.status||{}; S.hr.firedOn=S.hr.firedOn||{}; S.hr.recruits=S.hr.recruits||[]; }
+function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (S.hr&&S.hr.recruits||[]).find(r=>r.id===id); }
+function staffStatus(id){ hrInit(); if(S.hr.status[id]) return S.hr.status[id]; const s=seedById(id); if(!s) return "active"; if(s.fired) return "fired"; if(s.start||s.recruit) return "active"; return "pool"; }
+function rosterAll(){ hrInit(); const rec=S.hr.recruits.filter(r=>!SEED_STAFF.some(s=>s.id===r.id)); return SEED_STAFF.concat(rec); }
+function rosterActive(){ return rosterAll().filter(p=>staffStatus(p.id)==="active"); }
+function rosterPool(){ return rosterAll().filter(p=>staffStatus(p.id)==="pool"); }
+function rosterFired(){ return rosterAll().filter(p=>staffStatus(p.id)==="fired"); }
+function syncStaff(id,patch){ try{ fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}); }catch(e){} }
+function hrFire(id){ const p=seedById(id); if(!p)return; hrInit(); S.hr.status[id]="fired"; S.hr.firedOn[id]="Mois "+S.mois; S.employes=Math.max(0,S.employes-1); S.moral=clamp(S.moral-2,0,100); logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement)."); syncStaff(id,{status:"fired",firedOn:"Mois "+S.mois}); if(S.sfx)beep(200,.16,"sawtooth"); save(); }
+function hrHire(id){ const p=seedById(id); if(!p)return; hrInit(); const wasFired=staffStatus(id)==="fired"; S.hr.status[id]="active"; delete S.hr.firedOn[id]; S.employes+=1; logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+"."); syncStaff(id,{status:"active",name:p.name,role:p.role,dept:p.dept}); if(S.sfx)beep(680,.12,"sine"); save(); }
+const _FN=["Noah","Léna","Marius","Inès","Tom","Jade","Hugo","Lina","Eliott","Zoé","Aaron","Maya","Noé","Ambre","Ruben","Nora","Gabriel","Alba"];
+const _LN=["Besson","Perret","Keller","Fontaine","Bianchi","Nowak","Haddad","Berger","Costa","Ricci","Schmid","Lambert","Olsen","Mendes"];
+const _ROLES=[["Ingénieur·e propulsion","Propulsion"],["Technicien·ne d'intégration","Structures"],["Analyste trajectoires","Dynamique de vol"],["Ingénieur·e satellites","Satellites"],["Opérateur·rice de lancement","Opérations"],["Technicien·ne réseau sol","Réseau sol"],["Ingénieur·e qualité","Qualité"]];
+function hrRecruit(){ hrInit(); const fn=pick(_FN),ln=pick(_LN),rr=pick(_ROLES); const id="rec"+Date.now().toString(36); const p={id,name:fn+" "+ln,role:rr[0],dept:rr[1],recruit:true}; S.hr.recruits.push(p); S.hr.status[id]="active"; S.employes+=1; logAdd("good",p.name+" ("+p.role+") rejoint "+(S.company||"l'entreprise")+"."); syncStaff(id,{status:"active",name:p.name,role:p.role,dept:p.dept}); if(S.sfx)beep(680,.12,"sine"); save(); return p; }
+function openStaff(){
+  hrInit();
+  const act=rosterActive(), pool=rosterPool(), fired=rosterFired();
+  const mini=(label,actn,id)=>`<button class="choice" style="padding:4px 11px;font-size:12px" data-act="${actn}" data-id="${id}">${label}</button>`;
+  const roleOf=p=> p.id==="noemie" ? rpDisplayRole({id:"noemie"}) : p.role;
+  const row=(p,right)=>`<div class="row"><span class="l">${esc(p.name)} <span class="faint">· ${esc(roleOf(p))}</span>${S.hr.firedOn[p.id]?` <span class="faint">(${esc(S.hr.firedOn[p.id])})</span>`:""}</span><span class="r">${right}</span></div>`;
+  openModal(`<div class="tag" style="color:var(--accent)">Personnel</div>
+    <h2>Équipe de ${esc(S.company||"l'entreprise")}</h2>
+    <p class="faint" style="font-size:13px;margin-top:-4px">${act.length} en poste · ${pool.length} recrutables · ${fired.length} anciens · effectif total ${S.employes}</p>
+    <h3 class="actsHead">En poste</h3><div class="rows">${act.map(p=>row(p, p.id==="noemie"?'<span class="faint" style="font-size:12px">secrétaire</span>':mini("Renvoyer","fire",p.id))).join("")}</div>
+    ${pool.length?`<h3 class="actsHead">Recrutables</h3><div class="rows">${pool.map(p=>row(p,mini("Embaucher","hire",p.id))).join("")}</div>`:""}
+    ${fired.length?`<h3 class="actsHead">Anciens</h3><div class="rows">${fired.map(p=>row(p,mini("Réembaucher","hire",p.id))).join("")}</div>`:""}
+    <div class="choices" style="margin-top:12px">
+      <button class="choice" data-a="recruit">Embaucher une recrue</button>
+      <button class="choice" data-a="close" style="color:var(--dim)">Fermer</button></div>`);
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire")hrFire(id); else hrHire(id); render(); openStaff(); });
+  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); openStaff(); };
+  $("card").querySelector('[data-a="close"]').onclick=closeModal;
+}
 let rpChar=null, rpMsgs=[];
 let rpRec=null, rpListening=false, rpHands=false;
 function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
@@ -549,9 +592,9 @@ function rpPicker(){
   openModal(`<div class="tag" style="color:var(--accent2)">Scènes RP</div>
     <h2>Avec qui ?</h2>
     <p>Discute en jeu de rôle avec un membre de l'équipe. Les personnages restent en RP ; préfixe un message par <b>HRP:</b> pour une remarque hors-jeu. Nécessite le serveur auto-hébergé (ta clé API Claude).</p>
-    <div class="choices">${CHARS.map(c=>`<button class="choice" data-c="${c.id}">${esc(rpDisplayName(c))}<small>${esc(rpDisplayRole(c))}</small></button>`).join("")}
+    <div class="choices">${rosterActive().map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<button class="choice" data-c="${c.id}">${esc(rpDisplayName(c))}<small>${esc(rpDisplayRole(c))}</small></button>`).join("")}
       <button class="choice" data-c="cancel" style="color:var(--dim)">Fermer</button></div>`);
-  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; if(c==="cancel"){closeModal();return;} rpChar=CHARS.find(x=>x.id===c); rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); });
+  $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; if(c==="cancel"){closeModal();return;} const p=rosterActive().find(x=>x.id===c); if(!p)return; rpChar={id:p.id,n:p.name,r:p.role}; rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); });
 }
 function rpView(){
   const dispName=rpDisplayName(rpChar);
@@ -686,6 +729,7 @@ $("t-dossier").onclick=openDossier;
 $("t-succes").onclick=openSucces;
 $("t-bilan").onclick=openBilan;
 $("t-aide").onclick=openAide;
+$("t-staff").onclick=openStaff;
 $("t-rp").onclick=rpPicker;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée — nécessite le serveur auto-hébergé + une clé TTS","ok"); };
