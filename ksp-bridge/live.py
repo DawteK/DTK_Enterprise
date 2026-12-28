@@ -19,6 +19,13 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
 
     out = {"available": True}
     sc = conn.space_center
+    # Temps universel + accélération du temps (time warp) : utile pour le timing des manœuvres.
+    try: out["ut"] = round(float(sc.ut))
+    except Exception: pass
+    try:
+        out["warp_rate"] = round(float(sc.warp_rate), 1)
+        out["warp_mode"] = str(sc.warp_mode).replace("WarpMode.", "")
+    except Exception: pass
     # Carrière : fonds / science / réputation (absents en bac à sable -> ignorés)
     for attr in ("funds", "science", "reputation"):
         try: out[attr] = round(float(getattr(sc, attr)), 1)
@@ -127,7 +134,9 @@ def summary_fr(live):
         return ""
     if "vessel" not in live:
         bits = ["Au centre spatial (aucun vaisseau en vol)."]
-        if "funds" in live: bits.append(f"Fonds : {live['funds']:.0f}")
+        if "funds" in live: bits.append(f"Fonds : {live['funds']:.0f}.")
+        wr = live.get("warp_rate")
+        if wr and wr > 1.5: bits.append(f"Temps accéléré ×{wr:g}.")
         return " ".join(bits)
     sit = {
         "pre_launch": "sur le pas de tir", "flying": "en vol atmosphérique",
@@ -142,6 +151,8 @@ def summary_fr(live):
     if live.get("apoapsis_m") is not None: bits.append(f"apoapside {live['apoapsis_m']} m")
     if live.get("periapsis_m") is not None: bits.append(f"périapside {live['periapsis_m']} m")
     if live.get("met") is not None: bits.append(f"T+{live['met']} s")
+    wr = live.get("warp_rate")
+    if wr and wr > 1.5: bits.append(f"temps accéléré ×{wr:g}")
     return ", ".join(bits) + "."
 
 
