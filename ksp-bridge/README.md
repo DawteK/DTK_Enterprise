@@ -119,3 +119,22 @@ renommer un Kerbal, il faut éditer la sauvegarde jeu fermé.
 ## Lien avec la carte & directeur de vol
 
 Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre et dans quelle situation (une ligne « Carte : N engins — X autour de Kerbin, 1 autour de Mun… »). En mode `serve`, il détecte les **moments clés** d'un relevé à l'autre — décollage, mise en orbite, changement de sphère d'influence, atterrissage, perte d'un engin — et les signale en priorité au RP (préfixe « DIRECTEUR DE VOL »), pour que l'équipe réagisse en direct à ce qui se passe sur la carte.
+
+## Piloter MechJeb (l'ingénieur fait le vol — tu valides)
+
+Avec le mod **kRPC.MechJeb** (copie `KRPC.MechJeb.dll` dans `GameData/kRPC`),
+l'ingénieur peut piloter le vol pour toi : ascension guidée, exécution des manœuvres,
+atterrissage. Règle de sécurité : **l'ingénieur propose, tu valides, puis ça s'exécute,
+et il te rend compte** — rien ne touche ta fusée sans ton feu vert.
+
+```
+python bridge.py fly --propose "ascent 200 0"   # proposition : mise en orbite à 200 km, inclinaison 0° (rien n'est lancé)
+python bridge.py fly --confirm                   # TON feu vert -> MechJeb exécute, puis compte-rendu
+python bridge.py fly --cancel                    # annuler la proposition
+python bridge.py fly --status                    # état du vol + proposition en attente
+```
+
+Actions : `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `land`, `abort`.
+À la proposition, l'ingénieur l'annonce en RP (« en attente de validation ») ; après ton
+feu vert, il confirme et demande la prochaine étape. Sans kRPC.MechJeb, la commande le dit
+et ne lance rien.

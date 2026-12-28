@@ -25,6 +25,80 @@ import live as livemod
 import save as savemod
 import rp as rpmod
 import quests as questsmod
+import mechjeb as mjmod
+
+PENDING = os.path.join(os.path.dirname(__file__), "fly_pending.json")
+
+def _pending_read():
+    try:
+        with open(PENDING, "r", encoding="utf-8") as f:
+            return json.load(f)
+    except Exception:
+        return None
+
+def _pending_write(obj):
+    try:
+        with open(PENDING, "w", encoding="utf-8") as f:
+            json.dump(obj, f, ensure_ascii=False, indent=2)
+    except Exception:
+        pass
+
+def _parse_fly(spec):
+    """'ascent 200 0' -> ('ascent', {altitude_m:200000, inclination:0}). 'land'/'exec_node'/'abort' -> (.,{})"""
+    toks = (spec or "").split()
+    if not toks:
+        return (None, {})
+    action = toks[0]
+    params = {}
+    if action == "ascent":
+        if len(toks) > 1:
+            try: params["altitude_m"] = float(toks[1]) * 1000.0
+            except ValueError: pass
+        if len(toks) > 2:
+            try: params["inclination"] = float(toks[2])
+            except ValueError: pass
+    return (action, params)
+
+def mode_fly(cfg, args):
+    addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
+    server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
+    if args.status:
+        ok, reason = mjmod.available(addr)
+        print("MechJeb :", "prêt" if ok else "indisponible — " + reason)
+        st = mjmod.status(addr)
+        print("État :", json.dumps(st, ensure_ascii=False))
+        pend = _pending_read()
+        if pend and pend.get("status") == "pending":
+            print("En attente de validation :", pend.get("label"))
+        return
+    if args.propose:
+        action, params = _parse_fly(args.propose)
+        if action not in mjmod.ACTIONS:
+            print("Action inconnue. Choix :", ", ".join(mjmod.ACTIONS)); return
+        label = mjmod.ACTIONS[action] + (f" — {round(params.get('altitude_m',0)/1000)} km, inc {params.get('inclination',0)}°" if action == "ascent" else "")
+        _pending_write({"action": action, "params": params, "label": label, "status": "pending", "at": time.time()})
+        print("Proposition enregistrée :", label)
+        print("Rien n'est lancé. Valide avec :  python bridge.py fly --confirm   (ou --cancel)")
+        # L'ingénieur annonce sa proposition en RP (en attente de ton feu vert).
+        rpmod.push_state(server, "PROPOSITION DE L'INGÉNIEUR (à valider par le directeur) : " + label + ". Rien n'est lancé tant que le directeur n'a pas validé.", {})
+        return
+    if args.cancel:
+        pend = _pending_read()
+        if pend: pend["status"] = "cancelled"; _pending_write(pend)
+        print("Proposition annulée."); return
+    if args.confirm:
+        pend = _pending_read()
+        if not pend or pend.get("status") != "pending":
+            print("Aucune proposition en attente. Fais d'abord : python bridge.py fly --propose \"ascent 200 0\""); return
+        print("Validé. Exécution :", pend.get("label"))
+        ok, msg = mjmod.do_action(pend["action"], pend.get("params"), addr)
+        pend["status"] = "done" if ok else "failed"; pend["result"] = msg; _pending_write(pend)
+        print(("✓ " if ok else "✗ ") + msg)
+        if ok:
+            # Compte-rendu à l'équipe : l'ingénieur confirme et demande la suite.
+            rpmod.push_state(server, "COMPTE-RENDU DE L'INGÉNIEUR : " + msg + " Action validée par le directeur. L'ingénieur rend compte et demande la prochaine étape.", {})
+        return
+    print("Usage : fly --status | --propose \"ascent 200 0\" | --confirm | --cancel")
 
 # Cache par (chemin -> (mtime, valeur)) : on ne reparse un fichier que s'il a changé.
 _cache = {}
@@ -250,11 +324,15 @@ def mode_serve(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description="Pont KSP 1 <-> DTK Enterprise")
-    ap.add_argument("mode", choices=["index", "once", "serve", "play", "quests"])
+    ap.add_argument("mode", choices=["index", "once", "serve", "play", "quests", "fly"])
     ap.add_argument("--config", default=os.path.join(os.path.dirname(__file__), "config.ini"))
     ap.add_argument("--gamedata", help="(mode index) chemin du dossier GameData de KSP")
     ap.add_argument("--done", help="(mode quests) marque une quête accomplie par son id")
     ap.add_argument("--accept", help="(mode quests) marque une quête acceptée par son id")
+    ap.add_argument("--propose", help="(mode fly) propose une action MechJeb, ex: \"ascent 200 0\"")
+    ap.add_argument("--confirm", action="store_true", help="(mode fly) valide et exécute la proposition en attente")
+    ap.add_argument("--cancel", action="store_true", help="(mode fly) annule la proposition en attente")
+    ap.add_argument("--status", action="store_true", help="(mode fly) état MechJeb + proposition en attente")
     args = ap.parse_args()
     cfg = load_config(args.config)
 
@@ -272,6 +350,8 @@ def main():
         mode_serve(cfg)
     elif args.mode == "play":
         mode_play(cfg)
+    elif args.mode == "fly":
+        mode_fly(cfg, args)
     elif args.mode == "quests":
         bank = questsmod.load_bank(); prog = questsmod.load_progress()
         if args.done:

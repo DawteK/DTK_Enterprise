@@ -15,3 +15,4 @@ ksp-bridge/dtk_progress.json
 server/dtk.db
 server/rpmem.json
 server/rpmem.json.migrated
+ksp-bridge/fly_pending.json
