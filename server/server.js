@@ -264,7 +264,10 @@ app.post("/api/tts", async (req, res) => {
 app.use(express.static(ROOT));
 
 const PORT = process.env.PORT || 8787;
-app.listen(PORT, () => {
+// Sécurité : on n'écoute QUE la machine locale (127.0.0.1), jamais tout le
+// réseau. Le serveur relaie l'API avec la clé du joueur et peut piloter la
+// fusée (MechJeb) : il ne doit pas être joignable depuis un autre poste du LAN.
+app.listen(PORT, "127.0.0.1", () => {
   console.log("\n  DTK Enterprise — serveur local");
   console.log("  Jeu     : http://localhost:" + PORT);
   console.log("  Sauvegardes : locales (server/saves.json)");

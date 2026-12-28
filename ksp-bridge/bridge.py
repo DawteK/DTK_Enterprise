@@ -343,7 +343,7 @@ def mode_serve(cfg):
                             prog["failed"].remove(qid)
                         rpmod.push_state(server, f"CONTRAT VALIDÉ DANS KSP : « {titles[qid]} » est réussi. L'entreprise en tient compte : l'équipe félicite le directeur et enchaîne sur la suite logique.", {})
                         print(f"           Contrat KSP réussi -> quête validée : {qid}")
-                    elif state == "failed" and qid not in prog["done"] and qid not in prog["failed"]:
+                    elif state in ("failed", "deadlineexpired") and qid not in prog["done"] and qid not in prog["failed"]:
                         prog["failed"].append(qid); changed = True
                         rpmod.push_state(server, f"ÉCHEC DE CONTRAT DANS KSP : « {titles[qid]} » a échoué. L'entreprise encaisse le revers ; l'équipe réagit et propose de réessayer.", {})
                         print(f"           Contrat KSP échoué -> noté : {qid}")
