@@ -459,12 +459,12 @@ async function rpStartListen(manual){
   try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}   // barge-in : si elle parle, on la coupe quand tu prends la parole
   let stream;
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
-  catch(e){ rpStarting=false; toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
+  catch(e){ rpStarting=false; window.DTK_RAPPORT.error("micro : "+e.name+" "+e.message); toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
   rpStream=stream; rpChunks=[]; rpCancel=false;
   let mime="";
   try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported){ mime=MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":(MediaRecorder.isTypeSupported("audio/ogg")?"audio/ogg":""); } }catch(e){}
   try{ rpMedia=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream); }
-  catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStarting=false; rpStopStream(); toast("Enregistrement non supporté ici.","bad"); return; } }
+  catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStarting=false; rpStopStream(); window.DTK_RAPPORT.error("enregistrement : "+e2.message); toast("Enregistrement non supporté ici.","bad"); return; } }
   rpMedia.ondataavailable=(e)=>{ if(e.data && e.data.size) rpChunks.push(e.data); };
   rpMedia.onstop=async ()=>{
     rpStopStream();

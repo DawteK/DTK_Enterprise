@@ -153,7 +153,7 @@
       <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
       ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
       ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
-      ${kspRow()}${modsRow()}</ul>${ghHtml()}${window.DTK_MAJ.foot()}</div></div>`;
+      ${kspRow()}${modsRow()}</ul>${ghHtml()}${window.DTK_MAJ.foot()}${window.DTK_RAPPORT.foot()}</div></div>`;
   }
 
   /* ---- Réglages ---- */

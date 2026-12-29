@@ -63,7 +63,7 @@
       cur = new Audio(curUrl);
       var fired = false, fire = function () { if (fired) return; fired = true; done(); };
       cur.onended = fire; cur.onerror = fire;
-      cur.play().then(function () {}).catch(function () { fire(); }); // autoplay bloqué hors geste
+      cur.play().then(function () {}).catch(function (e) { window.DTK_RAPPORT.error("lecture de la voix : " + e.name + " " + e.message); fire(); }); // autoplay bloqué hors geste
     } catch (e) {
       unavailable = true; // pas de serveur (GitHub Pages) : silencieux
       done();

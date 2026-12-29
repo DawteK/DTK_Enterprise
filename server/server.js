@@ -25,6 +25,8 @@ app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.method === "HEAD" || (o ? OURS.includes(o) : !PONT || req.headers["x-dtk-pont"] === PONT)) return next();
   res.status(403).json({ error: "origine refusée" });
 });
+const rapport = require("./rapport"); // rapport de dépannage, sans clés ni conversations
+app.use(rapport.watch);
 app.use("/api/reprise", express.json({ limit: "50mb" })); // toutes les conversations d'un navigateur
 app.use(express.json({ limit: "2mb" }));
 
@@ -538,6 +540,14 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     res.json({ text: r.text });
   } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
 });
+
+// ---- Rapport de dépannage (Menu, Rapport) ----
+rapport.routes(app, async () => {
+  await kspMod.refresh();
+  const saves = setup.saves(), mod = kspMod.status();
+  return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modelId(),
+    running: await modDiag.kspRunning(), hint: mod.connected ? "" : modInstall.message() || await modDiag.hint(saves.root) };
+}, require("./envoi"));
 
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
 // Uniquement la page : ni la mémoire, ni les réglages, ni les clés du dossier ne sont servis.
