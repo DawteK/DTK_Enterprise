@@ -303,6 +303,14 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
 app.use(express.static(ROOT));
 
+// JSON invalide reçu sur une route POST : on répond proprement, sans trace dans les logs.
+app.use((err, req, res, next) => {
+  if (err && (err.type === "entity.parse.failed" || err instanceof SyntaxError)) {
+    return res.status(400).json({ error: "JSON invalide" });
+  }
+  next(err);
+});
+
 const PORT = process.env.PORT || 8787;
 // Sécurité : on n'écoute QUE la machine locale (127.0.0.1), jamais tout le
 // réseau. Le serveur relaie l'API avec la clé du joueur et peut piloter la

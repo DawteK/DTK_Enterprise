@@ -136,14 +136,21 @@
     if(oc) oc.innerHTML=c.orbit+" en orbite "+badge("ksp");
 
     // Cartes de stats : vraies valeurs pour celles mappées sur KSP + badge d'origine.
+    const hasRep=(save.reputation!=null), hasCrew=!!(save.crew);
     document.querySelectorAll("#stats .stat").forEach(st=>{
       const k=st.querySelector(".k"), v=st.querySelector(".v"); if(!k) return;
       const label=k.textContent;
+      // Valeurs réelles pour les cartes mappées (seulement si KSP les fournit vraiment).
       if(/satellites/i.test(label) && v) v.innerHTML=c.sats+`<small> en orbite</small>`;
-      if(/réputation|reputation/i.test(label) && v && save.reputation!=null) v.innerHTML=nfmt(save.reputation);
-      if(/employés|employes/i.test(label) && v) v.innerHTML=crew+`<small> Kerbals</small>`;
+      if(/réputation|reputation/i.test(label) && v && hasRep) v.innerHTML=nfmt(save.reputation);
+      if(/employés|employes/i.test(label) && v && hasCrew) v.innerHTML=crew+`<small> Kerbals</small>`;
+      // Badge d'origine HONNÊTE : « KSP » seulement si la vraie donnée est bien présente.
       if(!k.querySelector(".odg")){
-        let kind="rp"; for(const [re,o] of STAT_ORIGIN){ if(re.test(label)){ kind=o; break; } }
+        let kind;
+        if(/satellites/i.test(label)) kind="ksp";
+        else if(/réputation|reputation/i.test(label)) kind=hasRep?"ksp":"rp";
+        else if(/employés|employes/i.test(label)) kind=hasCrew?"ksp":"rp";
+        else { kind="rp"; for(const [re,o] of STAT_ORIGIN){ if(re.test(label)){ kind=o; break; } } }
         k.insertAdjacentHTML("beforeend"," "+badge(kind));
       }
     });
