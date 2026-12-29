@@ -7,7 +7,7 @@
       "status": "active", "hired": "2026-01-01", "firedOn": null,
       "school": "Autodidacte", "diploma": "Aucun (revendiqué)", "skills": ["Vision programme", "Décision finale", "Capital (90%)"],
       "family": { "situation": "Célibataire, vit seul", "enfants": "Aucun", "autres": "Un chat nommé Bounty" },
-      "past": "Fonde DTK après la chute de l'ancienne agence. Finance le gros du programme sur sa fortune personnelle.",
+      "past": "Fonde DTK après un passage dans une grande agence spatiale. Finance le gros du programme sur sa fortune personnelle.",
       "personality": "Ambitieux, direct, vise haut, déteste devoir prouver sa valeur par un diplôme.",
       "relationToDirector": "C'est lui."
     },
@@ -16,7 +16,7 @@
       "status": "active", "hired": "2026-01-05", "firedOn": null,
       "school": "École Polytechnique Fédérale de Lausanne", "diploma": "Doctorat en ingénierie aérospatiale", "skills": ["Architecture de lanceurs", "Intégration système", "Arbitrages techniques"],
       "family": { "situation": "Mariée", "enfants": "Deux grands enfants", "autres": "" },
-      "past": "24 ans de métier, ex-cheffe des véhicules de l'ancienne agence. Rien à voir avec le scandale.",
+      "past": "24 ans de métier, ex-cheffe des véhicules dans une grande agence spatiale.",
       "personality": "Calme chirurgical, franche, la seule qui ose dire non en face. Café noir, zéro sucre.",
       "relationToDirector": "Bras droit, loyauté totale."
     },
@@ -52,7 +52,7 @@
       "status": "active", "hired": "2026-12-01", "firedOn": null,
       "school": "Politecnico di Milano", "diploma": "Ingénieure, spécialité campagnes de lancement", "skills": ["Pas de tir", "Séquences de tir", "Go/No-Go", "Répétitions générales"],
       "family": { "situation": "Veuve", "enfants": "Une fille adulte", "autres": "" },
-      "past": "20 ans à Kourou, des dizaines de campagnes de lancement. Jamais croisé Kane.",
+      "past": "20 ans à Kourou, des dizaines de campagnes de lancement. Un parcours irréprochable.",
       "personality": "Calme, carrée, celle qui ne repousse jamais. Impose la liste go/no-go, même au directeur.",
       "relationToDirector": "Loyale mais inflexible sur la sécurité des tirs."
     },
@@ -61,7 +61,7 @@
       "status": "active", "hired": "2026-01-09", "firedOn": null,
       "school": "Imperial College London", "diploma": "PhD mécanique spatiale", "skills": ["Trajectoires", "Delta-V", "Orbites de résonance", "Fenêtres de tir"],
       "family": { "situation": "Mariée (à Tomas Belkacem, discrètement)", "enfants": "Aucun", "autres": "" },
-      "past": "17 ans en mécanique spatiale. Une erreur de calcul passée a été couverte à l'ancienne agence.",
+      "past": "17 ans en mécanique spatiale. Une erreur de calcul passée, assumée et corrigée.",
       "personality": "Vive, calcule une orbite de tête plus vite que le logiciel.",
       "relationToDirector": "Loyauté discrète ; garantit que les trajectoires tiennent."
     },
@@ -88,8 +88,8 @@
       "status": "active", "hired": "2026-02-01", "firedOn": null,
       "school": "Universidad Politécnica de Madrid", "diploma": "Ingénieur, systèmes de descente", "skills": ["Retour propulsif d'étage", "Atterrissage dirigé", "Réutilisation"],
       "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "Lien naissant avec Clara Nieminen" },
-      "past": "15 ans ; a travaillé sous Victor Kane par le passé. Vérifié et loyal.",
-      "personality": "Nerveux, ambitieux, l'ombre de Kane sur les épaules. Bricole tard dans le hangar.",
+      "past": "15 ans ; a travaillé chez un concurrent par le passé. Vérifié et loyal.",
+      "personality": "Nerveux, ambitieux, quelque chose à prouver. Bricole tard dans le hangar.",
       "relationToDirector": "Reconnaissant d'avoir été pris malgré son passé ; veut le prouver."
     },
     {
@@ -133,7 +133,7 @@
       "status": "fired", "hired": "2026-01-05", "firedOn": "2026-12-14",
       "school": "KTH Stockholm", "diploma": "Ingénieur, chef de pas de tir", "skills": ["Pas de tir", "Séquences de lancement"],
       "family": { "situation": "Marié", "enfants": "Deux enfants", "autres": "" },
-      "past": "23 ans comme chef de pas de tir. Taupe de Kane : a copié un contrat et laissé une porte dérobée. Viré.",
+      "past": "23 ans comme chef de pas de tir. Espionnage industriel : a copié un contrat et laissé une porte dérobée. Viré.",
       "personality": "Vieille école, costume impeccable, chaussures cirées. Calculateur.",
       "relationToDirector": "Trahison ; écarté de DTK."
     },
@@ -142,16 +142,16 @@
       "status": "fired", "hired": "2026-01-09", "firedOn": "2026-12-20",
       "school": "ISAE-SUPAERO, Toulouse", "diploma": "Ingénieur guidage", "skills": ["Pilotage", "PVG", "Contrôle d'attitude"],
       "family": { "situation": "Marié (à Yara Okonkwo, discrètement)", "enfants": "Aucun", "autres": "" },
-      "past": "19 ans en systèmes de guidage. Victime du chantage de Kane : a bloqué un satellite. Parti, puis témoin contre Kane.",
+      "past": "19 ans en systèmes de guidage. Victime d'un chantage : a bloqué un satellite. Parti, puis a témoigné.",
       "personality": "Silencieux, parle en équations. On le comprend mieux écrit que parlé.",
-      "relationToDirector": "Parti sous le chantage ; a témoigné, ce qui a fait tomber Kane."
+      "relationToDirector": "Parti sous le chantage ; a témoigné, ce qui a fait éclater l'affaire."
     },
     {
       "id": "julien", "name": "Julien Mercier", "age": 29, "role": "Ex-technicien réseau", "dept": "Communications",
       "status": "fired", "hired": "2026-12-07", "firedOn": "2026-12-28",
       "school": "HEIG-VD Yverdon", "diploma": "Bachelor informatique", "skills": ["Réseau", "Transfert de données"],
       "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
-      "past": "Taupe de Kane dans l'équipe de Priya : transférait des mails chiffrés. Démasqué et viré.",
+      "past": "Espion dans l'équipe de Priya : transférait des mails chiffrés. Démasqué et viré.",
       "personality": "Discret, effacé.",
       "relationToDirector": "Trahison ; écarté de DTK."
     }
