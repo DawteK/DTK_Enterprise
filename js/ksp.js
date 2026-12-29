@@ -84,7 +84,7 @@
     const crew=(Array.isArray(save.crew)?save.crew:[]).slice().sort((a,b)=>(LOST[a.state]?1:0)-(LOST[b.state]?1:0));
     const alive=crew.filter(k=>!LOST[k.state]), away=alive.filter(k=>k.state==="Assigned").length;
     crewBox.innerHTML=`<h3 class="secHead">Astronautes <span>${alive.length?n(alive.length,"actif","actifs")+(away?", "+away+" en mission":""):"aucun pour l'instant"}</span></h3>
-      <ul class="cards">${crew.map(k=>`<li class="pcard${LOST[k.state]?" lost":""}"><span class="pic">${window.DTK_ART.helmet(k.trait)}</span><span><b>${esc(k.name)}</b><span>${esc(TRAIT[k.trait]||k.trait||"")}</span><span class="st">${LOST[k.state]||(k.state==="Assigned"?"en mission":"disponible")}</span></span></li>`).join("")}</ul>`;
+      <ul class="cards">${crew.map(k=>`<li class="pcard${LOST[k.state]?" lost":""}"><span class="pic">${window.DTK_ART.helmet(k.trait,k.name)}</span><span><b>${esc(k.name)}</b><span>${esc(TRAIT[k.trait]||k.trait||"")}</span><span class="st">${LOST[k.state]||(k.state==="Assigned"?"en mission":"disponible")}</span></span></li>`).join("")}</ul>`;
   }
 
   // Signature des données réelles : on ne reconstruit le DOM que quand elle change.

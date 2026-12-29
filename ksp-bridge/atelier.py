@@ -12,7 +12,7 @@ DENSITY = {"LiquidFuel": 0.005, "Oxidizer": 0.005, "SolidFuel": 0.0075, "MonoPro
 CATS = {"Pods": "Capsules", "Engine": "Moteurs", "Propulsion": "Moteurs", "FuelTank": "Réservoirs", "Coupling": "Séparateurs",
         "Structural": "Structure", "Aero": "Aérodynamique", "Control": "Contrôle", "Ground": "Trains et pieds",
         "Science": "Science", "Communication": "Antennes", "Electrical": "Énergie", "Thermal": "Thermique",
-        "Payload": "Coiffes et charge utile", "Utility": "Utilitaires", "Cargo": "Soutes", "Robotics": "Robotique"}
+        "Payload": "Coiffes et charge utile", "Utility": "Utilitaires", "Cargo": "Conteneurs et outils", "Robotics": "Robotique"}
 
 
 def _wet(p):

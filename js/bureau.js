@@ -27,11 +27,11 @@
   function drawScene(){
     const box=$("scene"); if(!box||box.firstChild) return;
     box.innerHTML=`<svg role="group" aria-label="Le bureau du directeur" viewBox="0 100 1600 900" preserveAspectRatio="xMaxYMax slice">
-<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2029"/><stop offset=".55" stop-color="#2f4a55"/><stop offset="1" stop-color="#b5714d"/></linearGradient><linearGradient id="wa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d1417"/><stop offset="1" stop-color="#141d21"/></linearGradient><linearGradient id="dk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a1d18"/><stop offset=".55" stop-color="#4a3328"/><stop offset="1" stop-color="#241915"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c48c" stop-opacity=".34"/><stop offset="1" stop-color="#f0c48c" stop-opacity="0"/></linearGradient></defs>
+<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1c4252"/><stop offset=".5" stop-color="#5d8a90"/><stop offset=".82" stop-color="#e9b078"/><stop offset="1" stop-color="#f29a5e"/></linearGradient><linearGradient id="wa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d1417"/><stop offset="1" stop-color="#141d21"/></linearGradient><linearGradient id="dk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#3a261d"/><stop offset=".55" stop-color="#6d4833"/><stop offset="1" stop-color="#3a261d"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c48c" stop-opacity=".34"/><stop offset="1" stop-color="#f0c48c" stop-opacity="0"/></linearGradient></defs>
 <g aria-hidden="true"><rect x="-1600" width="3200" height="1000" fill="url(#wa)"/>
-<rect x="700" y="-300" width="900" height="380" fill="#0f2029"/><rect x="700" y="80" width="900" height="500" fill="url(#sk)"/>
-<path d="M700 512C820 498 900 506 1010 496C1140 484 1250 502 1380 490C1470 482 1540 492 1600 486L1600 600L700 600Z" fill="#4d3c3b"/>
-<path d="M700 540C900 530 1120 538 1300 532C1420 528 1520 534 1600 530L1600 660L700 660Z" fill="#141f24"/>
+<rect x="700" y="-300" width="900" height="380" fill="#1c4252"/><rect x="700" y="80" width="900" height="500" fill="url(#sk)"/>
+<path d="M700 512C820 498 900 506 1010 496C1140 484 1250 502 1380 490C1470 482 1540 492 1600 486L1600 600L700 600Z" fill="#8a5f52"/>
+<path d="M700 540C900 530 1120 538 1300 532C1420 528 1520 534 1600 530L1600 660L700 660Z" fill="#2c4146"/>
 <g fill="#0f181c"><rect x="838" y="250" width="4" height="290"/><rect x="862" y="250" width="4" height="290"/><rect x="838" y="250" width="28" height="3"/><rect x="851" y="214" width="2" height="38"/><rect x="866" y="292" width="36" height="4"/><rect x="866" y="372" width="30" height="4"/><rect x="800" y="536" width="150" height="8"/><rect x="766" y="330" width="2" height="208"/><rect x="960" y="330" width="2" height="208"/><path d="M1452 540L1452 470L1540 470L1540 540Z"/><rect x="1476" y="446" width="3" height="26"/><path d="M1000 540L1000 516L1090 516L1090 540Z"/></g>
 <path d="M838 253L866 282L838 311L866 340L838 369L866 398L838 427L866 456L838 485L866 514L838 540" stroke="#0f181c" stroke-width="2" fill="none"/>
 <g fill="#f3b27c"><circle cx="852" cy="213" r="2.6"/><circle cx="767" cy="329" r="2.2"/><circle cx="961" cy="329" r="2.2"/><rect x="1462" y="484" width="68" height="4" opacity=".75"/><rect x="1008" y="524" width="26" height="3" opacity=".7"/></g>
@@ -127,6 +127,8 @@
   }
 
   /* ----- l'atelier : des fusées faites avec les pièces débloquées ----- */
+  // « RT-5 "Flea" Solid Fuel Booster » : le type de moteur n'aide pas à choisir, le nom complet reste au survol.
+  const short=n=>String(n).replace(/\s+(Solid Fuel Booster|Liquid Fuel (Engine|Booster)|Liquid Engine)$/i,"");
   function drawWorkshop(d,on){
     const box=$("workshop"), top=$("shopHead"), w=on&&d.atelier;
     $("shopTabs").hidden=!on; if(!on) tab($("v-fusees"),"atelier");
@@ -145,10 +147,10 @@
       <svg class="model" role="img" aria-label="Maquette de la fusée ${esc(sel.engine)}, ${nd(sel.h)} mètres sans la capsule" viewBox="${-half} ${-H-20} ${2*half} ${H+44}" preserveAspectRatio="xMidYMax meet"><path d="${lines}" stroke="#2c3e46" stroke-width="${half/110}"/>${DTK_ART.rocket(sel)}</svg>
       <div class="shopInfo">
         <h3>Vitesse que chaque fusée peut gagner, en m/s</h3>
-        <div class="bars"${g?` style="--n:${(g.need/max).toFixed(4)}"`:""}>${w.rockets.map((r,i)=>`<button data-i="${i}" aria-pressed="${r===sel}" title="${esc(r.engine)} : ${nf(r.dv)} m/s"><span class="bn">${esc(r.engine)}${r.locked?" <i>à débloquer</i>":""}</span><span class="bt"><span class="bf" style="width:${(r.dv/max*100).toFixed(1)}%"></span><b>${nf(r.dv)}</b></span></button>`).join("")}${g?'<span class="need" aria-hidden="true"></span>':""}</div>
+        <div class="bars"${g?` style="--n:${(g.need/max).toFixed(4)}"`:""}>${w.rockets.map((r,i)=>`<button data-i="${i}" aria-pressed="${r===sel}" title="${esc(r.engine)} : ${nf(r.dv)} m/s"><span class="bn">${esc(short(r.engine))}${r.locked?" <i>à débloquer</i>":""}</span><span class="bt"><span class="bf" style="width:${(r.dv/max*100).toFixed(1)}%"></span><b>${nf(r.dv)}</b></span></button>`).join("")}${g?'<span class="need" aria-hidden="true"></span>':""}</div>
         ${g?`<p class="note">Trait blanc : ${nf(g.need)} m/s, ${g.text}.</p>`:""}
         <p class="verdict ${ok&&!sel.locked?"good":"hot"}">${verdict}</p>
-        <ul class="partList">${part(w.pod,"")}${part(w.chute,"")}${sel.tank?part(sel.tank,sel.tanks>1?"× "+sel.tanks:""):""}${part(sel.engine,nf(sel.thrust)+" kN",sel.locked)}</ul>
+        <ul class="partList">${part(w.pod,"")}${part(w.chute,"")}${sel.tank?part(sel.tank,sel.tanks>1?"× "+sel.tanks:""):""}${part(short(sel.engine),nf(sel.thrust)+" kN",sel.locked)}</ul>
         <p class="note">${nd(sel.mass,2)} t, poussée ${nd(sel.twr)} fois son poids. Dessin indicatif, un trait tous les ${step} m.</p>
       </div></div>`);
     if(redraw) box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ pickRocket=w.rockets[+b.dataset.i].engine; drawWorkshop(d,on); const n=box.querySelector('[aria-pressed="true"]'); if(n) n.focus(); });
@@ -206,7 +208,7 @@
   function drawStrip(d,on){
     const all=((d&&d.save&&d.save.crew)||[]).filter(k=>!LOST[k.state]), box=$("crewStrip"); box.hidden=!on||!all.length; if(box.hidden) return;
     const home=all.filter(k=>k.state!=="Assigned").length, TR={Pilot:"Pilote",Engineer:"Ingénieur",Scientist:"Scientifique",Tourist:"Touriste"};
-    put(box,`<span class="kl">${home} astronaute${home>1?"s":""} disponible${home>1?"s":""}${all.length>home?`, ${all.length-home} en mission`:""}</span><span class="strip">${all.slice(0,4).map(k=>`<span><span class="pic">${DTK_ART.helmet(k.trait)}</span><b>${esc(k.name.replace(/ Kerman$/,""))}</b><span>${esc(TR[k.trait]||k.trait||"")}</span></span>`).join("")}${all.length>4?`<span class="more">+ ${all.length-4}</span>`:""}</span>`);
+    put(box,`<span class="kl">${home} astronaute${home>1?"s":""} disponible${home>1?"s":""}${all.length>home?`, ${all.length-home} en mission`:""}</span><span class="strip">${all.slice(0,4).map(k=>`<span><span class="pic">${DTK_ART.helmet(k.trait,k.name)}</span><b>${esc(k.name.replace(/ Kerman$/,""))}</b><span>${esc(TR[k.trait]||k.trait||"")}</span></span>`).join("")}${all.length>4?`<span class="more">+ ${all.length-4}</span>`:""}</span>`);
   }
 
   function refresh(){

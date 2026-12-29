@@ -166,7 +166,7 @@
   }
   function settingsHtml(){
     const s=st||{}, m=setMsg.root;
-    return `<h1 class="hm-title">Réglages</h1><p class="hm-sub">Tes clés restent sur cet ordinateur. Chaque service te facture directement ce que tu utilises, dans la limite de ${h(s.budget||50)} par mois fixée ici.</p>
+    return `<h1 class="hm-title">Réglages</h1><p class="hm-sub">Tes clés restent sur cet ordinateur. Chaque service te facture directement ce que tu utilises, dans la limite de ${h(s.budget||50)} $ par mois fixée ici.</p>
       ${field("anthropic","Clé Claude","Elle fait réfléchir et répondre ton équipe.","https://console.anthropic.com/settings/keys",s.anthropic)}
       ${field("openai","Clé OpenAI (facultative)","Elle donne la voix et comprend ton micro.","https://platform.openai.com/api-keys",s.openai)}
       ${voiceHtml()}

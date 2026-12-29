@@ -210,8 +210,8 @@ function render(){
   $("coName").textContent=cn;
   $("coSub").textContent="Direction : "+(S.director||"Directeur");
   $("logo").textContent=(cn.replace(/[^A-Za-zÀ-ÿ ]/g,'').split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join('')||"DTK").slice(0,3);
-  $("t-son").textContent="Son : "+(S.sfx?"on":"off");
-  { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"on":"off"); }
+  $("t-son").textContent="Bruitages : "+(S.sfx?"activés":"coupés");
+  { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"activée":"coupée"); }
   renderSec();
   renderQuests();
   renderLog();
@@ -224,14 +224,14 @@ function openAide(){
   openModal(`<div class="tag" style="color:var(--accent)">Aide</div>
     <h2>Comment ça marche</h2>
     <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP et ouvre kRPC (« Start server ») : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
-    <div class="rows">
+    <div class="rows helpRows">
       <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
       <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>
       <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} t'accompagne à la voix, et peut réunir l'équipe autour de toi</span></div>
       <div class="row"><span class="l">Agir dans KSP</span><span class="r">demande-lui des fonds, de la science ou de la réputation : elle propose, tu valides (mod DTK requis)</span></div>
       <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code ou GitHub</span></div>
     </div>
-    <div class="choices"><button class="choice" data-x="1">Fermer</button></div>`);
+    <button class="rpbtn choice" data-x="1">Fermer</button>`);
   $("card").querySelector(".choice").onclick=closeModal;
 }
 
@@ -268,33 +268,19 @@ const _FN=["Noah","Léna","Marius","Inès","Tom","Jade","Hugo","Lina","Eliott","
 const _LN=["Besson","Perret","Keller","Fontaine","Bianchi","Nowak","Haddad","Berger","Costa","Ricci","Schmid","Lambert","Olsen","Mendes"];
 const _ROLES=[["Ingénieur·e propulsion","Propulsion"],["Technicien·ne d'intégration","Structures"],["Analyste trajectoires","Dynamique de vol"],["Ingénieur·e satellites","Satellites"],["Opérateur·rice de lancement","Opérations"],["Technicien·ne réseau sol","Réseau sol"],["Ingénieur·e qualité","Qualité"]];
 function hrRecruit(){ hrInit(); const fn=pick(_FN),ln=pick(_LN),rr=pick(_ROLES); const id="rec"+Date.now().toString(36); const p={id,name:fn+" "+ln,role:rr[0],dept:rr[1],recruit:true}; S.hr.recruits.push(p); S.hr.status[id]="active"; logAdd("good",p.name+" ("+p.role+") rejoint "+(S.company||"l'entreprise")+"."); syncStaff(id,{status:"active",name:p.name,role:p.role,dept:p.dept}); if(S.sfx)beep(680,.12,"sine"); save(); return p; }
-let _kerbals=[];
-function openStaff(skipFetch){
+function openStaff(){
   hrInit();
   const act=rosterActive(), pool=rosterPool(), fired=rosterFired();
-  const mini=(label,actn,id)=>`<button class="choice" style="padding:4px 11px;font-size:12px" data-act="${actn}" data-id="${id}">${label}</button>`;
-  const roleOf=p=> p.id==="noemie" ? rpDisplayRole({id:"noemie"}) : p.role;
-  const row=(p,right)=>`<div class="row"><span class="l">${esc(p.name)} <span class="faint">· ${esc(roleOf(p))}</span>${S.hr.firedOn[p.id]?` <span class="faint">(${esc(S.hr.firedOn[p.id])})</span>`:""}</span><span class="r">${right}</span></div>`;
-  const krow=k=>`<div class="row"><span class="l">${esc(k.name)} <span class="faint">· ${esc(k.role||'Astronaute')}</span></span><span class="r faint" style="font-size:12px">${k.status==='deceased'?'† perdu en mission':esc(k.state==='Assigned'?'en mission':'disponible')}</span></div>`;
-  openModal(`<div class="tag" style="color:var(--accent)">Personnel</div>
-    <h2>Équipe de ${esc(S.company||"l'entreprise")}</h2>
-    <p class="faint" style="font-size:13px;margin-top:-4px">${act.length} en poste · ${pool.length} recrutables · ${fired.length} anciens${_kerbals.length?` · ${_kerbals.length} astronautes (KSP)`:""}</p>
-    <h3 class="actsHead">En poste</h3><div class="rows">${act.map(p=>row(p, p.id==="noemie"?'<span class="faint" style="font-size:12px">secrétaire</span>':mini("Renvoyer","fire",p.id))).join("")}</div>
-    ${pool.length?`<h3 class="actsHead">Recrutables</h3><div class="rows">${pool.map(p=>row(p,mini("Embaucher","hire",p.id))).join("")}</div>`:""}
-    ${fired.length?`<h3 class="actsHead">Anciens</h3><div class="rows">${fired.map(p=>row(p,mini("Réembaucher","hire",p.id))).join("")}</div>`:""}
-    ${_kerbals.length?`<h3 class="actsHead">Astronautes (depuis KSP)</h3><div class="rows">${_kerbals.map(krow).join("")}</div>`:""}
-    <div class="choices" style="margin-top:12px">
-      <button class="choice" data-a="recruit">Embaucher une recrue</button>
-      <button class="choice" data-a="close" style="color:var(--dim)">Fermer</button></div>`);
-  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire")hrFire(id); else hrHire(id); render(); openStaff(true); });
-  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); openStaff(true); };
+  const man=!!(S.secretary&&S.secretary.gender==="h");
+  const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
+  const group=(t,l,f)=>l.length?`<h3 class="secHead">${t} <span>${l.length}</span></h3><ul class="cards">${l.map(f).join("")}</ul>`:"";
+  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>L'équipe de ${esc(S.company||"l'entreprise")}. Tes astronautes sont dans l'onglet Équipage.</p></div><div class="headBtns"><button class="rpbtn" data-a="recruit">Embaucher une recrue</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
+    ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
+    ${group("À embaucher",pool,p=>row(p,"Embaucher","hire"))}
+    ${group("Anciens",fired,p=>row(p,"Reprendre","hire"))}`,"staffCard");
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire")hrFire(id); else hrHire(id); render(); openStaff(); });
+  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" rejoint l'équipe.","ok"); render(); openStaff(); };
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
-  if(!skipFetch){ fetch('/api/staff').then(r=>r.ok?r.json():null).then(j=>{
-      if(!j||!j.people)return;
-      const ks=j.people.filter(p=>p&&(p.kerbal||p.dept==="Astronautes"));
-      const sig=JSON.stringify(ks.map(k=>[k.name,k.status,k.state]));
-      if(sig!==JSON.stringify(_kerbals.map(k=>[k.name,k.status,k.state]))){ _kerbals=ks; if($("modal").classList.contains("on")) openStaff(true); }
-    }).catch(()=>{}); }
 }
 
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
@@ -321,7 +307,8 @@ function rpClean(a){
   return out;
 }
 let rpError="";   // panne en cours : affichée avec « Réessayer », jamais enregistrée
-function rpText(s){ return esc(s).replace(/\*([^*\n]+)\*/g,"<em>$1</em>"); }
+// Un geste entre *astérisques* se lit dans la même ligne que la parole ; jamais de ligne vide.
+function rpText(s){ return esc(String(s||"").trim().replace(/(\*[^*\n]+\*)[ \t]*\n+\s*/g,"$1 ").replace(/\n\s*\n+/g,"\n")).replace(/\*([^*\n]+)\*/g,"<em>$1</em>"); }
 function rpLoad(id){ rpError=""; try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return rpClean(a); } }catch(e){} return []; }
 function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
 // Accueil scripté (repli hors-ligne) : la secrétaire t'accueille et rappelle le lien KSP.
@@ -636,9 +623,8 @@ function rpPicker(){
   const C=rpHost(); if(!C) return;
   const others=rosterActive(), chosen=new Set(rpTeam().map(p=>p.id));
   C.className="secBox talking picking";
-  C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Une seule personne, ou coche jusqu'à trois collègues pour les réunir autour de toi.</div></div><button class="rplink" data-a="min">Fermer</button></div>
-    <div class="rppick">${others.map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<div class="rppickItem"><button data-c="${c.id}"><span class="pic">${window.DTK_ART.portrait(c.id,c.id==="noemie"&&S.secretary&&S.secretary.gender==="h")}</span><span><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></span></button>${c.id==="noemie"?"":`<label title="Inviter à la réunion"><input type="checkbox" value="${c.id}" ${chosen.has(c.id)?"checked":""}><span class="sr">Inviter ${esc(c.n)} à la réunion</span></label>`}</div>`).join("")}</div>
-    <div class="rpfoot"><button class="rpbtn" data-a="meet">Réunir les personnes cochées</button></div>`;
+  C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Une seule personne, ou coche jusqu'à trois collègues pour les réunir autour de toi.</div></div><div class="headBtns"><button class="rpbtn" data-a="meet">Réunir les personnes cochées</button><button class="rpbtn" data-a="min">Fermer</button></div></div>
+    <div class="rppick">${others.map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<div class="rppickItem"><button data-c="${c.id}"><span class="pic">${window.DTK_ART.portrait(c.id,c.id==="noemie"&&S.secretary&&S.secretary.gender==="h")}</span><span><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></span></button>${c.id==="noemie"?"":`<label title="Inviter à la réunion"><input type="checkbox" value="${c.id}" ${chosen.has(c.id)?"checked":""}><span class="sr">Inviter ${esc(c.n)} à la réunion</span></label>`}</div>`).join("")}</div>`;
   C.querySelector('[data-a="min"]').onclick=()=>rpSwitch(rpChar||{id:"noemie",n:secName(),r:""});
   C.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>rpTalkTo(b.dataset.c));
   const boxes=[...C.querySelectorAll("input")], sync=()=>{ const n=boxes.filter(b=>b.checked).length; boxes.forEach(b=>b.disabled=!b.checked&&n>=3); C.querySelector('[data-a="meet"]').disabled=!n; };
@@ -650,7 +636,8 @@ function rpView(){
   rpOpen=true;
   const C=rpHost(); if(!C) return;
   const meet=rpChar.id==="reunion", draft=$("rpin")?$("rpin").value:"", writing=$("rpwrite")&&!$("rpwrite").hidden, focus=document.activeElement===$("rpin");
-  C.className="secBox talking"+(rpFull?" full":"");
+  const shown=rpMsgs[rpMsgs.length-1];
+  C.className="secBox talking"+(rpFull?" full":shown&&shown.role!=="user"&&shown.content.length>420?" long":"");   // longue réponse : un peu plus petite, pour tenir en entier
   const voiceKey=!!(window.DTK_STATUS && window.DTK_STATUS.openai);   // sans clé OpenAI, on écrit : le champ passe devant le micro
   const dispName=rpDisplayName(rpChar), sec=first(secName());
   let from=0; if(!rpFull) for(let i=rpMsgs.length-1;i>=0;i--) if(rpMsgs[i].role==="user"||i===0){ from=i; break; }   // en bas d'écran : le dernier échange
@@ -715,7 +702,7 @@ function openSaveMenu(){
 }
 
 /* ===== modales ===== */
-function openModal(h){ $("card").innerHTML=h; $("modal").classList.add("on"); }
+function openModal(h,cls){ $("card").className="card"+(cls?" "+cls:""); $("card").innerHTML=h; $("modal").classList.add("on"); }
 function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rpStopListen(); }catch(e){} }
 
 /* ===== câblage ===== */
