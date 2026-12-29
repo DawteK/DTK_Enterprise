@@ -274,3 +274,16 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .rpfoot{ display:flex; gap:16px; flex-wrap:wrap; align-items:center; }
 .rplink{ background:none; border:none; color:var(--dim); font-size:12px; cursor:pointer; padding:4px 0; }
 .rplink:hover{ color:var(--ink); }
+
+/* ===== Checklist de mise en route (le site guide le premier lancement) ===== */
+.dtkSetup{ margin:14px 0 2px; border-radius:12px; padding:11px 14px; border:1px solid var(--line2); font-size:13px; }
+.dtkSetup.warn{ background:linear-gradient(180deg,rgba(255,206,90,.08),rgba(12,19,32,.4)); border-color:rgba(255,206,90,.3); }
+.dtkSetup.ok{ background:linear-gradient(180deg,rgba(56,211,159,.1),rgba(12,19,32,.4)); border-color:rgba(56,211,159,.35); }
+.dtkSetup .su-head{ font-weight:600; color:var(--ink); margin-bottom:6px; }
+.dtkSetup.ok .su-head{ margin-bottom:0; color:#9fe8c8; }
+.su-item{ display:flex; align-items:baseline; gap:8px; padding:3px 0; color:var(--dim); line-height:1.45; }
+.su-item b{ color:var(--ink); font-weight:600; }
+.su-hint{ color:var(--dim); }
+.su-ok{ color:var(--good); font-weight:700; flex:0 0 auto; }
+.su-no{ color:var(--warn); font-weight:700; flex:0 0 auto; }
+.dtkSetup code{ background:var(--panel); padding:1px 6px; border-radius:5px; color:var(--dim); }

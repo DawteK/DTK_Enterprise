@@ -52,6 +52,22 @@ const priceFor = u => {
   return ((u.input_tokens || 0) / 1e6) * pin + ((u.output_tokens || 0) / 1e6) * pout;
 };
 app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
+// État de mise en route : chaque condition que le site affiche en checklist (passe au vert seule).
+app.get("/api/status", (req, res) => {
+  const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
+  const tts = tp === "openai" ? !!process.env.OPENAI_API_KEY : (tp === "elevenlabs" ? !!process.env.ELEVENLABS_API_KEY : false);
+  const kspFresh = !!(kspState && kspState.at && (Date.now() - kspState.at < 120000) && kspState.data && Object.keys(kspState.data).length);
+  res.json({
+    server: true,
+    anthropic: !!process.env.ANTHROPIC_API_KEY,
+    model: process.env.MODEL || "",
+    openai: !!process.env.OPENAI_API_KEY,
+    tts, ttsProvider: tp,
+    ksp: kspFresh,
+    budget: +(process.env.MONTHLY_BUDGET || 50),
+    spent: Math.round(spent() * 100) / 100
+  });
+});
 
 // ---- État KSP en direct, poussé par le pont ksp-bridge ----
 let kspState = null; // { summary, data, at }

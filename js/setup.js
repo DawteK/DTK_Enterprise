@@ -1,0 +1,46 @@
+/* ===== DTK Enterprise — checklist de mise en route =====
+   Le site est la source de vérité : chaque condition passe au vert toute seule.
+   Plus d'erreur d'ordre (lance le projet, puis KSP, puis kRPC) ni de mauvais lien. */
+(function(){
+  function ico(ok){ return ok ? '<span class="su-ok">✓</span>' : '<span class="su-no">○</span>'; }
+  function micOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+
+  function render(st){
+    const box=document.getElementById("dtkSetup"); if(!box) return;
+
+    if(!st){ // serveur injoignable = mauvaise adresse ou projet pas lancé
+      box.hidden=false; box.className="dtkSetup warn";
+      box.innerHTML=`<div class="su-head">⚠️ Mise en route</div>
+        <div class="su-item"><span class="su-no">○</span> <b>Serveur DTK injoignable.</b> — <span class="su-hint">Ouvre le jeu sur <b>http://localhost:8787</b> (pas le lien claude.ai), et lance <code>play.bat</code>.</span></div>`;
+      return;
+    }
+
+    const items=[
+      [true,          "Serveur DTK démarré",       ""],
+      [!!st.anthropic,"Clé IA (Claude) détectée",  "Colle ta clé après ANTHROPIC_API_KEY dans server/.env, puis relance play.bat."],
+      [!!st.tts,      "Voix (OpenAI) prête",       "Mets TTS_PROVIDER=openai et ta clé OPENAI_API_KEY dans server/.env, relance play.bat."],
+      [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
+      [!!st.ksp,      "KSP connecté (en direct)",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."]
+    ];
+    const left=items.filter(i=>!i[0]).length;
+
+    if(left===0){
+      box.hidden=false; box.className="dtkSetup ok";
+      box.innerHTML=`<div class="su-head">✓ Tout est prêt, patron — à toi de jouer.</div>`;
+      clearTimeout(window.__suHide); window.__suHide=setTimeout(()=>{ const b=document.getElementById("dtkSetup"); if(b) b.hidden=true; }, 6000);
+      return;
+    }
+    clearTimeout(window.__suHide);
+    box.hidden=false; box.className="dtkSetup warn";
+    box.innerHTML=`<div class="su-head">Mise en route — il reste ${left} étape${left>1?"s":""}</div>`+
+      items.map(([ok,label,hint])=>`<div class="su-item ${ok?"done":""}">${ico(ok)} <b>${label}</b>${(!ok&&hint)?` — <span class="su-hint">${hint}</span>`:""}</div>`).join("");
+  }
+
+  async function poll(){
+    let st=null;
+    try{ const r=await fetch("/api/status",{cache:"no-store"}); st=await r.json(); }catch(e){ st=null; }
+    render(st);
+    setTimeout(poll, 4000);
+  }
+  if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", poll); else poll();
+})();
