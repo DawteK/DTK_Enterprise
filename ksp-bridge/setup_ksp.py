@@ -87,7 +87,7 @@ def check(gamedata):
     for folder, label in (("kRPC", "kRPC"), ("MechJeb2", "MechJeb2")):
         print(f"  {label:12}: {'présent ✓' if mod_present(gamedata, folder) else 'absent'}")
     dll = gamedata and os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll"))
-    print(f"  {'kRPC.MechJeb':12}: {'présent ✓' if dll else 'absent'}")
+    print(f"  {'kRPC.MechJeb':12}: {'présent ✓' if dll else 'absent (optionnel)'}")
     print(f"  {'ContractConf':12}: {'présent ✓' if mod_present(gamedata, 'ContractConfigurator') else 'absent'}")
     cfg_ok = gamedata and os.path.exists(os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg"))
     print(f"  {'Contrats DTK':12}: {'présent ✓' if cfg_ok else 'absent'}")
@@ -96,9 +96,9 @@ def check(gamedata):
 def all_installed(gamedata):
     if not gamedata:
         return False
+    # KRPC.MechJeb est optionnel (conflit CKAN connu) : il n'entre pas dans « tout est là ».
     return (mod_present(gamedata, "kRPC") and mod_present(gamedata, "MechJeb2")
             and mod_present(gamedata, "ContractConfigurator")
-            and os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll"))
             and os.path.exists(os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg")))
 
 
