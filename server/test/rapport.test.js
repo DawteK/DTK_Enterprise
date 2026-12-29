@@ -14,7 +14,8 @@ let srv;
 
 before(async () => {
   put(path.join(ksp, "GameData/DTKEnterprise/DTKEnterprise.dll"), ""); put(path.join(ksp, "readme.txt"), "Version 1.12.5\n");
-  put(path.join(ksp, "KSP.log"), "[LOG 12:00:00.000] tout va bien\n[ERR 12:00:01.000] ContractConfigurator: DTK_sub1 invalide\n");
+  put(path.join(ksp, "KSP.log"), "[LOG 12:00:00.000] tout va bien\n[ERR 12:00:01.000] ContractConfigurator: DTK_sub1 invalide\n[WRN 12:00:01.000] CONTRACT_GROUP 'DTKEnterprise': highly recommended\n");
+  put(path.join(ksp, "GameData/kRPC/kRPC.version"), JSON.stringify({ VERSION: { MAJOR: 0, MINOR: 9, PATCH: 0 } }));
   put(path.join(dir, "donnees/journaux/pont.log"), "[12:00:00] → envoyé : échoué Projet Secret\nerreur: délai dépassé dans C:\\Users\\Jean Dupont\\jeu\\a.py\n");
   srv = spawn(process.execPath, ["server.js"], { cwd: path.join(__dirname, ".."), stdio: "ignore", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot || "", PORT: port, DTK_DATA_DIR: path.join(dir, "donnees"), DTK_PONT: PONT, DTK_RAPPORT_GIT: depot, ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE: "http://127.0.0.1:1", KSP_MOD_URL: "http://127.0.0.1:1" } });
   for (let i = 0; i < 80; i++) { try { await get("/api/usage"); return; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
@@ -22,14 +23,14 @@ before(async () => {
 after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fs.rmSync(dir, { recursive: true, force: true, maxRetries: 5 }); });
 
 test("le rapport dit l'état et les erreurs, sans rien de privé", async () => {
-  await post("/api/ksp/saves", { root: ksp, saves: [{ name: "Projet Secret", title: "Projet Secret (CAREER)", at: 1 }] });
+  await post("/api/ksp/saves", { root: ksp, saves: [{ name: "Projet Secret", title: "Projet Secret (CAREER)", at: 1 }, { name: "DTK", title: "DTK (CAREER)", at: 1 }, { name: "Micro", title: "Micro (CAREER)", at: 1 }] });
   await post("/api/game/enter", { save: "Projet Secret", game: "g" });
   await post("/api/ksp", { summary: "x", data: { save_name: "Projet Secret", save: { contracts: [{ id: "sub1", state: "Completed" }] }, live: { available: false, reason: "kRPC fermé" } } });
   await post("/api/rapport/page", { micro: "détecté, autorisation refusée", erreur: "clé " + KEY + " jean.dupont@exemple.ch sk-proj-abcdef Projet Secret" });
   await post("/api/rp", { character: "noemie", messages: [{ role: "user", content: "phrase confidentielle" }] });
   const { text, envoi } = await get("/api/rapport");
-  for (const r of [/DTK : \d+\.\d+\.\d+/, /version 1\.12\.5/, /1 réussie/, /kRPC fermé/, /autorisation refusée/, /Claude : 502/, /Claude : en erreur/, /pont : erreur: délai dépassé/, /KSP\.log : .*DTK_sub1 invalide/]) assert.match(text, r);
-  for (const x of [KEY, PONT, "dupont", "sk-proj", "Projet Secret", "confidentielle", "Mes jeux", os.homedir()]) assert.ok(!text.toLowerCase().includes(x.toLowerCase()), "privé : " + x);
+  for (const r of [/^# Rapport DTK Enterprise/, /DTK : \d+\.\d+\.\d+/, /^- Micro : /m, /kRPC 0\.9\.0, MechJeb2 non/, /version 1\.12\.5/, /1 réussie/, /kRPC fermé/, /autorisation refusée/, /Claude : 502/, /Claude : en erreur/, /pont : erreur: délai dépassé/, /KSP\.log : .*DTK_sub1 invalide/]) assert.match(text, r);
+  for (const x of [KEY, PONT, "dupont", "sk-proj", "Projet Secret", "confidentielle", "Mes jeux", "recommended", os.homedir()]) assert.ok(!text.toLowerCase().includes(x.toLowerCase()), "privé : " + x);
   assert.equal(envoi.on, false);
 });
 
