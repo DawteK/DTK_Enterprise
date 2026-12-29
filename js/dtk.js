@@ -591,6 +591,28 @@ function rpMaybeGreet(){
     localStorage.setItem("dtk_greeted:"+co,"1");
     rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
     rpMsgs=a; rpView();
+    rpGreetOpening();   // tente un accueil VIVANT généré par l'IA (remplace le scripté si le serveur répond)
+  }catch(e){}
+}
+// Accueil naturel : la secrétaire t'accueille elle-même, te salue par ton nom (ou te le demande).
+async function rpGreetOpening(){
+  try{
+    if(!rpChar || rpChar.id!=="noemie") return;
+    if(rpMsgs.length>1 || (rpMsgs.length===1 && rpMsgs[0].role!=="assistant")) return; // ne touche pas à une vraie conversation
+    const dir=((S&&S.director)||"").trim();
+    const known = dir && !/^(v|vous|directeur|director|patron)$/i.test(dir);
+    const instr="[OUVERTURE DE PARTIE] Le directeur arrive à l'entreprise pour la première fois de la session. Accueille-le TOI-MÊME, de façon chaleureuse et NATURELLE, en 1 à 2 phrases, pleinement en RP (aucune méta). "
+      + (known ? ("Salue-le par son nom (« "+dir+" »), présente-toi d'une touche, et propose ton aide pour démarrer.")
+               : ("Présente-toi brièvement, puis demande-lui poliment comment tu dois l'appeler."));
+    const payload={ character:"noemie", messages:[{role:"user",content:instr}], director:S.director, company:S.company };
+    if(S&&S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const j=await r.json().catch(()=>null);
+    if(r && r.ok && j && j.reply){
+      rpMsgs=[{role:"assistant",content:j.reply}]; rpSaveMsgs("noemie");
+      if($("card") && rpChar && rpChar.id==="noemie") rpView();
+      if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, "secretary");
+    }
   }catch(e){}
 }
 function rpGreetSoon(){ setTimeout(()=>{ try{ rpMaybeGreet(); }catch(e){} }, 700); }
