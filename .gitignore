@@ -36,3 +36,4 @@ __pycache__/
 app/build/ressources/
 app/dist/
 app/dist-essai/
+app/dist-store/

@@ -166,7 +166,7 @@
   }
   function settingsHtml(){
     const s=st||{}, m=setMsg.root;
-    return `<h1 class="hm-title">Réglages</h1><p class="hm-sub">Tes clés restent sur cet ordinateur${s.vault?', chiffrées par Windows':''}. Chaque service te facture directement ce que tu utilises, dans la limite de ${h(s.budget||50)} $ par mois fixée ici. <a href="https://github.com/DawteK/DTK_Enterprise/blob/claude/application-windows/SECURITE.md" target="_blank" rel="noopener">Ce que DTK garde et envoie</a></p>
+    return `<h1 class="hm-title">Réglages</h1><p class="hm-sub">Tes clés restent sur cet ordinateur${s.vault?', chiffrées par Windows':''}. Chaque service te facture directement ce que tu utilises, dans la limite de ${h(s.budget||50)} $ par mois fixée ici. <a href="https://github.com/DawteK/DTK_Enterprise/blob/claude/application-windows/SECURITE.md" target="_blank" rel="noopener">Ce que DTK garde et envoie</a>. Les répliques sont écrites par une IA : <a href="https://github.com/DawteK/DTK_Enterprise/issues/new" target="_blank" rel="noopener">signaler une réponse déplacée</a>.</p>
       ${field("anthropic","Clé Claude","Elle fait réfléchir et répondre ton équipe.","https://console.anthropic.com/settings/keys",s.anthropic)}
       ${field("openai","Clé OpenAI (facultative)","Elle donne la voix et comprend ton micro.","https://platform.openai.com/api-keys",s.openai)}
       ${voiceHtml()}

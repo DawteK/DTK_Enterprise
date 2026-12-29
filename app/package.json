@@ -11,7 +11,8 @@
   "scripts": {
     "start": "electron .",
     "python": "node build/python.js",
-    "dist": "electron-builder --win nsis --x64 --publish never"
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "store": "node build/store.js"
   },
   "dependencies": {
     "dotenv": "^16.6.1",

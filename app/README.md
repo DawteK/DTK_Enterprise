@@ -25,6 +25,10 @@ npm --prefix app run dist
 
 Python (`build/python.sha512`), les bibliothèques du pont (`build/python-libs.txt`) et CKAN (`CKAN_SHA256` dans `server/modinstall.js`) sont acceptés seulement si leur empreinte est celle du dépôt. Change la version et l'empreinte ensemble. Les actions GitHub sont fixées par leur commit.
 
+## Microsoft Store
+
+`npm --prefix app run store` (sous Windows) construit le paquet MSIX décrit par `store.yml`. GitHub Actions (`Paquet Microsoft Store`) le construit et l'essaie à chaque envoi, sans rien envoyer au Store. Les mises à jour viennent alors du Store seulement.
+
 ## Publier une version d'essai
 
 1. Change `version` dans `package.json` et `package-lock.json` (toujours plus grande que la précédente).

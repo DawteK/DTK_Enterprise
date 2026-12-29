@@ -135,8 +135,9 @@ async function main() {
   startBridge();
   createWindow(wait);
   if (reprise && !TEST) shell.openExternal(URL_APP + "/reprise");
+  // Installée depuis le Microsoft Store, l'application est mise à jour par lui seul.
   const feed = /^http:\/\/127\.0\.0\.1:\d+\/$/.test(process.env.DTK_MAJ_URL || "") ? process.env.DTK_MAJ_URL : "";   // essais automatiques : une fausse page de versions, sur cet ordinateur
-  if (app.isPackaged && (!TEST || feed)) maj = require("./maj").start({ version: app.getVersion(), feed, log: t => log("maj", t), tell: s => { try { server.postMessage({ maj: s }); } catch (e) {} } });
+  if (app.isPackaged && !process.windowsStore && (!TEST || feed)) maj = require("./maj").start({ version: app.getVersion(), feed, log: t => log("maj", t), tell: s => { try { server.postMessage({ maj: s }); } catch (e) {} } });
 }
 
 // KSP passe devant en plein écran : le micro et la conversation doivent garder leur rythme derrière lui.
