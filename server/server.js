@@ -262,7 +262,7 @@ app.post("/api/rp/forget", (req, res) => {
 // Voix OpenAI dispo : alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer, verse.
 // Max 2 voix par sexe : féminines = coral, shimmer ; masculines = onyx, ash.
 const VOICE_OPENAI = {
-  secretary: "coral", noemie: "coral",
+  secretary: "nova", noemie: "nova",
   helene: "shimmer", lea: "coral", sofia: "shimmer", clara: "coral",
   yara: "shimmer", priya: "coral", ingrid: "shimmer", amara: "coral",
   dimitri: "onyx", rafael: "ash", soren: "onyx", marco: "ash",
