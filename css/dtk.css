@@ -445,3 +445,13 @@ h1,h2,h3{ font-weight:650; }
 
 /* On calme les animations résiduelles d'ambiance (on garde l'apparition des bulles) */
 @keyframes kspPulse{ 0%,100%{ box-shadow:none; } }
+
+/* Onboarding épuré (aligné sur le reste) */
+.ob{ background:var(--bg); }
+.ob-card{ box-shadow:0 18px 55px rgba(0,0,0,.42); }
+.ob-tag{ color:var(--dim); font-weight:600; }
+.ob-ava{ background:var(--panel2); border:1px solid var(--line2); color:var(--ink); }
+.ob-opt.on{ border-color:var(--accent); background:var(--panel); color:var(--ink); }
+.ob-next{ background:var(--accent); color:#0c0e11; font-weight:700; }
+.ob-next:hover{ filter:none; background:#84b4de; }
+.ob-next:active{ transform:translateY(1px); }
