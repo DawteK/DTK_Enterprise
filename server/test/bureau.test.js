@@ -20,6 +20,7 @@ test("réunion : chaque ligne gardée porte le prénom d'une personne présente"
 test("historique : un point par changement, par partie, sans inventer de fonds en mode Science", () => {
   const d = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-"));
   fs.copyFileSync(path.join(__dirname, "../store.js"), path.join(d, "store.js"));
+  fs.copyFileSync(path.join(__dirname, "../paths.js"), path.join(d, "paths.js"));
   const s = require(path.join(d, "store.js"));
   assert.equal(s.addPoint("a", { funds: 100.4, science: 0, reputation: 0 }, 1), true);
   assert.equal(s.addPoint("a", { funds: 100, science: 0, reputation: 0 }, 2), false);

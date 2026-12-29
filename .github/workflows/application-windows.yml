@@ -1,0 +1,53 @@
+# Construit l'installateur Windows, l'installe sur un vrai Windows et joue un essai complet.
+# Ne publie rien : l'installateur est gardé quelques jours avec le résultat, sans version publique.
+name: Application Windows
+on:
+  push:
+    branches: [claude/application-windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: application-windows-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - uses: actions/setup-python@v5
+        with: { python-version: "3.12" }
+      - run: npm --prefix server ci
+      - run: npm --prefix app ci
+      - run: npm --prefix app run python
+      - run: npm --prefix app run dist
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Installer comme un joueur
+        shell: pwsh
+        run: |
+          Start-Process -Wait "app\dist\Installer-DTK-Enterprise.exe" -ArgumentList "/S"
+          $exe = "$env:LOCALAPPDATA\Programs\dtk-enterprise\DTK Enterprise.exe"
+          if (!(Test-Path $exe)) { $exe = (Get-ChildItem "$env:LOCALAPPDATA\Programs" -Recurse -Filter "DTK Enterprise.exe" | Select-Object -First 1).FullName }
+          Get-ChildItem "$env:USERPROFILE\Desktop\*.lnk" | ForEach-Object Name
+          "EXE=$exe" | Out-File $env:GITHUB_ENV -Append
+          Get-Item "app\dist\*.exe" | Select-Object Name, Length
+      - name: Essai complet
+        run: node app/build/essai.js "$EXE"
+        shell: bash
+        env: { CAPTURES: captures }
+      - name: Empreinte
+        if: always()
+        shell: bash
+        run: sha256sum app/dist/*.exe
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: DTK-Enterprise-Windows
+          retention-days: 7
+          path: |
+            app/dist/*.exe
+            captures
