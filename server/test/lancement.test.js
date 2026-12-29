@@ -65,7 +65,7 @@ test("KSP et CKAN ne reçoivent aucune clé", () => {
   Object.assign(process.env, { ANTHROPIC_API_KEY: "a", OPENAI_API_KEY: "b", ELEVENLABS_API_KEY: "c", DTK_PONT: "d" });
   const e = m.cleanEnv();
   for (const k of ["ANTHROPIC_API_KEY", "OPENAI_API_KEY", "ELEVENLABS_API_KEY", "DTK_PONT"]) { assert.ok(!(k in e), k); delete process.env[k]; }
-  assert.equal(e.PATH, process.env.PATH);
+  assert.ok(Object.keys(e).some(k => /^path$/i.test(k)));   // « Path » sous Windows
 });
 
 // Le vrai serveur et un faux jeu : bouton, puis ouverture automatique au lancement suivant seulement.
