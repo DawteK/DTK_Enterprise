@@ -80,11 +80,9 @@ Les quêtes DTK (55) sont générées en **contrats natifs KSP** via Contract Co
 **réussit** dans KSP, le pont le détecte dans la sauvegarde et **valide la quête** côté
 entreprise (et débloque la suite) ; un échec est noté. Rien au hasard : tout vient de KSP.
 
-Les **contrats du jeu de base sont neutralisés** (`DTK_NoStockContracts.cfg`, patch Module Manager)
-pour laisser la **priorité aux quêtes DTK** (alternative garantie : les décocher dans les réglages
-de Contract Configurator en jeu). Le **sélecteur reste cohérent** avec ta vraie situation : jamais
-une quête hors de portée (plus d'un palier au-dessus de ta progression), et priorité aux quêtes qui
-**rapportent des fonds quand tu es à court** — jamais te demander l'impossible.
+Les **contrats du jeu de base restent**. Les missions DTK s'y ajoutent en **8 chapitres**, sous
+leur propre agence : réussir la mission clé d'un chapitre ouvre le suivant. DTK et le Centre de
+contrôle montrent le même avancement, lu dans la sauvegarde.
 
 ---
 

@@ -1,10 +1,10 @@
 """
 Banque de quêtes DTK + sélecteur.
 
-La banque (quests.json) est écrite à l'avance : beaucoup de quêtes, rangées par
-« directions » RP et par paliers (stage). L'IA/jeu n'invente rien en direct ; il
-PIOCHE les quêtes les plus logiques selon ta progression (quêtes faites) et l'état
-de ta partie KSP. Les quêtes DTK s'ajoutent aux contrats RP-1, sans les remplacer.
+La banque (quests.json) est écrite à l'avance : une campagne en chapitres. Chaque chapitre a
+une mission clé (« key ») qui ouvre le suivant ; les autres sont facultatives. L'IA n'invente
+rien : elle présente d'abord ce qui est accepté dans KSP, puis la prochaine mission clé.
+Les quêtes DTK s'ajoutent aux contrats du jeu, sans les remplacer.
 
 Progression suivie dans dtk_progress.json : {done:[ids], accepted:[ids]}.
 """
@@ -85,100 +85,72 @@ def _by_id(bank):
     return {q["id"]: q for q in bank["quests"]}
 
 
-def base_milestone_for(bank, quest):
-    """Jalon de carrière du jeu (RP-1/KSP) auquel la quête DTK se rattache, par palier."""
-    ms = bank.get("base_milestones", [])
-    if not ms:
-        return None
-    cand = [m for m in ms if m.get("stage", 0) <= quest["stage"]]
-    return (cand[-1] if cand else ms[0])
+def is_key(bank, q):
+    return bank["chapters"][q["chapter"] - 1]["key"] == q["id"]
 
 
-def current_tier(bank, progress):
-    """Palier courant = palier le plus haut déjà accompli + 1 (1 par défaut)."""
-    idx = _by_id(bank)
-    done_stages = [idx[i]["stage"] for i in progress.get("done", []) if i in idx]
-    return (max(done_stages) + 1) if done_stages else 1
+def states(state):
+    """L'état des contrats DTK dans KSP, par mission : {id: "Active"}."""
+    save = ((state or {}).get("data") or {}).get("save") or {}
+    return {c["id"]: c.get("state") for c in save.get("contracts") or []}
+
+
+def with_save(progress, state):
+    """La progression, complétée tout de suite par les contrats réussis dans la sauvegarde."""
+    new = [i for i, s in states(state).items() if s == "Completed" and i not in progress["done"]]
+    return dict(progress, done=progress["done"] + new)
 
 
 def available(bank, progress):
     """Quêtes dont tous les prérequis sont faits et qui ne sont pas déjà accomplies."""
     done = set(progress.get("done", []))
+    return [q for q in bank["quests"] if q["id"] not in done and done.issuperset(q["requires"])]
+
+
+def current_chapter(bank, progress):
+    """Le premier chapitre dont la mission clé reste à réussir, ou le dernier quand tout est ouvert."""
+    return next((c for c in bank["chapters"] if c["key"] not in progress["done"]), bank["chapters"][-1])
+
+
+def path_to(bank, qid, done):
+    """Ce qu'il reste à réussir pour débloquer une mission, elle comprise."""
+    if qid in done:
+        return set()
+    return {qid}.union(*(path_to(bank, r, done) for r in _by_id(bank)[qid]["requires"]))
+
+
+def campaign(bank, progress):
+    """L'avancement par chapitre, tel que la page l'affiche."""
+    now, done = current_chapter(bank, progress), set(progress["done"])
     out = []
-    for q in bank["quests"]:
-        if q["id"] in done:
-            continue
-        if all(r in done for r in q.get("requires", [])):
-            out.append(q)
-    return out
-
-
-def _capability_bonus(q, state):
-    """Petit bonus si l'état KSP suggère que la quête est faisable/pertinente maintenant."""
-    if not state:
-        return 0
-    save = (state.get("data") or {}).get("save") or {}
-    sits = {v.get("situation") for v in save.get("vessels", [])}
-    orbited = "ORBITING" in sits
-    b = 0
-    # Si le joueur a déjà atteint l'orbite, pousser un peu les quêtes au-delà du suborbital.
-    if orbited and q["direction"] != "orbite":
-        b += 1
-    if not orbited and q["stage"] <= 2:
-        b += 1
-    return b
-
-
-def _funds_of(state):
-    """Fonds réels KSP, ou None si inconnus."""
-    if not state:
-        return None
-    return ((state.get("data") or {}).get("save") or {}).get("funds")
+    for c in bank["chapters"]:
+        ids = [q["id"] for q in bank["quests"] if q["chapter"] == c["n"]]
+        out.append({"n": c["n"], "title": c["title"], "key": _by_id(bank)[c["key"]]["title"], "total": len(ids),
+                    "done": len(done.intersection(ids)), "open": c["n"] <= now["n"]})
+    return {"chapter": now["n"], "chapters": out}
 
 
 def select(bank, progress, state=None, n=3):
-    """Choisit jusqu'à n quêtes, COHÉRENTES avec la progression réelle :
-    - jamais plus d'un palier au-dessus de ce qui est déjà accompli (pas de quête hors de portée) ;
-    - quand les fonds réels sont bas, on pousse les quêtes qui rapportent de l'argent ;
-    - diversité de directions."""
-    tier = current_tier(bank, progress)
-    cap = tier + 1                                # cohérence : rien de plus d'un palier au-dessus
-    avail = [q for q in available(bank, progress) if q["stage"] <= cap]
-    if not avail:                                 # repli : si tout est au-delà du cap, on reprend tout
-        avail = available(bank, progress)
-    recent_dirs = set()
-    acc = set(progress.get("accepted", []))
-    idx = _by_id(bank)
-    for i in acc:
-        if i in idx:
-            recent_dirs.add(idx[i]["direction"])
-    funds = _funds_of(state)
-    short_on_cash = (funds is not None and funds < 20000)
+    """Les n missions à montrer : celles acceptées dans KSP (toutes), puis la suite de la mission clé
+    du chapitre, puis les facultatives, en commençant par le chapitre en cours."""
+    ks, now = states(state), current_chapter(bank, progress)
+    active = [q for q in bank["quests"] if ks.get(q["id"]) == "Active"]
+    main = path_to(bank, now["key"], set(progress["done"]))
+    funds = (((state or {}).get("data") or {}).get("save") or {}).get("funds")
+    short = funds is not None and funds < 20000        # à court d'argent : ce qui rapporte le plus d'abord
+    rest = [q for q in available(bank, progress) if q not in active]
+    rest.sort(key=lambda q: (q["id"] not in main, -q["chapter"], -q["rewards"]["funds"] if short else 0))
+    return active + rest[:max(0, n - len(active))]
 
-    def score(q):
-        s = -abs(q["stage"] - tier) * 3          # proximité du palier
-        s += _capability_bonus(q, state)
-        if short_on_cash and q.get("rewards", {}).get("funds"):
-            s += 1.5                              # à court d'argent -> privilégier ce qui en rapporte
-        if q["direction"] in recent_dirs:
-            s -= 1                                # éviter de reproposer la même direction
-        s -= q["stage"] * 0.1                     # léger biais : avancer dans l'ordre
-        return s
 
-    ranked = sorted(avail, key=score, reverse=True)
-    chosen, seen_dir = [], set()
-    for q in ranked:                              # 1er passage : une par direction
-        if q["direction"] in seen_dir:
-            continue
-        chosen.append(q); seen_dir.add(q["direction"])
-        if len(chosen) >= n:
-            return chosen
-    for q in ranked:                              # 2e passage : compléter si besoin
-        if q not in chosen:
-            chosen.append(q)
-        if len(chosen) >= n:
-            break
-    return chosen
+def place_fr(bank, q):
+    """La place d'une mission dans la campagne. Le même texte sert dans KSP et dans DTK."""
+    c = bank["chapters"][q["chapter"] - 1]
+    if not is_key(bank, q):
+        return f"Mission facultative du chapitre {c['n']}, « {c['title']} »."
+    if c["n"] == len(bank["chapters"]):
+        return f"Mission clé du chapitre {c['n']}, « {c['title']} » : le sommet de la campagne."
+    return f"Mission clé du chapitre {c['n']}, « {c['title']} » : la réussir ouvre le chapitre {c['n'] + 1}, « {bank['chapters'][c['n']]['title']} »."
 
 
 def briefing_fr(q, bank, short=False):
@@ -191,12 +163,10 @@ def briefing_fr(q, bank, short=False):
     if rw.get("rep"): parts.append(f"+{rw['rep']} réputation")
     if rw.get("science"): parts.append(f"+{rw['science']} science")
     if rw.get("moral"): parts.append(f"+{rw['moral']} moral")
-    mstone = base_milestone_for(bank, q)
-    mline = f"  S'inscrit dans (jeu de base) : {mstone['title']}\n" if mstone else ""
     return (f"« {q['title']} » [{d}] — proposée par {q['giver']}\n"
             f"  Contexte : {q['rp']}\n"
             f"  Objectif KSP : {q['ksp_objective']}\n"
-            + mline +
+            f"  {place_fr(bank, q)}\n"
             f"  Récompenses : {', '.join(parts) or '—'}\n"
             f"  En cas d'échec : {q['consequences_fail']}\n"
             f"  (id: {q['id']})")
@@ -206,8 +176,11 @@ def proposals_text(bank, progress, state=None, n=3):
     chosen = select(bank, progress, state, n)
     if not chosen:
         return "", []
-    lines = [briefing_fr(q, bank, short=True) for q in chosen]
-    return "Missions DTK envisageables : " + " | ".join(lines) + ".", chosen
+    ks, now, done = states(state), current_chapter(bank, progress), set(progress["done"])
+    tag = lambda q: {"Active": "ACCEPTÉE dans KSP", "Offered": "offerte au Centre de contrôle de KSP"}.get(ks.get(q["id"]), "pas encore acceptée")
+    lines = [f"{briefing_fr(q, bank, short=True)} ({tag(q)}{', mission clé' if is_key(bank, q) else ''})" for q in chosen]
+    return (f"Campagne DTK : chapitre {now['n']} sur {len(bank['chapters'])}, « {now['title']} », {len(done)} mission{'s' if len(done) > 1 else ''} réussie{'s' if len(done) > 1 else ''} sur {len(bank['quests'])}. "
+            f"Mission clé à réussir pour avancer : « {_by_id(bank)[now['key']]['title']} ». Missions du moment : " + " | ".join(lines)), chosen
 
 
 if __name__ == "__main__":
@@ -224,6 +197,6 @@ if __name__ == "__main__":
             prog["accepted"].append(qid); save_progress(prog)
         print("Acceptée :", qid)
     else:
-        print(f"Palier courant : {current_tier(bank, prog)} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
+        print(f"Chapitre en cours : {current_chapter(bank, prog)['n']} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
         for q in select(bank, prog, None, 3):
             print(briefing_fr(q, bank)); print()

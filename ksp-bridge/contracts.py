@@ -18,11 +18,14 @@ Usage :
     python contracts.py <GameData>      # écrit directement dans <GameData>/DTKContracts/
 Nécessite le mod Contract Configurator installé dans KSP.
 """
-import os, sys, re
+import os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)      # setup_ksp.py lance ce script avec « python -I »
-from quests import load_bank
+from quests import is_key, load_bank, place_fr
+
+
+EXTRAS = ("DTK.png", "DTK_scaled.png", "fr-fr.cfg")      # logos de l'agence, français du Centre de contrôle
 
 
 def esc(s):
@@ -133,25 +136,40 @@ def goals(q, rss):
     return L
 
 
-def prestige_of(stage):
-    return "Trivial" if stage <= 2 else ("Significant" if stage <= 4 else "Exceptional")
+def prestige_of(chapter):
+    return "Trivial" if chapter <= 2 else ("Significant" if chapter <= 5 else "Exceptional")
 
 
-def texts(q):
-    return {"title": esc(q["title"]), "description": esc(q["rp"]), "synopsis": esc(q["ksp_objective"]),
+def texts(q, bank):
+    key, base = is_key(bank, q), bank["chapters"][q["chapter"] - 1].get("base")
+    # Une mission encore fermée ne montre ni objectif ni synopsis : sa description (genericDescription) les donne.
+    place = place_fr(bank, q) + (" " + base if key and base else "")
+    return {"title": ("Mission clé : " if key else "") + esc(q["title"]), "description": f"{esc(q['rp'])} {place}",
+            "genericDescription": f"{esc(q['rp'])} Objectif : {esc(q['ksp_objective'])} {place}", "synopsis": esc(q["ksp_objective"]),
             "completedMessage": f"Mission accomplie pour DTK Enterprise : {esc(q['title'])}."}
 
 
-def contract_type(q):
+def needs(q, bank):
+    """La suite s'offre quand les missions précédentes sont réussies. Par défaut, Contract Configurator
+    revérifie ce point sur un contrat déjà accepté et peut le faire échouer : on le lui interdit."""
+    titles, L = {x["id"]: esc(x["title"]) for x in bank["quests"]}, []
+    for i, req in enumerate(q["requires"]):
+        L += node("REQUIREMENT", f"name = Prereq{i}", "type = CompleteContract", f"contractType = DTK_{req}",
+                  f"title = Réussir « {titles[req]} »", "checkOnActiveContract = false")
+    return L
+
+
+def contract_type(q, bank):
     rw, deadline = q.get("rewards", {}), next((g["deadline"] for g in q["check"] if g.get("deadline")), 0)
     L = []
     L.append("    CONTRACT_TYPE")
     L.append("    {")
     L.append(f"        name = DTK_{q['id']}")
-    L.append("        group = DTKEnterprise")
-    L += [f"        {k} = {v}" for k, v in texts(q).items()]
+    L.append(f"        group = DTKChapitre{q['chapter']}")
+    L += [f"        {k} = {v}" for k, v in texts(q, bank).items()]
+    L.append(f"        sortKey = {bank['quests'].index(q):02d}")          # l'ordre de la campagne, pas l'alphabet
     L.append("        agent = DTK Enterprise")
-    L.append(f"        prestige = {prestige_of(q.get('stage', 1))}")
+    L.append(f"        prestige = {prestige_of(q['chapter'])}")
     L.append("        maxCompletions = 1")
     L.append("        maxSimultaneous = 1")
     if deadline:
@@ -166,26 +184,18 @@ def contract_type(q):
     if rw.get("science"):
         L.append(f"        rewardScience = {int(rw['science'])}")
     L.append("")
-    # Prérequis : chaînage sur les contrats DTK précédents.
-    for i, req in enumerate(q.get("requires", [])):
-        L.append("        REQUIREMENT")
-        L.append("        {")
-        L.append(f"            name = Prereq{i}")
-        L.append("            type = CompleteContract")
-        L.append(f"            contractType = DTK_{req}")
-        L.append("        }")
-    L += ["        " + x for x in goals(q, False)]
+    L += ["        " + x for x in needs(q, bank) + goals(q, False)]
     L.append("    }")
     return "\n".join(L)
 
 
-def rss_patch(q, r):
+def rss_patch(q, r, bank, rss_bank):
     """Vraie échelle : ModuleManager, toujours présent avec RSS, remplace textes et objectifs. Sans RSS, KSP ignore ce bloc."""
-    old, new = texts(q), texts(r)
+    old, new = texts(q, bank), texts(r, rss_bank)
     L = [f"@CONTRACT_TYPE[DTK_{q['id']}]:NEEDS[RealSolarSystem]", "{"]
     L += [f"    @{k} = {v}" for k, v in new.items() if v != old[k]]
-    L += ["    !BEHAVIOUR,* {}", "    !PARAMETER,* {}"]
-    return "\n".join(L + ["    " + x for x in goals(r, True)] + ["}"])
+    L += ["    !REQUIREMENT,* {}", "    !BEHAVIOUR,* {}", "    !PARAMETER,* {}"]
+    return "\n".join(L + ["    " + x for x in needs(r, rss_bank) + goals(r, True)] + ["}"])
 
 
 def generate(bank, rss_bank):
@@ -193,55 +203,39 @@ def generate(bank, rss_bank):
     out.append("// Contrats DTK Enterprise pour Contract Configurator — générés depuis quests.json.")
     out.append("// S'ajoutent aux contrats du jeu (groupe séparé). Ne pas modifier à la main : lancer contracts.py.")
     out.append("")
-    out.append("CONTRACT_GROUP")
-    out.append("{")
-    out.append("    name = DTKEnterprise")
-    out.append("    displayName = DTK Enterprise")
-    out.append("    agent = DTK Enterprise")
-    out.append("}")
+    # Sans logo, l'agence n'était pas reconnue par le vrai KSP, qui en prenait une autre : mêmes champs que celles de Contract Configurator.
+    out += node("AGENT", "name = DTK Enterprise", "title = DTK Enterprise",
+                "description = Entreprise spatiale privée. Du premier saut au réseau de 40 satellites, elle avance chapitre par chapitre : la mission clé de chaque chapitre ouvre le suivant.",
+                "logoURL = DTKContracts/DTK", "logoScaledURL = DTKContracts/DTK_scaled", "mentality = NoRandomContractMentality")
     out.append("")
-    out.append("AGENT")
-    out.append("{")
-    out.append("    name = DTK Enterprise")
-    out.append("    description = Programme spatial privé DTK Enterprise. Univers de jeu de rôle fictif.")
-    out.append("}")
+    out += node("CONTRACT_GROUP", "name = DTKEnterprise", "displayName = DTK Enterprise", "agent = DTK Enterprise",
+                *[node("CONTRACT_GROUP", f"name = DTKChapitre{c['n']}", f"displayName = Chapitre {c['n']} : {esc(c['title'])}",
+                       "agent = DTK Enterprise", f"sortKey = {c['n']}") for c in bank["chapters"]])
     out.append("")
     for q, r in zip(bank["quests"], rss_bank["quests"]):
-        out.append(contract_type(q))
+        out.append(contract_type(q, bank))
         out.append("")
-        if goals(q, False) != goals(r, True) or texts(q) != texts(r):
-            out.append(rss_patch(q, r))
+        if needs(q, bank) != needs(r, rss_bank) or goals(q, False) != goals(r, True) or texts(q, bank) != texts(r, rss_bank):
+            out.append(rss_patch(q, r, bank, rss_bank))
             out.append("")
     return "\n".join(out)
 
 
 def main():
-    bank = load_bank()
-    text = generate(bank, load_bank(rss=True))
-    if len(sys.argv) > 1:
-        outdir = os.path.join(sys.argv[1], "DTKContracts")
-    else:
-        outdir = os.path.join(HERE, "DTKContracts")
+    here, bank = os.path.join(HERE, "DTKContracts"), load_bank()
+    outdir = os.path.join(sys.argv[1], "DTKContracts") if len(sys.argv) > 1 else here
     os.makedirs(outdir, exist_ok=True)
     path = os.path.join(outdir, "DTKEnterprise.cfg")
     with open(path, "w", encoding="utf-8") as f:
-        f.write(text)
-
-    # Les contrats du JEU DE BASE sont CONSERVÉS : ils guident bien le début de carrière.
-    # Les quêtes DTK s'ajoutent par-dessus (on ne neutralise plus les contrats stock).
-    # Si un ancien patch traîne, on le supprime pour éviter qu'il désactive les contrats de base.
-    old_nostock = os.path.join(outdir, "DTK_NoStockContracts.cfg")
-    if os.path.exists(old_nostock):
-        os.remove(old_nostock)
-
-    n = len(bank["quests"])
-    print(f"{n} contrats DTK générés -> {path}")
-    print("Contrats du jeu de base CONSERVÉS (bons pour le début) ; les quêtes DTK s'ajoutent.")
-    print("Installe-le : copie le dossier DTKContracts/ dans le GameData de KSP (mod Contract Configurator requis).")
-    if os.path.exists(old_nostock):
-        pass
-    else:
-        print("(Si tu avais déjà copié DTKContracts/ dans KSP, supprime là-bas le fichier DTK_NoStockContracts.cfg.)")
+        f.write(generate(bank, load_bank(rss=True)))
+    if outdir != here:
+        for name in EXTRAS:
+            shutil.copyfile(os.path.join(here, name), os.path.join(outdir, name))
+    # Les contrats du jeu de base restent : un très ancien correctif les désactivait, on l'enlève.
+    old = os.path.join(outdir, "DTK_NoStockContracts.cfg")
+    if os.path.exists(old):
+        os.remove(old)
+    print(f"{len(bank['quests'])} contrats DTK générés -> {path}")
 
 
 if __name__ == "__main__":

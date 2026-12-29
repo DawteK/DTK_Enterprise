@@ -134,12 +134,20 @@
   const orbitChart=body=>`<svg role="img" aria-label="Schéma : monter, incliner, puis accélérer au sommet pour rester en orbite autour de ${body}" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMid meet"><rect x="-600" y="-200" width="2300" height="1000" fill="#0b151a"/><circle cx="550" cy="780" r="470" fill="#1d3139"/><circle cx="550" cy="780" r="430" fill="#27414b"/><path d="M550 350A430 430 0 0 1 980 780L550 780Z" fill="#1f353e"/>
 <circle cx="550" cy="780" r="640" fill="none" stroke="#e8b27c" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/><path d="M424 368C420 260 470 150 640 146" fill="none" stroke="#f3efe6" stroke-width="5" stroke-dasharray="1 15" stroke-linecap="round"/><circle cx="640" cy="146" r="10" fill="#e8b27c"/>
 <g font-size="22" font-weight="600" fill="#f3efe6"><text x="404" y="400" text-anchor="end">Décollage</text><text x="664" y="134">Accélérer ici pour rester en orbite</text><text x="550" y="520" text-anchor="middle" fill="#b9cacb">${body}</text></g></svg>`;
+  // La campagne : où il en est, et ce qui ouvre la suite.
+  function chapters(c){
+    if(!c) return `<p class="note big">La campagne s'affichera quand ta partie KSP sera lue.</p>`;
+    const now=c.chapters[c.chapter-1], end=c.chapter===c.chapters.length;
+    return `<div class="camp"><ol>${c.chapters.map(x=>`<li class="${x.n===c.chapter?"now":x.open?"open":""}"${x.n===c.chapter?' aria-current="step"':""}><b>${x.n}. ${esc(x.title)}</b><span>${x.open?`${x.done} sur ${x.total}`:"à débloquer"}</span></li>`).join("")}</ol>
+      <p class="note">Mission clé du chapitre ${now.n} : « ${esc(now.key)} ».${end?"":" La réussir ouvre le chapitre suivant."}</p></div>`;
+  }
   function drawMission(d,on){
     const m=on?current(d):null;
-    if(!m) { put($("missionHead"),head(on?"Aucune mission en cours":"Mission",on?"Ta secrétaire t'en proposera selon ta progression.":off())); return put($("missionPlan"),""); }
+    if(!m) { put($("campagne"),chapters(on&&d.campaign)); put($("missionHead"),head(on?"Aucune mission en cours":"Mission",on?"Ta secrétaire t'en proposera selon ta progression.":off())); return put($("missionPlan"),""); }
     const g=goal(m,d), career=((d.save||{}).mode||"CAREER")==="CAREER", r=m.q.rewards||{}, rss=isRss(d);
     const next=m.k==="active"?"La réussir dans KSP":career?"L'accepter dans KSP":"À faire quand tu veux";
     const gain=[r.funds?"+ "+nf(r.funds)+" fonds":"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
+    put($("campagne"),chapters(d.campaign));
     put($("missionHead"),head(esc(m.q.title||"Mission"),esc(m.q.objective||"")));
     put($("missionPlan"),(g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
       `<dl class="facts">${career&&gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${next}</dd></div>${m.q.giver?`<div><dt>Confiée par</dt><dd>${esc(m.q.giver)}</dd></div>`:""}</dl>`);

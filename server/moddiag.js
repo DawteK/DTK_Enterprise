@@ -39,7 +39,8 @@ async function read(file) {
       log.rest = lines.pop().slice(-4000);
       for (const l of lines) {
         // Pour le rapport : ce que KSP reproche au mod ou aux missions DTK, sans ses simples conseils.
-        if (/DTK/.test(l) && !/recommended/.test(l) && /\[(ERR|EXC|WRN)|exception|\berror\b/i.test(l)) { const x = Buffer.from(l.trim(), "latin1").toString("utf8").slice(0, 300); if (!log.errors.includes(x)) log.errors = log.errors.concat(x).slice(-8); }
+        // « IsNotVessel … 'vessel' » est une fausse alerte de Contract Configurator, qui lit bien ce champ : elle noyait les vraies.
+        if (/DTK/.test(l) && !/recommended|IsNotVessel.*'vessel' found/.test(l) && /\[(ERR|EXC|WRN)|exception|\berror\b/i.test(l)) { const x = Buffer.from(l.trim(), "latin1").toString("utf8").slice(0, 300); if (!log.errors.includes(x)) log.errors = log.errors.concat(x).slice(-8); }
         if (!l.includes("DTKEnterprise")) continue;
         // « DTKContracts/DTKEnterprise » (les contrats) ne prouve pas que la DLL est chargée.
         if (/DTKEnterprise\.dll|Load\(Assembly\): DTKEnterprise|\[DTKEnterprise\]/.test(l)) log.loaded = true;

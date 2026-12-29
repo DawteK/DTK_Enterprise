@@ -11,7 +11,7 @@ const { execFile } = require("child_process");
 const { kspRunning } = require("./moddiag");
 const { DATA } = require("./paths");
 
-const FILES = [["mod/DTKEnterprise.dll", "DTKEnterprise/DTKEnterprise.dll"], ["mod/DTKEnterprise.version", "DTKEnterprise/DTKEnterprise.version"], ["contrats/DTKEnterprise.cfg", "DTKContracts/DTKEnterprise.cfg"]];
+const FILES = [["mod/DTKEnterprise.dll", "DTKEnterprise/DTKEnterprise.dll"], ["mod/DTKEnterprise.version", "DTKEnterprise/DTKEnterprise.version"], ...["DTKEnterprise.cfg", "DTK.png", "DTK_scaled.png", "fr-fr.cfg"].map(f => ["contrats/" + f, "DTKContracts/" + f])];
 const read = f => { try { return fs.readFileSync(f); } catch (e) { return null; } };
 let msg = "";
 

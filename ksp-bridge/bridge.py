@@ -302,14 +302,15 @@ def build_state(cfg):
     # 5) Missions DTK : l'IA pioche dans la banque selon la progression + l'état courant
     try:
         bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg)))
-        prog = questsmod.load_progress(questsmod.progress_path(save_name))
-        qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 2)  # allégé : 2 quêtes DTK à la fois, les contrats de base restent
+        prog = questsmod.with_save(questsmod.load_progress(questsmod.progress_path(save_name)), {"data": data})
+        data["campaign"] = questsmod.campaign(bank, prog)
+        qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 3)
         if qtext:
             texts.append(qtext)
             data["quests"] = [{"id": q["id"], "title": q["title"], "direction": q["direction"],
                                "objective": q["ksp_objective"], "giver": q["giver"],
                                "rewards": {k: (q.get("rewards") or {}).get(k) for k in ("funds", "rep")},
-                               "base_milestone": (questsmod.base_milestone_for(bank, q) or {}).get("title")} for q in chosen]
+                               "chapter": q["chapter"], "key": questsmod.is_key(bank, q)} for q in chosen]
     except Exception as e:
         data["quests_note"] = str(e)[:100]
 
@@ -442,23 +443,23 @@ def mode_serve(cfg):
                 bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg))); ppath = questsmod.progress_path(data.get("save_name")); prog = questsmod.load_progress(ppath)
                 prog.setdefault("failed", [])
                 titles = {q["id"]: q["title"] for q in bank["quests"]}
-                changed = False
-                for c in contracts:
-                    qid = c.get("id"); state = (c.get("state") or "").lower()
-                    if qid not in titles:
-                        continue
-                    if state == "completed" and qid not in prog["done"]:
-                        prog["done"].append(qid); changed = True
-                        if qid in prog["failed"]:
-                            prog["failed"].remove(qid)
-                        rpmod.push_state(server, f"CONTRAT VALIDÉ DANS KSP : « {titles[qid]} » est réussi. L'entreprise en tient compte : l'équipe félicite le directeur et enchaîne sur la suite logique.", {})
-                        print(f"           Contrat KSP réussi -> quête validée : {qid}")
-                    elif state in ("failed", "deadlineexpired") and qid not in prog["done"] and qid not in prog["failed"]:
-                        prog["failed"].append(qid); changed = True
-                        rpmod.push_state(server, f"ÉCHEC DE CONTRAT DANS KSP : « {titles[qid]} » a échoué. L'entreprise encaisse le revers ; l'équipe réagit et propose de réessayer.", {})
-                        print(f"           Contrat KSP échoué -> noté : {qid}")
-                if changed:
+                known = [c for c in contracts if c["id"] in titles and c["id"] not in prog["done"]]
+                won = [c["id"] for c in known if c["state"] == "Completed"]
+                lost = [c["id"] for c in known if c.get("failed") and c["id"] not in won + prog["failed"]]
+                first = not prog.get("read")          # première lecture de cette partie : ces résultats sont anciens
+                if first or won or lost:
+                    prog.update(read=True, done=prog["done"] + won, failed=[i for i in prog["failed"] + lost if i not in won])
                     questsmod.save_progress(prog, ppath)
+                if won and not first:
+                    names = ", ".join(f"« {titles[i]} »" for i in won)
+                    now = questsmod.current_chapter(bank, prog)
+                    opened = [c for c in bank["chapters"] if c["key"] in won and c["n"] < now["n"]]
+                    rpmod.push_state(server, f"CONTRAT VALIDÉ DANS KSP : {names}. " + (f"Le chapitre {now['n']}, « {now['title']} », s'ouvre. " if opened else "") + "L'entreprise en tient compte : l'équipe félicite le directeur et enchaîne sur la suite logique.", {})
+                    print(f"           Contrat KSP réussi -> quête validée : {', '.join(won)}")
+                if lost and not first:
+                    names = ", ".join(f"« {titles[i]} »" for i in lost)
+                    rpmod.push_state(server, f"ÉCHEC DE CONTRAT DANS KSP : {names}. L'entreprise encaisse le revers ; l'équipe réagit et propose de réessayer.", {})
+                    print(f"           Contrat KSP échoué -> noté : {', '.join(lost)}")
             wait(period, stamp_choice)
         except KeyboardInterrupt:
             print("\nArrêt du pont."); break
@@ -506,7 +507,7 @@ def main():
             questsmod.save_progress(prog, ppath); print("Acceptée :", args.accept)
         if not args.done and not args.accept:
             _, data = build_state(cfg)
-            print(f"Palier {questsmod.current_tier(bank, prog)} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
+            print(f"Chapitre {questsmod.current_chapter(bank, prog)['n']} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
             for q in questsmod.select(bank, prog, {"data": data}, 3):
                 print(questsmod.briefing_fr(q, bank)); print()
 

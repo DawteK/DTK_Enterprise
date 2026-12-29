@@ -56,8 +56,9 @@
 
 <section class="pan" id="v-mission" aria-label="Mission" hidden>
   <div id="missionHead"></div>
-  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="autres" aria-pressed="false">Autres missions</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
+  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="campagne" aria-pressed="false">Campagne</button><button data-tab="autres" aria-pressed="false">Autres missions</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
   <div data-pane="plan" id="missionPlan"></div>
+  <div data-pane="campagne" id="campagne" hidden></div>
   <div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucune autre mission pour l'instant.</p></div>
   <div data-pane="journal" hidden><div class="log" id="log"></div></div>
 </section>

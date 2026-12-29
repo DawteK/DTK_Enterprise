@@ -72,39 +72,35 @@ personnages intègrent ces données naturellement, sans les réciter.
 - L'API Claude ne renvoie que du texte ; la voix passe par le serveur DTK (voir le
   README principal, section voix).
 
-## Mode carrière DTK : banque de quêtes (quests.json)
+## Mode carrière DTK : la campagne (quests.json)
 
-En plus des contrats de ta carrière RP-1 (qu'on **ne remplace pas** : son équilibrage
-reste intact), DTK ajoute sa propre **banque de quêtes** scénarisées — `quests.json`,
-55 quêtes rangées en 8 directions (conquête de l'orbite, le réseau de 40 satellites,
-clients privés, contrats d'État, science, vol habité, réputation de l'entreprise,
-observation). Chaque quête a une fiche complète : contexte RP, qui la donne,
-l'objectif concret à réaliser dans KSP, ses prérequis, ses récompenses et les
-conséquences d'un échec sur l'entreprise.
+Les contrats de base de KSP restent en place. DTK y ajoute sa campagne : 55 missions
+rangées en 8 chapitres, des premiers vols aux grands projets.
 
-Rien n'est inventé en direct : l'IA **pioche** dans cette banque les 2-3 quêtes les
-plus logiques selon ta progression (quêtes déjà accomplies → palier courant) et
-l'état de ta partie, en variant les directions. Tu acceptes le contrat et tu le
-réalises pour de vrai dans KSP.
+- Chaque chapitre a une **mission clé** (`key`). La réussir ouvre le chapitre suivant.
+- Les autres missions sont facultatives. `requires` liste les missions à réussir avant.
+- `check` décrit l'objectif vérifié dans KSP ; `{base|RSS}` donne la variante d'un texte
+  pour Real Solar System.
+- Un identifiant de mission ne se renomme et ne se retire jamais.
 
-Chaque quête est **rattachée à un jalon de la carrière de base** (RP-1 / KSP :
-premiers pas, orbite, satellites et rentrée, réseaux, vol habité, au-delà de
-Kerbin). Les quêtes DTK s'alignent ainsi sur la progression principale du jeu, pour
-que tout reste cohérent — elles racontent l'histoire DTK par-dessus les jalons que
-tu franchis de toute façon.
+`contracts.py` en fait des contrats pour **Contract Configurator** (`DTKContracts/`) :
+l'agence DTK Enterprise, un groupe par chapitre, une mission verrouillée qui dit
+laquelle réussir. L'accord et la réussite se passent dans KSP ; `save.py` les relit
+dans la sauvegarde, et DTK montre le même avancement.
+
+Après une modification de `quests.json` :
 
 ```
-python bridge.py quests              # voir les quêtes proposées maintenant
-python bridge.py quests --accept sub1  # tu prends la mission
-python bridge.py quests --done sub1    # tu l'as réussie -> débloque la suite
+python ksp-bridge/contracts.py       # régénère DTKContracts/DTKEnterprise.cfg
 ```
 
-En mode `serve`, ces propositions partent aussi au jeu DTK : la secrétaire et
-l'ingénieur peuvent te les présenter en RP, à la voix.
+Pour voir la campagne sans ouvrir DTK :
 
-**À venir (prochaine étape) :** exporter une quête acceptée en contrat natif via le
-mod **Contract Configurator**, pour qu'elle apparaisse directement dans les contrats
-de KSP. C'est une couche en plus, à écrire et tester avec ton install.
+```
+python bridge.py quests                # les missions du moment
+python bridge.py quests --accept sub1  # prendre une mission à la main
+python bridge.py quests --done sub1    # la marquer réussie
+```
 
 ## Les Kerbals deviennent tes employés
 
