@@ -1,6 +1,4 @@
-- Les 55 missions DTK suivent une campagne en 8 chapitres : une mission clé ouvre le chapitre suivant
-- Dans KSP, DTK a sa propre agence et son logo, et chaque mission verrouillée dit laquelle réussir avant
-- Nouvel onglet Campagne dans Mission, avec le même avancement que le Centre de contrôle
-- Une mission proposée n'est plus affichée comme « en cours »
-- Ferme KSP pour que la campagne s'installe, puis relance-le. Une mission déjà acceptée garde ses anciens objectifs
-- Version d'essai : la campagne n'a pas encore été essayée dans le vrai KSP
+- L'équipe répond d'abord à ta question, suit le fil de la conversation et n'oublie plus une partie de ta demande
+- Noémie et ses collègues tiennent leur avis et disent pourquoi, au lieu de s'excuser
+- Une réponse longue n'est plus coupée au milieu d'une phrase
+- Version d'essai : ces dialogues n'ont été essayés qu'avec une fausse IA. Si une réponse te semble illogique, envoie-la-moi
