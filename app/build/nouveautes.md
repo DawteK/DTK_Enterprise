@@ -4,3 +4,4 @@
 - CKAN n'est lancé que si le fichier téléchargé est exactement celui attendu
 - Chaque version est analysée par Microsoft Defender et porte une preuve de son origine
 - Menu, Rapport : montre l'état de DTK et les dernières erreurs, sans tes clés ni tes conversations
+- Le vol en direct de KSP est enfin lu : une erreur empêchait l'application de parler à kRPC. Pas encore essayé dans le vrai KSP
