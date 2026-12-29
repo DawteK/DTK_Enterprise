@@ -630,7 +630,12 @@ function openModal(h){ $("card").innerHTML=h; $("modal").classList.add("on"); }
 function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rpStopListen(); }catch(e){} }
 
 /* ===== câblage ===== */
-$("reset").onclick=()=>{ if(confirm("Nouvelle partie ? Cela repart d'un profil vierge et efface l'historique des conversations.")){ rpForgetAll(); const after=(st)=>{ S=st; rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); }; if(window.DTK_onboarding){ window.DTK_onboarding(after); } else { S=freshState(); rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); } } };
+$("reset").onclick=()=>{ if(confirm("Nouvelle partie ? Cela repart d'un profil vierge et efface l'historique des conversations.")){
+  // Coupe net la voix + le micro de la session en cours avant de repartir.
+  try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}
+  try{ rpStopListen(); }catch(e){}
+  rpHands=false; rpOpen=false; _voiceKicked=false;
+  rpForgetAll(); const after=(st)=>{ S=st; rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); }; if(window.DTK_onboarding){ window.DTK_onboarding(after); } else { S=freshState(); rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); } } };
 $("savemenu").onclick=openSaveMenu;
 $("t-staff").onclick=openStaff;
 $("t-rp").onclick=rpPicker;
