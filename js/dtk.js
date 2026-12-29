@@ -226,6 +226,7 @@ function onKspUpdate(){
   renderQuests(); renderLog();
   const el=$("ticker"); if(el && !$("modal").classList.contains("on")) el.textContent=tickerText();
   const pp=$("phasePill"); if(pp) pp.textContent=phaseText();
+  rpProactive(d);   // la secrétaire te prévient d'elle-même si quelque chose le mérite
 }
 window.DTK_onKsp=onKspUpdate;
 
@@ -324,6 +325,8 @@ function openStaff(skipFetch){
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
 let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false;
 let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
+// Secrétaire proactive : elle te prévient d'elle-même à partir de tes VRAIES données KSP.
+let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0;
 // La conversation vit DANS l'HUD (panneau #secBox), jamais dans une modale qui cache le reste.
 function rpHost(){ return $("secBox"); }
 function rpCollapse(){ rpOpen=false; try{ rpStopListen(); }catch(e){} rpHands=false; renderSec(); }
@@ -446,6 +449,7 @@ function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListeni
 async function rpStartListen(){
   if(!rpVoiceOk()||!rpChar||rpListening||rpBusy||rpStarting) return;
   rpStarting=true;   // bloque toute double-entrée pendant l'await getUserMedia
+  try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}   // barge-in : si elle parle, on la coupe quand tu prends la parole
   let stream;
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
   catch(e){ rpStarting=false; toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
@@ -517,6 +521,59 @@ async function rpIntro(){
     } else rpView();
   }catch(e){ rpThinking=false; rpView(); }
 }
+// ===== Secrétaire PROACTIVE : prévient le directeur d'elle-même selon le réel KSP =====
+function rpProSeed(d){
+  const s=(d&&d.save)||{};
+  (d&&d.quests||[]).forEach(q=>{ if(q&&q.id) _proQuest[q.id]=true; });
+  if(s.science!=null) _proSciMk=Math.floor(s.science/100);
+  if(s.reputation!=null) _proRep=s.reputation;
+  if(s.funds!=null) _proFundsLow = s.funds<12000;
+  _proInit=true;
+}
+function rpProactive(d){
+  try{
+    if(!d || !d.save) return;
+    if(window.DTK_KSP && !window.DTK_KSP.connected) return;
+    if(!_proInit){ rpProSeed(d); return; }   // premier passage : on mémorise sans alerter
+    const s=d.save, now=Date.now();
+    let alert=null;
+    // 1) Fonds bas (réarmé quand ça remonte)
+    if(s.funds!=null){
+      if(s.funds<12000 && !_proFundsLow){ _proFundsLow=true; if(!alert) alert="Les caisses sont basses, "+Math.round(s.funds).toLocaleString('fr-CH')+" en fonds — mieux vaut un contrat rentable avant de relancer."; }
+      if(s.funds>=20000) _proFundsLow=false;
+    }
+    // 2) Nouvelle quête DTK disponible
+    (d.quests||[]).forEach(q=>{ if(q&&q.id&&!_proQuest[q.id]){ _proQuest[q.id]=true; if(!alert) alert="Nouvelle mission pour l'entreprise : « "+q.title+" ». Je te la détaille quand tu veux."; } });
+    // 3) Palier de science franchi
+    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; if(!alert) alert="Tu dépasses "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."; } }
+    // 4) Réputation : palier de 50
+    if(s.reputation!=null){ const before=Math.floor(_proRep/50), after=Math.floor(s.reputation/50); if(after>before && !alert) alert="La réputation de l'entreprise passe un cap ("+Math.round(s.reputation)+") — de meilleurs contrats devraient s'ouvrir."; _proRep=s.reputation; }
+    if(!alert) return;
+    if(now-_proLast < 45000) return;         // pas plus d'une alerte / 45 s
+    if(rpBusy || rpStarting) return;
+    _proLast=now;
+    rpProDeliver(alert);
+  }catch(e){}
+}
+async function rpProDeliver(condition){
+  const wasListening = rpListening;
+  try{ if(wasListening) rpStopListen(true); }catch(e){}
+  let line=condition;
+  try{
+    const payload={ character:"noemie", messages:[{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}], director:S.director, company:S.company };
+    if(S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const j=await r.json().catch(()=>null);
+    if(r && r.ok && j && j.reply) line=j.reply;
+  }catch(e){}
+  // Ajoute la remarque à la conversation de la secrétaire (ou à son historique si fermée)
+  if(rpChar && rpChar.id==="noemie"){ rpMsgs.push({role:"assistant",content:line}); rpSaveMsgs("noemie"); if(rpOpen) rpView(); }
+  else { try{ const k=rpKey("noemie"); const ex=JSON.parse(localStorage.getItem(k)||"[]"); ex.push({role:"assistant",content:line}); localStorage.setItem(k, JSON.stringify(ex.slice(-60))); }catch(e){} }
+  toast(secName().split(/\s+/)[0]+" : "+line.slice(0,70)+(line.length>70?"…":""),"ok");
+  const resume=()=>{ if(wasListening && rpHands && rpChar) rpStartListen(); };
+  if(window.DTK_TTS && window.DTK_TTS.enabled()) window.DTK_TTS.speak(line, "secretary", resume); else resume();
+}
+
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
 function rpDoActions(actions){
   (actions||[]).forEach(a=>{ try{
