@@ -55,7 +55,8 @@ def read_save(path, max_vessels=40):
         elif nm == "ResearchAndDevelopment" and out.get("science") is None:
             out["science"] = _num(block, "sci")
         elif nm == "Reputation" and out.get("reputation") is None:
-            out["reputation"] = _num(block, "reputation")
+            rep = _num(block, "rep")   # le nom réel dans persistent.sfs
+            out["reputation"] = rep if rep is not None else _num(block, "reputation")
 
     active_idx = None
     vessels = []

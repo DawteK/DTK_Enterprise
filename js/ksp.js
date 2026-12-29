@@ -15,6 +15,8 @@
   const SIT_FR = { ORBITING:"en orbite", FLYING:"en vol", SUB_ORBITAL:"suborbital",
     PRELAUNCH:"prêt au tir", LANDED:"posé", SPLASHED:"amerri", ESCAPING:"en fuite",
     DOCKED:"amarré" };
+  const TRAIT = { Pilot:"Pilote", Engineer:"Ingénieur", Scientist:"Scientifique", Tourist:"Touriste" };
+  const LOST = { Dead:"décès en mission", Missing:"disparition en mission" };
   const SAT_TYPES = new Set(["satellite","probe","relay"]);
   // Pas tes vaisseaux : astéroïdes, débris, drapeaux, objets inconnus, science déployée.
   const NOT_CRAFT = new Set(["spaceobject","asteroid","comet","debris","unknown","flag",
@@ -46,8 +48,9 @@
   }
 
   function render(){
-    const box=document.getElementById("kspLive"), fleetBox=document.getElementById("kspFleet"); if(!box||!fleetBox) return;
-    box.hidden=fleetBox.hidden=!KSP.connected;   // hors ligne, la zone « mission » dit quoi faire
+    const box=document.getElementById("kspLive"), fleetBox=document.getElementById("kspFleet"),
+      hangarBox=document.getElementById("kspHangar"), crewBox=document.getElementById("kspCrew"); if(!box||!fleetBox) return;
+    box.hidden=fleetBox.hidden=hangarBox.hidden=crewBox.hidden=!KSP.connected;   // hors ligne, la zone « mission » dit quoi faire
     if(!KSP.connected) return;
     const d=KSP.data||{}, save=d.save||{}, live=d.live||{}, c=counts(d);
     // Programme réel : seulement ce qui existe vraiment. Les fonds d'abord, en grand.
@@ -77,6 +80,16 @@
           <span class="nm">${esc(v.name||"sans nom")}</span>
           <span class="meta">${esc(sitFr(v.situation)+(v.body?" · "+v.body:""))}</span></div>`).join("")}</div>
       ${c.tracked?`<div class="kspTracked">+ ${n(c.tracked,"objet suivi","objets suivis")} hors flotte (astéroïdes, débris)</div>`:""}`;
+
+    // Hangar : les fusées dessinées dans cette partie. Astronautes : l'équipage recruté.
+    const line=(a,b)=>`<div class="kv-item"><span class="nm">${esc(a)}</span><span class="meta">${esc(b)}</span></div>`;
+    const plans=Array.isArray(d.fleet)?d.fleet:[];
+    hangarBox.innerHTML=`<h3 class="secHead">Hangar <span>${plans.length?n(plans.length,"plan","plans"):"aucun plan enregistré, dessine ta première fusée dans KSP"}</span></h3>
+      <div class="fleetList">${plans.map(p=>line(p.ship||p.file||"sans nom", n(p.parts||0,"pièce","pièces")+(p.stages?", "+n(p.stages,"étage","étages"):""))).join("")}</div>`;
+    const crew=(Array.isArray(save.crew)?save.crew:[]).slice().sort((a,b)=>(LOST[a.state]?1:0)-(LOST[b.state]?1:0));
+    const alive=crew.filter(k=>!LOST[k.state]), away=alive.filter(k=>k.state==="Assigned").length;
+    crewBox.innerHTML=`<h3 class="secHead">Astronautes <span>${alive.length?n(alive.length,"actif","actifs")+(away?", "+away+" en mission":""):"aucun pour l'instant"}</span></h3>
+      <div class="fleetList">${crew.map(k=>line(k.name, (TRAIT[k.trait]||k.trait||"")+" · "+(LOST[k.state]||(k.state==="Assigned"?"en mission":"disponible")))).join("")}</div>`;
   }
 
   // Signature des données réelles : on ne reconstruit le DOM que quand elle change.
@@ -88,7 +101,7 @@
     const q=(Array.isArray(d.quests)?d.quests:[]).map(x=>x.id).join(",");
     const c=(Array.isArray(s.contracts)?s.contracts:[]).map(x=>x.id+":"+x.state).join(",");
     const fl=l.available?[l.situation,Math.round(l.altitude||0),Math.round(l.apoapsis||0)].join(":"):"";
-    return [s.funds,s.science,s.reputation,(s.crew||[]).length,vs,q,c,fl].join("~");
+    return [s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,c,fl].join("~");
   }
   let lastSig=null, lastConn=null;
   let seq=0;

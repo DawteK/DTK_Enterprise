@@ -50,14 +50,14 @@
   }
 
   /* ---- Accueil ---- */
-  function gameHtml(g){
+  function gameHtml(g,i){
     if(asking===g.id) return `<li class="hm-game ask"><div class="hm-main"><b>Supprimer « ${h(g.company)} » ?</b><span>Son équipe, son journal et ses conversations seront effacés${window.DTK_CLOUD.login()?", ici et sur GitHub":""}. Ta sauvegarde KSP ne bouge pas.</span></div>
       <button class="hm-btn" data-a="nodel">Garder</button><button class="hm-btn bad" data-a="del" data-id="${h(g.id)}">Supprimer</button></li>`;
-    const saves=(ksp&&ksp.saves)||[], gone=g.ksp&&ksp&&ksp.bridge&&!saves.some(s=>s.name===g.ksp);
+    const saves=(ksp&&ksp.saves)||[], recent=saves.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0], gone=g.ksp&&ksp&&ksp.bridge&&!saves.some(s=>s.name===g.ksp);
     const link=linking===g.id?`<div class="hm-link"><label for="hmKsp">Sauvegarde KSP suivie</label><select id="hmKsp" class="ob-in" data-id="${h(g.id)}">${options(g.ksp)}</select></div>`:"";
     return `<li class="hm-game"><button class="hm-play" data-a="play" data-id="${h(g.id)}"><b>${h(g.company)}</b>
         <span>${h(g.director)} · avec ${h((g.secretary||{}).name)}</span>
-        <span>KSP : ${g.ksp?h(g.ksp)+(gone?" (introuvable sur cet ordinateur)":""):"partie la plus récente"} · ouverte ${when(g.updated)}</span></button>
+        <span>KSP : ${g.ksp?h(g.ksp)+(gone?" (introuvable sur cet ordinateur)":""):"la plus récente"+(recent?", "+h(recent.name):"")} · ouverte ${when(g.updated)}</span><span class="hm-go${i===0?" first":""}">${i===0?"Continuer":"Ouvrir"}</span></button>
       <div class="hm-side"><button class="hm-text" data-a="link" data-id="${h(g.id)}" aria-label="Changer la sauvegarde KSP de ${h(g.company)}">Partie KSP</button><button class="hm-text" data-a="askdel" data-id="${h(g.id)}" aria-label="Supprimer ${h(g.company)}">Supprimer</button></div>${link}</li>`;
   }
   function options(cur){

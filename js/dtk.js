@@ -64,7 +64,7 @@ function beep(freq,dur,type){
 }
 
 /* ===== toasts ===== */
-function toast(msg,cls){ const t=document.createElement("div"); t.className="toast "+(cls||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>{ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(()=>t.remove(),400); },2600); }
+function toast(msg,cls){ const t=document.createElement("div"); t.className="toast "+(cls||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>{ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(()=>t.remove(),400); },4000); }
 
 /* ===== confetti (célébration d'une quête validée) ===== */
 function burst(ms){
@@ -354,14 +354,35 @@ async function rpGreetOpening(){
     if(S&&S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
-    if(r && r.ok && j && j.reply){
-      rpMsgs=[{role:"assistant",content:j.reply}]; rpSaveMsgs("noemie");
+    if(r && r.ok && j && j.reply && rpChar && rpChar.id==="noemie" && !rpMsgs.some(m=>m.role==="user")){
+      rpThinking=false; rpMsgs=[{role:"assistant",content:j.reply}]; rpSaveMsgs("noemie");
       if(rpOpen && rpChar && rpChar.id==="noemie") rpView();
       // Mode vocal automatique : elle parle, puis se met à t'écouter toute seule (mains libres).
       const autoListen=()=>{ if(rpOpen && rpHands && rpChar) rpStartListen(); };
       if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, "secretary", autoListen); else autoListen();
     }
   }catch(e){}
+}
+// « Oublier » efface pour de bon : on demande d'abord, puis la personne se représente et l'écoute reprend.
+function rpAskForget(){
+  const foot=rpHost().querySelector(".rpfoot"), who=rpDisplayName(rpChar).split(/\s+/)[0]; if(!foot) return;
+  foot.innerHTML=`<span class="rpask">Effacer toute la conversation avec ${esc(who)} ?</span><button class="hm-text" data-a="keep">Garder</button><button class="hm-text bad" data-a="erase">Effacer</button>`;
+  foot.querySelector('[data-a="keep"]').onclick=()=>{ rpView(); };
+  foot.querySelector('[data-a="erase"]').onclick=rpForget;
+  foot.querySelector('[data-a="keep"]').focus();
+}
+async function rpForget(){
+  const id=rpChar.id;
+  rpStopListen(); try{ window.DTK_TTS.stop(); }catch(e){}
+  rpMsgs=[]; rpError=""; rpSaveMsgs(id); rpThinking=true; rpView();
+  try{ await fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.mem||'',character:id})}); }catch(e){}
+  toast("Conversation effacée","ok");
+  if(!rpChar || rpChar.id!==id){ rpThinking=false; return; }
+  if(id!=="noemie"){ rpThinking=false; return rpIntro(); }
+  await rpGreetOpening(); rpThinking=false;
+  if(!rpChar || rpChar.id!==id) return;
+  if(!rpMsgs.length){ rpSeedWelcome(); rpMsgs=rpLoad(id); if(rpOpen) rpStartListen(); }   // l'IA ne répond pas : mot d'accueil écrit d'avance
+  if(rpOpen) rpView();
 }
 // Accueil AUTOMATIQUE à chaque arrivée : la secrétaire s'ouvre et vient t'accueillir, sans clic.
 // Plus besoin de cliquer « Parler » : elle est déjà là, ouverte, prête. Au premier geste, tu parles direct.
@@ -611,7 +632,7 @@ function rpView(){
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
-  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.mem||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
+  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=rpAskForget;
   const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
   const rt=C.querySelector('[data-a="retry"]'); if(rt) rt.onclick=()=>{ const last=rpMsgs[rpMsgs.length-1]; if(last&&last.role==='user'){ rpMsgs.pop(); rpDoSend(last.content); } };
   const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
