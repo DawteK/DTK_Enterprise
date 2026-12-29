@@ -78,10 +78,19 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForSelector("text=Ancienne SA", { timeout: 15000 }); console.log("✓ la partie apparaît dans l'application");
     assert.equal(await page.evaluate(() => localStorage.getItem("dtk_rp:Ancienne SA:noemie")), '[{"role":"assistant","content":"Bonjour"}]');
     await page.screenshot({ path: path.join(shots, "3-apres-reprise.png") });
-    if (WIN && process.env.ESSAI_CKAN) {   // vrai CKAN, vrais mods, dans le faux KSP
-      await page.click('[data-a="mods"]');
-      await until("CKAN installe les mods de KSP", async () => { const m = await api("/api/ksp/mods"); if (m.error) { console.log(m.error); throw 0; } return m.done && !m.missing.length; }, 240000).catch(e => { console.log("✗", e.message); try { console.log(fs.readFileSync(path.join(data, "ckan.log"), "utf8").slice(-4000)); } catch (x) {} process.exitCode = 1; });
-      await page.waitForSelector('[data-a="mods"]', { state: "detached", timeout: 15000 });
+    if (WIN && process.env.ESSAI_CKAN) {   // un seul clic : vrai CKAN, vrais mods, puis lancement du faux jeu
+      put(path.join(base, "jeu.cs"), 'class P { static void Main() { string k = ""; foreach (object n in System.Environment.GetEnvironmentVariables().Keys) k += n + " "; System.IO.File.WriteAllText("ouvert.txt", System.IO.Directory.GetCurrentDirectory() + "|" + k); System.Threading.Thread.Sleep(120000); } }');
+      ps(`Add-Type -OutputType WindowsApplication -OutputAssembly '${path.join(ksp, "faux.exe")}' -TypeDefinition (Get-Content -Raw '${path.join(base, "jeu.cs")}')`);
+      fs.renameSync(path.join(ksp, "faux.exe"), path.join(ksp, "KSP_x64.exe"));
+      await page.click('[data-a="launch"]');
+      await until("CKAN installe les mods, puis KSP s'ouvre", async () => { const g = (await api("/api/status")).game; if (g.error) { console.log(g.error); throw 0; } return g.running && !g.needs.length; }, 240000).catch(e => { console.log("✗", e.message); try { console.log(fs.readFileSync(path.join(data, "ckan.log"), "utf8").slice(-4000)); } catch (x) {} process.exitCode = 1; });
+      const [dir, vars] = fs.readFileSync(path.join(ksp, "ouvert.txt"), "utf8").split("|");
+      assert.equal(fs.realpathSync.native(dir), fs.realpathSync.native(ksp), "KSP démarre dans son dossier");
+      assert.ok(!/_API_KEY|DTK_/.test(vars), "KSP ne reçoit aucune clé"); assert.match(vars, /SystemRoot/i);
+      await page.waitForSelector("text=KSP est ouvert", { timeout: 15000 });
+      await page.screenshot({ path: path.join(shots, "3b-ksp-ouvert.png") });
+      ps("Stop-Process -Name KSP_x64 -Force");
+      await until("DTK voit KSP se fermer", async () => !(await api("/api/status")).game.running);
     }
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });

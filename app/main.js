@@ -31,9 +31,9 @@ function childEnv(extra) {
   return env;
 }
 
-function startServer(reprise) {
+function startServer(reprise, first) {
   return new Promise((ok, ko) => {
-    server = utilityProcess.fork(path.join(ROOT, "server", "server.js"), [], { stdio: "pipe", serviceName: "DTK serveur", env: childEnv(Object.assign({ DTK_MOD_DIR: path.join(RES, "mod-ksp"), DTK_REPRISE: reprise ? "1" : "", DTK_CLES: cles ? "1" : "" }, cles && cles.read())) });
+    server = utilityProcess.fork(path.join(ROOT, "server", "server.js"), [], { stdio: "pipe", serviceName: "DTK serveur", env: childEnv(Object.assign({ DTK_MOD_DIR: path.join(RES, "mod-ksp"), DTK_REPRISE: reprise ? "1" : "", DTK_LANCER: first ? "1" : "", DTK_CLES: cles ? "1" : "" }, cles && cles.read())) });
     server.stdout.on("data", d => log("serveur", d)); server.stderr.on("data", d => log("serveur", d));
     server.on("message", m => { if (m === "ready") { ok(); if (maj) maj.resend(); } else if (m && m.maj && maj) maj.on(m.maj); else if (m && m.cles) saveKeys(m); });
     server.on("exit", code => {
@@ -131,7 +131,7 @@ async function main() {
     cles = vault(DATA, safeStorage);
     try { cles.migrate(); } catch (e) { log("serveur", "[clés laissées dans .env : " + (e && e.message) + "]\n"); }
   }
-  await startServer(reprise);
+  await startServer(reprise, true);   // seul ce premier départ peut ouvrir KSP, pas un redémarrage du serveur
   startBridge();
   createWindow(wait);
   if (reprise && !TEST) shell.openExternal(URL_APP + "/reprise");

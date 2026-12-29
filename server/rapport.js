@@ -9,6 +9,7 @@ const os = require("os");
 const path = require("path");
 const { DATA } = require("./paths");
 const { scan } = require("./moddiag");
+const mods = require("./modinstall");
 
 const readTail = (f, max = 200000) => {
   let fd; try {
@@ -93,6 +94,9 @@ async function build(s, now = Date.now()) {
   li("Données de la partie reçues", s.at ? "oui, il y a " + Math.round((now - s.at) / 1000) + " s" : "non");
   li("Jeu en direct (kRPC)", live.available ? "oui" : "non" + (live.reason ? " (" + live.reason + ")" : ""));
   li("Mods présents", ["kRPC", "MechJeb2", "ContractConfigurator", "DTKContracts", "RealSolarSystem"].map(d => d + " " + yes(gd(d))).join(", "));
+  const kv = root && mods.krpcVersion(root);
+  if (kv) li("kRPC", "version " + kv.join(".") + ", démarrage automatique " + (mods.krpcOff(root) ? "coupé" : "actif"));
+  if (s.game && s.game.error) li("Dernier lancement de KSP depuis DTK", s.game.error);
   li("Missions DTK dans la partie", dtk.length ? by("active").length + " en cours, " + by("completed").length + " réussie(s), " + (by("failed").length + by("deadlineexpired").length) + " échouée(s), " + by("offered").length + " proposée(s)" : "aucune vue");
   h("Mod DTK");
   li("Installé", yes(gd("DTKEnterprise/DTKEnterprise.dll")) + (v ? ", fichier " + (typeof v === "string" ? v : [v.MAJOR, v.MINOR, v.PATCH].join(".")) : ""));

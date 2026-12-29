@@ -1,10 +1,19 @@
 /* ===== DTK Enterprise — checklist de mise en route =====
    Le site est la source de vérité : chaque condition passe au vert toute seule.
-   Plus d'erreur d'ordre (lance le projet, puis KSP, puis kRPC) ni de mauvais lien. */
+   Plus d'erreur d'ordre (lance le projet, puis KSP) ni de mauvais lien. */
 (function(){
   function ico(ok){ return ok ? '<span class="su-ok">✓</span>' : '<span class="su-no">○</span>'; }
   const SET='<button class="hm-text" data-set>Ajouter ma clé</button>';
   function micOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+
+  // Le jeu ne répond pas encore : dans l'application, un bouton suffit.
+  function liveHint(st){
+    const g=st.game, load="Charge ta partie dans KSP : la liaison se fait toute seule.";
+    if(!g) return "Lance KSP et charge ta partie. La liaison se fait toute seule, sinon ouvre kRPC dans le jeu et clique « Start server ».";
+    if(g.phase) return g.phase==="install"?"J'installe les mods, laisse KSP fermé…":"KSP se lance…";
+    if(g.running) return load+(g.needs.length?" Il reste un réglage à faire : ferme KSP, puis relance-le depuis DTK.":"");
+    return (g.error?esc(g.error)+" ":"")+(g.needs.length?'Il manque des mods dans KSP. <button class="hm-text" data-prep>Voir et installer</button>':'<button class="hm-text" data-launch>Lancer KSP</button>');
+  }
 
   function render(st){
     const box=document.getElementById("dtkSetup"); if(!box) return;
@@ -21,7 +30,7 @@
       [!!st.anthropic,"Clé Claude",  SET],
       [!!st.tts,      "Clé OpenAI pour la voix",       SET],
       [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
-      [!!st.live,     "Connexion à KSP en direct",  (st.ksp?"Ta sauvegarde est lue, mais le jeu ne répond pas. ":"")+"Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
+      [!!st.live,     "Connexion à KSP en direct",  liveHint(st)],
       [!!st.mod,      "Mod DTK dans KSP", esc(st.modHint||st.app?"Ferme KSP : DTK installe le mod tout seul. Puis relance KSP.":"Ferme KSP, relance play.bat (il installe le mod), puis relance KSP.")]
     ];
     const left=items.filter(i=>!i[0]).length;
@@ -39,6 +48,8 @@
     if(box.__html===html && box.querySelector("details")) return;   // rien de neuf : on ne referme pas ce qu'il lit
     const was=box.querySelector("details"), open=!!(was&&was.open);
     box.__html=html; box.innerHTML=`<details${open?" open":""}>${html}</details>`;
+    box.querySelectorAll("[data-launch]").forEach(b=>b.onclick=()=>{ b.disabled=true; b.textContent="KSP se lance…"; fetch("/api/ksp/launch",{method:"POST",headers:{"Content-Type":"application/json"},body:'{"go":true}'}).catch(()=>{}); });
+    box.querySelectorAll("[data-prep]").forEach(b=>b.onclick=()=>window.DTK_openSave(""));
     box.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>window.DTK_HOME.settings());
   }
 

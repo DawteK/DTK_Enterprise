@@ -50,6 +50,7 @@ const voice = require("./voice"); // voix et micro OpenAI
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
 const moments = require("./moments"); // événements de vol et de contrat récents
 const modInstall = require("./modinstall"); // application Windows : le mod DTK se pose tout seul dans KSP
+const lancement = require("./lancement"); // application Windows : préparer et lancer KSP
 fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance DTK)" : kspLink().open ? "KSP a ouvert une autre partie que celle de ce bureau" : kspLink().unlinked || kspLink().missing ? "ce bureau n'est relié à aucune sauvegarde KSP" : "");
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -69,6 +70,7 @@ app.post("/api/save", (req, res) => {
 reprise.routes(app);
 require("./maj").routes(app);
 modInstall.start(() => setup.saves().root);
+lancement.start(() => setup.saves().root);
 
 // ---- Personnel (base de données) ----
 // staff.json = fiches de départ (dépôt) ; staff.local.json = ce que la partie en cours y change.
@@ -92,8 +94,8 @@ app.post("/api/github/poll", async (req, res) => res.json(await setup.githubPoll
 app.get("/api/ksp/saves", (req, res) => res.json(setup.saves()));
 app.post("/api/ksp/saves", (req, res) => { setup.setBridge(req.body); kspMod.expect(setup.expected()); res.json({ ok: true }); });
 app.post("/api/ksp/root", (req, res) => { setup.setChoice({ root: String((req.body || {}).root || "").trim().replace(/^"|"$/g, "") }); res.json({ ok: true }); });
-app.post("/api/ksp/mods", (req, res) => { modInstall.installMods(setup.saves().root); res.json({ ok: true }); });
-app.get("/api/ksp/mods", (req, res) => res.json(Object.assign({ missing: modInstall.missing(setup.saves().root) }, modInstall.job())));
+// Un clic du joueur, qui vient de lire ce qui va changer : installer ce qui manque, puis lancer KSP.
+app.post("/api/ksp/launch", (req, res) => { const b = req.body || {}; if (typeof b.auto === "boolean") lancement.setAuto(b.auto); if (b.go) lancement.launch(setup.saves().root); res.json({ ok: true }); });
 app.post("/api/ksp/fresh", (req, res) => res.json({ ok: setup.fresh((req.body || {}).save) }));
 app.post("/api/ksp/renamed", (req, res) => { const b = req.body || {}; res.json({ ok: setup.renamed(b.from, b.to) }); });
 // Le joueur entre dans une partie : le serveur, le pont et l'équipe suivent celle-là.
@@ -147,7 +149,7 @@ app.get("/api/status", async (req, res) => {
     app: !!process.env.DTK_APP,
     vault: !!process.env.DTK_CLES,
     modHint: mod.connected ? "" : modInstall.message() || await modDiag.hint(setup.saves().root),
-    kspMods: modInstall.missing(setup.saves().root),
+    game: await lancement.status(setup.saves().root),
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
   });
@@ -546,7 +548,7 @@ rapport.routes(app, async () => {
   await kspMod.refresh();
   const saves = setup.saves(), mod = kspMod.status();
   return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modelId(),
-    running: await modDiag.kspRunning(), hint: mod.connected ? "" : modInstall.message() || await modDiag.hint(saves.root) };
+    running: await modDiag.kspRunning(), game: await lancement.status(saves.root), hint: mod.connected ? "" : modInstall.message() || await modDiag.hint(saves.root) };
 }, require("./envoi"));
 
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----

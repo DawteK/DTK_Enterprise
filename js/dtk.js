@@ -223,7 +223,7 @@ function openAide(){
   const first=((S.secretary&&S.secretary.name)||"Noémie").split(/\s+/)[0];
   openModal(`<div class="tag" style="color:var(--accent)">Aide</div>
     <h2>Comment ça marche</h2>
-    <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP et ouvre kRPC (« Start server ») : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
+    <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP et charge ta partie : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
     <div class="rows helpRows">
       <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
       <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>

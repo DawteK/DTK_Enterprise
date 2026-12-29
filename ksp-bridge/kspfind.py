@@ -52,12 +52,25 @@ def _steam_dirs():
     return libs
 
 
+def _ckan_dirs():
+    """Dossiers KSP que le joueur a déjà donnés à CKAN, celui qu'il ouvre par défaut en premier."""
+    base = os.environ.get("LOCALAPPDATA") if os.name == "nt" else os.path.join(os.path.expanduser("~"), ".local", "share")
+    try:
+        with open(os.path.join(base or "", "CKAN", "config.json"), encoding="utf-8-sig") as f:
+            c = json.load(f)
+        inst = [i for i in c.get("GameInstances") or [] if i.get("Path") and i.get("Game", "KSP") == "KSP"]
+        return [i["Path"] for i in sorted(inst, key=lambda i: i.get("Name") != c.get("AutoStartInstance"))]
+    except (OSError, ValueError, AttributeError, TypeError):
+        return []
+
+
 def find_root():
     cands = [os.path.join(d, "steamapps", "common", "Kerbal Space Program") for d in _steam_dirs()]
     if os.name == "nt":
         cands += [r"C:\GOG Games\Kerbal Space Program", r"C:\Program Files (x86)\GOG Galaxy\Games\Kerbal Space Program",
                   r"C:\Kerbal Space Program"] + glob.glob(r"C:\Program Files\Epic Games\KerbalSpaceProgram*") \
             + glob.glob(r"C:\Program Files\Epic Games\KerbalSpaceProgram*\*")
+    cands += _ckan_dirs()
     return next((os.path.normpath(c) for c in cands if is_ksp(c)), None)
 
 

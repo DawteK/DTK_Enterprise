@@ -51,10 +51,10 @@
     draw(); if(ov) timer=setTimeout(refresh,4000);
   }
 
-  /* ---- Application Windows : reprise des parties du navigateur, mods de KSP ---- */
-  let rep=null, mods=null;
+  /* ---- Application Windows : reprise des parties du navigateur, lancement de KSP ---- */
+  let rep=null, autoKsp=null;   // autoKsp : case cochée ici, pas encore relue du serveur
   async function appStep(){
-    [rep,mods]=await Promise.all([api("/api/reprise"),st.kspMods&&st.kspMods.length?api("/api/ksp/mods"):null]);
+    rep=await api("/api/reprise");
     if(!rep||!rep.ready) return;
     const r=await api("/api/reprise/take",{}); rep=null;
     if(!r||!r.data) return;
@@ -70,10 +70,22 @@
   function repHtml(){
     return st&&st.app?`<section class="hm-field"><label>Parties de l'ancienne version</label><p>Si tu jouais dans ton navigateur, tes parties et tes conversations peuvent revenir ici. Rien n'y est effacé.</p>${repNote()}<div class="hm-actions"><button class="hm-btn" data-a="reprise">Reprendre mes parties</button></div></section>`:"";
   }
-  function modsRow(){
-    if(!st||!st.app||!st.kspMods||!st.kspMods.length) return "";
-    const m=mods||{};
-    return row(false,"Mods KSP nécessaires",m.busy?'<span class="spin"></span> Installation en cours, KSP doit rester fermé. Cela peut prendre quelques minutes.':h(m.error||"Il manque "+st.kspMods.join(", ")+" dans KSP. Je peux les installer avec CKAN, le gestionnaire de mods de KSP."),m.busy?"":'<button class="hm-btn" data-a="mods">Installer</button>');
+  const autoOn=()=>autoKsp!==null?autoKsp:st.game.auto!==false;
+  // Tout ce que le bouton va changer dans KSP est écrit ici, avant le clic.
+  function gameRow(n){
+    const g=st.game, title="Kerbal Space Program", busy=t=>row(false,title,'<span class="spin"></span> '+t);
+    if(g.phase==="install") return busy("J'installe les mods. Laisse KSP fermé, cela peut prendre quelques minutes.");
+    if(g.phase) return busy("KSP se lance…");
+    if(g.running) return row(true,title,st.live?"KSP est ouvert, en liaison directe avec DTK.":"KSP est ouvert. Charge ta partie dans le jeu : la liaison se fait toute seule.");
+    const names={kRPC:"kRPC (le vol en direct)",MechJeb2:"MechJeb2 (le pilote automatique)",ContractConfigurator:"Contract Configurator (les missions)"};
+    const add=g.needs.filter(x=>x.todo==="install").map(x=>names[x.id]), has=t=>g.needs.some(x=>x.todo===t), say=[];
+    if(add.length) say.push("Il manque "+add.join(", ")+".");
+    if(has("update")) say.push("Ton kRPC est trop ancien pour DTK : je le mets à jour, et ses compléments avec.");
+    if(has("settings")) say.push("kRPC attend un clic à chaque partie : je règle son démarrage automatique.");
+    if(add.length||has("update")) say.push("J'utilise CKAN, le gestionnaire de mods de KSP. "+(g.ckan?"Tes autres mods restent en place.":"Rien à télécharger toi-même.")+" Dossier : "+ksp.root);
+    if(!say.length) say.push((n?n+" partie"+(n>1?"s":"")+" KSP trouvée"+(n>1?"s":"")+". ":"Crée une Carrière dans le jeu, elle apparaîtra ici. ")+"Tout est prêt.");
+    return row(!g.needs.length,title,(g.error?`<em class="hm-err" role="alert">${h(g.error)}</em>`:"")+h(say.join(" ")),`<button class="hm-btn" data-a="launch">${g.needs.length?"Installer et lancer":"Lancer KSP"}</button>`)
+      +`<li><label class="hm-pick"><input type="checkbox" data-auto${autoOn()?" checked":""}><span>Ouvrir KSP en même temps que DTK</span></label></li>`;
   }
 
   /* ---- Accueil ---- */
@@ -130,6 +142,7 @@
     if(!ksp||!ksp.bridge) return row(false,"Kerbal Space Program",st.app?"Le lien avec KSP démarre…":"Le lien avec KSP n'est pas démarré. Il lui faut Python : installe-le depuis <a href=\"https://www.python.org/downloads/\" target=\"_blank\" rel=\"noopener\">python.org</a>, puis relance play.bat.");
     if(!ksp.root) return row(false,"Kerbal Space Program","KSP n'a pas été trouvé tout seul. Indique où il est installé.",setBtn("Indiquer"));
     const n=ksp.saves.length;
+    if(st.game) return gameRow(n);
     return row(n>0,"Kerbal Space Program",n?n+" partie"+(n>1?"s":"")+" KSP trouvée"+(n>1?"s":"")+".":"KSP est trouvé, mais sans partie. Crée une Carrière dans le jeu, elle apparaîtra ici.");
   }
   function ghHtml(){
@@ -153,7 +166,7 @@
       <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
       ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
       ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
-      ${kspRow()}${modsRow()}</ul>${ghHtml()}${window.DTK_MAJ.foot()}${window.DTK_RAPPORT.foot()}</div></div>`;
+      ${kspRow()}</ul>${ghHtml()}${window.DTK_MAJ.foot()}${window.DTK_RAPPORT.foot()}</div></div>`;
   }
 
   /* ---- Réglages ---- */
@@ -266,7 +279,7 @@
     if(a==="start"){ const r=now.rows.find(x=>x.save.name===id); return r&&begin(r.save); }
     if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); }
     else if(a==="reprise"){ await api("/api/reprise/start",{}); rep={waiting:true}; window.open("/reprise","_blank"); }
-    else if(a==="mods"){ await api("/api/ksp/mods",{}); mods={busy:true}; }
+    else if(a==="launch"){ await api("/api/ksp/launch",{go:true,auto:autoOn()}); st.game.phase=st.game.needs.length?"install":"start"; st.game.error=""; }
     else if(a==="vplay") return playVoice();
     else if(a==="vset") return setVoice();
     else if(a==="back"){ if(vaud) vaud.pause(); if(!onPlay) return close(); view="home"; }
@@ -292,6 +305,7 @@
   function wire(){
     ov.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) act(b.dataset.a,b.dataset.id); };
     ov.onchange=e=>{ if(e.target.id==="hmVoice"){ vsel=e.target.value; setMsg.voice=null; return draw(true); }
+      if("auto" in e.target.dataset){ autoKsp=e.target.checked; if(st.game.auto!==null) api("/api/ksp/launch",{auto:autoKsp}); return; }
       if(e.target.dataset.k){ window.DTK_GAMES.hide(e.target.dataset.k,!e.target.checked); return; }
       if(e.target.id!=="hmKsp") return;
       const g=window.DTK_GAMES.list().find(x=>x.id===e.target.dataset.id), r=now.rows.find(x=>x.save.name===e.target.value); if(g) window.DTK_GAMES.link(g,r&&r.save); linking=null; draw(true); };
