@@ -22,6 +22,15 @@
     <Compile Include="src\DTKEnterprise.cs" />
   </ItemGroup>
 
+  <!-- Permet de compiler du .NET Framework 4.7.2 avec le seul SDK .NET (sans Visual Studio
+       ni pack de ciblage installé). Restauré une fois depuis NuGet. -->
+  <ItemGroup>
+    <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3">
+      <PrivateAssets>all</PrivateAssets>
+      <IncludeAssets>runtime; build; native; contentfiles; analyzers</IncludeAssets>
+    </PackageReference>
+  </ItemGroup>
+
   <ItemGroup>
     <Reference Include="Assembly-CSharp">
       <HintPath>$(KSPManaged)\Assembly-CSharp.dll</HintPath>
