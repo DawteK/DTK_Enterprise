@@ -6,6 +6,7 @@ Une fenêtre (Electron), le serveur (`../server`), le pont KSP (`../ksp-bridge`,
 - **Clés** : `cles.js` les chiffre avec Windows (`cles.bin`). Une clé écrite à la main dans `.env` y est déplacée au démarrage.
 - **Premier lancement** : `ancienne.js` cherche l'ancien dossier (play.bat) et en copie les données ; `/reprise` récupère les parties du navigateur.
 - **Mod** : `server/modinstall.js` le copie dans GameData dès que KSP est fermé.
+- **Lancer KSP** : `server/lancement.js`. Un clic installe ce qui manque avec CKAN, règle kRPC et ouvre le jeu. Ensuite, KSP peut s'ouvrir avec DTK ; rien n'est jamais installé sans clic.
 
 ## Construire
 

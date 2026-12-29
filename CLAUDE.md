@@ -40,6 +40,7 @@ GitHub Actions (`application-windows.yml`) refait tout sur un vrai Windows, inst
 ## Pièges connus
 
 - `ksp` dans `/api/status` veut dire « sauvegarde lue », même jeu fermé. `live` : le jeu répond par kRPC. `mod` : le mod répond.
+- kRPC : la bibliothèque Python et le mod dans KSP doivent être de la même génération (0.9). Changer l'une oblige à changer `KRPC_MIN` dans `server/modinstall.js`. `ksp-bridge/tests/test_krpc.py` vérifie que chaque nom appelé existe.
 - KSP ne lit les mods qu'à son démarrage et verrouille la DLL : on ne la remplace que KSP fermé.
 - `app/build/mod-ksp/DTKEnterprise.dll` est versionnée. Si `mod/src` change, recompile-la et remplace-la, sinon l'application installe l'ancienne. Les DLL de KSP ne vont jamais dans le dépôt.
 - Ne renomme ni ne retire jamais un identifiant de mission (`ksp-bridge/quests.json`) : un contrat déjà accepté échouerait. Un contrat accepté garde aussi ses anciennes conditions.

@@ -29,7 +29,7 @@ Il n'y a ni publicité, ni mesure d'audience, ni serveur DTK. Avec tes propres c
 | ElevenLabs | Les textes à lire | Seulement si tu l'as choisi dans le fichier de réglages |
 | GitHub | Une demande de nouvelle version ; tes parties, dans un Gist non listé | Au lancement et toutes les six heures ; les parties seulement si tu connectes GitHub |
 | GitHub, dépôt privé de l'auteur | Le rapport de dépannage : versions, état de KSP, du mod et du micro, dernières erreurs. Ni clé, ni conversation, ni nom de partie | Seulement si tu l'as activé dans Menu, « Rapport ». Réservé pour l'instant à l'auteur |
-| CKAN et les sites des mods | Le téléchargement des mods KSP manquants | Quand tu cliques sur leur installation |
+| CKAN et les sites des mods | Le téléchargement des mods KSP manquants | Quand tu cliques sur « Installer et lancer » |
 
 Un Gist non listé n'apparaît nulle part, mais toute personne qui a son adresse peut le lire.
 

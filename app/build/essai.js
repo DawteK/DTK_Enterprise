@@ -91,6 +91,10 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       await page.screenshot({ path: path.join(shots, "3b-ksp-ouvert.png") });
       ps("Stop-Process -Name KSP_x64 -Force");
       await until("DTK voit KSP se fermer", async () => !(await api("/api/status")).game.running);
+      // La bibliothèque kRPC de l'application ne parle qu'au mod kRPC de la même version.
+      const vk = ps("Get-ChildItem '" + path.join(ksp, "GameData", "kRPC").replace(/'/g, "''") + "' -Filter KRPC*.dll | ForEach-Object { $_.Name + ' ' + $_.VersionInfo.FileVersion }"); console.log(vk);
+      const lib = /^krpc==(\d+\.\d+)/m.exec(fs.readFileSync(path.join(__dirname, "python-libs.txt"), "utf8"))[1];
+      assert.ok(new RegExp("^KRPC\\.dll " + lib.replace(".", "\\.") + "\\.", "mi").test(vk), "le mod kRPC de CKAN n'est pas en " + lib);
     }
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
@@ -128,12 +132,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.evaluate(() => document.getElementById("t-rapport").click());
     await page.waitForSelector("dialog.maj .rapTxt", { timeout: 20000 });
     const rap = await page.textContent("dialog.maj .rapTxt"); console.log(rap);
-    for (const r of [/DTK : \d+\.\d+\.\d+/, /Pont démarré : oui, 1 partie/, /Micro : /, /Dernières erreurs/]) assert.match(rap, r);
+    for (const r of [/DTK : \d+\.\d+\.\d+/, /Pont démarré : oui, 1 partie/, /Micro : /, /kRPC\) : non \((?!.*argument)/, /Dernières erreurs/]) assert.match(rap, r);
     for (const x of ["Carrière été", "Ancienne SA", "cle-pour-essai", "essai é", "Rafael"]) assert.ok(!rap.includes(x), "privé dans le rapport : " + x);
     await page.screenshot({ path: path.join(shots, "9-rapport.png") });
     assert.equal(execFileSync("git", ["--git-dir", depot, "branch"], { encoding: "utf8" }), "", "rien ne part sans accord");
     let consoles = Promise.resolve("");
-    if (WIN) consoles = new Promise(r => execFile("powershell", ["-NoProfile", "-Command", "$f=(Get-Date).AddSeconds(15); 'prêt'; while((Get-Date) -lt $f){ Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^(git|conhost|cmd|sh|bash|WindowsTerminal|OpenConsole)' } | ForEach-Object { $_.ProcessName }; Start-Sleep -Milliseconds 40 }"], { encoding: "utf8" }, (e, out) => r(out.replace("prêt", "").trim())));
+    if (WIN) consoles = new Promise(r => execFile("powershell", ["-NoProfile", "-Command", "function v { Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^(git|conhost|cmd|sh|bash|WindowsTerminal|OpenConsole)' } }; $avant=@(v | ForEach-Object { $_.Id.ToString() + $_.MainWindowHandle }); $f=(Get-Date).AddSeconds(15); while((Get-Date) -lt $f){ v | Where-Object { $avant -notcontains ($_.Id.ToString() + $_.MainWindowHandle) } | ForEach-Object { $_.ProcessName + ' | ' + $_.MainWindowTitle }; Start-Sleep -Milliseconds 40 }"], { encoding: "utf8", windowsHide: true }, (e, out) => r([...new Set(out.trim().split(/\r?\n/))].join("\n"))));   // celles du Windows d'essai, déjà là, ne comptent pas
     if (WIN) await page.waitForTimeout(3000);
     await page.click('dialog.maj [data-rap="on"]');
     await page.waitForSelector("text=Envoi automatique activé", { timeout: 60000 });

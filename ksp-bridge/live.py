@@ -3,9 +3,16 @@ Lecture en direct de KSP via le mod kRPC (optionnel).
 Si kRPC n'est pas installé/lancé, read_live() renvoie None sans planter :
 le pont fonctionne alors avec le seul fichier .craft.
 
-Mod kRPC : à installer dans KSP (GameData/kRPC) et à démarrer dans le jeu
-(fenêtre kRPC -> Start server). Côté Python : pip install krpc.
+Mod kRPC : à installer dans KSP (GameData/kRPC). Son serveur démarre avec la partie (kRPC 0.9). Côté Python : pip install krpc.
 """
+
+def connect(krpc, address, rpc_port, stream_port):
+    """kRPC 0.9 n'a plus qu'un seul port ; les versions d'avant en ont deux."""
+    try:
+        return krpc.connect(name="DTK Bridge", address=address, port=rpc_port)
+    except TypeError:
+        return krpc.connect(name="DTK Bridge", address=address, rpc_port=rpc_port, stream_port=stream_port)
+
 
 def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
     try:
@@ -13,8 +20,10 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
     except ImportError:
         return {"available": False, "reason": "module python 'krpc' non installé (pip install krpc)"}
     try:
-        conn = krpc.connect(name="DTK Bridge", address=address, rpc_port=rpc_port, stream_port=stream_port)
+        conn = connect(krpc, address, rpc_port, stream_port)
     except Exception as e:
+        if "protocol version" in str(e) or "did not answer the connection request" in str(e):
+            return {"available": False, "reason": "le mod kRPC de KSP répond mal : DTK attend la version " + getattr(krpc, "__version__", "?")[:3] + ", mets-le à jour avec CKAN"}
         return {"available": False, "reason": "serveur kRPC injoignable dans KSP (" + str(e)[:80] + ")"}
 
     out = {"available": True}

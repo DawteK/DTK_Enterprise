@@ -95,15 +95,14 @@ une quête hors de portée (plus d'un palier au-dessus de ta progression), et pr
 
 1. **Récupérer le projet** : `git clone https://github.com/DawteK/DTK_Enterprise.git`
 2. **Mods KSP** (via CKAN) : **kRPC**, **MechJeb 2**, **Contract Configurator**.
-   *Ne pas installer KRPC MechJeb* (conflit CKAN connu avec kRPC ; le pilotage assisté reste
-   optionnel et s'installe à la main). Ou ouvrir `ksp-bridge/DTK-Enterprise.ckan` dans CKAN.
+   *Ne pas installer KRPC MechJeb* (ancien mod, en conflit avec kRPC 0.9, qui le contient déjà). Ou ouvrir `ksp-bridge/DTK-Enterprise.ckan` dans CKAN.
 3. **Clé API** : copier `server/.env.example` en `server/.env`, y coller sa propre clé
    Anthropic (chaque joueur la sienne). Optionnel : le HUD marche sans.
 4. **Dossier KSP** : dans `ksp-bridge/config.ini`, renseigner `ksp_root` (le dossier qui
    contient `GameData`). Le pont détecte seul la partie active.
 5. **Lancer** : `play.bat` (Windows) / `play.sh` — installe/vérifie les mods, copie les
    contrats DTK, démarre serveur + pont, ouvre le jeu sur http://localhost:8787.
-6. **Dans KSP** : charger sa partie, ouvrir la fenêtre **kRPC → Start server**.
+6. **Dans KSP** : charger sa partie. kRPC démarre tout seul.
 
 Le serveur n'écoute que la machine locale (127.0.0.1) : rien n'est exposé sur le réseau.
 

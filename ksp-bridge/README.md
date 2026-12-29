@@ -22,7 +22,7 @@ avec **ta** clé API ; rien ne transite par le dépôt.
    pip install -r requirements.txt       # installe le client kRPC (optionnel mais recommandé)
    ```
 2. **Mod kRPC** (pour le vol en direct) : installe-le dans KSP (`GameData/kRPC`), lance
-   KSP, ouvre la fenêtre kRPC et clique **Start server** (port 50000 par défaut).
+   KSP et charge ta partie. kRPC 0.9 démarre tout seul (port 50000) ; avant, clique **Start server**.
 3. Copie `config.example.ini` en `config.ini` et renseigne :
    - `ships_dir` = le dossier `Ships` de ta sauvegarde (contient `VAB/` et `SPH/`) ;
    - `gamedata` = le dossier `GameData` (pour l'index des pièces) ;
@@ -122,7 +122,7 @@ Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre
 
 ## Piloter MechJeb (l'ingénieur fait le vol — tu valides)
 
-Avec le mod **kRPC.MechJeb** (copie `KRPC.MechJeb.dll` dans `GameData/kRPC`),
+Avec **MechJeb2** et **kRPC 0.8 ou plus** (qui contient déjà le lien entre les deux),
 l'ingénieur peut piloter le vol pour toi : ascension guidée, exécution des manœuvres,
 atterrissage. Règle de sécurité : **l'ingénieur propose, tu valides, puis ça s'exécute,
 et il te rend compte** — rien ne touche ta fusée sans ton feu vert.
@@ -136,7 +136,7 @@ python bridge.py fly --status                    # état du vol + proposition en
 
 Actions : `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `land`, `abort`.
 À la proposition, l'ingénieur l'annonce en RP (« en attente de validation ») ; après ton
-feu vert, il confirme et demande la prochaine étape. Sans kRPC.MechJeb, la commande le dit
+feu vert, il confirme et demande la prochaine étape. Sans MechJeb, la commande le dit
 et ne lance rien.
 
 ### Piloter en RP (à la voix)
@@ -147,7 +147,7 @@ il **propose** la manœuvre (outil `propose_flight`) et attend ; il ne lance rie
 donnes ton feu vert (« go », « validez », « lancez »), il **confirme** (`confirm_flight`),
 le pont exécute MechJeb pour de vrai, puis l'ingénieur te fait son **compte-rendu** et
 propose la suite. C'est le centre de contrôle : l'équipe fait le travail, te rend compte,
-et attend ta validation aux moments clés. (Nécessite le serveur + le mod kRPC.MechJeb ;
+et attend ta validation aux moments clés. (Nécessite le serveur, kRPC et MechJeb2 ;
 le mode `serve` du pont doit tourner pour exécuter les manœuvres validées.)
 
 ## Installer les mods KSP automatiquement (via CKAN)
@@ -159,15 +159,13 @@ gestionnaire de mods de KSP, qui gère versions et dépendances).
    contient `GameData/`). Si tu as déjà CKAN, tu peux donner `ckan_path`.
 2. Lance :
    ```
-   python setup_ksp.py            # installe kRPC + MechJeb2 via CKAN, puis kRPC.MechJeb
+   python setup_ksp.py            # installe kRPC, MechJeb2 et Contract Configurator via CKAN
    python setup_ksp.py --check    # vérifie seulement ce qui est déjà en place
    ```
 
-Le script installe **kRPC** et **MechJeb2** depuis CKAN. Pour **kRPC.MechJeb** (pas
-toujours dans CKAN), il tente CKAN puis, en repli, télécharge la dernière release
-GitHub et copie `KRPC.MechJeb.dll` dans `GameData/kRPC`. Si CKAN n'est pas installé, le
-script te donne le lien officiel et fait quand même le repli GitHub. Ensuite : lance KSP,
-« Start server » dans la fenêtre kRPC, puis `python bridge.py serve`.
+N'installe pas l'ancien mod **kRPC-MechJeb** : il occupe un fichier de kRPC 0.9 et empêche sa mise
+à jour. Si CKAN n'est pas installé, le script te donne le lien officiel. Ensuite : lance KSP, charge ta
+partie, puis `python bridge.py serve`.
 
 ## Contrats KSP natifs (Contract Configurator)
 
@@ -213,7 +211,7 @@ Deux façons, au choix :
 
 - **Automatique (recommandé)** : lance `play.sh` / `play.bat`. Si `ksp_root` est
   renseigné dans `ksp-bridge/config.ini`, il installe via CKAN le pack complet
-  (kRPC, MechJeb2, kRPC.MechJeb, Contract Configurator) **et** copie les 55 contrats
+  (kRPC, MechJeb2, Contract Configurator) **et** copie les 55 contrats
   DTK dans `GameData/DTKContracts/`. Déjà en place → il saute l'étape (rapide).
 - **En un fichier** : ouvre CKAN → *File ▸ Install from .ckan…* et choisis
   `ksp-bridge/DTK-Enterprise.ckan`. Ce métapaquet tire tous les mods utiles, et rien
