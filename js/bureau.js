@@ -73,11 +73,17 @@
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
     $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
     document.addEventListener("click",e=>{ if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix)")) menu(false); });
+    document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.closest(".pan"),b.dataset.tab));
     $("crewStrip").onclick=()=>open("equipage");
     document.querySelectorAll(".pan").forEach(p=>p.addEventListener("click",e=>{ if(e.target.closest("[data-close]")) close(); }));
   }
+  function tab(pan,name){
+    pan.querySelectorAll("[data-tab]").forEach(b=>b.setAttribute("aria-pressed",String(b.dataset.tab===name)));
+    pan.querySelectorAll("[data-pane]").forEach(x=>{ x.hidden=x.dataset.pane!==name; });
+    pan.scrollTop=0;
+  }
   const head=(t,sub)=>`<div class="panHead"><div><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close>Fermer</button></div>`;
-  const off=()=>window.DTK_LOADING.waiting()?"Lecture de votre partie KSP…":"KSP n'est pas connecté. Lancez le jeu et ouvrez votre partie : tout se remplira ici.";
+  const off=()=>window.DTK_LOADING.waiting()?"Lecture de ta partie KSP…":"KSP n'est pas connecté. Lance le jeu et ouvre ta partie : tout se remplira ici.";
 
   /* ----- la mission : celle acceptée dans KSP, sinon la première proposée (même règle que l'accueil) ----- */
   function current(d){
@@ -90,7 +96,7 @@
     const t=((m&&m.q.objective)||"").toLowerCase(), km=t.match(/plus de (\d+)\s*km d'altitude/);
     if(km&&!/orbite stable|en orbite/.test(t)){
       const h=+km[1], R=isRss(d)?6371:600;
-      return {kind:"jump",km:h,need:Math.round(Math.sqrt(2*9.81*h*1000*R/(R+h))),text:`le minimum pour atteindre ${h} km, sans compter l'air ni la pesanteur pendant la poussée`};
+      return {kind:"jump",km:h,need:Math.round(Math.sqrt(2*9.81*h*1000*R/(R+h))),text:`le minimum pour ${h} km, sans compter l'air ni la pesanteur`};
     }
     if(/orbit|satellite/.test(t)) return {kind:"orbit",need:isRss(d)?9400:3400,text:`l'ordre de grandeur pour rester en orbite autour ${isRss(d)?"de la Terre":"de Kerbin"}`};
     return null;
@@ -111,29 +117,31 @@
 <g font-size="22" font-weight="600" fill="#f3efe6"><text x="404" y="400" text-anchor="end">Décollage</text><text x="664" y="134">Accélérer ici pour rester en orbite</text><text x="550" y="520" text-anchor="middle" fill="#b9cacb">${body}</text></g></svg>`;
   function drawMission(d,on){
     const m=on?current(d):null;
-    if(!m) return put($("missionPlan"),head(on?"Aucune mission en cours":"Mission",on?"Votre secrétaire vous en proposera selon votre progression.":off()));
+    if(!m) { put($("missionHead"),head(on?"Aucune mission en cours":"Mission",on?"Ta secrétaire t'en proposera selon ta progression.":off())); return put($("missionPlan"),""); }
     const g=goal(m,d), career=((d.save||{}).mode||"CAREER")==="CAREER", r=m.q.rewards||{}, rss=isRss(d);
-    const next=m.k==="active"?"La réussir dans KSP":career?"L'accepter dans KSP":"À faire quand vous voulez";
+    const next=m.k==="active"?"La réussir dans KSP":career?"L'accepter dans KSP":"À faire quand tu veux";
     const gain=[r.funds?"+ "+nf(r.funds)+" fonds":"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
-    put($("missionPlan"),head(esc(m.q.title||"Mission"),esc(m.q.objective||""))+
-      (g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
+    put($("missionHead"),head(esc(m.q.title||"Mission"),esc(m.q.objective||"")));
+    put($("missionPlan"),(g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
       `<dl class="facts">${career&&gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${next}</dd></div>${m.q.giver?`<div><dt>Confiée par</dt><dd>${esc(m.q.giver)}</dd></div>`:""}</dl>`);
   }
 
   /* ----- l'atelier : des fusées faites avec les pièces débloquées ----- */
   function drawWorkshop(d,on){
-    const box=$("workshop"), w=on&&d.atelier;
-    if(!w) return put(box,head("Atelier des fusées",on?"La liste de vos pièces se prépare à partir de votre jeu. La première lecture peut prendre une minute.":off()));
+    const box=$("workshop"), top=$("shopHead"), w=on&&d.atelier;
+    $("shopTabs").hidden=!on; if(!on) tab($("v-fusees"),"atelier");
+    if(!w){ put(top,head("Fusées",on?"Tes plans et tes vaisseaux, lus dans KSP.":off())); return put(box,on?`<p class="note big">La liste de tes pièces se prépare à partir de ton jeu. La première lecture peut prendre une minute.</p>`:""); }
     const cats=(w.cats||[]).slice(0,6).map(([c,k])=>`${esc(c)} ${k}`).join(", ");
-    const sub=`${nf(w.total)} pièces disponibles dans votre partie${cats?" : "+cats:""}.`;
-    if(!w.rockets.length) return put(box,head("Atelier des fusées",sub)+`<p class="note">${w.pod?"Aucun moteur débloqué ne fait décoller une capsule pour l'instant.":"Il manque une capsule habitée ou un parachute pour composer une fusée d'essai."} La recherche en débloquera.</p>`);
+    const sub=`${nf(w.total)} pièces disponibles dans ta partie${cats?" : "+cats:""}.`;
+    put(top,head("Fusées",sub));
+    if(!w.rockets.length) return put(box,`<p class="note">${w.pod?"Aucun moteur débloqué ne fait décoller une capsule pour l'instant.":"Il manque une capsule habitée ou un parachute pour composer une fusée d'essai."} La recherche en débloquera.</p>`);
     const free=w.rockets.filter(r=>!r.locked), sel=w.rockets.find(r=>r.engine===pickRocket)||free[free.length-1]||w.rockets[0];
     const g=goal(current(d),d), max=Math.max(...w.rockets.map(r=>r.dv),g?g.need:0)*1.06, H=sel.h*60+100, step=sel.h>9?5:1, half=Math.max(110,H*.3);
     let lines=""; for(let m=0;m*60<=H;m+=step) lines+=`M${-half} ${16-m*60}L${half} ${16-m*60}`;
     const ok=!g||sel.dv>=g.need;
-    const verdict=!g?(sel.locked?"À débloquer en recherche.":"Disponible dans votre partie."):ok?(sel.locked?"Assez puissante sur le papier, à débloquer en recherche.":"Assez puissante sur le papier."):`Trop juste pour la mission : il manque au moins ${nf(g.need-sel.dv)} m/s.`;
+    const verdict=!g?(sel.locked?"À débloquer en recherche.":"Disponible dans ta partie."):ok?(sel.locked?"Assez puissante sur le papier, à débloquer en recherche.":"Assez puissante sur le papier."):`Trop juste pour la mission : il manque au moins ${nf(g.need-sel.dv)} m/s.`;
     const part=(n,x,lock)=>`<li><span>${esc(n)}${x?` <span>${esc(x)}</span>`:""}</span><b class="${lock?"hot":"good"}">${lock?"À débloquer":"Disponible"}</b></li>`;
-    const redraw=put(box,head("Atelier des fusées",sub)+`<div class="shop">
+    const redraw=put(box,`<div class="shop">
       <svg class="model" role="img" aria-label="Maquette de la fusée ${esc(sel.engine)}, ${nd(sel.h)} mètres sans la capsule" viewBox="${-half} ${-H-20} ${2*half} ${H+44}" preserveAspectRatio="xMidYMax meet"><path d="${lines}" stroke="#2c3e46" stroke-width="${half/110}"/>${DTK_ART.rocket(sel)}</svg>
       <div class="shopInfo">
         <h3>Vitesse que chaque fusée peut gagner, en m/s</h3>
@@ -141,7 +149,7 @@
         ${g?`<p class="note">Trait blanc : ${nf(g.need)} m/s, ${g.text}.</p>`:""}
         <p class="verdict ${ok&&!sel.locked?"good":"hot"}">${verdict}</p>
         <ul class="partList">${part(w.pod,"")}${part(w.chute,"")}${sel.tank?part(sel.tank,sel.tanks>1?"× "+sel.tanks:""):""}${part(sel.engine,nf(sel.thrust)+" kN",sel.locked)}</ul>
-        <p class="note">${nd(sel.mass,2)} t au décollage, poussée ${nd(sel.twr)} fois son poids. Calcul dans le vide ; le dessin est indicatif, traits tous les ${step} m.</p>
+        <p class="note">${nd(sel.mass,2)} t, poussée ${nd(sel.twr)} fois son poids. Dessin indicatif, un trait tous les ${step} m.</p>
       </div></div>`);
     if(redraw) box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ pickRocket=w.rockets[+b.dataset.i].engine; drawWorkshop(d,on); const n=box.querySelector('[aria-pressed="true"]'); if(n) n.focus(); });
   }
@@ -161,9 +169,9 @@
     if(now==null) return put(box,head("Finances","Cette partie n'a ni fonds ni science : en Bac à sable, tout est gratuit."));
     const pts=hist.filter(p=>p[i]!=null).slice(-120), m=current(d), gain=i===1&&m&&(m.q.rewards||{}).funds, after=gain?now+gain:null;
     const diff=pts.length>1?now-pts[0][i]:null;
-    let chart=`<p class="note big">La courbe commence aujourd'hui : elle gagnera une marche à chaque changement de vos ${name} dans KSP.</p>`;
+    let chart=`<p class="note big">La courbe commence aujourd'hui : elle gagnera une marche à chaque changement ${i===1?"de tes fonds":"de ta science"} dans KSP.</p>`;
     if(pts.length>1){
-      const W=870,Hh=300,L=84,Rr=after!=null?120:24,T=26,B=36, vals=pts.map(p=>p[i]).concat(after!=null?[after]:[]);
+      const W=870,Hh=262,L=84,Rr=after!=null?120:24,T=26,B=36, vals=pts.map(p=>p[i]).concat(after!=null?[after]:[]);
       let lo=Math.min(0,...vals), hi=Math.max(...vals,1); const raw=(hi-lo)/3, p10=Math.pow(10,Math.floor(Math.log10(raw))), st=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=raw); hi=Math.ceil(hi/st)*st; lo=Math.floor(lo/st)*st;
       const x=k=>L+(W-L-Rr)*k/(pts.length-1), y=v=>T+(Hh-T-B)*(hi-v)/(hi-lo);
       let path=`M${x(0)} ${y(pts[0][i])}`; for(let k=1;k<pts.length;k++) path+=`H${x(k).toFixed(1)}V${y(pts[k][i]).toFixed(1)}`;
@@ -172,7 +180,7 @@
       chart=`<div class="curve"><svg role="img" aria-label="Évolution des ${name}, de ${nf(pts[0][i])} à ${nf(now)}" viewBox="0 0 ${W} ${Hh}"><g font-size="15" fill="#b9cacb">${grid}<text x="${L}" y="${Hh-8}">${when(pts[0][0])}</text><text x="${lx}" y="${Hh-8}" text-anchor="end">${when(pts[pts.length-1][0])}</text></g>
         ${after!=null?`<path d="M${lx} ${ly}H${lx+46}V${y(after)}H${lx+62}" fill="none" stroke="#7fa3b0" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${lx+62}" cy="${y(after)}" r="4" fill="#7fa3b0"/><text x="${lx+52}" y="${y(after)-10}" text-anchor="middle" font-size="15" fill="#b9cacb">si réussie</text>`:""}
         <path d="${path}" fill="none" stroke="#e8b27c" stroke-width="2.5" stroke-linejoin="round"/><g id="cur"><path d="M0 ${T}V${Hh-B}" stroke="#f3efe6" stroke-width="1" opacity="0"/><circle r="5.5" fill="#e8b27c" stroke="#10191d" stroke-width="2" cx="${lx}" cy="${ly}"/></g></svg>
-        <p class="note" id="curTxt">Chaque marche est un changement lu dans KSP. Survolez la courbe pour le détail.</p></div>`;
+        <p class="note" id="curTxt">Chaque marche est un changement lu dans KSP. Survole la courbe pour le détail.</p></div>`;
       const html=moneyHead(name,sym,now,diff,gain,after,m)+chart;
       if(put(box,html)){
         const svg=box.querySelector("svg"), dot=svg.querySelector("#cur circle"), bar=svg.querySelector("#cur path"), txt=$("curTxt"), base=txt.textContent;
@@ -185,14 +193,14 @@
     }
     put(box,moneyHead(name,sym,now,diff,gain,after,m)+chart);
   }
-  const moneyHead=(name,sym,now,diff,gain,after,m)=>head("Finances",name==="fonds"?"Vos fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici votre science.")+
+  const moneyHead=(name,sym,now,diff,gain,after,m)=>head("Finances",name==="fonds"?"Tes fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici ta science.")+
     `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${sym}${nf(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${nf(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>Si « ${esc(m.q.title)} » réussit</dt><dd>${sym}${nf(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${nf(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
   function drawPeople(d,on){
     const act=rosterActive();
-    if(put($("people"),head("Équipage",on?"Vos collègues au bureau et vos astronautes.":"Vos collègues au bureau. Les astronautes apparaîtront dès que KSP sera connecté.")+
-      `<h3 class="secHead">Au bureau <span>cliquez pour parler à quelqu'un</span></h3><div class="cards">${act.map(p=>`<button class="pcard" data-talk="${esc(p.id)}"><span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span>${esc(rpDisplayRole({id:p.id,r:p.role}))}</span></span></button>`).join("")}</div>`))
+    if(put($("people"),head("Équipage",on?"Tes collègues au bureau et tes astronautes.":"Tes collègues au bureau. Les astronautes apparaîtront dès que KSP sera connecté.")+
+      `<h3 class="secHead">Au bureau <span>clique pour parler à quelqu'un</span></h3><div class="cards">${act.map(p=>`<button class="pcard" data-talk="${esc(p.id)}"><span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span>${esc(rpDisplayRole({id:p.id,r:p.role}))}</span></span></button>`).join("")}</div>`))
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
   }
   function drawStrip(d,on){

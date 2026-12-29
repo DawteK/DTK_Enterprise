@@ -52,13 +52,18 @@
 </section>
 
 <section class="pan" id="v-mission" aria-label="Mission" hidden>
-  <div id="missionPlan"></div>
-  <div class="cols"><section class="questBox" id="questBox" hidden></section>
-  <section class="board"><h3>Journal de bord</h3><div class="log" id="log"></div></section></div>
+  <div id="missionHead"></div>
+  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="autres" aria-pressed="false">Autres missions</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
+  <div data-pane="plan" id="missionPlan"></div>
+  <div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucune autre mission pour l'instant.</p></div>
+  <div data-pane="journal" hidden><div class="log" id="log"></div></div>
 </section>
 <section class="pan" id="v-fusees" aria-label="Fusées" hidden>
-  <div id="workshop"></div>
-  <div class="cols"><section class="fleetBox" id="kspHangar" hidden></section><section class="fleetBox" id="kspFleet" hidden></section></div>
+  <div id="shopHead"></div>
+  <div class="tabs" id="shopTabs" role="group" aria-label="Rubriques des fusées"><button data-tab="atelier" aria-pressed="true">Atelier</button><button data-tab="hangar" aria-pressed="false">Hangar</button><button data-tab="flotte" aria-pressed="false">Flotte</button></div>
+  <div data-pane="atelier" id="workshop"></div>
+  <div data-pane="hangar" hidden><section class="fleetBox" id="kspHangar" hidden></section></div>
+  <div data-pane="flotte" hidden><section class="fleetBox" id="kspFleet" hidden></section></div>
 </section>
 <section class="pan" id="v-finances" aria-label="Finances" hidden><div id="money"></div></section>
 <section class="pan" id="v-equipage" aria-label="Équipage" hidden>

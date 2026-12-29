@@ -28,6 +28,7 @@ Règles :
 - De 2 à 4 répliques, une phrase chacune, deux au plus. Seuls ceux qui ont quelque chose d'utile à dire parlent.
 - Ils se répondent vraiment entre eux : un avis, un désaccord, une précision de leur métier, puis si besoin une question au directeur.
 - Si le directeur s'adresse à une personne précise, c'est elle qui répond d'abord.
+- Tout le monde vouvoie le directeur. Entre collègues, ils se parlent comme ils veulent.
 - N'écris jamais à la place du directeur. Français naturel, réaliste, sans intrigue inventée.
 - N'invente AUCUN chiffre : utilise les données de la partie ci-dessous, ou dis qu'il faut vérifier dans le jeu.
 - Personne ne peut agir dans KSP pendant la réunion : pour changer des fonds ou piloter, le directeur demande ensuite en tête-à-tête.

@@ -24,7 +24,7 @@ function freshState(opts){
     secretary: opts.secretary||{name:"Noémie Carron",gender:"f"},
     sfx: opts.sfx!=null?opts.sfx:true,
     hr:{ status:{}, firedOn:{}, recruits:[] },
-    log:[{t:"", c:"info", m:(opts.company||"Votre entreprise")+" est en place. Votre bureau se relie à votre partie Kerbal Space Program : fonds, science, réputation et flotte en direct. À vous de jouer."}]
+    log:[{t:"", c:"info", m:(opts.company||"Ton entreprise")+" est en place. Ton bureau se relie à ta partie Kerbal Space Program : fonds, science, réputation et flotte en direct. À toi de jouer."}]
   };
 }
 let S=freshState();
@@ -223,12 +223,12 @@ function openAide(){
   const first=((S.secretary&&S.secretary.name)||"Noémie").split(/\s+/)[0];
   openModal(`<div class="tag" style="color:var(--accent)">Aide</div>
     <h2>Comment ça marche</h2>
-    <p>DTK Enterprise n'invente rien : votre bureau est le reflet de votre vraie partie <b>Kerbal Space Program</b>. Lancez KSP, ouvrez kRPC (« Start server »), puis <code>play.bat</code> — la checklist en haut passe au vert et le tableau de bord affiche vos vrais fonds, votre science, votre réputation et chaque vaisseau de votre flotte.</p>
+    <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP, ouvre kRPC (« Start server »), puis <code>play.bat</code> : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
     <div class="rows">
       <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
       <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>
-      <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} vous accompagne à la voix</span></div>
-      <div class="row"><span class="l">Agir dans KSP</span><span class="r">demandez-lui des fonds, de la science ou de la réputation : elle propose, vous validez (mod DTK requis)</span></div>
+      <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} t'accompagne à la voix, et peut réunir l'équipe autour de toi</span></div>
+      <div class="row"><span class="l">Agir dans KSP</span><span class="r">demande-lui des fonds, de la science ou de la réputation : elle propose, tu valides (mod DTK requis)</span></div>
       <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code ou GitHub</span></div>
     </div>
     <div class="choices"><button class="choice" data-x="1">Fermer</button></div>`);
@@ -582,9 +582,9 @@ function rpProactive(d){
       if(s.funds>=20000) _proFundsLow=false;
     }
     // 2) Nouvelle quête DTK disponible
-    (d.quests||[]).forEach(q=>{ if(q&&q.id&&!_proQuest[q.id]){ _proQuest[q.id]=true; if(!alert) alert="Nouvelle mission pour l'entreprise : « "+q.title+" ». Je te la détaille quand tu veux."; } });
+    (d.quests||[]).forEach(q=>{ if(q&&q.id&&!_proQuest[q.id]){ _proQuest[q.id]=true; if(!alert) alert="Nouvelle mission pour l'entreprise : « "+q.title+" ». Je vous la détaille quand vous voulez."; } });
     // 3) Palier de science franchi
-    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; if(!alert) alert="Tu dépasses "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."; } }
+    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; if(!alert) alert="Vous dépassez "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."; } }
     // 4) Réputation : palier de 50
     if(s.reputation!=null){ const before=Math.floor(_proRep/50), after=Math.floor(s.reputation/50); if(after>before && !alert) alert="La réputation de l'entreprise passe un cap ("+Math.round(s.reputation)+") — de meilleurs contrats devraient s'ouvrir."; _proRep=s.reputation; }
     if(!alert) return;
@@ -636,7 +636,7 @@ function rpPicker(){
   const C=rpHost(); if(!C) return;
   const others=rosterActive(), chosen=new Set(rpTeam().map(p=>p.id));
   C.className="secBox talking picking";
-  C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Une seule personne, ou cochez jusqu'à trois collègues pour les réunir autour de vous.</div></div><button class="rplink" data-a="min">Fermer</button></div>
+  C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Une seule personne, ou coche jusqu'à trois collègues pour les réunir autour de toi.</div></div><button class="rplink" data-a="min">Fermer</button></div>
     <div class="rppick">${others.map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<div class="rppickItem"><button data-c="${c.id}"><span class="pic">${window.DTK_ART.portrait(c.id,c.id==="noemie"&&S.secretary&&S.secretary.gender==="h")}</span><span><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></span></button>${c.id==="noemie"?"":`<label title="Inviter à la réunion"><input type="checkbox" value="${c.id}" ${chosen.has(c.id)?"checked":""}><span class="sr">Inviter ${esc(c.n)} à la réunion</span></label>`}</div>`).join("")}</div>
     <div class="rpfoot"><button class="rpbtn" data-a="meet">Réunir les personnes cochées</button></div>`;
   C.querySelector('[data-a="min"]').onclick=()=>rpSwitch(rpChar||{id:"noemie",n:secName(),r:""});
@@ -658,7 +658,7 @@ function rpView(){
     : (meet?rpLines(m.content):[{n:"",t:m.content}]).map(l=>`<div class="rpbub them"><div class="rpbub-txt">${l.n?`<b>${esc(l.n)}</b> `:""}${rpText(l.t)}</div></div>`).join("");
   C.innerHTML=`<div class="rphead"><div class="rpname">${esc(meet?"Réunion":first(dispName))}</div><div class="rprole">${esc(meet?"avec "+rpTeam().map(p=>first(p.n)).join(", "):rpDisplayRole(rpChar))}</div></div>
     <div id="rplog" class="rplog" aria-live="polite">${
-      (rpMsgs.length?rpMsgs.slice(from).map(bub).join(""):(rpThinking?'':`<div class="rpempty">${meet?"Tout le monde est là. Posez votre question.":"La conversation commence. Parlez, ou écrivez."}</div>`))
+      (rpMsgs.length?rpMsgs.slice(from).map(bub).join(""):(rpThinking?'':`<div class="rpempty">${meet?"Tout le monde est là. Pose ta question.":"La conversation commence. Parle, ou écris."}</div>`))
       + (rpThinking?`<div class="rpbub them"><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
       + (rpError?`<div class="rperr" role="alert">${esc(rpError)} <button class="hm-text" data-a="retry">Réessayer</button></div>`:'')
     }</div>
@@ -666,7 +666,7 @@ function rpView(){
       <button class="rpbtn" data-a="meet">${meet?"Revenir à "+esc(sec)+" seul"+(S.secretary&&S.secretary.gender==="h"?"":"e"):"Réunir l'équipe"}</button>
       ${rpVoiceOk()?'<button class="rpmic'+(voiceKey?'':' quiet')+'" data-a="mic"></button>':'<span class="rprole">Micro indisponible dans ce navigateur</span>'}
     </div>
-    <div class="rpwrite" id="rpwrite"${voiceKey&&!writing?" hidden":""}><textarea id="rpin" aria-label="Votre message" placeholder="Écrivez ici. Entrée pour envoyer, HRP: pour une remarque hors-jeu."></textarea><button class="rpbtn" data-a="send">Envoyer</button></div>
+    <div class="rpwrite" id="rpwrite"${voiceKey&&!writing?" hidden":""}><textarea id="rpin" aria-label="Ton message" placeholder="Écris ici. Entrée pour envoyer, HRP: pour une remarque hors-jeu."></textarea><button class="rpbtn" data-a="send">Envoyer</button></div>
     <div class="rpfoot">
       <button class="rplink" data-a="writetoggle">Écrire</button>
       <button class="rplink" data-a="full" aria-expanded="${rpFull}">${rpFull?"Réduire":"Toute la conversation"}</button>

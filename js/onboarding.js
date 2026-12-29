@@ -32,7 +32,7 @@
       st.ksp = "";   // reliée par l'accueil
       st.log = [{
         t:"", c:"good",
-        m:`Premier jour à la tête de ${st.company}. ${st.secretary.name} vous accueille. Votre bureau est relié à votre partie Kerbal Space Program — lancez le jeu, et tout s'affiche ici.`
+        m:`Premier jour à la tête de ${st.company}. ${st.secretary.name} t'accueille. Ton bureau est relié à ta partie Kerbal Space Program : lance le jeu, et tout s'affiche ici.`
       }];
       // Débloque le MICRO et la VOIX PENDANT ce clic (sinon le navigateur bloque l'écoute/la lecture
       // ensuite) : la secrétaire pourra t'accueillir à voix haute et t'écouter direct, sans re-cliquer.
@@ -54,7 +54,7 @@
         card.innerHTML =
           `<div class="ob-tag">Premier jour</div>`+
           line("Bonjour… vous devez être mon nouveau patron ? On m'a dit de vous accueillir. Avant tout : je suis votre secrétaire. Dites-moi comment vous me voyez.")+
-          `<div class="ob-q">Votre secrétaire est…</div>
+          `<div class="ob-q">Ta secrétaire est…</div>
            <div class="ob-row">
              <button class="ob-opt${d.secGender==='f'?' on':''}" data-g="f">Une femme</button>
              <button class="ob-opt${d.secGender==='h'?' on':''}" data-g="h">Un homme</button>
@@ -71,7 +71,7 @@
         card.innerHTML =
           `<div class="ob-tag">Présentations</div>`+
           line(`Enchanté${d.secGender==='h'?'':'e'}. À qui ai-je l'honneur ? Comment dois-je vous appeler ?`)+
-          `<input class="ob-in" id="obDir" placeholder="Votre prénom" value="${esc(d.director)}" maxlength="24">
+          `<input class="ob-in" id="obDir" placeholder="Ton prénom" value="${esc(d.director)}" maxlength="24">
            <div class="ob-nav"><button class="ob-back" data-a="back">Retour</button><button class="ob-next" data-a="next">Continuer</button></div>`;
         card.querySelector('[data-a="back"]').onclick=()=>go(0);
         card.querySelector('[data-a="next"]').onclick=()=>{ d.director=(document.getElementById("obDir").value||"").trim()||"Directeur"; go(2); };
@@ -82,7 +82,7 @@
         card.innerHTML =
           `<div class="ob-tag">L'entreprise</div>`+
           line(`${esc(d.director)}, donc. Parfait. Votre société spatiale est prête — il ne lui manque qu'un nom. Comment l'appelle-t-on ?`)+
-          `<input class="ob-in" id="obCo" placeholder="Nom de votre entreprise" value="${esc(d.company)}" maxlength="34">
+          `<input class="ob-in" id="obCo" placeholder="Nom de ton entreprise" value="${esc(d.company)}" maxlength="34">
            <div class="ob-nav"><button class="ob-back" data-a="back">Retour</button><button class="ob-next" data-a="next">Entrer en fonction</button></div>${opt.cancel?'<button class="hm-text" data-a="home">Retour à l\'accueil</button>':""}`;
         if(opt.cancel) card.querySelector('[data-a="home"]').onclick=()=>{ try{ window.DTK_TTS.stop(); }catch(e){} ov.remove(); opt.cancel(); };
         card.querySelector('[data-a="back"]').onclick=()=>go(1);
