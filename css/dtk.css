@@ -631,3 +631,21 @@ h1,h2,h3{ font-weight:650; }
 @media (min-width:1000px) and (min-height:540px) and (max-height:839px){
   .moreCol{ overflow:auto; } .moreCol>*, .moreCol>.questBox{ flex:none; min-height:0; max-height:none; overflow:visible; }
 }
+
+/* parties liées aux sauvegardes KSP */
+.hm-play{ display:flex; align-items:center; gap:14px; padding:11px 12px; }
+.hm-t{ flex:1; min-width:0; }
+.hm-play .hm-t>span{ display:block; font-size:13px; } .hm-play .hm-t>b{ color:var(--ink); }
+.hm-play .hm-go{ margin:0; padding:7px 14px; flex:none; }
+.hm-game:first-child .hm-play>b{ font-size:16px; }
+.hm-game.big .hm-play{ padding:18px 12px; } .hm-game.big .hm-t>b{ font-size:21px; }
+.hm-link{ padding:4px 0 14px; } .hm-link.ask{ display:flex; flex-wrap:wrap; align-items:center; gap:10px; } .hm-link.ask .hm-main{ flex:1 1 240px; }
+.hm-text.bad{ color:var(--bad); }
+.hm-count, .hm-tip{ font-size:13px; color:var(--dim); } .hm-tip{ margin:12px 0 0; }
+.hm-pick{ display:flex; align-items:center; gap:12px; padding:10px 4px; cursor:pointer; border-bottom:1px solid var(--line); }
+.hm-pick:hover{ background:var(--panel2); }
+.hm-pick input{ width:18px; height:18px; accent-color:var(--accent); flex:none; }
+.linkWarn{ margin:0 0 10px; padding:12px 14px; border:1px solid var(--warn); border-radius:10px; font-size:14px; }
+.linkWarn[hidden]{ display:none; } .linkWarn p{ margin:0; } .linkWarn .hm-text{ padding-left:0; }
+@media (min-width:1000px) and (min-height:540px){ .ob.home .hm-games{ max-height:calc(62vh / var(--z)); overflow:auto; } }
+.hm-games + .hm-h{ margin-top:22px; }

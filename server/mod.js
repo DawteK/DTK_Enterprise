@@ -20,8 +20,8 @@ let live = null;      // dernier /state valide du mod
 let liveAt = 0;
 let connected = false;
 let note = "";        // pourquoi on ne peut pas écrire
-let expected = "";    // titre de la partie choisie à l'accueil (vide = pas de contrôle)
-let other = "";       // titre de la partie ouverte dans KSP si ce n'est pas la bonne
+let expected = null;  // sauvegarde de ce bureau : { folder, title, twin } (null = jamais réglé, réservé aux tests)
+let other = "";       // partie ouverte dans KSP si ce n'est pas la bonne
 let inflight = null;
 let action = null;    // proposition courante ou dernier résultat
 let told = true;      // le dernier résultat a-t-il été transmis à la secrétaire ?
@@ -47,11 +47,11 @@ function refresh(force) {
     try {
       const s = await call("/state");
       connected = true;
-      other = s && s.ok && expected && s.save && s.save !== expected ? s.save : "";
-      if (other) { live = null; liveAt = 0; note = "KSP a ouvert « " + other + " », ce n'est pas la partie choisie ici"; }
+      const doubt = s && s.ok ? mismatch(s) : "";
+      if (doubt) { live = null; liveAt = 0; note = doubt; }
       else if (s && s.ok) { live = s; liveAt = Date.now(); note = ""; }
       else {
-        live = null; liveAt = 0;
+        live = null; liveAt = 0; other = "";
         note = s && s.error === "timeout" ? "KSP ne répond pas (chargement en cours ?)" : (s && s.error) || "réponse illisible du mod";
       }
     } catch (e) { connected = false; other = ""; live = null; liveAt = 0; note = "mod KSP non détecté"; }
@@ -60,7 +60,21 @@ function refresh(force) {
   return inflight;
 }
 
-function expect(title) { if (title !== expected) { expected = title; live = null; liveAt = 0; } }
+function expect(e) { if (JSON.stringify(e) !== JSON.stringify(expected)) { expected = e; other = ""; live = null; liveAt = 0; } }
+// Partie ouverte dans KSP contre partie de ce bureau. Au moindre doute on n'écrit pas : renvoie la raison.
+function mismatch(s) {
+  other = "";
+  if (!expected) return "";
+  if (!expected.folder) return "ce bureau n'est relié à aucune sauvegarde KSP";
+  if (typeof s.folder === "string") { if (s.folder.toLowerCase() !== expected.folder.toLowerCase()) other = s.folder; }
+  else { // mod d'avant la version 0.3 : il n'annonce que le titre interne
+    if (!expected.title) return "je ne peux pas vérifier quelle sauvegarde est ouverte dans KSP";
+    if (s.save !== expected.title) other = s.save || "une autre partie";
+    else if (expected.twin) return "deux sauvegardes portent le même nom interne : ferme KSP et relance play.bat pour mettre le mod à jour";
+  }
+  return other ? "KSP a ouvert « " + other + " », ce n'est pas la partie choisie ici" : "";
+}
+const openId = s => typeof s.folder === "string" ? s.folder : s.save || "";
 
 const freshLive = () => (live && Date.now() - liveAt < FRESH_MS ? live : null);
 
@@ -87,7 +101,7 @@ async function propose(input) {
   const reason = String(input.reason || "").replace(/["\\\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
   action = {
     id: crypto.randomUUID(), kind: input.kind, delta, reason, before, after: before + delta,
-    label: signed(delta) + " en " + k.nom, save: live.save || "", status: "pending", result: "", at: Date.now()
+    label: signed(delta) + " en " + k.nom, save: openId(live), status: "pending", result: "", at: Date.now()
   };
   told = true;
   const capped = delta !== asked ? " Montant ramené à la limite autorisée." : "";
@@ -102,10 +116,10 @@ async function confirm(id) {
   const end = (status, result) => { a.status = status; a.result = result; a.endedAt = Date.now(); told = false; return { ok: status === "done", msg: result }; };
   await refresh(true);
   if (!live) return end("failed", "Rien n'a été appliqué : " + note + ".");
-  if ((live.save || "") !== a.save) return end("failed", "Rien n'a été appliqué : tu as changé de partie depuis la proposition.");
+  if (openId(live) !== a.save) return end("failed", "Rien n'a été appliqué : tu as changé de partie depuis la proposition.");
   const k = KINDS[a.kind];
   try {
-    const r = await call("/" + a.kind, { delta: a.delta, reason: a.reason });
+    const r = await call("/" + a.kind, { delta: a.delta, reason: a.reason, save: (expected && expected.folder) || undefined });
     if (r && r.ok) {
       if (typeof r[k.field] === "number" && live) live[k.field] = r[k.field];
       const applied = typeof r.applied === "number" ? r.applied : a.delta;

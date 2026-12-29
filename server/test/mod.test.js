@@ -9,8 +9,9 @@ before(async () => {
   srv = http.createServer((req, res) => {
     let b = ""; req.on("data", c => b += c).on("end", () => {
       const send = o => res.end(JSON.stringify(o));
-      if (req.url === "/state") return send(game.stateError ? { error: game.stateError } : { ok: true, save: game.save, funds: game.funds, science: game.science, reputation: game.reputation });
+      if (req.url === "/state") return send(game.stateError ? { error: game.stateError } : { ok: true, save: game.save, folder: game.folder, funds: game.funds, science: game.science, reputation: game.reputation });
       const kind = req.url.slice(1), d = JSON.parse(b).delta;
+      game.target = JSON.parse(b).save;
       game.writes++;
       if (game.writeReply) return send(game.writeReply);
       game[kind] += d;
@@ -103,13 +104,30 @@ test("les chiffres du mod priment sur la sauvegarde", async () => {
 test("KSP a ouvert une autre partie que celle choisie : ni écriture ni chiffres mélangés", async () => {
   await mod.propose({ kind: "funds", delta: 5 });
   const id = mod.pending().id;
-  mod.expect("B"); await mod.refresh(true);
+  mod.expect({ folder: "B", title: "B" }); await mod.refresh(true);
   assert.match((await mod.confirm(id)).msg, /pas la partie choisie/);
   assert.match((await mod.propose({ kind: "funds", delta: 5 })).msg, /pas la partie choisie/);
   const src = { at: 1, data: { save: { funds: 1 }, live: { available: true } } };
   assert.equal(mod.overlay(src).data.save.funds, 1);
   assert.equal(mod.overlay(src).data.live.available, false);
   assert.equal(game.writes, 0);
-  mod.expect("A"); assert.equal((await mod.propose({ kind: "funds", delta: 5 })).ok, true);
-  mod.expect("");
+  mod.expect({ folder: "A", title: "A" }); assert.equal((await mod.propose({ kind: "funds", delta: 5 })).ok, true);
+  mod.expect(null);
+});
+
+test("le dossier prime sur le titre, et l'écriture porte le dossier visé", async () => {
+  game.folder = "RP 2"; // copie : même titre interne que « RP »
+  mod.expect({ folder: "RP", title: "A", twin: true });
+  assert.match((await mod.propose({ kind: "funds", delta: 5 })).msg, /a ouvert « RP 2 »/);
+  game.folder = "RP";
+  await mod.propose({ kind: "funds", delta: 5 }); assert.equal((await mod.confirm(mod.pending().id)).ok, true);
+  assert.equal(game.target, "RP"); assert.equal(game.writes, 1);
+  mod.expect(null);
+});
+
+test("dans le doute, aucune écriture : bureau sans sauvegarde, titre inconnu ou en double avec un ancien mod", async () => {
+  for (const e of [{ folder: "", title: "" }, { folder: "A", title: "" }, { folder: "A", title: "A", twin: true }]) {
+    mod.expect(e); assert.equal((await mod.propose({ kind: "funds", delta: 5 })).ok, false, JSON.stringify(e));
+  }
+  assert.equal(game.writes, 0); mod.expect(null);
 });

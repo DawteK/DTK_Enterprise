@@ -36,8 +36,9 @@
     if(!ov) return;
     const typing=card().contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName);
     if(typing&&!force) return;
-    const html=view==="settings"?settingsHtml():homeHtml();
-    card().classList.toggle("wide",view==="home"&&!!st&&window.DTK_GAMES.list().length>0);
+    if(view==="home"&&st) now=window.DTK_GAMES.pair(ksp);
+    const any=now.rows.length+now.loose.length>0, html=view==="settings"?settingsHtml():homeHtml();
+    card().classList.toggle("wide",view==="home"&&!!st&&any);
     if(html===last&&!force) return;
     const act=card().contains(document.activeElement)&&document.activeElement.dataset.a, id=act&&document.activeElement.dataset.id;
     last=html; card().innerHTML=html;
@@ -50,20 +51,52 @@
   }
 
   /* ---- Accueil ---- */
-  function gameHtml(g,i){
-    if(asking===g.id) return `<li class="hm-game ask"><div class="hm-main"><b>Supprimer « ${h(g.company)} » ?</b><span>Son équipe, son journal et ses conversations seront effacés${window.DTK_CLOUD.login()?", ici et sur GitHub":""}. Ta sauvegarde KSP ne bouge pas.</span></div>
-      <button class="hm-btn" data-a="nodel">Garder</button><button class="hm-btn bad" data-a="del" data-id="${h(g.id)}">Supprimer</button></li>`;
-    const saves=(ksp&&ksp.saves)||[], recent=saves.slice().sort((a,b)=>(b.at||0)-(a.at||0))[0], gone=g.ksp&&ksp&&ksp.bridge&&!saves.some(s=>s.name===g.ksp);
-    const link=linking===g.id?`<div class="hm-link"><label for="hmKsp">Sauvegarde KSP suivie</label><select id="hmKsp" class="ob-in" data-id="${h(g.id)}">${options(g.ksp)}</select></div>`:"";
-    return `<li class="hm-game"><button class="hm-play" data-a="play" data-id="${h(g.id)}"><b>${h(g.company)}</b>
-        <span>${h(g.director)} · avec ${h((g.secretary||{}).name)}</span>
-        <span>KSP : ${g.ksp?h(g.ksp)+(gone?" (introuvable sur cet ordinateur)":""):"la plus récente"+(recent?", "+h(recent.name):"")} · ouverte ${when(g.updated)}</span><span class="hm-go${i===0?" first":""}">${i===0?"Continuer":"Ouvrir"}</span></button>
-      <div class="hm-side"><button class="hm-text" data-a="link" data-id="${h(g.id)}" aria-label="Changer la sauvegarde KSP de ${h(g.company)}">Partie KSP</button><button class="hm-text" data-a="askdel" data-id="${h(g.id)}" aria-label="Supprimer ${h(g.company)}">Supprimer</button></div>${link}</li>`;
+  const cap=s=>MODES[s.mode]||"Partie KSP";
+  const sec=g=>h((g.secretary||{}).name);
+  // Une ligne par sauvegarde KSP, avec la partie DTK qui lui appartient (ou pas encore commencée).
+  function saveHtml(r,i){
+    const s=r.save, g=r.game, n=h(s.name);
+    if(r.reborn) return `<li class="hm-game ask"><div class="hm-main"><b>${n}</b><span>Cette sauvegarde a été effacée puis recréée dans KSP. Ton équipe et tes conversations avec ${sec(g)} datent de l'ancienne.</span></div>
+      <button class="hm-btn" data-a="keep" data-id="${h(g.id)}">Les garder</button><button class="hm-btn" data-a="fresh" data-id="${h(g.id)}">Repartir à neuf</button></li>`;
+    const label=g?(i===0?"Continuer":"Ouvrir"):"Commencer";
+    return `<li class="hm-game${i===0?" big":""}"><button class="hm-play" data-a="${g?"play":"start"}" data-id="${h(g?g.id:s.name)}"><span class="hm-t"><b>${n}</b>
+        <span>${cap(s)} · jouée ${when(s.at)}${g?"":" · pas encore de bureau"}</span>
+        ${g?"<span>"+h(g.company)+", avec "+sec(g)+(g.auto?" · reliée automatiquement, vérifie que c'est la bonne":"")+"</span>":""}</span><span class="hm-go${i===0?" first":""}">${label}</span></button>
+      ${g?optBtn(g):""}${optHtml(g)}</li>`;
   }
-  function options(cur){
-    const saves=((ksp&&ksp.saves)||[]).slice();
-    if(cur&&!saves.some(s=>s.name===cur)) saves.push({name:cur,mode:"",at:0,gone:true});
-    return `<option value="">La plus récente (automatique)</option>`+saves.map(s=>`<option value="${h(s.name)}"${s.name===cur?" selected":""}>${s.gone?h(s.name)+" · introuvable ici":saveLabel(s)}</option>`).join("");
+  // Partie DTK dont la sauvegarde KSP n'est pas (ou plus) là.
+  function looseHtml(l){
+    const g=l.game, r=l.renamed, live=ksp&&ksp.bridge&&ksp.saves.length;
+    const why=!live?(g.ksp?"KSP : "+h(g.ksp):"Pas encore reliée à KSP"):r?`« ${h(g.ksp)} » s'appelle maintenant « ${h(r.name)} » ?`:g.ksp&&!ksp.saves.some(s=>s.name===g.ksp)?`« ${h(g.ksp)} » n'est plus dans KSP. Tes conversations sont gardées.`:"Choisis sa sauvegarde KSP avec « Options ».";
+    return `<li class="hm-game"><button class="hm-play" data-a="play" data-id="${h(g.id)}"><span class="hm-t"><b>${h(g.company)}</b><span>${h(g.director)}, avec ${sec(g)}</span><span>${why}</span></span><span class="hm-go">Ouvrir</span></button>
+      ${r?`<button class="hm-btn" data-a="rename" data-id="${h(g.id)}">Oui, relier</button>`:""}${optBtn(g)}${optHtml(g)}</li>`;
+  }
+  const optBtn=g=>`<button class="hm-text" data-a="link" data-id="${h(g.id)}" aria-expanded="${linking===g.id}" aria-label="Options de ${h(g.company)}">Options</button>`;
+  function optHtml(g){
+    if(!g||(linking!==g.id&&asking!==g.id)) return "";
+    if(asking===g.id) return `<div class="hm-link ask"><div class="hm-main"><b>Effacer « ${h(g.company)} » ?</b><span>Son équipe, son journal et ses conversations seront effacés${window.DTK_CLOUD.login()?", ici et sur GitHub":""}. Ta sauvegarde KSP ne bouge pas.</span></div>
+      <button class="hm-btn" data-a="nodel">Garder</button><button class="hm-btn bad" data-a="del" data-id="${h(g.id)}">Effacer</button></div>`;
+    const free=now.rows.filter(r=>!r.game).map(r=>r.save), cur=now.rows.find(r=>r.game===g);
+    return `<div class="hm-link"><label for="hmKsp">Sauvegarde KSP de « ${h(g.company)} »</label><select id="hmKsp" class="ob-in" data-id="${h(g.id)}">
+      <option value=""${cur?"":" selected"}>Aucune</option>${(cur?[cur.save]:[]).concat(free).map(s=>`<option value="${h(s.name)}"${cur&&cur.save===s?" selected":""}>${saveLabel(s)}</option>`).join("")}</select>
+      <button class="hm-text bad" data-a="askdel" data-id="${h(g.id)}">Effacer cette partie DTK</button></div>`;
+  }
+  // Décocher masque la partie sur cet ordinateur, sans rien effacer.
+  function pickHtml(){
+    const line=(k,name,sub)=>`<li><label class="hm-pick"><input type="checkbox" data-k="${h(k)}"${window.DTK_GAMES.hidden(k)?"":" checked"}><span class="hm-main"><b>${h(name)}</b><span>${sub}</span></span></label></li>`;
+    return `<p class="hm-sub">Coche celles que tu veux voir ici. Décocher n'efface rien, ni dans KSP ni dans DTK.</p><ul class="hm-games">${now.rows.map(r=>line("s:"+r.save.name,r.save.name,cap(r.save)+" · jouée "+when(r.save.at)+(r.game?" · "+h(r.game.company):""))).join("")}${now.loose.map(l=>line("g:"+l.game.id,l.game.company,"Sans sauvegarde KSP")).join("")}</ul>
+      <div class="hm-actions"><button class="ob-next" data-a="picked">Terminé</button></div>`;
+  }
+  let now={rows:[],loose:[]}, picking=false;
+  function gamesHtml(){
+    if(picking) return pickHtml();
+    const G=window.DTK_GAMES, rows=now.rows.filter(r=>!G.hidden("s:"+r.save.name)), loose=now.loose.filter(l=>!G.hidden("g:"+l.game.id));
+    const all=now.rows.length+now.loose.length, off=all-rows.length-loose.length;
+    return (rows.length?`<ul class="hm-games">${rows.map(saveHtml).join("")}</ul>`:"")+
+      (loose.length?(rows.length?'<h2 class="hm-h">Sans sauvegarde KSP</h2>':"")+`<ul class="hm-games">${loose.map(looseHtml).join("")}</ul>`:"")+
+      (off===all?'<p class="hm-sub">Toutes tes parties sont masquées.</p>':"")+
+      `<div class="hm-actions"><button class="hm-btn" data-a="pick">Choisir les parties affichées</button>${off?`<span class="hm-count">${off} masquée${off>1?"s":""}</span>`:""}</div>
+      ${now.rows.length?'<p class="hm-tip">Pour une nouvelle partie, crée-la dans KSP : elle apparaîtra ici toute seule.</p>':""}`;
   }
   function row(ok,title,text,btn){ return `<li class="hm-row"><span class="${ok?"su-ok":"su-no"}" aria-hidden="true">${ok?"✓":"○"}</span><div class="hm-main"><b>${title}</b><span>${text}</span></div>${btn||""}</li>`; }
   const setBtn=l=>`<button class="hm-btn" data-a="settings">${l}</button>`;
@@ -85,13 +118,12 @@
       :row(false,"GitHub (facultatif)",h((gh&&gh.msg)||"Retrouve tes parties sur tous tes ordinateurs."),'<button class="hm-btn" data-a="gh">Se connecter</button>')}</ul>`;
   }
   function homeHtml(){
-    const games=window.DTK_GAMES.list(), first=!games.length;
-    const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Choisis une partie pour entrer dans ton bureau."}</p>`;
+    const none=!(now.rows.length+now.loose.length), first=!window.DTK_GAMES.list().length;
+    const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Tes parties KSP, chacune avec son bureau. Choisis-en une pour entrer."}</p>`;
     if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Double-clique sur play.bat, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
     const ready=!!st.anthropic;
     return head+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
-      `<div class="${first?"":"hm-cols"}"><div>`+(first?"":`<ul class="hm-games">${games.map(gameHtml).join("")}</ul>`)+
-      `<div class="hm-actions"><button class="${first?"ob-next":"hm-btn"}" data-a="new">${first?"Créer ma première partie":"Nouvelle partie"}</button></div></div>
+      `<div class="${none?"":"hm-cols"}"><div>`+(none?'<div class="hm-actions"><button class="ob-next" data-a="new">Créer ma première partie</button></div>':gamesHtml())+`</div>
       <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
       ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
       ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
@@ -194,21 +226,29 @@
     try{ window.DTK_TTS.unlock(); }catch(e){}
     close(); onPlay(g);
   }
+  function begin(save){      // premier bureau d'une sauvegarde ; nom et secrétaire repris de la dernière partie
+    const last=window.DTK_GAMES.list()[0];
+    clearTimeout(timer); ov.hidden=true;
+    window.DTK_onboarding(s=>{ const n=window.DTK_GAMES.create(s); if(save) window.DTK_GAMES.link(n,save); close(); onPlay(n); },
+      {company:save?save.name:"",who:last,cancel:()=>{ ov.hidden=false; refresh(); }});
+  }
   async function act(a,id){
     const g=id&&window.DTK_GAMES.list().find(x=>x.id===id);
-    if(a==="play"&&g) return play(g);
-    if(a==="new"){
-      clearTimeout(timer); ov.hidden=true;
-      return window.DTK_onboarding(s=>{ const n=window.DTK_GAMES.create(s); close(); onPlay(n); },
-        {saves:(ksp&&ksp.saves)||[],label:saveLabel,cancel:()=>{ ov.hidden=false; refresh(); }});
-    }
+    if(a==="play"&&g){ delete g.auto; return play(g); }
+    if(a==="new") return begin(null);
+    if(a==="start"){ const r=now.rows.find(x=>x.save.name===id); return r&&begin(r.save); }
     if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); }
     else if(a==="vplay") return playVoice();
     else if(a==="vset") return setVoice();
     else if(a==="back"){ if(vaud) vaud.pause(); if(!onPlay) return close(); view="home"; }
+    else if(a==="pick"){ picking=true; linking=asking=null; }
+    else if(a==="picked") picking=false;
+    else if(a==="keep"&&g) window.DTK_GAMES.link(g,now.rows.find(r=>r.game&&r.game.id===id).save);
+    else if(a==="fresh"&&g){ const s=now.rows.find(r=>r.game&&r.game.id===id).save; await api("/api/ksp/fresh",{save:s.name}); window.DTK_GAMES.link(g,null); return begin(s); }
+    else if(a==="rename"&&g){ const l=now.loose.find(x=>x.game.id===id); if(l&&l.renamed){ await api("/api/ksp/renamed",{from:g.ksp,to:l.renamed.name}); notice="« "+g.company+" » suit maintenant « "+l.renamed.name+" »."; window.DTK_GAMES.link(g,l.renamed); } }
     else if(a==="askdel"){ asking=id; linking=null; }
     else if(a==="nodel") asking=null;
-    else if(a==="del"&&g){ window.DTK_GAMES.remove(id); asking=null; notice="« "+g.company+" » est supprimée."; }
+    else if(a==="del"&&g){ window.DTK_GAMES.remove(id); asking=null; notice="« "+g.company+" » est effacée. Sa sauvegarde KSP est intacte."; }
     else if(a==="link"){ linking=linking===id?null:id; asking=null; }
     else if(a==="key") return saveKey(id);
     else if(a==="root") return saveRoot();
@@ -223,13 +263,17 @@
   function wire(){
     ov.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) act(b.dataset.a,b.dataset.id); };
     ov.onchange=e=>{ if(e.target.id==="hmVoice"){ vsel=e.target.value; setMsg.voice=null; return draw(true); }
+      if(e.target.dataset.k){ window.DTK_GAMES.hide(e.target.dataset.k,!e.target.checked); return; }
       if(e.target.id!=="hmKsp") return;
-      const g=window.DTK_GAMES.list().find(x=>x.id===e.target.dataset.id); if(g){ g.ksp=e.target.value; window.DTK_GAMES.put(g); } linking=null; draw(true); };
+      const g=window.DTK_GAMES.list().find(x=>x.id===e.target.dataset.id), r=now.rows.find(x=>x.save.name===e.target.value); if(g) window.DTK_GAMES.link(g,r&&r.save); linking=null; draw(true); };
     ov.onkeydown=e=>{ if(e.key==="Enter"&&e.target.tagName==="INPUT"){ const b=e.target.closest("section").querySelector("button"); if(b) b.click(); } };
   }
   async function open(cb){
     onPlay=cb; view="home"; overlay(); wire(); draw(true);
     await refresh(); refreshed=true; draw();
+    let want=""; try{ want=sessionStorage.getItem("dtk_open")||""; sessionStorage.removeItem("dtk_open"); }catch(e){}
+    const r=want&&now.rows.find(x=>x.save.name===want);   // « Ouvrir la partie X » depuis un autre bureau
+    if(r&&!r.reborn){ window.DTK_GAMES.hide("s:"+want,false); return r.game?play(r.game):begin(r.save); }
     if(window.DTK_CLOUD.token()) ghSync();
   }
   // Depuis le bureau : uniquement les réglages, puis retour à la partie.

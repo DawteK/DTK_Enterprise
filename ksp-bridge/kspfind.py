@@ -88,6 +88,16 @@ def _head(path, mtime):
     return _heads[path][1]
 
 
+def _born(folder):
+    """Création du dossier (0 si le système ne la donne pas) : repère une partie effacée puis recréée sous le même nom."""
+    try:
+        st = os.stat(folder)
+    except OSError:
+        return 0
+    t = getattr(st, "st_birthtime", None) or (st.st_ctime if os.name == "nt" else 0)
+    return int(t * 1000)
+
+
 def list_saves(root):
     """Parties KSP, la plus récente en premier."""
     out = []
@@ -101,5 +111,5 @@ def list_saves(root):
         except OSError:
             continue
         title, mode = _head(p, mt)
-        out.append({"name": name, "title": title, "mode": mode, "at": int(mt * 1000)})
+        out.append({"name": name, "title": title, "mode": mode, "at": int(mt * 1000), "born": _born(os.path.join(d, name))})
     return sorted(out, key=lambda s: -s["at"])

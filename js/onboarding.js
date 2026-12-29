@@ -8,13 +8,13 @@
 
   const esc=s=>String(s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]));
 
-  // opt.saves : parties KSP trouvées ; opt.cancel : retour à l'accueil.
+  // opt.company : nom proposé ; opt.who : partie dont on reprend directeur et secrétaire ; opt.cancel : retour à l'accueil.
   window.DTK_onboarding=function(done,opt){
     opt=opt||{};
-    const saves=opt.saves||[];
-    const d={ secGender:"f", secName:"", director:"", company:"", ksp:saves.length?saves[0].name:"" };
+    const who=opt.who, w=(who&&who.secretary)||{};
+    const d={ secGender:w.gender||"f", secName:w.name||"", director:(who&&who.director)||"", company:opt.company||"" };
     const ov=h("div","ob"); const card=h("div","ob-card"); ov.appendChild(card); document.body.appendChild(ov);
-    let step=0, lastSpoke="";
+    let step=who?2:0, lastSpoke="";
 
     const av=()=> d.secName ? esc(d.secName.slice(0,2).toUpperCase()) : "·";
     function line(txt){
@@ -29,7 +29,7 @@
         director: d.director || "Directeur",
         secretary: { name: d.secName || "Secrétaire", gender: d.secGender }
       });
-      st.ksp = d.ksp;
+      st.ksp = "";   // reliée par l'accueil
       st.log = [{
         t:"", c:"good",
         m:`Premier jour à la tête de ${st.company}. ${st.secretary.name} vous accueille. Votre bureau est relié à votre partie Kerbal Space Program — lancez le jeu, et tout s'affiche ici.`
@@ -77,27 +77,17 @@
         card.querySelector('[data-a="next"]').onclick=()=>{ d.director=(document.getElementById("obDir").value||"").trim()||"Directeur"; go(2); };
         return;
       }
-      // Étape 2 : nom de l'entreprise  (dernière étape si KSP n'a pas encore de partie)
+      // Étape 2 : nom de l'entreprise
       if(step===2){
         card.innerHTML =
           `<div class="ob-tag">L'entreprise</div>`+
           line(`${esc(d.director)}, donc. Parfait. Votre société spatiale est prête — il ne lui manque qu'un nom. Comment l'appelle-t-on ?`)+
           `<input class="ob-in" id="obCo" placeholder="Nom de votre entreprise" value="${esc(d.company)}" maxlength="34">
-           <div class="ob-nav"><button class="ob-back" data-a="back">Retour</button><button class="ob-next" data-a="next">${saves.length?"Continuer":"Entrer en fonction"}</button></div>`;
+           <div class="ob-nav"><button class="ob-back" data-a="back">Retour</button><button class="ob-next" data-a="next">Entrer en fonction</button></div>${opt.cancel?'<button class="hm-text" data-a="home">Retour à l\'accueil</button>':""}`;
+        if(opt.cancel) card.querySelector('[data-a="home"]').onclick=()=>{ try{ window.DTK_TTS.stop(); }catch(e){} ov.remove(); opt.cancel(); };
         card.querySelector('[data-a="back"]').onclick=()=>go(1);
-        card.querySelector('[data-a="next"]').onclick=()=>{ d.company=(document.getElementById("obCo").value||"").trim()||"Nouvelle Spatiale"; saves.length?go(3):finish(); };
+        card.querySelector('[data-a="next"]').onclick=()=>{ d.company=(document.getElementById("obCo").value||"").trim()||"Nouvelle Spatiale"; finish(); };
         return;
-      }
-      // Étape 3 : quelle sauvegarde KSP cette entreprise suit
-      if(step===3){
-        card.innerHTML =
-          `<div class="ob-tag">Votre partie KSP</div>`+
-          line("Dernière chose : sur quelle partie Kerbal Space Program travaillons-nous ?")+
-          `<div class="ob-list" role="radiogroup" aria-label="Partie KSP">${saves.map((s,i)=>`<label class="ob-opt"><input type="radio" name="obKsp" value="${i}"${s.name===d.ksp?" checked":""}> ${opt.label(s)}</label>`).join("")}</div>
-           <div class="ob-nav"><button class="ob-back" data-a="back">Retour</button><button class="ob-next" data-a="next">Entrer en fonction</button></div>`;
-        card.querySelectorAll('input[name="obKsp"]').forEach(i=>i.onchange=()=>{ d.ksp=saves[+i.value].name; });
-        card.querySelector('[data-a="back"]').onclick=()=>go(2);
-        card.querySelector('[data-a="next"]').onclick=finish;
       }
     }
     card.onkeydown=e=>{ if(e.key==="Enter"&&e.target.classList.contains("ob-in")) card.querySelector('[data-a="next"]').click(); };

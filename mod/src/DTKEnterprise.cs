@@ -34,7 +34,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.2.0";
+        const string VERSION = "0.3.0";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -54,6 +54,7 @@ namespace DTKEnterprise
             public string kind;     // state | funds | science | reputation
             public double delta;
             public string reason;
+            public string save;     // dossier de la partie visée : on n'écrit dans aucune autre
             public string result;   // JSON, rempli sur le thread principal
             public int taken;       // 0 = en file, 1 = pris par le thread principal, 2 = abandonné
             public readonly ManualResetEvent done = new ManualResetEvent(false);
@@ -115,12 +116,12 @@ namespace DTKEnterprise
             }
             else if (path == "/state")
             {
-                Job j = Enqueue("state", 0, null);
+                Job j = Enqueue("state", 0, null, null);
                 resp = Wait(j);
             }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
-                Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"));
+                Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
                 resp = Wait(j);
             }
             else
@@ -148,9 +149,9 @@ namespace DTKEnterprise
             return j.result ?? "{\"error\":\"vide\"}";
         }
 
-        Job Enqueue(string kind, double delta, string reason)
+        Job Enqueue(string kind, double delta, string reason, string save)
         {
-            Job j = new Job { kind = kind, delta = delta, reason = reason };
+            Job j = new Job { kind = kind, delta = delta, reason = reason, save = save };
             lock (qlock) jobs.Enqueue(j);
             return j;
         }
@@ -177,6 +178,10 @@ namespace DTKEnterprise
             string mode = game.Mode.ToString();
 
             if (j.kind == "state") return StateJson(game, mode);
+
+            // Vérifié ici, sur le thread du jeu : le joueur a pu changer de partie depuis la validation.
+            if (!string.IsNullOrEmpty(j.save) && !string.Equals(j.save, HighLogic.SaveFolder, StringComparison.OrdinalIgnoreCase))
+                return "{\"error\":\"une autre sauvegarde est ouverte dans KSP\"}";
 
             if (j.kind == "funds")
             {
@@ -218,6 +223,7 @@ namespace DTKEnterprise
             sb.Append(",\"scene\":\"").Append(HighLogic.LoadedScene).Append("\"");
             sb.Append(",\"mode\":\"").Append(mode).Append("\"");
             sb.Append(",\"save\":\"").Append(Esc(game.Title ?? "")).Append("\"");
+            sb.Append(",\"folder\":\"").Append(Esc(HighLogic.SaveFolder ?? "")).Append("\"");
             if (Funding.Instance != null) sb.Append(",\"funds\":").Append(Num(Funding.Instance.Funds));
             if (ResearchAndDevelopment.Instance != null) sb.Append(",\"science\":").Append(Num(ResearchAndDevelopment.Instance.Science));
             if (Reputation.Instance != null) sb.Append(",\"reputation\":").Append(Num(Reputation.Instance.reputation));

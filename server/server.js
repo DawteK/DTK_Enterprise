@@ -31,7 +31,7 @@ const modDiag = require("./moddiag"); // pourquoi le mod ne répond pas
 const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
 const fly = require("./fly"); // pilotage MechJeb (proposer -> valider -> le pont exécute -> compte-rendu)
 const voice = require("./voice"); // voix et micro OpenAI
-fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance play.bat)" : kspMod.wrongSave() ? "KSP a ouvert une autre partie que celle de ce bureau" : "");
+fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance play.bat)" : kspLink().open ? "KSP a ouvert une autre partie que celle de ce bureau" : kspLink().unlinked || kspLink().missing ? "ce bureau n'est relié à aucune sauvegarde KSP" : "");
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
 const wr = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch (e) {} };
@@ -67,23 +67,28 @@ app.post("/api/setup/key", async (req, res) => res.json(await setup.setKey((req.
 app.post("/api/github/start", async (req, res) => res.json(await setup.githubStart()));
 app.post("/api/github/poll", async (req, res) => res.json(await setup.githubPoll()));
 app.get("/api/ksp/saves", (req, res) => res.json(setup.saves()));
-app.post("/api/ksp/saves", (req, res) => { setup.setBridge(req.body); kspMod.expect(setup.expectedTitle()); res.json({ ok: true }); });
+app.post("/api/ksp/saves", (req, res) => { setup.setBridge(req.body); kspMod.expect(setup.expected()); res.json({ ok: true }); });
 app.post("/api/ksp/root", (req, res) => { setup.setChoice({ root: String((req.body || {}).root || "").trim().replace(/^"|"$/g, "") }); res.json({ ok: true }); });
+app.post("/api/ksp/fresh", (req, res) => res.json({ ok: setup.fresh((req.body || {}).save) }));
+app.post("/api/ksp/renamed", (req, res) => { const b = req.body || {}; res.json({ ok: setup.renamed(b.from, b.to) }); });
 // Le joueur entre dans une partie : le serveur, le pont et l'équipe suivent celle-là.
 app.post("/api/game/enter", (req, res) => {
   const b = req.body || {}, save = String(b.save || ""), prev = setup.choice();
-  if (/[\\/]/.test(save) || save === "..") return res.status(400).json({ error: "partie KSP invalide" });
+  if (save && !setup.okName(save)) return res.status(400).json({ error: "partie KSP invalide" });
   const newSave = save !== prev.save;
-  if (newSave) kspState = null;
+  if (newSave || !save) kspState = null;
   if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); fly.reset(); }
   const old = rd(STAFF_LOCAL, {}), local = {};
   if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
   for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
   wr(STAFF_LOCAL, local);
   setup.setChoice({ save, game: String(b.game || "") });
-  kspMod.expect(setup.expectedTitle());
+  kspMod.expect(setup.expected());
   res.json({ ok: true });
 });
+// Une autre partie est-elle ouverte dans le jeu que celle de ce bureau ?
+const kspLink = () => setup.link(kspMod.wrongSave(), !!(kspState && Date.now() - kspState.at < 120000 && kspState.data && kspState.data.live && kspState.data.live.available), kspMod.status().connected);
+kspMod.expect(setup.expected()); // dès le démarrage : aucune écriture sans savoir dans quelle partie
 
 // ---- Budget ----
 const spent = () => (rd(USAGE, {})[month()]) || 0;
@@ -113,6 +118,7 @@ app.get("/api/status", async (req, res) => {
     // « ksp » = la sauvegarde est lue, même jeu fermé. « live » = le jeu répond vraiment (kRPC).
     live: kspFresh && !!(kspState.data.live && kspState.data.live.available),
     mod: mod.connected,
+    link: kspLink(),
     modHint: mod.connected ? "" : await modDiag.hint(setup.saves().root),
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
@@ -128,12 +134,15 @@ app.post("/api/ksp", (req, res) => {
   // et on ne rafraîchit que le résumé + l'horodatage. Le HUD reste alimenté.
   const prev = (kspState && kspState.data) || {};
   const picked = setup.choice().save;
-  if (picked && b.data && b.data.save && b.data.save_name !== picked) return res.json({ ok: false }); // envoi parti avant un changement de partie
+  if ((picked || setup.choice().game) && b.data && b.data.save && b.data.save_name !== picked) return res.json({ ok: false }); // envoi parti avant un changement de partie
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
   res.json({ ok: true });
 });
-app.get("/api/ksp", async (req, res) => { await kspMod.refresh(); res.json(kspMod.overlay(kspState) || { summary: "", at: 0 }); });
+app.get("/api/ksp", async (req, res) => { await kspMod.refresh(); const k = kspMod.overlay(kspState) || { summary: "", at: 0 };
+  // Le vol en direct appartient à la partie ouverte dans le jeu : ne pas le prêter à ce bureau.
+  res.json(k.data && kspLink().open ? Object.assign({}, k, { data: Object.assign({}, k.data, { live: { available: false, reason: "autre partie ouverte" } }) }) : k);
+});
 
 // ---- Écriture dans KSP (mod natif) : la secrétaire propose, le directeur valide ici ----
 const modReply = (res, r) => res.json(Object.assign({}, kspMod.status(), r));

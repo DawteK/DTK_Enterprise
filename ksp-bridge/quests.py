@@ -8,7 +8,9 @@ de ta partie KSP. Les quêtes DTK s'ajoutent aux contrats RP-1, sans les remplac
 
 Progression suivie dans dtk_progress.json : {done:[ids], accepted:[ids]}.
 """
-import json, os, re, zlib
+import json, os, re, shutil, zlib
+
+import kspfind
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.join(HERE, "quests.json")
@@ -20,11 +22,21 @@ def load_bank(path=BANK):
         return json.load(f)
 
 
+def _progress_file(name):
+    name += str((kspfind.read_choice().get("fresh") or {}).get(name, ""))   # partie recréée sous le même nom : missions à zéro
+    return os.path.join(HERE, "dtk_progress_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", name)[:40], zlib.crc32(name.encode("utf-8"))))
+
+
 def progress_path(save_name):
     """Une progression par partie KSP. L'ancien fichier unique revient à la première partie suivie."""
     if not save_name:
         return PROGRESS
-    p = os.path.join(HERE, "dtk_progress_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", save_name)[:40], zlib.crc32(save_name.encode("utf-8"))))
+    p = _progress_file(save_name)
+    old = (kspfind.read_choice().get("renamed") or {}).get(save_name)   # dossier renommé dans KSP
+    if old and old != save_name and not os.path.exists(p):
+        src = _progress_file(old)
+        if os.path.exists(src):
+            shutil.copyfile(src, p)
     if not os.path.exists(p) and os.path.exists(PROGRESS):
         os.replace(PROGRESS, p)
     return p

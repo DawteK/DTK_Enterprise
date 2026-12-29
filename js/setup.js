@@ -42,11 +42,23 @@
     box.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>window.DTK_HOME.settings());
   }
 
+  function renderLink(l){
+    const box=document.getElementById("kspLink"); if(!box) return;
+    const q=s=>"« "+esc(s)+" »", home='<button class="hm-text" data-go="">Choisir une partie</button>';
+    const html=!l?"":l.open?`<p><b>${l.sure?"KSP a ouvert ":"KSP semble avoir ouvert "}${q(l.open)}</b>. Ce bureau suit ${l.save?q(l.save):"une autre partie"} : je n'écris rien dans le jeu tant qu'ils diffèrent.</p>${l.known?`<button class="hm-text" data-go="${esc(l.open).replace(/"/g,"&quot;")}">Ouvrir le bureau de ${q(l.open)}</button>`:home}`
+      :l.missing?`<p><b>${q(l.save)} n'est plus dans KSP.</b> Elle a été renommée ou supprimée.</p>${home}`
+      :l.unlinked?`<p><b>Ce bureau n'est relié à aucune sauvegarde KSP.</b></p>${home}`:"";
+    if(box.__html===html) return;
+    box.__html=html; box.hidden=!html; box.innerHTML=html;
+    const b=box.querySelector("[data-go]"); if(b) b.onclick=()=>window.DTK_openSave(b.dataset.go);
+  }
+
+  window.DTK_LINK=renderLink;
   async function poll(){
     let st=null;
     try{ const r=await fetch("/api/status",{cache:"no-store"}); st=await r.json(); }catch(e){ st=null; }
     window.DTK_STATUS=st;
-    render(st);
+    render(st); renderLink(st&&st.link);
     setTimeout(poll, 4000);
   }
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", poll); else poll();

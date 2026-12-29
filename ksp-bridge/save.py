@@ -46,7 +46,7 @@ def read_save(path, max_vessels=40):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
 
-    out = {}
+    out = {"mode": _first(text[:20000], "Mode") or ""}
     # Fonds / science / réputation : on cible le bon SCENARIO pour éviter les faux positifs
     for block in _blocks(text, "SCENARIO"):
         nm = _first(block, "name")

@@ -170,9 +170,9 @@ function renderQuests(){
       : window.DTK_LOADING.waiting() ? `<h2><span class="spin"></span> Lecture de ta partie KSP</h2><p class="msDir">Ta mission, tes fonds et ta flotte arrivent.</p>`
       : `<h2>KSP n'est pas connecté</h2><p class="msDir">Lance le jeu et ouvre ta partie : ta mission, tes fonds et ta flotte s'afficheront ici.</p>`;
   } else {
-    const q=top.q, st=top.st;
+    const q=top.q, st=top.st, mode=(d.save&&d.save.mode)||"", free=mode&&mode!=="CAREER";   // les contrats n'existent qu'en Carrière
     main.className="mission "+st.k;
-    main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":"Mission proposée, à accepter dans KSP"}</div>
+    main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":free?"Idée de mission, sans contrat en mode "+(mode==="SANDBOX"?"Bac à sable":"Science"):"Mission proposée, à accepter dans KSP"}</div>
       <h2>${esc(q.title||"Mission")}</h2>
       ${q.objective?`<p class="msObj">${esc(q.objective)}</p>`:""}
       ${q.giver?`<p class="msGiver">Confiée par ${esc(q.giver)}</p>`:""}`;
@@ -669,7 +669,9 @@ function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rp
 
 /* ===== câblage ===== */
 // Recharger la page coupe net voix, micro et réponses en cours : rien ne déborde sur la partie suivante.
-$("switch").onclick=()=>{ save(); location.reload(); };
+$("switch").onclick=()=>window.DTK_openSave("");
+// Retour à l'accueil ; avec un nom, il ouvre directement le bureau de cette sauvegarde KSP.
+window.DTK_openSave=name=>{ save(); try{ if(name) sessionStorage.setItem("dtk_open",name); }catch(e){} location.reload(); };
 $("settings").onclick=()=>window.DTK_HOME.settings();
 $("savemenu").onclick=openSaveMenu;
 $("t-staff").onclick=openStaff;

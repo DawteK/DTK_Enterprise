@@ -81,14 +81,42 @@ async function githubPoll() {
 let choice = { save: "", root: "", game: "" };
 try { choice = Object.assign(choice, JSON.parse(fs.readFileSync(CHOICE, "utf8"))); } catch (e) {}
 function setChoice(patch) { Object.assign(choice, patch); fs.writeFileSync(CHOICE, JSON.stringify(choice)); }
-let bridge = null; // { at, root, error, saves:[{name,title,mode,at}] } publié par le pont
+let bridge = null; // { at, root, error, current, saves:[{name,title,mode,at,born}] } publié par le pont
 function setBridge(b) {
   b = b || {};
-  bridge = { at: Date.now(), root: String(b.root || ""), error: String(b.error || ""), saves: Array.isArray(b.saves) ? b.saves.slice(0, 100) : [] };
+  bridge = { at: Date.now(), root: String(b.root || ""), error: String(b.error || ""), current: String(b.current || ""), saves: Array.isArray(b.saves) ? b.saves.slice(0, 100) : [] };
 }
 const bridgeOn = () => !!bridge && Date.now() - bridge.at < 45000;
-const saves = () => ({ bridge: bridgeOn(), root: bridge ? bridge.root : "", error: bridge ? bridge.error : "", saves: bridge ? bridge.saves : [], save: choice.save });
-// Titre interne de la partie choisie : le mod annonce ce titre, on peut donc repérer une autre partie ouverte.
-const expectedTitle = () => { const s = choice.save && bridge && bridge.saves.find(x => x.name === choice.save); return (s && s.title) || ""; };
+const saves = () => ({ bridge: bridgeOn(), root: bridge ? bridge.root : "", error: bridge ? bridge.error : "", current: bridge ? bridge.current : "", saves: bridge ? bridge.saves : [], save: choice.save });
+const list = () => (bridge && bridge.saves) || [];
+const okName = n => typeof n === "string" && !!n && !/[\\/]/.test(n) && n !== "." && n !== "..";
+// Ce que le mod doit trouver ouvert dans KSP. twin : une copie porte le même titre interne, il ne suffit donc pas.
+function expected() {
+  const s = list().find(x => x.name === choice.save), title = (s && s.title) || "";
+  return { folder: choice.save, title, twin: !!title && list().filter(x => x.title === title).length > 1 };
+}
+/* La sauvegarde de ce bureau et celle ouverte dans le jeu sont-elles bien la même ?
+   wrong : ce que dit le mod (sûr). Sans mod, le jeu en marche et une AUTRE sauvegarde enregistrée
+   à l'instant sont un indice : on prévient, sans affirmer. */
+function link(wrong, live, modOn) {
+  const l = list(), mine = l.find(x => x.name === choice.save), last = l.slice().sort((a, b) => b.at - a.at)[0];
+  let open = "", sure = false;
+  if (wrong) { sure = true; const m = l.filter(x => x.name.toLowerCase() === wrong.toLowerCase()), t = l.filter(x => x.title === wrong); open = m.length ? m[0].name : t.length === 1 ? t[0].name : wrong; }
+  else if (!modOn && live && choice.save && last && last.name !== choice.save && Date.now() - last.at < 10 * 60 * 1000) open = last.name;
+  return { save: choice.save, missing: bridgeOn() && l.length > 0 && !!choice.save && !mine, unlinked: !!choice.game && !choice.save && l.length > 0, open, sure, known: l.some(x => x.name === open) };
+}
+// Dossier renommé dans KSP : le pont reprend la progression des missions sous le nouveau nom.
+function renamed(from, to) {
+  if (!okName(from) || !okName(to) || from === to) return false;
+  setChoice({ renamed: Object.assign({}, choice.renamed, { [to]: from }) });
+  return true;
+}
 
-module.exports = { envSet, setKey, githubStart, githubPoll, choice: () => choice, setChoice, setBridge, bridgeOn, saves, expectedTitle };
+// Partie effacée puis recréée sous le même nom : ses missions repartent de zéro.
+function fresh(name) {
+  if (!okName(name)) return false;
+  const r = Object.assign({}, choice.renamed); delete r[name];
+  setChoice({ renamed: r, fresh: Object.assign({}, choice.fresh, { [name]: Date.now() }) });
+  return true;
+}
+module.exports = { fresh, envSet, setKey, githubStart, githubPoll, choice: () => choice, setChoice, setBridge, bridgeOn, saves, expected, link, renamed, okName };

@@ -174,17 +174,24 @@ def current_save(cfg):
     """Partie suivie : (nom, persistent.sfs, dossier Ships). La partie choisie sur l'accueil
     prime ; sans choix, on garde l'ancien comportement (config.ini, sinon la plus récente)."""
     root, picked = ksp_root(cfg), kspfind.read_choice().get("save")
-    if not picked:
-        ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
-        path = _derive_save_path(cfg, ships)
-        if path:
-            return os.path.basename(os.path.dirname(path)), path, ships
-        saves = kspfind.list_saves(root)
-        if not saves:
-            return None, None, ships
-        picked = saves[0]["name"]
-    d = os.path.join(root or "", "saves", picked)
-    return picked, os.path.join(d, "persistent.sfs"), os.path.join(d, "Ships")
+    return _save_at(root, picked) if picked else default_save(cfg, root)
+
+
+def _save_at(root, name):
+    d = os.path.join(root or "", "saves", name)
+    return name, os.path.join(d, "persistent.sfs"), os.path.join(d, "Ships")
+
+
+def default_save(cfg, root):
+    """Sans choix sur l'accueil : la partie de config.ini, sinon la plus récente."""
+    ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
+    path = _derive_save_path(cfg, ships)
+    if path:
+        return os.path.basename(os.path.dirname(path)), path, ships
+    saves = kspfind.list_saves(root)
+    if not saves:
+        return None, None, ships
+    return _save_at(root, saves[0]["name"])
 
 
 def publish_saves(cfg, server):
@@ -194,7 +201,8 @@ def publish_saves(cfg, server):
         err = "Ce dossier ne contient pas GameData : ce n'est pas le dossier de KSP."
     elif not root:
         err = "KSP n'a pas été trouvé automatiquement."
-    rpmod.push_saves(server, {"root": root or "", "error": err, "saves": kspfind.list_saves(root)})
+    rpmod.push_saves(server, {"root": root or "", "error": err, "saves": kspfind.list_saves(root),
+                              "current": default_save(cfg, root)[0] or ""})   # partie suivie avant que chacune soit reliée
 
 
 def build_state(cfg):
