@@ -203,11 +203,18 @@ const VOICE_OPENAI = {
   dimitri: "onyx", rafael: "ash", soren: "onyx", marco: "ash",
   viktor: "onyx", tomas: "ash", julien: "onyx",
 };
-// Ton/consigne par personnage (OpenAI gpt-4o-mini-tts). Générique par défaut.
+// Ton/consigne par personnage (OpenAI gpt-4o-mini-tts). Une base soignée pour un rendu
+// fluide et agréable, + une touche de personnalité par perso.
+const VOICE_BASE = "Parle un français de France naturel et fluide, avec une diction claire et chaleureuse, un débit posé et régulier, une intonation vivante mais sobre. Articule proprement, respire naturellement, enchaîne les phrases en douceur comme une vraie personne en conversation — rien de robotique, de haché ni de précipité.";
 const VOICE_STYLE = {
-  secretary: "Voix féminine chaleureuse, posée et professionnelle, secrétaire de direction. Français naturel.",
-  rafael: "Voix masculine directe et passionnée d'ingénieur. Français naturel.",
-  dimitri: "Voix masculine calme et technique. Français naturel.",
+  secretary: VOICE_BASE + " Secrétaire de direction : accueillante et posée, un sourire discret dans la voix, très professionnelle.",
+  noemie:    VOICE_BASE + " Secrétaire de direction : accueillante et posée, un sourire discret dans la voix, très professionnelle.",
+  rafael:    VOICE_BASE + " Ingénieur passionné : énergie contenue, franc et direct, l'enthousiasme monte quand la fusée décolle.",
+  dimitri:   VOICE_BASE + " Calme, technique et rassurant, voix légèrement grave, phrasé maîtrisé.",
+  helene:    VOICE_BASE + " Posée et élégante, assurance tranquille, autorité douce.",
+  sofia:     VOICE_BASE + " Vive et précise, dynamique, réactive sans jamais s'emballer.",
+  yara:      VOICE_BASE + " Douce et attentive, bienveillante, ton apaisant.",
+  marco:     VOICE_BASE + " Sérieux et carré (sécurité) : voix ferme, claire, posée.",
 };
 function ttsVoice(role) {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
@@ -221,7 +228,7 @@ function ttsVoice(role) {
   return null;
 }
 function ttsStyle(role) {
-  return process.env.TTS_INSTRUCTIONS || VOICE_STYLE[role] || "Voix incarnée et naturelle, en français, ton professionnel.";
+  return process.env.TTS_INSTRUCTIONS || VOICE_STYLE[role] || (VOICE_BASE + " Ton professionnel, incarné et avenant.");
 }
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
