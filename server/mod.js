@@ -36,7 +36,8 @@ async function call(path, payload) {
     body: payload ? JSON.stringify(payload) : undefined,
     signal: AbortSignal.timeout(5000)
   });
-  return r.json();
+  // Une réponse illisible vient quand même d'un mod présent : ne pas la confondre avec « pas de mod ».
+  return r.json().catch(() => ({ error: "réponse illisible du mod" }));
 }
 
 function refresh(force) {

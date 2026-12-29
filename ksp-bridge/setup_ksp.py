@@ -115,6 +115,16 @@ def install_contracts(gamedata):
     return os.path.exists(p), p
 
 
+def ksp_running():
+    if os.name != "nt":
+        return False
+    try:
+        out = subprocess.run(["tasklist", "/FI", "IMAGENAME eq KSP_x64.exe", "/NH"], stdout=subprocess.PIPE, timeout=5).stdout
+        return b"KSP_x64.exe" in out
+    except Exception:
+        return False
+
+
 def install_dtk_mod(gamedata):
     """Compile si besoin puis copie le mod natif DTK (écriture dans KSP) dans GameData."""
     mod = os.path.join(os.path.dirname(HERE), "mod")
@@ -135,14 +145,17 @@ def install_dtk_mod(gamedata):
             return False, "compilation échouée :\n" + r.stdout.decode("utf-8", "replace")[-1200:]
         os.utime(dll)  # une compilation « déjà à jour » garde l'ancienne date
     target = os.path.join(gamedata, "DTKEnterprise")
+    copied = False
     try:
         os.makedirs(target, exist_ok=True)
         for name in ("DTKEnterprise.dll", "DTKEnterprise.version"):
             a, b = os.path.join(folder, name), os.path.join(target, name)
             if not (os.path.exists(b) and open(a, "rb").read() == open(b, "rb").read()):
-                shutil.copyfile(a, b)
+                shutil.copyfile(a, b); copied = True
     except OSError as e:
         return False, "copie impossible, ferme KSP puis relance (" + str(e)[:120] + ")"
+    if copied and ksp_running():
+        return True, target + "\n  ! KSP est ouvert : ferme-le et relance-le, il ne charge les mods qu'au démarrage."
     return True, target
 
 

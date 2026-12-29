@@ -21,8 +21,8 @@
       [!!st.anthropic,"Clé Claude",  SET],
       [!!st.tts,      "Clé OpenAI pour la voix",       SET],
       [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
-      [!!st.ksp,      "Connexion à KSP en direct",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
-      [!!st.mod,      "Mod DTK dans KSP", "Relance <code>play.bat</code> avec KSP fermé (il installe le mod), puis lance KSP."]
+      [!!st.live,     "Connexion à KSP en direct",  (st.ksp?"Ta sauvegarde est lue, mais le jeu ne répond pas. ":"")+"Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
+      [!!st.mod,      "Mod DTK dans KSP", esc(st.modHint||"Ferme KSP, relance play.bat (il installe le mod), puis relance KSP.")]
     ];
     const left=items.filter(i=>!i[0]).length;
 

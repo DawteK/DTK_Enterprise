@@ -27,6 +27,7 @@ const STAFF_LOCAL = path.join(__dirname, "staff.local.json"); // changements de 
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const STORE_BACKEND = store.init();
 const setup = require("./setup"); // clés, GitHub, choix de la partie KSP
+const modDiag = require("./moddiag"); // pourquoi le mod ne répond pas
 const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -92,7 +93,9 @@ const priceFor = u => {
 };
 app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
 // État de mise en route : chaque condition que le site affiche en checklist (passe au vert seule).
-app.get("/api/status", (req, res) => {
+app.get("/api/status", async (req, res) => {
+  await kspMod.refresh();
+  const mod = kspMod.status();
   const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
   const tts = tp === "openai" ? !!process.env.OPENAI_API_KEY : (tp === "elevenlabs" ? !!process.env.ELEVENLABS_API_KEY : false);
   const kspFresh = !!(kspState && kspState.at && (Date.now() - kspState.at < 120000) && kspState.data && Object.keys(kspState.data).length);
@@ -104,7 +107,10 @@ app.get("/api/status", (req, res) => {
     tts, ttsProvider: tp,
     ksp: kspFresh,
     bridge: setup.bridgeOn(),
-    mod: kspMod.status().connected,
+    // « ksp » = la sauvegarde est lue, même jeu fermé. « live » = le jeu répond vraiment (kRPC).
+    live: kspFresh && !!(kspState.data.live && kspState.data.live.available),
+    mod: mod.connected,
+    modHint: mod.connected ? "" : await modDiag.hint(setup.saves().root),
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
   });
