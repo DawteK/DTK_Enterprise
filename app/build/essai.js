@@ -4,7 +4,7 @@
    node build/essai.js <chemin de DTK Enterprise.exe>     (sans chemin : version de développement)
  Faux KSP, fausse ancienne installation qui tourne encore, vrai navigateur à part. Aucune clé réelle.
 */
-const { spawn, execFileSync } = require("child_process");
+const { spawn, execFile, execFileSync } = require("child_process");
 const assert = require("assert");
 const fs = require("fs");
 const os = require("os");
@@ -39,8 +39,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
   const ia = require("http").createServer((q, r) => { q.resume(); q.on("end", () => { r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ content: [{ type: "text", text: "Très bien, monsieur le directeur." }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }); });
   await new Promise(r => ia.listen(0, "127.0.0.1", r));
 
+  const depot = path.join(base, "rapports.git"); execFileSync("git", ["init", "-q", "--bare", depot]);   // tient la place du dépôt privé des rapports
   const cmd = exe || require("electron"), args = (exe ? [] : [path.join(__dirname, "..")]).concat("--remote-debugging-port=9333", WIN ? [] : ["--no-sandbox", "--user-data-dir=" + path.join(base, "profil")]);
-  const appli = spawn(cmd, args, { env: Object.assign({}, env, { DTK_TEST: "1", DTK_DATA_DIR: data, DTK_ANCIEN: old, ANTHROPIC_BASE: "http://127.0.0.1:" + ia.address().port }), stdio: "inherit" });
+  const appli = spawn(cmd, args, { env: Object.assign({}, env, { DTK_TEST: "1", DTK_DATA_DIR: data, DTK_ANCIEN: old, DTK_RAPPORT_GIT: depot, ANTHROPIC_BASE: "http://127.0.0.1:" + ia.address().port }), stdio: "inherit" });
   let fini = false; appli.on("exit", () => { fini = true; });
   try {
     const cdp = await until("la fenêtre s'ouvre", () => chromium.connectOverCDP("http://127.0.0.1:9333"));
@@ -114,6 +115,24 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await dire("Noémie, vous pouvez sortir.");
     await until("Dimitri, resté seul, prend la place de face", async () => { const p = await assis(["dimitri"]); return p && Math.abs(p[0].x - seule[0].x) < .01 && Math.abs(p[0].h - seule[0].h) < .02; }, 20000);
     await page.screenshot({ path: path.join(shots, "8-dimitri-seul.png") });
+    // Le rapport de dépannage : lisible en entier, rien de privé, et envoyé seulement après un clic.
+    await page.evaluate(() => document.getElementById("t-rapport").click());
+    await page.waitForSelector("dialog.maj .rapTxt", { timeout: 20000 });
+    const rap = await page.textContent("dialog.maj .rapTxt"); console.log(rap);
+    for (const r of [/DTK : \d+\.\d+\.\d+/, /Pont démarré : oui, 1 partie/, /Micro : /, /Dernières erreurs/]) assert.match(rap, r);
+    for (const x of ["Carrière été", "Ancienne SA", "cle-pour-essai", "essai é", "Rafael"]) assert.ok(!rap.includes(x), "privé dans le rapport : " + x);
+    await page.screenshot({ path: path.join(shots, "9-rapport.png") });
+    assert.equal(execFileSync("git", ["--git-dir", depot, "branch"], { encoding: "utf8" }), "", "rien ne part sans accord");
+    let consoles = Promise.resolve("");
+    if (WIN) consoles = new Promise(r => execFile("powershell", ["-NoProfile", "-Command", "$f=(Get-Date).AddSeconds(15); 'prêt'; while((Get-Date) -lt $f){ Get-Process | Where-Object { $_.MainWindowHandle -ne 0 -and $_.ProcessName -match '^(git|conhost|cmd|sh|bash|WindowsTerminal|OpenConsole)' } | ForEach-Object { $_.ProcessName }; Start-Sleep -Milliseconds 40 }"], { encoding: "utf8" }, (e, out) => r(out.replace("prêt", "").trim())));
+    if (WIN) await page.waitForTimeout(3000);
+    await page.click('dialog.maj [data-rap="on"]');
+    await page.waitForSelector("text=Envoi automatique activé", { timeout: 60000 });
+    const br = execFileSync("git", ["--git-dir", depot, "branch", "--format=%(refname:short)"], { encoding: "utf8" }).trim(); assert.match(br, /^pc-[0-9a-f]{6}$/);
+    assert.match(execFileSync("git", ["--git-dir", depot, "show", br + ":rapport.md"], { encoding: "utf8" }), /^# Rapport DTK Enterprise/);
+    assert.equal(await consoles, "", "une console s'est montrée pendant l'envoi");
+    await page.click('dialog.maj [data-rap="off"]'); await page.waitForSelector("text=Envoi automatique : coupé");
+    await page.click('dialog.maj [data-rap="close"]'); console.log("✓ rapport lisible, envoyé après un clic, sans console");
     if (WIN) {   // fenêtre réduite, comme derrière KSP : les minuteurs du micro ne doivent pas ralentir
       ps("Add-Type -Name W -Namespace N -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n);'; Get-Process | Where-Object { $_.ProcessName -eq 'DTK Enterprise' -and $_.MainWindowHandle -ne 0 } | ForEach-Object { [N.W]::ShowWindow($_.MainWindowHandle, 6) }");
       await page.waitForTimeout(1000);

@@ -3,3 +3,4 @@
 - Un code de partie ou un nom de vaisseau piégé ne peut rien exécuter
 - CKAN n'est lancé que si le fichier téléchargé est exactement celui attendu
 - Chaque version est analysée par Microsoft Defender et porte une preuve de son origine
+- Menu, Rapport : montre l'état de DTK et les dernières erreurs, sans tes clés ni tes conversations
