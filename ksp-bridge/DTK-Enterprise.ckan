@@ -12,9 +12,9 @@
   "depends": [
     { "name": "kRPC" },
     { "name": "MechJeb2" },
-    { "name": "KRPC.MechJeb" },
     { "name": "ContractConfigurator" }
   ],
+  "_note": "KRPC.MechJeb (pilotage assisté, optionnel) n'est PAS inclus : sa version CKAN entre en conflit avec kRPC 0.9.0 sur le fichier KRPC.MechJeb.dll. À installer à la main si besoin, en version compatible.",
   "resources": {
     "repository": "https://github.com/DawteK/DTK_Enterprise"
   }

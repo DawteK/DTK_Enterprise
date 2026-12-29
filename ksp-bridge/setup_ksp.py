@@ -21,7 +21,9 @@ CKAN_LATEST = "https://github.com/KSP-CKAN/CKAN/releases/latest"
 MECHJEB_API = "https://api.github.com/repos/Genhis/KRPC.MechJeb/releases/latest"
 HERE = os.path.dirname(os.path.abspath(__file__))
 CKAN_IDS = ["kRPC", "MechJeb2", "ContractConfigurator"]  # mods requis, identifiants CKAN sûrs
-CKAN_IDS_TRY = ["KRPC.MechJeb", "kRPC-MechJeb"]  # kRPC.MechJeb : pas toujours dans CKAN
+# KRPC.MechJeb (pilotage assisté, optionnel) retiré de l'install auto : sa version CKAN
+# entre en conflit avec kRPC 0.9.0 (même fichier KRPC.MechJeb.dll). À poser à la main si besoin.
+CKAN_IDS_TRY = []
 
 
 def load_cfg():
