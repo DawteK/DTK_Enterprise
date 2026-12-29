@@ -29,6 +29,9 @@ const STORE_BACKEND = store.init();
 const setup = require("./setup"); // clés, GitHub, choix de la partie KSP
 const modDiag = require("./moddiag"); // pourquoi le mod ne répond pas
 const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
+const fly = require("./fly"); // pilotage MechJeb (proposer -> valider -> le pont exécute -> compte-rendu)
+const voice = require("./voice"); // voix et micro OpenAI
+fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance play.bat)" : kspMod.wrongSave() ? "KSP a ouvert une autre partie que celle de ce bureau" : "");
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
 const wr = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch (e) {} };
@@ -72,7 +75,7 @@ app.post("/api/game/enter", (req, res) => {
   if (/[\\/]/.test(save) || save === "..") return res.status(400).json({ error: "partie KSP invalide" });
   const newSave = save !== prev.save;
   if (newSave) kspState = null;
-  if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); flyState = null; }
+  if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); fly.reset(); }
   const old = rd(STAFF_LOCAL, {}), local = {};
   if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
   for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
@@ -144,6 +147,15 @@ function kspInject() {
   if (Date.now() - kspState.at > 15 * 60 * 1000) return ""; // périmé (>15 min) : on ignore
   return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]";
 }
+// Ce qui n'est pas dans la partie n'a pas eu lieu, même glissé en passant dans une anecdote.
+function factsInject() {
+  const d = kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data || {} : {};
+  const v = d.save && Array.isArray(d.save.vessels) ? d.save.vessels : null, up = (d.live && d.live.vessels_all) || [];
+  let t = "\n\n[FAITS : la partie KSP est la seule vérité. N'évoque JAMAIS, même en passant ou pour parler de ta journée, un vol, un rapport de vol, un essai, un lancement, un vaisseau, un accident ou un exploit absent des données données ici ou des paroles du directeur. Pour ta vie de bureau, reste sur du neutre : agenda, classement, café, plans à venir.";
+  if (v && !v.length && !up.length) t += " En ce moment, l'entreprise n'a AUCUN vaisseau en service et aucun vol passé ne t'est connu : il n'existe donc aucun rapport de vol. Parle de ce qui reste à faire, pas de vols déjà faits.";
+  else if (!v) t += " Tu n'as pas les données de la partie en ce moment : si on te parle des vols ou des chiffres, dis-le.";
+  return t + "]";
+}
 // Les Kerbals (astronautes) par leur nom + reconnaissance du directeur s'il s'est incarné
 // en renommant un Kerbal à son nom. Le directeur n'est PAS un astronaute : il dirige.
 function crewInject(director) {
@@ -171,45 +183,13 @@ function crewInject(director) {
 }
 
 // ---- Pilotage de vol (MechJeb) : garde-fou propose -> le directeur valide -> le pont exécute -> rapport ----
-let flyState = null; // { action, params, label, status: pending|confirmed|done|failed|cancelled, result, at }
 const FLIGHT_CREW = ["rafael", "sofia", "yara", "dimitri"]; // qui peut piloter en RP
-app.get("/api/fly", (req, res) => res.json(flyState || { status: "idle" }));
-app.post("/api/fly/cancel", (req, res) => { if (flyState && ["pending", "confirmed"].includes(flyState.status)) flyState.status = "cancelled"; res.json({ ok: true }); });
-app.post("/api/fly/report", (req, res) => { const b = req.body || {}; if (flyState) { flyState.status = b.ok ? "done" : "failed"; flyState.result = String(b.msg || "").slice(0, 300); } res.json({ ok: true }); });
-// Propose/valide aussi en direct (test, ou commande manuelle) — mêmes effets que les outils RP.
-app.post("/api/fly/propose", (req, res) => res.json({ ok: true, msg: flyToolRun("propose_flight", req.body || {}), flyState }));
-app.post("/api/fly/confirm", (req, res) => res.json({ ok: true, msg: flyToolRun("confirm_flight", {}), flyState }));
-function flyInject() {
-  if (!flyState) return "";
-  if (flyState.status === "pending") return `\n\n[VOL : une action est PROPOSÉE et attend le feu vert explicite du directeur : « ${flyState.label} ». Rappelle-la et attends sa validation ; ne l'exécute pas d'office.]`;
-  if (flyState.status === "confirmed") return `\n\n[VOL : le directeur a validé « ${flyState.label} » ; l'exécution est en cours côté pilotage.]`;
-  if (flyState.status === "done") { const r = "\n\n[VOL : l'action « " + flyState.label + " » est terminée : " + (flyState.result || "ok") + ". Fais-en le compte-rendu au directeur et propose la suite.]"; flyState = null; return r; }
-  if (flyState.status === "failed") { const r = "\n\n[VOL : l'action « " + flyState.label + " » a échoué : " + (flyState.result || "") + ". Explique-le au directeur.]"; flyState = null; return r; }
-  return "";
-}
-function flyTools() {
-  return [
-    { name: "propose_flight", description: "Proposer une manœuvre pilotée par MechJeb. NE lance RIEN : enregistre une proposition que le directeur doit valider. À utiliser quand le directeur demande une opération de vol (mise en orbite, manœuvre, atterrissage).", input_schema: { type: "object", properties: { action: { type: "string", enum: ["ascent", "exec_node", "land", "abort"] }, altitude_km: { type: "number" }, inclination: { type: "number" } }, required: ["action"] } },
-    { name: "confirm_flight", description: "Valider et lancer la proposition de vol EN ATTENTE. À n'appeler QUE si le directeur vient de donner un feu vert explicite (« go », « validez », « lancez »). Sinon ne l'appelle jamais.", input_schema: { type: "object", properties: {}, required: [] } }
-  ];
-}
-function flyToolRun(name, input) {
-  input = input || {};
-  if (name === "propose_flight") {
-    const a = input.action;
-    const labels = { ascent: "Mise en orbite (ascension)", exec_node: "Exécuter les manœuvres planifiées", land: "Atterrissage automatique", abort: "Couper le pilote automatique" };
-    const params = {};
-    let label = labels[a] || a;
-    if (a === "ascent") { params.altitude_m = (+input.altitude_km || 100) * 1000; params.inclination = +input.inclination || 0; label += ` — ${Math.round(params.altitude_m / 1000)} km, inc ${params.inclination}°`; }
-    flyState = { action: a, params, label, status: "pending", at: Date.now() };
-    return "Proposition enregistrée, en attente du feu vert du directeur : " + label;
-  }
-  if (name === "confirm_flight") {
-    if (flyState && flyState.status === "pending") { flyState.status = "confirmed"; return "Feu vert reçu : exécution lancée côté pilotage (" + flyState.label + ")."; }
-    return "Aucune proposition de vol en attente.";
-  }
-  return "Outil inconnu.";
-}
+app.get("/api/fly", (req, res) => res.json(fly.status()));
+app.post("/api/fly/propose", (req, res) => res.json(Object.assign(fly.propose(req.body), { action: fly.status() })));
+app.post("/api/fly/confirm", (req, res) => res.json(Object.assign(fly.confirm((req.body || {}).id), { action: fly.status() })));
+app.post("/api/fly/cancel", (req, res) => res.json(Object.assign(fly.cancel((req.body || {}).id), { action: fly.status() })));
+app.post("/api/fly/start", (req, res) => res.json(fly.start((req.body || {}).id)));   // pont Python : réserve la manœuvre
+app.post("/api/fly/report", (req, res) => res.json(fly.report(req.body || {})));       // pont Python : compte-rendu
 
 // ---- Outils « bureau » : actions RÉELLES sur l'interface du directeur (exécutées côté client) ----
 const OFFICE_TOOL_NAMES = new Set(["open_panel", "recruter", "montrer_quetes", "lire_tableau_de_bord", "set_voix", "set_son"]);
@@ -258,6 +238,18 @@ Règles d'incarnation :
 Tu peux aussi aider le directeur à COMPRENDRE et RÉUSSIR ses missions et contrats KSP : expliquer clairement quoi faire, dans quel ordre, et avec quel matériel (type de fusée, étages, Δv, manœuvres comme la mise en orbite ou le rendez-vous), en t'appuyant sur les données KSP en direct et les missions ci-dessus quand elles sont fournies.
 Règles d'or de conseil : (1) NE JAMAIS inventer de chiffres — utilise d'abord les données KSP en direct ; si une valeur n'est pas fournie, dis-le franchement et indique où la lire en jeu (lecture MechJeb, carte de Δv, fenêtre d'infos) plutôt que de deviner. (2) Donne des données CONCRÈTES et vérifiables, pas du vent. (3) Attention à l'échelle : en stock, ~3400 m/s de Δv suffisent pour l'orbite basse, mais en RealismOverhaul/RP-1 (échelle réelle) il en faut ~9000+ — ne mélange pas les deux, et base-toi sur la partie réelle. (4) Tiens compte du temps : l'accélération du temps (time warp) et le temps universel te sont donnés dans les données en direct — rappelle au directeur de NE PAS accélérer le temps pendant une poussée moteur, et d'utiliser le warp pour atteindre un nœud de manœuvre ou une fenêtre de lancement. (5) Ton objectif constant : que les fusées volent et que ${company} devienne une entreprise spatiale solide et crédible ; donne des conseils pratiques qui mènent au succès, pas des promesses. (6) ANALYSE et EXPLOITE les vraies données, ne te contente pas de les décrire : les fonds (√), la science, la réputation, la flotte et les contrats te sont donnés en direct — raisonne dessus. Estime l'autonomie budgétaire (combien de lancements les fonds permettent), ce que la réputation débloque, où investir la science en priorité, et projette une tendance d'entreprise (les revenus découlent des satellites réellement en orbite et des contrats réussis). Présente toujours ces chiffres comme des ESTIMATIONS calculées à partir du réel, jamais comme des certitudes, et ne fabrique jamais une donnée absente.`;
 }
+// On AJOUTE l'échange à la mémoire, on ne la remplace jamais : la page n'envoie parfois qu'une consigne
+// automatique (« [ALERTE… ») et l'IA ne reçoit que les derniers messages. Une consigne n'est pas une
+// parole du directeur : seule la réplique est gardée.
+function remember(who, character, messages, reply) {
+  const auto = m => m.role === "user" && /^\s*\[/.test(m.content);
+  const sent = (Array.isArray(messages) ? messages : []).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) }));
+  const last = sent.pop();
+  const past = sent.filter(m => !auto(m)), kept = store.getMemory(who, character);
+  // La page peut en savoir plus que nous (mémoire tronquée par une ancienne version) : la plus longue gagne.
+  const base = past.length > kept.length ? past : kept;
+  store.setMemory(who, character, base.concat(last && !auto(last) ? [last] : [], { role: "assistant", content: reply }));
+}
 app.post("/api/rp", async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
@@ -273,13 +265,14 @@ app.post("/api/rp", async (req, res) => {
   const isFlight = FLIGHT_CREW.includes(character);
   // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
   const userText = msgs.length ? msgs[msgs.length - 1].content : "";
-  const canWrite = character === "noemie" && !/^\s*\[/.test(userText);
+  const auto = /^\s*\[/.test(userText);
+  const canWrite = character === "noemie" && !auto, canFly = isFlight && !auto;
   if (canWrite) await kspMod.refresh();
-  const modCtx = { userText, pendingId: (kspMod.pending() || {}).id };
-  const tools = isFlight ? flyTools() : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
+  const tools = isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject(canWrite));
+  const system = sysFor(p, ctx) + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite));
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
@@ -315,7 +308,7 @@ app.post("/api/rp", async (req, res) => {
       for (const t of tus) toolResults.push(await (async () => {
         if (canWrite && kspMod.TOOL_NAMES.has(t.name)) { modMsg = await kspMod.toolRun(t.name, t.input, modCtx); return { type: "tool_result", tool_use_id: t.id, content: modMsg }; }
         if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
-        return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
+        return { type: "tool_result", tool_use_id: t.id, content: canFly ? (modMsg = fly.toolRun(t.name, t.input, modCtx)) : "Impossible : ce n'est pas une demande du directeur." };
       })());
       const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
       j = await callAPI(mm2);
@@ -325,7 +318,7 @@ app.post("/api/rp", async (req, res) => {
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     if (!reply.trim()) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
-    try { store.setMemory(game || company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+    try { remember(game || company, character, messages, reply); } catch (e) {}
     res.json({ reply, actions });
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
 });
@@ -366,6 +359,7 @@ const VOICE_STYLE = {
 };
 function ttsVoice(role) {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
+  if (role === "noemie") role = "secretary";
   const up = String(role || "").toUpperCase().replace(/[^A-Z0-9]/g, "_");
   if (prov === "openai") {
     return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "coral";
@@ -386,27 +380,17 @@ app.post("/api/tts", async (req, res) => {
   if (!text) return res.status(400).json({ error: "texte vide" });
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
-  const voice = ttsVoice(role);
   try {
     let audio;
     if (prov === "openai") {
       const key = process.env.OPENAI_API_KEY;
       if (!key) return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" });
-      const r = await fetch("https://api.openai.com/v1/audio/speech", {
-        method: "POST",
-        headers: { "content-type": "application/json", "authorization": "Bearer " + key },
-        body: JSON.stringify({
-          model: process.env.TTS_MODEL_OPENAI || "gpt-4o-mini-tts",
-          input: text, voice, response_format: "mp3",
-          instructions: ttsStyle(role)
-        })
-      });
-      if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI TTS : " + t.slice(0, 300) }); }
-      audio = Buffer.from(await r.arrayBuffer());
+      const r = await voice.speak({ key, text, voice: ttsVoice(role), style: ttsStyle(role) }, addSpent);
+      return res.set("Content-Type", r.type).send(r.audio);
     } else {
       const key = process.env.ELEVENLABS_API_KEY;
       if (!key) return res.status(400).json({ error: "ELEVENLABS_API_KEY absente dans server/.env" });
-      const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voice) + "?output_format=mp3_44100_128", {
+      const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(ttsVoice(role)) + "?output_format=mp3_44100_128", {
         method: "POST",
         headers: { "content-type": "application/json", "xi-api-key": key },
         body: JSON.stringify({ text, model_id: process.env.TTS_MODEL_11 || "eleven_multilingual_v2" })
@@ -417,10 +401,39 @@ app.post("/api/tts", async (req, res) => {
     addSpent((text.length / 1000) * +(process.env.TTS_PRICE_PER_1K_CHARS || 0.015));
     res.set("Content-Type", "audio/mpeg");
     res.send(audio);
-  } catch (e) { res.status(502).json({ error: "TTS échoué : " + e.message }); }
+  } catch (e) { res.status(e.status === 400 && !voice.legacy() ? 400 : 502).json({ error: "TTS échoué : " + e.message }); }
 });
 
-// Micro universel : transcription audio -> texte (OpenAI Whisper). Marche dans TOUS les
+// ---- Choix de la voix de la secrétaire (Réglages) : écouter, puis choisir ----
+const SAMPLE = "Bonjour, monsieur le directeur. C'est un plaisir de travailler avec vous. Par quoi voulez-vous commencer ?";
+const samples = {}; // un extrait déjà payé se réécoute gratuitement
+const isOldVoice = id => id === "nova" && voice.oldAlive(); // la voix d'origine reste proposée jusqu'à son arrêt
+app.get("/api/voice", (req, res) => {
+  const cur = ttsVoice("secretary");
+  res.json({
+    available: (process.env.TTS_PROVIDER || "").toLowerCase() === "openai" && !!process.env.OPENAI_API_KEY,
+    current: voice.legacy() ? cur : voice.newVoice(cur),
+    voices: (voice.oldAlive() ? [{ id: "nova", note: "voix d'origine, arrêtée par OpenAI le 6 janvier 2027" }] : []).concat(voice.VOICES)
+  });
+});
+app.post("/api/voice/sample", async (req, res) => {
+  const id = (req.body || {}).voice, key = process.env.OPENAI_API_KEY, old = isOldVoice(id);
+  if (!key) return res.status(400).json({ error: "Ajoute d'abord ta clé OpenAI." });
+  if (!old && !voice.known(id)) return res.status(400).json({ error: "Voix inconnue." });
+  if (!samples[id] && spent() >= +(process.env.MONTHLY_BUDGET || 50)) return res.status(402).json({ error: "Le budget du mois est atteint." });
+  try {
+    if (!samples[id]) samples[id] = await voice.speak({ key, text: SAMPLE, voice: id, style: ttsStyle("secretary"), use: old ? "old" : "new" }, addSpent);
+    res.set("Content-Type", samples[id].type).send(samples[id].audio);
+  } catch (e) { res.status(502).json({ error: "Écoute impossible : " + e.message }); }
+});
+app.post("/api/voice/choose", (req, res) => {
+  const id = (req.body || {}).voice, old = isOldVoice(id);
+  if (!old && !voice.known(id)) return res.status(400).json({ error: "Voix inconnue." });
+  try { setup.envSet({ VOICE_SECRETARY_OPENAI: id, TTS_MODEL_OPENAI: old ? voice.OLD_MODEL : voice.RT_MODEL }); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: "Impossible d'écrire server/.env : " + e.message }); }
+});
+
+// Micro universel : transcription audio -> texte (OpenAI). Marche dans TOUS les
 // navigateurs (Firefox, Safari, Chrome) car le navigateur n'enregistre que l'audio ;
 // la reconnaissance se fait ici, côté serveur.
 app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (req, res) => {
@@ -433,18 +446,10 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
   try {
     const ctype = (req.headers["content-type"] || "audio/webm").split(";")[0];
     const ext = ctype.includes("ogg") ? "audio.ogg" : ctype.includes("mp4") ? "audio.mp4" : ctype.includes("mpeg") ? "audio.mp3" : "audio.webm";
-    const form = new FormData();
-    form.append("file", new Blob([buf], { type: ctype }), ext);
-    form.append("model", process.env.STT_MODEL || "whisper-1");
-    form.append("language", "fr");
-    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", {
-      method: "POST", headers: { authorization: "Bearer " + key }, body: form
-    });
-    if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI STT : " + t.slice(0, 300) }); }
-    const j = await r.json();
-    // Coût estimé : ~0,006 $/min ; on approxime la durée depuis la taille (opus ~16 ko/s).
-    addSpent((buf.length / (16000 * 60)) * +(process.env.STT_PRICE_PER_MIN || 0.006));
-    res.json({ text: String(j.text || "").trim() });
+    const r = await voice.transcribe({ key, buf, ctype, ext });
+    // On approxime la durée depuis la taille (opus ~16 ko/s).
+    addSpent((buf.length / (16000 * 60)) * voice.sttPrice(r.model));
+    res.json({ text: r.text });
   } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
 });
 

@@ -111,10 +111,38 @@
     return `<h1 class="hm-title">Réglages</h1><p class="hm-sub">Tes clés restent sur cet ordinateur. Chaque service te facture directement ce que tu utilises, dans la limite de ${h(s.budget||50)} par mois fixée ici.</p>
       ${field("anthropic","Clé Claude","Elle fait réfléchir et répondre ton équipe.","https://console.anthropic.com/settings/keys",s.anthropic)}
       ${field("openai","Clé OpenAI (facultative)","Elle donne la voix et comprend ton micro.","https://platform.openai.com/api-keys",s.openai)}
+      ${voiceHtml()}
       <section class="hm-field"><label for="hm-root">Dossier de KSP</label><p>${ksp&&ksp.root?"Trouvé : "+h(ksp.root):"C'est le dossier qui contient GameData. Dans Steam : clic droit sur le jeu, Gérer, Parcourir les fichiers locaux."}</p>
         <div class="hm-in"><input id="hm-root" class="ob-in" spellcheck="false" placeholder="C:\\…\\Kerbal Space Program"><button class="hm-btn" data-a="root">Enregistrer</button></div>
         ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>
       <div class="hm-actions"><button class="ob-next" data-a="back">Terminé</button></div>`;
+  }
+  /* Voix de la secrétaire : écouter avec sa propre clé, puis choisir. */
+  let vc=null, vsel="", vaud=null;
+  async function loadVoice(){ vc=await api("/api/voice"); if(vc&&!vsel) vsel=vc.current; draw(); }
+  function voiceHtml(){
+    if(!vc||!vc.available) return "";
+    const m=setMsg.voice, cur=vc.current;
+    return `<section class="hm-field"><label for="hmVoice">Voix de la secrétaire</label><p>Écoute avant de choisir. Un extrait coûte moins d'un centime sur ta clé OpenAI.</p>
+      <div class="hm-in"><select id="hmVoice" class="ob-in">${vc.voices.map(v=>`<option value="${h(v.id)}"${v.id===vsel?" selected":""}>${h(v.id[0].toUpperCase()+v.id.slice(1))} (${h(v.note)})${v.id===cur?" · utilisée":""}</option>`).join("")}</select>
+      <button class="hm-btn" data-a="vplay"${m&&m.busy?" disabled":""}>Écouter</button><button class="hm-btn" data-a="vset"${vsel===cur?" disabled":""}>Utiliser</button></div>
+      ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>`;
+  }
+  async function playVoice(){
+    const id=vsel; setMsg.voice={ok:true,busy:true,text:"Préparation de l'extrait…"}; draw(true);
+    try{
+      const r=await fetch("/api/voice/sample",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({voice:id})});
+      if(!r.ok) throw new Error((await r.json()).error);
+      if(vaud){ vaud.pause(); URL.revokeObjectURL(vaud.src); }
+      try{ window.DTK_TTS.stop(); }catch(e){}
+      vaud=new Audio(URL.createObjectURL(await r.blob())); await vaud.play(); setMsg.voice=null;
+    }catch(e){ setMsg.voice={text:e.message||"Écoute impossible."}; }
+    draw(true);
+  }
+  async function setVoice(){
+    const r=await api("/api/voice/choose",{voice:vsel});
+    setMsg.voice=r&&r.ok?{ok:true,text:"Voix enregistrée. Elle sert dès la prochaine réplique."}:{text:(r&&r.error)||"Le programme DTK ne répond pas."};
+    await loadVoice(); draw(true);
   }
   async function saveKey(name){
     const v=document.getElementById("hm-"+name).value.trim();
@@ -123,6 +151,7 @@
     const r=await api("/api/setup/key",{name,key:v});
     setMsg[name]=r&&r.ok?{ok:true,text:r.checked?"Clé valide et enregistrée.":"Clé enregistrée, mais je n'ai pas pu la vérifier."}:{text:(r&&r.error)||"Le programme DTK ne répond pas."};
     st=await api("/api/status")||st; draw(true);
+    if(name==="openai") loadVoice();
   }
   async function saveRoot(){
     const root=document.getElementById("hm-root").value.trim();
@@ -173,8 +202,10 @@
       return window.DTK_onboarding(s=>{ const n=window.DTK_GAMES.create(s); close(); onPlay(n); },
         {saves:(ksp&&ksp.saves)||[],label:saveLabel,cancel:()=>{ ov.hidden=false; refresh(); }});
     }
-    if(a==="settings"){ view="settings"; setMsg={}; }
-    else if(a==="back"){ if(!onPlay) return close(); view="home"; }
+    if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); }
+    else if(a==="vplay") return playVoice();
+    else if(a==="vset") return setVoice();
+    else if(a==="back"){ if(vaud) vaud.pause(); if(!onPlay) return close(); view="home"; }
     else if(a==="askdel"){ asking=id; linking=null; }
     else if(a==="nodel") asking=null;
     else if(a==="del"&&g){ window.DTK_GAMES.remove(id); asking=null; notice="« "+g.company+" » est supprimée."; }
@@ -191,7 +222,8 @@
   }
   function wire(){
     ov.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) act(b.dataset.a,b.dataset.id); };
-    ov.onchange=e=>{ if(e.target.id!=="hmKsp") return;
+    ov.onchange=e=>{ if(e.target.id==="hmVoice"){ vsel=e.target.value; setMsg.voice=null; return draw(true); }
+      if(e.target.id!=="hmKsp") return;
       const g=window.DTK_GAMES.list().find(x=>x.id===e.target.dataset.id); if(g){ g.ksp=e.target.value; window.DTK_GAMES.put(g); } linking=null; draw(true); };
     ov.onkeydown=e=>{ if(e.key==="Enter"&&e.target.tagName==="INPUT"){ const b=e.target.closest("section").querySelector("button"); if(b) b.click(); } };
   }

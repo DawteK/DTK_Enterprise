@@ -187,4 +187,4 @@ function status() {
   return { connected, ready: !!freshLive(), note, state: freshLive(), action };
 }
 
-module.exports = { refresh, expect, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };
+module.exports = { wrongSave: () => other, refresh, expect, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };

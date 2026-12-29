@@ -338,7 +338,6 @@ def mode_serve(cfg):
     last = None
     last_crew = None
     last_vessels = None
-    fly_done_at = None
     stamp_choice = kspfind.choice_stamp()
     while True:
         try:
@@ -348,10 +347,9 @@ def mode_serve(cfg):
             publish_saves(cfg, server)
             # Pilotage : si le directeur a validé une manœuvre en RP, on l'exécute puis on rend compte.
             fly = rpmod.get_fly(server)
-            if fly and fly.get("status") == "confirmed" and fly.get("at") != fly_done_at:
-                fly_done_at = fly.get("at")
+            if fly and fly.get("status") == "confirmed" and rpmod.start_fly(server, fly.get("id")):
                 ok, msg = mjmod.do_action(fly.get("action"), fly.get("params"), addr)
-                rpmod.report_fly(server, ok, msg)
+                rpmod.report_fly(server, fly.get("id"), ok, msg)
                 print(f"           Pilotage {'✓' if ok else '✗'} : {msg}")
             summary, data = build_state(cfg)
             # Directeur de vol : détecte les moments clés sur la carte et les signale en priorité.

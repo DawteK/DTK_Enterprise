@@ -1,54 +1,67 @@
 "use strict";
-/* ===== DTK Enterprise — validation des actions écrites dans KSP =====
-   La secrétaire propose, cette carte montre exactement ce qui va changer,
-   et rien ne part dans la partie sans « Valider » (ou un oui à la voix). */
+/* ===== DTK Enterprise — validation des actions dans KSP =====
+   L'équipe propose, une carte montre exactement ce qui va se passer, et rien ne part
+   dans la partie sans « Valider » (ou un oui à la voix). Deux cartes : l'écriture dans
+   la sauvegarde (fonds, science, réputation) et le pilotage MechJeb. */
 (function(){
-  let seen=null, sending=false, lastHtml="";   // seen : action suivie dans cette page, pour n'annoncer son résultat qu'une fois
   const n=v=>(typeof v==="number")?v.toLocaleString("fr-CH",{maximumFractionDigits:2}):"—";
   const NOM={funds:"Fonds",science:"Science",reputation:"Réputation"};
 
-  function show(st){
-    const box=document.getElementById("kspAction"); if(!box) return;
-    const a=st&&st.action;
-    if(a && seen===a.id && ["done","failed","unknown"].includes(a.status)){
-      seen=null;
-      logAdd(a.status==="done"?"good":"warn", a.result+(a.status==="done"&&a.reason?" Motif : "+a.reason+".":""));
-      renderLog(); save();
-      toast(a.result, a.status==="done"?"ok":"bad");
+  function card(o){   // o : { box, url, tag, busyText, open:[états affichés], detail(a), end(a) }
+    let seen=null, sending=false, lastHtml="";   // seen : action suivie dans cette page, pour n'annoncer son résultat qu'une fois
+    function show(a){
+      const box=document.getElementById(o.box); if(!box) return;
+      if(a && seen===a.id && ["done","failed","unknown"].includes(a.status)){
+        seen=null;
+        logAdd(a.status==="done"?"good":"warn", o.end(a)); renderLog(); save();
+        toast(a.result, a.status==="done"?"ok":"bad");
+      }
+      const open=a&&o.open.includes(a.status);
+      if(open) seen=a.id;
+      box.hidden=!open;
+      const busy=open&&(a.status!=="pending"||sending);
+      const html=!open?"":`<div class="ka-main">
+          <div class="ka-tag">${o.tag}</div>
+          <div class="ka-label">${esc(a.label)}</div>
+          ${o.detail(a)}
+        </div>
+        <div class="ka-btns">
+          <button class="ka-yes" ${busy?"disabled":""}>${busy?o.busyText:"Valider"}</button>
+          <button class="ka-no" ${busy?"disabled":""}>Refuser</button>
+        </div>`;
+      if(html===lastHtml) return;      // ne pas recréer les boutons sous le curseur
+      lastHtml=html; box.innerHTML=html;
+      if(open){
+        box.querySelector(".ka-yes").onclick=()=>send("confirm",a.id);
+        box.querySelector(".ka-no").onclick=()=>send("cancel",a.id);
+      }
     }
-    const open=a&&(a.status==="pending"||a.status==="applying");
-    if(open) seen=a.id;
-    box.hidden=!open;
-    const busy=open&&(a.status==="applying"||sending);
-    const html=!open?"":`<div class="ka-main">
-        <div class="ka-tag">Action dans KSP · ton accord est requis</div>
-        <div class="ka-label">${esc(a.label)}</div>
-        <div class="ka-calc">${NOM[a.kind]||""} : ${n(a.before)} → ${a.kind==="reputation"?"environ ":""}<b>${n(a.after)}</b></div>
-        ${a.reason?`<div class="ka-reason">${esc(a.reason)}</div>`:""}
-      </div>
-      <div class="ka-btns">
-        <button class="ka-yes" ${busy?"disabled":""}>${busy?"Application…":"Valider"}</button>
-        <button class="ka-no" ${busy?"disabled":""}>Refuser</button>
-      </div>`;
-    if(html===lastHtml) return;      // ne pas recréer les boutons sous le curseur
-    lastHtml=html; box.innerHTML=html;
-    if(open){
-      box.querySelector(".ka-yes").onclick=()=>send("confirm",a.id);
-      box.querySelector(".ka-no").onclick=()=>send("cancel",a.id);
+    async function send(what,id){
+      if(sending) return; sending=true;
+      try{
+        const r=await fetch(o.url+"/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
+        const j=await r.json(); sending=false; show(j.action);
+        if(!j.ok&&j.action&&j.action.status==="pending") toast(j.msg,"bad");   // refusé sans rien changer : dire pourquoi
+        else if(what==="cancel"&&j.ok) toast(j.msg,"ok");
+      }catch(e){ sending=false; toast("Serveur DTK injoignable : vérifie dans KSP avant de recommencer.","bad"); }
     }
+    async function refresh(){
+      if(sending) return;
+      try{ const r=await fetch(o.url,{cache:"no-store"}); if(r.ok&&!sending){ const j=await r.json(); show("action" in j&&typeof j.action!=="string"?j.action:j); } }catch(e){}
+    }
+    return refresh;
   }
-  async function send(what,id){
-    if(sending) return; sending=true;
-    try{
-      const r=await fetch("/api/mod/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id})});
-      const j=await r.json(); sending=false; show(j);
-      if(what==="cancel"&&j.ok) toast(j.msg,"ok");
-    }catch(e){ sending=false; toast("Serveur DTK injoignable : vérifie dans KSP avant de recommencer.","bad"); }
-  }
-  async function refresh(){
-    try{ const r=await fetch("/api/mod",{cache:"no-store"}); if(r.ok) show(await r.json()); }catch(e){}
-  }
-  async function loop(){ if(!sending) await refresh(); setTimeout(loop,4000); }
+
+  const cards=[
+    card({ box:"kspAction", url:"/api/mod", tag:"Action dans KSP · ton accord est requis", busyText:"Application…", open:["pending","applying"],
+      detail:a=>`<div class="ka-calc">${NOM[a.kind]||""} : ${n(a.before)} → ${a.kind==="reputation"?"environ ":""}<b>${n(a.after)}</b></div>${a.reason?`<div class="ka-reason">${esc(a.reason)}</div>`:""}`,
+      end:a=>a.result+(a.status==="done"&&a.reason?" Motif : "+a.reason+".":"") }),
+    card({ box:"flyAction", url:"/api/fly", tag:"Pilotage MechJeb · ton accord est requis", busyText:"Lancement…", open:["pending","confirmed","running"],
+      detail:a=>`<div class="ka-reason">${a.action==="abort"?"Tu reprends les commandes du vaisseau actif.":"MechJeb prendra les commandes du vaisseau actif."}</div>`,
+      end:a=>a.result })
+  ];
+  const refresh=()=>Promise.all(cards.map(r=>r()));
+  async function loop(){ await refresh(); setTimeout(loop,4000); }
   window.DTK_MOD={refresh};
   loop();
 })();

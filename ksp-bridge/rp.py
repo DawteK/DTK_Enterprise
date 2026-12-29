@@ -42,10 +42,20 @@ def get_fly(server_url):
     except Exception:
         return None
 
-def report_fly(server_url, ok, msg):
+def start_fly(server_url, fid):
+    """Réserve la manœuvre validée. False (ou serveur muet) = ne rien exécuter."""
+    body = json.dumps({"id": fid}).encode("utf-8")
+    req = urllib.request.Request(server_url.rstrip("/") + "/api/fly/start", data=body, headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=6) as r:
+            return json.loads(r.read().decode("utf-8")).get("ok") is True
+    except Exception:
+        return False
+
+def report_fly(server_url, fid, ok, msg):
     """Renvoie au serveur le résultat d'une manœuvre exécutée (pour le compte-rendu RP)."""
     url = server_url.rstrip("/") + "/api/fly/report"
-    body = json.dumps({"ok": bool(ok), "msg": msg}).encode("utf-8")
+    body = json.dumps({"id": fid, "ok": bool(ok), "msg": msg}).encode("utf-8")
     req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
