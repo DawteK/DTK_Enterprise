@@ -16,6 +16,7 @@ Les variables d'environnement KSP_ROOT / KSP_GAMEDATA / CKAN_PATH priment.
 """
 import os, sys, configparser, subprocess, shutil, json, zipfile, io
 import urllib.request
+import kspfind
 
 CKAN_LATEST = "https://github.com/KSP-CKAN/CKAN/releases/latest"
 MECHJEB_API = "https://api.github.com/repos/Genhis/KRPC.MechJeb/releases/latest"
@@ -49,7 +50,7 @@ def find_gamedata(cfg):
     gd = val(cfg, "gamedata", "KSP_GAMEDATA")
     if gd:
         return gd
-    root = val(cfg, "ksp_root", "KSP_ROOT")
+    root = kspfind.resolve_root(val(cfg, "ksp_root", "KSP_ROOT"))
     if root:
         return os.path.join(root, "GameData")
     return None
@@ -184,7 +185,7 @@ def main():
     if "--check" in sys.argv:
         check(gamedata); return
     if not gamedata:
-        print("Renseigne [ksp] ksp_root (ou gamedata) dans config.ini, puis relance."); return
+        print("KSP introuvable : indique son dossier sur l'écran d'accueil de DTK (Réglages), puis relance play.bat."); return
 
     if os.path.isdir(gamedata):
         ok, msg = install_dtk_mod(gamedata)

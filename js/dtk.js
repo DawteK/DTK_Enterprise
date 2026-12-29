@@ -43,10 +43,8 @@ function migrate(o){
   return null;
 }
 
-/* ===== sauvegarde (locale + serveur + GitHub) ===== */
-let _cloudTimer=null;
-function cloudAutoSync(){ if(!(window.DTK_CLOUD&&window.DTK_CLOUD.login()))return; clearTimeout(_cloudTimer); _cloudTimer=setTimeout(()=>{ try{ window.DTK_CLOUD.push(S); }catch(e){} },4000); }
-function save(){ try{ localStorage.setItem("dtk_save_v4",JSON.stringify(S)); }catch(e){} cloudAutoSync(); }
+/* ===== sauvegarde (parties : js/games.js ; loadLocal reprend l'ancienne partie unique) ===== */
+function save(){ if(S.id) window.DTK_GAMES.put(S); }   // S.id : une partie est ouverte
 function loadLocal(){ try{ const r=localStorage.getItem("dtk_save_v4")||localStorage.getItem("dtk_save_v3")||localStorage.getItem("dtk_save_v2"); if(r){ const m=migrate(JSON.parse(r)); if(m) return m; } }catch(e){} return null; }
 
 /* ===== journal ===== */
@@ -167,7 +165,7 @@ function renderQuests(){
     box.innerHTML=`<h3 class="secHead">Quêtes DTK</h3>
       <div class="questEmpty">${kspConnected()
         ? "Aucune quête active pour l'instant — ta secrétaire t'en proposera selon ta progression."
-        : "Connecte KSP (lance le jeu, ouvre kRPC, puis <code>play.bat</code>) pour voir tes quêtes — elles se calent sur ta vraie partie."}</div>`;
+        : "Connecte KSP (lance le jeu, ouvre ta partie) pour voir tes quêtes — elles se calent sur ta vraie partie."}</div>`;
     return;
   }
   box.innerHTML=`<h3 class="secHead">Quêtes DTK · pilotées par ta partie KSP</h3>
@@ -209,6 +207,7 @@ function startTicker(){
 /* ===== mise à jour depuis KSP (appelée par ksp.js à chaque sondage) ===== */
 let _lastContract={};
 function onKspUpdate(){
+  if(!S.id) return;   // encore sur l'écran d'accueil
   const d=kspData();
   if(d){
     const contracts=(d.save&&d.save.contracts)||[];
@@ -255,7 +254,7 @@ function openAide(){
       <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>
       <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} vous accompagne à la voix</span></div>
       <div class="row"><span class="l">Agir dans KSP</span><span class="r">demandez-lui des fonds, de la science ou de la réputation : elle propose, vous validez (mod DTK requis)</span></div>
-      <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code / serveur / GitHub</span></div>
+      <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code ou GitHub</span></div>
     </div>
     <div class="choices"><button class="choice" data-x="1">Fermer</button></div>`);
   $("card").querySelector(".choice").onclick=closeModal;
@@ -335,38 +334,20 @@ function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").repla
 function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary.name) ? S.secretary.name : c.n; }
 function rpDisplayRole(c){ if(c.id==="noemie" && S.secretary){ return S.secretary.gender==="h"?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur"; } return c.r; }
 function secName(){ return (S.secretary&&S.secretary.name)||"Noémie Carron"; }
-function rpKey(id){ return "dtk_rp:"+((S&&S.company)||"")+":"+id; }
+function rpKey(id){ return "dtk_rp:"+((S&&S.mem)||"")+":"+id; }
 function rpLoad(id){ try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return a; } }catch(e){} return []; }
 function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
-function rpForgetAll(){
-  try{ const del=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&(k.indexOf("dtk_rp:")===0||k.indexOf("dtk_greeted:")===0))del.push(k); } del.forEach(k=>localStorage.removeItem(k)); }catch(e){}
-  try{ const co=(S&&S.company)||""; rosterAll().forEach(p=>{ try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:co,character:p.id})}); }catch(e){} }); }catch(e){}
-}
 // Accueil scripté (repli hors-ligne) : la secrétaire t'accueille et rappelle le lien KSP.
 function rpSeedWelcome(){
   try{
     const co=(S&&S.company)||"DTK Enterprise";
-    const key="dtk_rp:"+co+":noemie";
+    const key=rpKey("noemie");
     try{ const ex=localStorage.getItem(key); if(ex){ const a=JSON.parse(ex); if(Array.isArray(a)&&a.length) return; } }catch(e){}
     const sec=(S&&S.secretary&&S.secretary.name)||"Noémie Carron";
     const first=sec.split(/\s+/)[0]||"Noémie";
     const dir=(S&&S.director)||"Esteban";
     const msg="*"+first+" vient à votre rencontre, un dossier sous le bras, et se présente.* Bienvenue à la tête de "+co+", "+dir+". Je suis "+sec+", votre secrétaire — c'est moi qui vous accompagne au quotidien. Votre bureau est relié en direct à votre partie Kerbal Space Program : vos fonds, votre science, votre réputation et votre flotte sont ceux de votre vraie partie. Dites-moi quand vous voulez préparer un lancement, faire le point, ou comprendre une mission.";
     localStorage.setItem(key, JSON.stringify([{role:"assistant",content:msg}]));
-  }catch(e){}
-}
-// La secrétaire vient t'accueillir d'elle-même, UNE fois, au démarrage.
-function rpMaybeGreet(){
-  try{
-    const co=(S&&S.company)||"DTK Enterprise";
-    if(localStorage.getItem("dtk_greeted:"+co)) return;
-    const ex=localStorage.getItem("dtk_rp:"+co+":noemie"); if(!ex) return;
-    const a=JSON.parse(ex);
-    if(!Array.isArray(a)||a.length!==1||a[0].role!=="assistant") return;
-    localStorage.setItem("dtk_greeted:"+co,"1");
-    rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
-    rpMsgs=a; rpView();
-    rpGreetOpening();   // accueil VIVANT généré par l'IA (remplace le scripté si le serveur répond)
   }catch(e){}
 }
 // Accueil naturel : la secrétaire t'accueille elle-même, te salue par ton nom (ou te le demande).
@@ -379,7 +360,7 @@ async function rpGreetOpening(){
     const instr="[OUVERTURE DE PARTIE] Le directeur arrive à l'entreprise pour la première fois de la session. Accueille-le TOI-MÊME, de façon chaleureuse et NATURELLE, en 1 à 2 phrases, pleinement en RP (aucune méta). "
       + (known ? ("Salue-le par son nom (« "+dir+" »), présente-toi d'une touche, et propose ton aide pour démarrer.")
                : ("Présente-toi brièvement, puis demande-lui poliment comment tu dois l'appeler."));
-    const payload={ character:"noemie", messages:[{role:"user",content:instr}], director:S.director, company:S.company };
+    const payload={ character:"noemie", messages:[{role:"user",content:instr}], director:S.director, company:S.company, game:S.mem };
     if(S&&S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
@@ -400,17 +381,16 @@ function rpAutoOpen(){
     rpMsgs=rpLoad("noemie");
     rpOpen=true; rpView();
     rpSyncFromServer("noemie");
-    const co=(S&&S.company)||"DTK Enterprise";
-    if(!localStorage.getItem("dtk_greeted:"+co) && rpMsgs.length<=1){
-      localStorage.setItem("dtk_greeted:"+co,"1");
+    if(!localStorage.getItem("dtk_greeted:"+S.mem) && rpMsgs.length<=1){
+      localStorage.setItem("dtk_greeted:"+S.mem,"1");
       rpGreetOpening();   // première fois : accueil vivant généré, parlé, puis écoute auto
-    }
+    } else if(window.DTK_STATUS && window.DTK_STATUS.openai) kickVoiceOnce();   // le clic sur l'accueil suffit : on peut parler tout de suite
   }catch(e){}
 }
 function rpGreetSoon(){ setTimeout(()=>{ try{ rpAutoOpen(); }catch(e){} }, 500); }
 async function rpSyncFromServer(id){
   try{
-    const r=await fetch('/api/rp/history?company='+encodeURIComponent(S.company||'')+'&character='+encodeURIComponent(id));
+    const r=await fetch('/api/rp/history?company='+encodeURIComponent(S.mem||'')+'&character='+encodeURIComponent(id));
     if(!r.ok) return;
     const j=await r.json();
     if(j && Array.isArray(j.messages) && j.messages.length>rpMsgs.length && rpChar && rpChar.id===id){
@@ -456,7 +436,8 @@ function rpSyncMic(){
   const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent = rpBusy?"⏳ transcription…" : rpListening?(rpHands?"● Je t'écoute… (parle, je t'entends)":"● Écoute… (reclique pour envoyer)") : (rpHands?"🎤 Démarrer la conversation":"🎤 Parler"); mic.classList.toggle("rec",rpListening); }
 }
 function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
-async function rpStartListen(){
+async function rpStartListen(manual){
+  if(window.DTK_STATUS && !window.DTK_STATUS.openai){ if(manual) toast("Pour parler au micro, ajoute ta clé OpenAI dans Réglages. Tu peux déjà lui écrire.","bad"); return; }
   if(!rpVoiceOk()||!rpChar||rpListening||rpBusy||rpStarting) return;
   rpStarting=true;   // bloque toute double-entrée pendant l'await getUserMedia
   try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}   // barge-in : si elle parle, on la coupe quand tu prends la parole
@@ -495,7 +476,7 @@ async function rpDoSend(txt){
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
   let spoke=false;
   try{
-    const payload={ character:rpChar.id, messages:rpMsgs, director:S.director, company:S.company };
+    const payload={ character:rpChar.id, messages:rpMsgs, director:S.director, company:S.company, game:S.mem };
     if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
@@ -519,7 +500,7 @@ async function rpIntro(){
   try{
     if(!rpChar || rpMsgs.length) return;
     const instr="[PREMIER CONTACT] Le directeur ("+((S&&S.director)||"le directeur")+") vient te voir pour la première fois de la session. Présente-toi TOI-MÊME, brièvement et chaleureusement — ton nom et ton rôle dans l'entreprise — en 1 à 2 phrases, pleinement en RP (aucune méta).";
-    const payload={ character:rpChar.id, messages:[{role:"user",content:instr}], director:S.director, company:S.company };
+    const payload={ character:rpChar.id, messages:[{role:"user",content:instr}], director:S.director, company:S.company, game:S.mem };
     if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
     rpThinking=true; rpView();
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -571,7 +552,7 @@ async function rpProDeliver(condition){
   try{ if(wasListening) rpStopListen(true); }catch(e){}
   let line=condition;
   try{
-    const payload={ character:"noemie", messages:[{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}], director:S.director, company:S.company };
+    const payload={ character:"noemie", messages:[{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}], director:S.director, company:S.company, game:S.mem };
     if(S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
@@ -638,57 +619,32 @@ function rpView(){
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
-  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
+  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.mem||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
   const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
   const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
-  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(); };
+  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(true); };
   rpSyncMic();
 }
 
 /* ===== sauvegarde : transfert ===== */
 function openSaveMenu(){
   const code = btoa(unescape(encodeURIComponent(JSON.stringify(S))));
-  const ghLogin = (window.DTK_CLOUD && window.DTK_CLOUD.login()) || "";
-  const ghBlock = ghLogin
-    ? `<div class="faint" style="font-size:12px;margin-bottom:8px">Compte GitHub : <b style="color:var(--good)">connecté — ${esc(ghLogin)}</b>. Ta partie se range dans un Gist privé ; reprends-la sur n'importe quel appareil.</div>
-       <div class="choices">
-         <button class="choice" data-a="ghpush">Sauver sur GitHub</button>
-         <button class="choice" data-a="ghpull">Charger depuis GitHub</button>
-         <button class="choice" data-a="ghout" style="color:var(--dim)">Se déconnecter</button>
-       </div>`
-    : `<div class="faint" style="font-size:12px;margin-bottom:8px">Compte GitHub : lie ta sauvegarde à ton compte (gratuit, sans serveur). Crée un <a href="https://github.com/settings/tokens/new?scopes=gist&description=DTK%20Enterprise" target="_blank" rel="noopener" style="color:var(--accent)">jeton perso (scope « gist »)</a>, colle-le ci-dessous. Il reste dans CE navigateur.</div>
-       <input id="ghtok" type="password" spellcheck="false" placeholder="jeton GitHub (ghp_…)" autocomplete="off" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px ui-monospace,Menlo,monospace;padding:9px;margin-bottom:9px">
-       <div class="choices"><button class="choice" data-a="ghconnect">Connecter GitHub</button></div>`;
   openModal(`<div class="tag" style="color:var(--gold)">Sauvegarde</div>
     <h2>Transférer ta partie</h2>
-    <p>Ton profil (entreprise, directeur, secrétaire, équipe) est enregistré dans ce navigateur. Les données de jeu, elles, vivent dans ta partie KSP. Pour reprendre ton profil ailleurs : copie ce code et restaure-le là-bas.</p>
+    <p>Ton profil (entreprise, directeur, secrétaire, équipe) est enregistré dans ce navigateur. Les données de jeu, elles, vivent dans ta partie KSP. Pour reprendre ton profil ailleurs : copie ce code et ajoute-le là-bas.</p>
     <textarea id="savecode" spellcheck="false" style="width:100%;height:84px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:12px/1.4 ui-monospace,Menlo,Consolas,monospace;padding:9px;margin-bottom:12px">${code}</textarea>
     <div class="choices">
       <button class="choice" data-a="copy">Copier le code</button>
-      <button class="choice" data-a="restore">Restaurer depuis le code ci-dessus</button>
+      <button class="choice" data-a="restore">Ajouter la partie de ce code</button>
       <button class="choice" data-a="dl">Télécharger un fichier de sauvegarde</button>
     </div>
-    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">
-      <div class="faint" style="font-size:12px;margin-bottom:8px">Serveur de sauvegarde (auto-hébergé) : reprends ton profil sur n'importe quel appareil avec une clé. Actif quand le jeu est servi par ton serveur local.</div>
-      <input id="srvkey" spellcheck="false" placeholder="clé de sauvegarde (ex : esteban-01)" value="${localStorage.getItem('dtk_key')||''}" style="width:100%;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px ui-monospace,Menlo,monospace;padding:9px;margin-bottom:9px">
-      <div class="choices">
-        <button class="choice" data-a="push">Envoyer au serveur</button>
-        <button class="choice" data-a="pull">Charger depuis le serveur</button>
-      </div>
-    </div>
-    <div style="margin-top:14px;border-top:1px solid var(--line);padding-top:12px">${ghBlock}</div>
+    <p style="margin:14px 0 0">Pour retrouver toutes tes parties sur un autre ordinateur, connecte GitHub sur l'écran d'accueil (« Changer de partie »).</p>
     <div class="choices" style="margin-top:9px"><button class="choice" data-a="cancel" style="color:var(--dim)">Fermer</button></div>`);
   $("card").querySelectorAll(".choice").forEach(b=>b.onclick=async()=>{
     const a=b.dataset.a, ta=$("savecode");
     if(a==="copy"){ try{ await navigator.clipboard.writeText(ta.value); b.textContent="Copié ✓"; }catch(e){ ta.focus(); ta.select(); b.textContent="Sélectionné — Ctrl/Cmd+C"; } return; }
     if(a==="dl"){ try{ const blob=new Blob([ta.value],{type:"text/plain"}); const u=URL.createObjectURL(blob); const link=document.createElement("a"); link.href=u; link.download="dtk-profil.txt"; document.body.appendChild(link); link.click(); link.remove(); setTimeout(()=>URL.revokeObjectURL(u),1000); b.textContent="Téléchargé ✓"; }catch(e){ b.textContent="Indisponible ici"; } return; }
-    if(a==="restore"){ try{ const o=migrate(JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))))); if(o){ S=o; closeModal(); save(); render(); startTicker(); toast("Profil restauré ✓","ok"); } else b.textContent="Code invalide"; }catch(e){ b.textContent="Code illisible"; } return; }
-    if(a==="push"){ const key=$("srvkey").value.trim(); if(!key){ b.textContent="Entre une clé"; return; } localStorage.setItem('dtk_key',key); b.textContent="Envoi…"; try{ const r=await fetch('/api/save',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({key,data:S})}); b.textContent=r.ok?"Envoyé ✓":"Serveur indisponible"; }catch(e){ b.textContent="Serveur indisponible"; } return; }
-    if(a==="pull"){ const key=$("srvkey").value.trim(); if(!key){ b.textContent="Entre une clé"; return; } localStorage.setItem('dtk_key',key); b.textContent="Chargement…"; try{ const r=await fetch('/api/save?key='+encodeURIComponent(key)); const j=await r.json(); const o=migrate(j&&j.data); if(o){ S=o; closeModal(); save(); render(); startTicker(); toast("Profil chargé du serveur ✓","ok"); } else b.textContent="Aucune sauvegarde pour cette clé"; }catch(e){ b.textContent="Serveur indisponible"; } return; }
-    if(a==="ghconnect"){ const tok=($("ghtok").value||"").trim(); if(!tok){ b.textContent="Colle ton jeton"; return; } b.textContent="Connexion…"; b.disabled=true; const res=await window.DTK_CLOUD.connect(tok); if(res.ok){ toast("GitHub connecté — "+res.login+" ✓","ok"); openSaveMenu(); } else { b.disabled=false; b.textContent=res.error||"Échec"; } return; }
-    if(a==="ghpush"){ b.textContent="Sauvegarde…"; b.disabled=true; const res=await window.DTK_CLOUD.push(S); b.disabled=false; b.textContent=res.ok?"Sauvé sur GitHub ✓":(res.error||"Échec"); if(res.ok)toast("Profil sauvé sur GitHub ✓","ok"); return; }
-    if(a==="ghpull"){ b.textContent="Chargement…"; b.disabled=true; const res=await window.DTK_CLOUD.pull(); if(res.ok){ const o=migrate(res.data); if(o){ S=o; closeModal(); save(); render(); startTicker(); toast("Profil chargé depuis GitHub ✓","ok"); return; } b.disabled=false; b.textContent="Sauvegarde illisible"; } else { b.disabled=false; b.textContent=res.error||"Échec"; } return; }
-    if(a==="ghout"){ window.DTK_CLOUD.disconnect(); toast("GitHub déconnecté","ok"); openSaveMenu(); return; }
+    if(a==="restore"){ try{ const o=migrate(JSON.parse(decodeURIComponent(escape(atob(ta.value.trim()))))); if(o){ window.DTK_GAMES.create(o); location.reload(); } else b.textContent="Code invalide"; }catch(e){ b.textContent="Code illisible"; } return; }
     closeModal();
   });
 }
@@ -698,18 +654,15 @@ function openModal(h){ $("card").innerHTML=h; $("modal").classList.add("on"); }
 function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rpStopListen(); }catch(e){} }
 
 /* ===== câblage ===== */
-$("reset").onclick=()=>{ if(confirm("Nouvelle partie ? Cela repart d'un profil vierge et efface l'historique des conversations.")){
-  // Coupe net la voix + le micro de la session en cours avant de repartir.
-  try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}
-  try{ rpStopListen(); }catch(e){}
-  rpHands=false; rpOpen=false; _voiceKicked=false;
-  rpForgetAll(); const after=(st)=>{ S=st; rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); }; if(window.DTK_onboarding){ window.DTK_onboarding(after); } else { S=freshState(); rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); } } };
+// Recharger la page coupe net voix, micro et réponses en cours : rien ne déborde sur la partie suivante.
+$("switch").onclick=()=>{ save(); location.reload(); };
+$("settings").onclick=()=>window.DTK_HOME.settings();
 $("savemenu").onclick=openSaveMenu;
 $("t-staff").onclick=openStaff;
 $("t-rp").onclick=rpPicker;
 $("t-aide").onclick=openAide;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
-$("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée — nécessite le serveur auto-hébergé + une clé TTS","ok"); };
+$("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpOpen) rpCollapse(); } });
 // Mode vocal automatique : le navigateur bloque micro+son tant qu'il n'y a eu aucune action.
@@ -728,15 +681,20 @@ let eggI=0;
 const EGG=["DTK : viser haut, aller en orbite.","Ad astra — mais d'abord, la checklist.","Tout vient de ta vraie partie KSP.","Bounty approuve ce lanceur. 🐾"];
 $("logo").onclick=()=>{ toast(EGG[eggI%EGG.length],"ok"); eggI++; beep(720,.1,"sine"); };
 
-/* ===== démarrage ===== */
+/* ===== démarrage : l'écran d'accueil, puis la partie choisie ===== */
+function enter(game){
+  S=game; hrInit();
+  const people=Object.keys(S.hr.status).map(id=>{ const p=seedById(id)||{id}; return {id,name:p.name,role:p.role,dept:p.dept,status:S.hr.status[id],firedOn:S.hr.firedOn[id]}; });
+  fetch("/api/game/enter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.id,save:S.ksp||"",people})}).catch(()=>{});
+  rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon();
+}
 function start(data){
   const m=migrate(data);
   if(m){ S=m; render(); startTicker(); return; }
-  const local=loadLocal();
-  if(local){ S=local; save(); rpSeedWelcome(); render(); startTicker(); rpGreetSoon(); return; }
-  if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); }); }
-  else { S=freshState(); rpSeedWelcome(); render(); startTicker(); rpGreetSoon(); }
+  window.DTK_HOME.open(enter);
 }
 window.DTK_newState=freshState;
+window.DTK_loadLegacy=loadLocal;
+window.DTK_migrate=migrate;
 window.claude?.hot?.snapshot?.(()=>S);
 if(window.claude?.hot?.ready) window.claude.hot.ready(start); else start(window.claude?.hot?.data);

@@ -26,6 +26,7 @@ import save as savemod
 import rp as rpmod
 import quests as questsmod
 import mechjeb as mjmod
+import kspfind
 
 PENDING = os.path.join(os.path.dirname(__file__), "fly_pending.json")
 
@@ -160,30 +161,40 @@ def _derive_save_path(cfg, ships):
     return None
 
 
-def auto_detect_save(cfg):
-    """Avec seulement ksp_root (config minimale), trouve la partie ACTIVE : la sauvegarde
-    <ksp_root>/saves/<NOM>/persistent.sfs la plus récemment modifiée (hors entraînement et
-    scénarios). Renvoie (save_path, ships_dir) — pour que tout marche sans configurer
-    manuellement le dossier Ships ni le chemin de sauvegarde."""
+def ksp_root(cfg):
+    """Dossier KSP : accueil, config.ini, dossier Ships configuré, puis détection automatique."""
     root = cfg_get(cfg, "ksp", "ksp_root", "KSP_ROOT")
-    if not root:
-        return (None, None)
-    saves = os.path.join(root, "saves")
-    if not os.path.isdir(saves):
-        return (None, None)
-    best = None
-    for name in os.listdir(saves):
-        if name.lower() in ("training", "scenarios", "missions"):
-            continue
-        sf = os.path.join(saves, name, "persistent.sfs")
-        if os.path.isfile(sf):
-            m = os.path.getmtime(sf)
-            if best is None or m > best[0]:
-                best = (m, sf, os.path.join(saves, name, "Ships"))
-    if not best:
-        return (None, None)
-    ships = best[2] if os.path.isdir(best[2]) else None
-    return (best[1], ships)
+    ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
+    if not root and ships:   # .../KSP/saves/NOM/Ships
+        root = os.path.dirname(os.path.dirname(os.path.dirname(ships.rstrip("/\\"))))
+    return kspfind.resolve_root(root)
+
+
+def current_save(cfg):
+    """Partie suivie : (nom, persistent.sfs, dossier Ships). La partie choisie sur l'accueil
+    prime ; sans choix, on garde l'ancien comportement (config.ini, sinon la plus récente)."""
+    root, picked = ksp_root(cfg), kspfind.read_choice().get("save")
+    if not picked:
+        ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
+        path = _derive_save_path(cfg, ships)
+        if path:
+            return os.path.basename(os.path.dirname(path)), path, ships
+        saves = kspfind.list_saves(root)
+        if not saves:
+            return None, None, ships
+        picked = saves[0]["name"]
+    d = os.path.join(root or "", "saves", picked)
+    return picked, os.path.join(d, "persistent.sfs"), os.path.join(d, "Ships")
+
+
+def publish_saves(cfg, server):
+    """Donne à l'écran d'accueil la liste des parties KSP (ou la raison de son absence)."""
+    root, typed, err = ksp_root(cfg), kspfind.read_choice().get("root"), ""
+    if typed and not kspfind.is_ksp(typed):
+        err = "Ce dossier ne contient pas GameData : ce n'est pas le dossier de KSP."
+    elif not root:
+        err = "KSP n'a pas été trouvé automatiquement."
+    rpmod.push_saves(server, {"root": root or "", "error": err, "saves": kspfind.list_saves(root)})
 
 
 def build_state(cfg):
@@ -193,17 +204,12 @@ def build_state(cfg):
       - .craft actif : fusée en cours (pièces réelles, masse, TWR) ;
       - la flotte : tous les plans .craft (VAB/SPH) ;
       - kRPC : vol en direct (toujours relu, c'est le temps réel)."""
-    ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
-    # Config minimale (juste ksp_root) : on retrouve seul la partie active.
-    auto_save, auto_ships = auto_detect_save(cfg)
-    if not ships:
-        ships = auto_ships
+    save_name, save_path, ships = current_save(cfg)
     index = partsindex.load_index(cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json"))
-    data = {}
+    data = {"save_name": save_name}
     texts = []
 
     # 1) Sauvegarde (programme complet)
-    save_path = _derive_save_path(cfg, ships) or auto_save
     if save_path:
         s = _read_cached(save_path, savemod.read_save)
         if s:
@@ -249,7 +255,7 @@ def build_state(cfg):
     # 5) Missions DTK : l'IA pioche dans la banque selon la progression + l'état courant
     try:
         bank = questsmod.load_bank()
-        prog = questsmod.load_progress()
+        prog = questsmod.load_progress(questsmod.progress_path(save_name))
         qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 2)  # allégé : 2 quêtes DTK à la fois, les contrats de base restent
         if qtext:
             texts.append(qtext)
@@ -275,7 +281,7 @@ PERSONAS = {
 
 def mode_play(cfg):
     key = cfg_get(cfg, "api", "anthropic_api_key", "ANTHROPIC_API_KEY")
-    model = cfg_get(cfg, "api", "model", "DTK_MODEL", "claude-3-5-haiku-latest")
+    model = cfg_get(cfg, "api", "model", "DTK_MODEL", "claude-haiku-5-5")
     who = (cfg_get(cfg, "bridge", "character", "DTK_CHARACTER", "secretaire") or "secretaire").lower()
     persona = PERSONAS.get(who, PERSONAS["secretaire"])
     if not key:
@@ -317,6 +323,13 @@ def push_crew(server, crew):
             "state": k.get("state", ""),
         })
 
+def wait(period, stamp):
+    """Pause entre deux lectures, écourtée si le joueur change de partie."""
+    end = time.time() + period
+    while time.time() < end and kspfind.choice_stamp() == stamp:
+        time.sleep(0.5)
+
+
 def mode_serve(cfg):
     server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
     period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
@@ -326,8 +339,13 @@ def mode_serve(cfg):
     last_crew = None
     last_vessels = None
     fly_done_at = None
+    stamp_choice = kspfind.choice_stamp()
     while True:
         try:
+            if kspfind.choice_stamp() != stamp_choice:   # autre partie choisie : on repart de zéro
+                stamp_choice = kspfind.choice_stamp()
+                last = last_crew = last_vessels = None
+            publish_saves(cfg, server)
             # Pilotage : si le directeur a validé une manœuvre en RP, on l'exécute puis on rend compte.
             fly = rpmod.get_fly(server)
             if fly and fly.get("status") == "confirmed" and fly.get("at") != fly_done_at:
@@ -363,7 +381,7 @@ def mode_serve(cfg):
             # Contrat DTK « Completed » => quête validée (débloque la suite) ; « Failed » => noté.
             contracts = ((data.get("save") or {}).get("contracts")) or []
             if contracts:
-                bank = questsmod.load_bank(); prog = questsmod.load_progress()
+                bank = questsmod.load_bank(); ppath = questsmod.progress_path(data.get("save_name")); prog = questsmod.load_progress(ppath)
                 prog.setdefault("failed", [])
                 titles = {q["id"]: q["title"] for q in bank["quests"]}
                 changed = False
@@ -382,12 +400,12 @@ def mode_serve(cfg):
                         rpmod.push_state(server, f"ÉCHEC DE CONTRAT DANS KSP : « {titles[qid]} » a échoué. L'entreprise encaisse le revers ; l'équipe réagit et propose de réessayer.", {})
                         print(f"           Contrat KSP échoué -> noté : {qid}")
                 if changed:
-                    questsmod.save_progress(prog)
-            time.sleep(period)
+                    questsmod.save_progress(prog, ppath)
+            wait(period, stamp_choice)
         except KeyboardInterrupt:
             print("\nArrêt du pont."); break
         except Exception as e:
-            print("erreur:", str(e)[:120]); time.sleep(period)
+            print("erreur:", str(e)[:120]); wait(period, stamp_choice)
 
 
 def main():
@@ -421,13 +439,13 @@ def main():
     elif args.mode == "fly":
         mode_fly(cfg, args)
     elif args.mode == "quests":
-        bank = questsmod.load_bank(); prog = questsmod.load_progress()
+        bank = questsmod.load_bank(); ppath = questsmod.progress_path(current_save(cfg)[0]); prog = questsmod.load_progress(ppath)
         if args.done:
             if args.done not in prog["done"]: prog["done"].append(args.done)
-            questsmod.save_progress(prog); print("Accomplie :", args.done)
+            questsmod.save_progress(prog, ppath); print("Accomplie :", args.done)
         if args.accept:
             if args.accept not in prog["accepted"]: prog["accepted"].append(args.accept)
-            questsmod.save_progress(prog); print("Acceptée :", args.accept)
+            questsmod.save_progress(prog, ppath); print("Acceptée :", args.accept)
         if not args.done and not args.accept:
             _, data = build_state(cfg)
             print(f"Palier {questsmod.current_tier(bank, prog)} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")

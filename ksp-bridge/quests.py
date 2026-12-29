@@ -8,9 +8,9 @@ de ta partie KSP. Les quêtes DTK s'ajoutent aux contrats RP-1, sans les remplac
 
 Progression suivie dans dtk_progress.json : {done:[ids], accepted:[ids]}.
 """
-import json, os
+import json, os, re, zlib
 
-HERE = os.path.dirname(__file__)
+HERE = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.join(HERE, "quests.json")
 PROGRESS = os.path.join(HERE, "dtk_progress.json")
 
@@ -18,6 +18,16 @@ PROGRESS = os.path.join(HERE, "dtk_progress.json")
 def load_bank(path=BANK):
     with open(path, "r", encoding="utf-8") as f:
         return json.load(f)
+
+
+def progress_path(save_name):
+    """Une progression par partie KSP. L'ancien fichier unique revient à la première partie suivie."""
+    if not save_name:
+        return PROGRESS
+    p = os.path.join(HERE, "dtk_progress_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", save_name)[:40], zlib.crc32(save_name.encode("utf-8"))))
+    if not os.path.exists(p) and os.path.exists(PROGRESS):
+        os.replace(PROGRESS, p)
+    return p
 
 
 def load_progress(path=PROGRESS):

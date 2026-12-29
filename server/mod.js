@@ -20,6 +20,8 @@ let live = null;      // dernier /state valide du mod
 let liveAt = 0;
 let connected = false;
 let note = "";        // pourquoi on ne peut pas écrire
+let expected = "";    // titre de la partie choisie à l'accueil (vide = pas de contrôle)
+let other = "";       // titre de la partie ouverte dans KSP si ce n'est pas la bonne
 let inflight = null;
 let action = null;    // proposition courante ou dernier résultat
 let told = true;      // le dernier résultat a-t-il été transmis à la secrétaire ?
@@ -44,16 +46,20 @@ function refresh(force) {
     try {
       const s = await call("/state");
       connected = true;
-      if (s && s.ok) { live = s; liveAt = Date.now(); note = ""; }
+      other = s && s.ok && expected && s.save && s.save !== expected ? s.save : "";
+      if (other) { live = null; liveAt = 0; note = "KSP a ouvert « " + other + " », ce n'est pas la partie choisie ici"; }
+      else if (s && s.ok) { live = s; liveAt = Date.now(); note = ""; }
       else {
         live = null; liveAt = 0;
         note = s && s.error === "timeout" ? "KSP ne répond pas (chargement en cours ?)" : (s && s.error) || "réponse illisible du mod";
       }
-    } catch (e) { connected = false; live = null; liveAt = 0; note = "mod KSP non détecté"; }
+    } catch (e) { connected = false; other = ""; live = null; liveAt = 0; note = "mod KSP non détecté"; }
     finally { inflight = null; }
   })();
   return inflight;
 }
+
+function expect(title) { if (title !== expected) { expected = title; live = null; liveAt = 0; } }
 
 const freshLive = () => (live && Date.now() - liveAt < FRESH_MS ? live : null);
 
@@ -157,6 +163,7 @@ function inject() {
     const bits = Object.values(KINDS).filter(k => typeof s[k.field] === "number").map(k => k.nom + " " + fmt(s[k.field]));
     if (bits.length) t += "\n\n[CHIFFRES EXACTS À L'INSTANT dans KSP (ils priment sur tout autre chiffre donné ici) : " + bits.join(", ") + ".]";
   }
+  if (other) t += "\n\n[ATTENTION : KSP a ouvert une AUTRE partie (« " + other + " ») que celle de ce bureau. Le vol en direct ne concerne pas cette entreprise : préviens le directeur.]";
   const p = pending();
   if (p) t += "\n\n[KSP : proposition affichée, EN ATTENTE de l'accord du directeur : « " + p.label + " »" + (p.reason ? " (" + p.reason + ")" : "") + ". Rien n'est appliqué. S'il accepte clairement, utilise confirm_ksp ; s'il refuse, cancel_ksp.]";
   else if (action && !told) { t += "\n\n[KSP : le directeur a validé « " + action.label + " ». Résultat : " + action.result + " Tiens-en compte.]"; told = true; }
@@ -166,6 +173,7 @@ function inject() {
 
 // La sauvegarde lue par le pont date du dernier enregistrement : le mod donne la valeur de l'instant.
 function overlay(ksp) {
+  if (other && ksp && ksp.data) return Object.assign({}, ksp, { data: Object.assign({}, ksp.data, { live: { available: false, reason: note } }) });
   const s = freshLive();
   if (!s || !ksp || !ksp.data || !ksp.data.save) return ksp;
   const save = Object.assign({}, ksp.data.save);
@@ -178,4 +186,4 @@ function status() {
   return { connected, ready: !!freshLive(), note, state: freshLive(), action };
 }
 
-module.exports = { refresh, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };
+module.exports = { refresh, expect, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };

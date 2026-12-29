@@ -51,8 +51,7 @@
     if(!KSP.connected){
       box.className="kspLive off";
       box.innerHTML=`<div class="kspHead"><span class="dot"></span><b>KSP non connecté</b>
-        — le HUD affiche la simulation interne. Lance KSP, ouvre kRPC (« Start server »)
-        et le pont (<code>play.bat</code>) pour voir ta vraie flotte ici.</div>`;
+— lance KSP et ouvre ta partie : tes fonds et ta flotte s'afficheront ici.</div>`;
       return;
     }
     const d=KSP.data||{}, save=d.save||{}, live=d.live||{}, c=counts(d);
@@ -74,7 +73,7 @@
         const sit=sitFr(v.situation);
         return `<div class="kv-item" title="${(v.type||"")} ${sit}${body}">
           <span class="ic">${icon(v.type)}</span>
-          <span class="nm">${v.name||"sans nom"}</span>
+          <span class="nm">${esc(v.name||"sans nom")}</span>
           <span class="meta">${sit}${body}</span></div>`;
       }).join("")+`</div>`;
     } else {
@@ -90,7 +89,7 @@
       if(live.body) bits.push("autour de "+live.body);
       if(live.altitude!=null) bits.push(nfmt(live.altitude/1000)+" km d'altitude");
       if(live.apoapsis!=null) bits.push("Ap "+nfmt(live.apoapsis/1000)+" km");
-      flight=`<div class="kspFlight"><span class="dot live"></span><b>${name}</b> — ${bits.join(" · ")}</div>`;
+      flight=`<div class="kspFlight"><span class="dot live"></span><b>${esc(name)}</b> — ${bits.join(" · ")}</div>`;
     }
 
     box.innerHTML=`<div class="kspHead"><span class="dot live"></span><b>KSP — EN DIRECT</b>

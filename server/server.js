@@ -3,12 +3,13 @@
 // Chaque joueur lance CE serveur chez lui avec SA PROPRE clé API (dans .env, jamais dans le dépôt).
 try { require("dotenv").config(); } catch (e) {}
 const express = require("express");
-const cors = require("cors");
 const fs = require("fs");
 const path = require("path");
 
 const app = express();
-app.use(cors());
+// Le serveur ne répond qu'à la page locale : pas d'en-tête CORS (un autre site ne peut rien lire),
+// et l'hôte demandé doit être la machine elle-même.
+app.use((req, res, next) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || "") ? next() : res.status(403).end());
 // Seule la page du jeu peut AGIR (POST) : sans ça, n'importe quel site ouvert dans le navigateur
 // pourrait valider une action KSP. Le pont Python n'envoie pas d'en-tête Origin : il passe.
 app.use("/api", (req, res, next) => {
@@ -22,8 +23,10 @@ const ROOT = path.join(__dirname, "..");
 const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
+const STAFF_LOCAL = path.join(__dirname, "staff.local.json"); // changements de la partie en cours (hors dépôt)
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const STORE_BACKEND = store.init();
+const setup = require("./setup"); // clés, GitHub, choix de la partie KSP
 const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -41,22 +44,50 @@ app.post("/api/save", (req, res) => {
 });
 
 // ---- Personnel (base de données) ----
-app.get("/api/staff", (req, res) => res.json(rd(STAFF, { people: [] })));
+// staff.json = fiches de départ (dépôt) ; staff.local.json = ce que la partie en cours y change.
+function staff() {
+  const db = rd(STAFF, { people: [] }), local = rd(STAFF_LOCAL, {});
+  const people = db.people.map(p => Object.assign({}, p, local[p.id]));
+  for (const id of Object.keys(local)) if (!db.people.some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
+  return { people };
+}
+app.get("/api/staff", (req, res) => res.json(staff()));
 app.post("/api/staff/:id", (req, res) => {
-  const db = rd(STAFF, { people: [] });
-  const i = db.people.findIndex(p => p.id === req.params.id);
-  const patch = req.body || {};
-  if (i >= 0) db.people[i] = Object.assign({}, db.people[i], patch);
-  else db.people.push(Object.assign({ id: req.params.id }, patch));
-  db.updated = new Date().toISOString().slice(0, 10);
-  wr(STAFF, db); res.json({ ok: true, people: db.people.length });
+  const local = rd(STAFF_LOCAL, {}), id = req.params.id;
+  local[id] = Object.assign({}, local[id], req.body, { id });
+  wr(STAFF_LOCAL, local); res.json({ ok: true, people: staff().people.length });
+});
+
+// ---- Mise en route (clés, GitHub) et choix de la partie ----
+app.post("/api/setup/key", async (req, res) => res.json(await setup.setKey((req.body || {}).name, (req.body || {}).key)));
+app.post("/api/github/start", async (req, res) => res.json(await setup.githubStart()));
+app.post("/api/github/poll", async (req, res) => res.json(await setup.githubPoll()));
+app.get("/api/ksp/saves", (req, res) => res.json(setup.saves()));
+app.post("/api/ksp/saves", (req, res) => { setup.setBridge(req.body); kspMod.expect(setup.expectedTitle()); res.json({ ok: true }); });
+app.post("/api/ksp/root", (req, res) => { setup.setChoice({ root: String((req.body || {}).root || "").trim().replace(/^"|"$/g, "") }); res.json({ ok: true }); });
+// Le joueur entre dans une partie : le serveur, le pont et l'équipe suivent celle-là.
+app.post("/api/game/enter", (req, res) => {
+  const b = req.body || {}, save = String(b.save || ""), prev = setup.choice();
+  if (/[\\/]/.test(save) || save === "..") return res.status(400).json({ error: "partie KSP invalide" });
+  const newSave = save !== prev.save;
+  if (newSave) kspState = null;
+  if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); flyState = null; }
+  const old = rd(STAFF_LOCAL, {}), local = {};
+  if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
+  for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
+  wr(STAFF_LOCAL, local);
+  setup.setChoice({ save, game: String(b.game || "") });
+  kspMod.expect(setup.expectedTitle());
+  res.json({ ok: true });
 });
 
 // ---- Budget ----
 const spent = () => (rd(USAGE, {})[month()]) || 0;
 const addSpent = c => { const u = rd(USAGE, {}); u[month()] = (u[month()] || 0) + c; wr(USAGE, u); };
+// L'ancien modèle par défaut n'existe plus : une configuration qui le cite encore doit marcher quand même.
+const modelId = () => { const m = process.env.MODEL || ""; return !m || m === "claude-3-5-haiku-latest" ? "claude-haiku-5-5" : m; };
 const priceFor = u => {
-  const pin = +(process.env.PRICE_IN || 0.8), pout = +(process.env.PRICE_OUT || 4);
+  const pin = +(process.env.PRICE_IN || 0.1), pout = +(process.env.PRICE_OUT || 0.5);
   return ((u.input_tokens || 0) / 1e6) * pin + ((u.output_tokens || 0) / 1e6) * pout;
 };
 app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
@@ -68,10 +99,11 @@ app.get("/api/status", (req, res) => {
   res.json({
     server: true,
     anthropic: !!process.env.ANTHROPIC_API_KEY,
-    model: process.env.MODEL || "",
+    model: modelId(),
     openai: !!process.env.OPENAI_API_KEY,
     tts, ttsProvider: tp,
     ksp: kspFresh,
+    bridge: setup.bridgeOn(),
     mod: kspMod.status().connected,
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
@@ -86,6 +118,8 @@ app.post("/api/ksp", (req, res) => {
   // On ne doit PAS écraser la dernière flotte connue : on garde les données riches précédentes
   // et on ne rafraîchit que le résumé + l'horodatage. Le HUD reste alimenté.
   const prev = (kspState && kspState.data) || {};
+  const picked = setup.choice().save;
+  if (picked && b.data && b.data.save && b.data.save_name !== picked) return res.json({ ok: false }); // envoi parti avant un changement de partie
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
   res.json({ ok: true });
@@ -220,15 +254,15 @@ Règles d'or de conseil : (1) NE JAMAIS inventer de chiffres — utilise d'abord
 }
 app.post("/api/rp", async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(400).json({ error: "clé API absente (copie .env.example en .env et renseigne ANTHROPIC_API_KEY)" });
-  const { character, messages, director, company, secretaryName, secretaryGender } = req.body || {};
-  const p = rd(STAFF, { people: [] }).people.find(x => x.id === character);
+  if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
+  const { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
+  const p = staff().people.find(x => x.id === character);
   if (!p) return res.status(400).json({ error: "personnage inconnu" });
   const ctx = { director, company, secretaryName, secretaryGender };
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
-  const model = process.env.MODEL || "claude-3-5-haiku-latest";
+  const model = modelId();
   const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
   // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
@@ -243,10 +277,12 @@ app.post("/api/rp", async (req, res) => {
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
+    // Haiku 5.5 réfléchit par défaut, ce qui mangerait le petit max_tokens d'une réplique parlée.
+    if (/^claude-haiku-5/.test(model)) body.thinking = { type: "disabled" };
     let lastErr;
     for (let i = 0; i < 3; i++) {   // jusqu'a 3 tentatives sur echec reseau passager (fetch failed)
       try {
-        const r = await fetch("https://api.anthropic.com/v1/messages", {
+        const r = await fetch((process.env.ANTHROPIC_BASE || "https://api.anthropic.com") + "/v1/messages", {
           method: "POST",
           headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
           body: JSON.stringify(body)
@@ -283,7 +319,7 @@ app.post("/api/rp", async (req, res) => {
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     if (!reply.trim()) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
-    try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+    try { store.setMemory(game || company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     res.json({ reply, actions });
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
 });
@@ -338,7 +374,7 @@ function ttsStyle(role) {
 }
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
-  if (prov === "none") return res.status(400).json({ error: "voix désactivée (règle TTS_PROVIDER=openai ou elevenlabs dans server/.env)" });
+  if (prov === "none") return res.status(400).json({ error: "voix désactivée (ajoute ta clé OpenAI dans les réglages)" });
   const text = String((req.body && req.body.text) || "").trim().slice(0, 1200);
   const role = (req.body && req.body.role) || "secretary";
   if (!text) return res.status(400).json({ error: "texte vide" });
@@ -407,7 +443,11 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
 });
 
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
-app.use(express.static(ROOT));
+// Uniquement la page : ni la mémoire, ni les réglages, ni les clés du dossier ne sont servis.
+app.get("/", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
+app.get("/index.html", (req, res) => res.sendFile(path.join(ROOT, "index.html")));
+app.use("/css", express.static(path.join(ROOT, "css")));
+app.use("/js", express.static(path.join(ROOT, "js")));
 
 // JSON invalide reçu sur une route POST : on répond proprement, sans trace dans les logs.
 app.use((err, req, res, next) => {

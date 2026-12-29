@@ -23,6 +23,17 @@ def push_state(server_url, summary, data=None):
         return False
 
 
+def push_saves(server_url, payload):
+    """Publie la liste des parties KSP pour l'écran d'accueil."""
+    req = urllib.request.Request(server_url.rstrip("/") + "/api/ksp/saves", data=json.dumps(payload).encode("utf-8"),
+                                 headers={"Content-Type": "application/json"}, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=8) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 def get_fly(server_url):
     """Lit l'état de vol courant du serveur (proposition en attente / validée / etc.)."""
     try:
@@ -55,10 +66,10 @@ def push_staff(server_url, sid, patch):
 
 
 def ask_claude(api_key, model, system, messages, max_tokens=400):
-    body = json.dumps({
-        "model": model, "max_tokens": max_tokens,
-        "system": system, "messages": messages,
-    }).encode("utf-8")
+    payload = {"model": model, "max_tokens": max_tokens, "system": system, "messages": messages}
+    if model.startswith("claude-haiku-5"):   # sinon la réflexion mange le petit max_tokens
+        payload["thinking"] = {"type": "disabled"}
+    body = json.dumps(payload).encode("utf-8")
     req = urllib.request.Request(
         "https://api.anthropic.com/v1/messages", data=body, method="POST",
         headers={"content-type": "application/json", "x-api-key": api_key,

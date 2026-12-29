@@ -3,6 +3,7 @@
    Plus d'erreur d'ordre (lance le projet, puis KSP, puis kRPC) ni de mauvais lien. */
 (function(){
   function ico(ok){ return ok ? '<span class="su-ok">✓</span>' : '<span class="su-no">○</span>'; }
+  const SET='<button class="hm-text" data-set>Ajouter ma clé</button>';
   function micOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
 
   function render(st){
@@ -17,8 +18,8 @@
 
     const items=[
       [true,          "Serveur DTK démarré",       ""],
-      [!!st.anthropic,"Clé IA (Claude) détectée",  "Colle ta clé après ANTHROPIC_API_KEY dans server/.env, puis relance play.bat."],
-      [!!st.tts,      "Voix (OpenAI) prête",       "Mets TTS_PROVIDER=openai et ta clé OPENAI_API_KEY dans server/.env, relance play.bat."],
+      [!!st.anthropic,"Clé IA (Claude) détectée",  SET],
+      [!!st.tts,      "Voix (OpenAI) prête",       SET],
       [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
       [!!st.ksp,      "KSP connecté (en direct)",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
       [!!st.mod,      "Mod DTK dans KSP (écriture)", "Relance <code>play.bat</code> avec KSP fermé (il installe le mod), puis lance KSP."]
@@ -35,11 +36,13 @@
     box.hidden=false; box.className="dtkSetup warn";
     box.innerHTML=`<div class="su-head">Mise en route — il reste ${left} étape${left>1?"s":""}</div>`+
       items.map(([ok,label,hint])=>`<div class="su-item ${ok?"done":""}">${ico(ok)} <b>${label}</b>${(!ok&&hint)?` — <span class="su-hint">${hint}</span>`:""}</div>`).join("");
+    box.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>window.DTK_HOME.settings());
   }
 
   async function poll(){
     let st=null;
     try{ const r=await fetch("/api/status",{cache:"no-store"}); st=await r.json(); }catch(e){ st=null; }
+    window.DTK_STATUS=st;
     render(st);
     setTimeout(poll, 4000);
   }

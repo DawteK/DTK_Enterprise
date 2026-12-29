@@ -99,3 +99,17 @@ test("les chiffres du mod priment sur la sauvegarde", async () => {
   assert.equal(mod.overlay(src).data.save.funds, 10000);
   assert.equal(src.data.save.funds, 1);
 });
+
+test("KSP a ouvert une autre partie que celle choisie : ni écriture ni chiffres mélangés", async () => {
+  await mod.propose({ kind: "funds", delta: 5 });
+  const id = mod.pending().id;
+  mod.expect("B"); await mod.refresh(true);
+  assert.match((await mod.confirm(id)).msg, /pas la partie choisie/);
+  assert.match((await mod.propose({ kind: "funds", delta: 5 })).msg, /pas la partie choisie/);
+  const src = { at: 1, data: { save: { funds: 1 }, live: { available: true } } };
+  assert.equal(mod.overlay(src).data.save.funds, 1);
+  assert.equal(mod.overlay(src).data.live.available, false);
+  assert.equal(game.writes, 0);
+  mod.expect("A"); assert.equal((await mod.propose({ kind: "funds", delta: 5 })).ok, true);
+  mod.expect("");
+});
