@@ -183,10 +183,18 @@ Puis copie le dossier `DTKContracts/` dans le `GameData` de KSP (le mod Contract
 Configurator doit être installé). Les contrats DTK forment un **groupe séparé** : ils
 s'ajoutent à ceux de RP-1 sans les remplacer. Chaque contrat reprend le titre, la
 description RP, les récompenses (fonds/réputation/science) et **chaîne les prérequis**
-(un contrat ne s'ouvre qu'une fois les précédents validés). L'objectif est mappé au mieux
-vers un paramètre `ReachState` (orbite, suborbital, atterrissage, survol, + équipage si
-besoin) ; comme les objectifs sont rédigés en français, ce mapping est une **base** à
-ajuster en jeu si un contrat ne se valide pas exactement comme tu veux. Un fichier
+(un contrat ne s'ouvre qu'une fois les précédents validés).
+
+Chaque objectif est vérifié par KSP à partir du champ `check` de la quête (altitude,
+inclinaison, équipage, antenne, données scientifiques, retour au sol, nombre de
+satellites...), jamais deviné depuis le texte. Dans `quests.json`, `[a, b]` et `{a|b}`
+donnent la valeur du jeu de base puis celle de **Real Solar System** : la même mission vise
+Kerbin et 70 km d'atmosphère, ou la Terre et 140 km. Le fichier produit contient les deux ;
+ModuleManager applique la version RSS toute seule. Après une modification, relance
+`python contracts.py` et les tests (`python -m unittest discover -s ksp-bridge/tests`).
+
+Un contrat **déjà accepté** garde les conditions qu'il avait ce jour-là. Ne renomme et ne
+retire jamais un `id` de quête : KSP ferait échouer le contrat en cours. Un fichier
 `DTKContracts/DTKEnterprise.cfg` déjà généré est fourni dans le dépôt.
 
 ## Le lien KSP → entreprise (rien au hasard)
