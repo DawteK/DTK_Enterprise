@@ -26,7 +26,7 @@ before(async () => {
   srv = spawn(process.execPath, ["server.js"], { cwd: path.join(dir, "server"), stdio: "ignore", env: { PATH: process.env.PATH, PORT: port, GITHUB_BASE: f, GITHUB_CLIENT_ID: "id", ANTHROPIC_BASE: f, OPENAI_BASE: f, KSP_MOD_URL: "http://127.0.0.1:1" } });
   for (let i = 0; i < 50; i++) { try { await get("/api/status"); return; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
 });
-after(() => { srv.kill(); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test("clé : refusée si mauvaise, enregistrée si bonne, jamais renvoyée", async () => {
   assert.equal((await post("/api/setup/key", { name: "anthropic", key: "x".repeat(30) })).j.ok, false);
@@ -48,7 +48,7 @@ test("rien de privé n'est servi, et un autre site ne peut ni lire ni agir", asy
   assert.equal((await fetch(base + "/js/home.js")).status, 200);
   assert.equal((await fetch(base + "/api/status", { headers: { origin: "https://evil.example" } })).headers.get("access-control-allow-origin"), null);
   assert.equal((await post("/api/setup/key", { name: "openai", key: KEY }, { origin: "https://evil.example" })).code, 403);
-  const rebind = await new Promise(r => http.get({ host: "127.0.0.1", port, path: "/api/status", headers: { host: "evil.example" } }, x => r(x.statusCode)));
+  const rebind = await new Promise(r => http.get({ host: "127.0.0.1", port, path: "/api/status", headers: { host: "evil.example" } }, x => { x.resume(); r(x.statusCode); }));
   assert.equal(rebind, 403);
 });
 

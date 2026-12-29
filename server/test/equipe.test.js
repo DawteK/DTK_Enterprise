@@ -75,7 +75,7 @@ before(async () => {
   srv = spawn(process.execPath, ["server.js"], { cwd: path.join(__dirname, ".."), stdio: "ignore", env: { PATH: process.env.PATH, PORT: port, DTK_DATA_DIR: dir, ANTHROPIC_BASE: "http://127.0.0.1:" + fake.address().port, ANTHROPIC_API_KEY: "a", TTS_PROVIDER: "openai", OPENAI_API_KEY: "o", KSP_MOD_URL: "http://127.0.0.1:1" } });
   for (let i = 0; i < 50; i++) { try { await fetch(base + "/api/status"); return; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
 });
-after(() => { srv.kill(); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test("convocation : Dimitri arrive même si l'IA oublie la marque, et elle est prévenue", async () => {
   calls = []; ai = [say("Je l'appelle tout de suite.")];

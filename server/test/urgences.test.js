@@ -74,7 +74,7 @@ before(async () => {
   fs.writeFileSync(path.join(dir, "server/.env"), "TTS_PROVIDER=openai\nTTS_MODEL_OPENAI=gpt-4o-mini-tts\nVOICE_SECRETARY_OPENAI=nova\nSTT_MODEL=whisper-1\nSTT_PRICE_PER_MIN=0.006\n");
   await start({ DTK_TTS_LEGACY_END: "2999-01-01" });
 });
-after(() => { srv.kill(); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 beforeEach(async () => { ai = []; calls = {}; rt = {}; await post("/api/ksp/saves", { root: "/k", saves: [] }); });
 
 test("vol : l'IA ne peut pas proposer et lancer dans la même réponse", async () => {
