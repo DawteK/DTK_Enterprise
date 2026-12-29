@@ -1,0 +1,111 @@
+# DTK Enterprise — Architecture & modèle de données
+
+Ce document explique **comment le projet est construit**, **d'où vient chaque information**
+(réel KSP, calculé, ou RP), et **comment l'installer et y jouer**. Objectif : que le projet
+soit concret, cohérent, et accessible à n'importe qui depuis GitHub.
+
+---
+
+## 1. Deux mondes reliés, jamais confondus
+
+- **KSP (le jeu spatial)** : Kerbal Space Program + ses mods. Il tourne seul et produit des
+  fichiers (ta sauvegarde `persistent.sfs`) et un flux temps réel (kRPC). C'est la **réalité**.
+- **DTK Enterprise (l'appli web)** : une couche de gestion/RP posée **par-dessus**, qui **lit**
+  KSP et l'affiche comme ton entreprise spatiale. Elle ne peut pas casser KSP.
+
+Le site **lit** KSP. Il ne modifie jamais ton économie (voir §4).
+
+---
+
+## 2. Les trois origines de données (badges du HUD)
+
+Chaque chiffre du HUD porte une étiquette qui dit d'où il vient. Rien n'est ambigu.
+
+| Badge | Sens | Exemples |
+|-------|------|----------|
+| **KSP** (vert) | **Réel**, lu depuis ta partie, **lecture seule** | Trésorerie (fonds √), science, réputation, vaisseaux, en orbite, satellites, employés (Kerbals) |
+| **calc** (bleu) | **Calculé** à partir du réel, avec une règle transparente | Revenus réseau (fonction des satellites réels en orbite) |
+| **RP** (ambre) | **Couche entreprise/jeu**, ne vient pas de KSP | Moral équipe, sécurité, menace Kane, fortune personnelle, trame narrative |
+
+Règle d'or : **si une donnée existe dans KSP, on affiche la vraie.** Sinon, c'est du RP, et
+c'est badgé comme tel. Pas de chiffre inventé présenté comme réel.
+
+---
+
+## 3. Flux de données
+
+```
+KSP ──persistent.sfs──┐
+     └──kRPC (direct)──┤
+                       ▼
+          ksp-bridge/ (Python)   lit la sauvegarde + le temps réel, choisit les quêtes
+                       │          (auto-détecte ta partie active depuis ksp_root)
+                       ▼
+          server/ (Node)         garde l'état (/api/ksp), parle à l'IA (RP), TTS
+                       │
+                       ▼
+          Page web (index.html + js/)   HUD : panneau « KSP en direct » + entreprise
+```
+
+- **Lecture** : `ksp-bridge/save.py` (fonds, science, réputation, vaisseaux, crew, contrats),
+  `live.py` (vol en direct via kRPC, tous les vaisseaux, carte), `craft.py` (fusée en cours).
+- **Le pont pousse l'état à chaque tour** (~6 s) vers `server/ /api/ksp`, pour que le HUD reste
+  « en direct » même quand rien ne bouge.
+- **Le serveur préserve la dernière flotte connue** quand une notification arrive à vide.
+- **Le front** (`js/ksp.js`) interroge `/api/ksp` toutes les 4 s, affiche la flotte réelle et
+  étiquette l'origine de chaque donnée. Hors-ligne, la simulation interne prend le relais.
+
+---
+
+## 4. Ce qui est lecture seule vs pilotable
+
+kRPC expose les fonds, la science et la réputation en **lecture seule** : le site ne peut pas
+les modifier. C'est volontaire et sain — ta carrière reste réaliste, sans triche.
+
+- **Économie (fonds/science/réputation)** → **lecture seule**. Le site reflète, ne change pas.
+  Pour gagner des fonds, tu joues (contrats, missions) ; le site suit.
+- **Pilotage (lancer, étager, manœuvrer)** → **pilotable** depuis le site via kRPC (+ MechJeb,
+  optionnel). C'est la seule chose que le site peut faire *dans* le jeu, et toujours avec ta
+  validation (l'ingénieur propose, tu confirmes).
+
+---
+
+## 5. Le lien contrat → quête
+
+Les quêtes DTK (55) sont générées en **contrats natifs KSP** via Contract Configurator
+(`ksp-bridge/contracts.py` → `GameData/DTKContracts/DTKEnterprise.cfg`). Quand un contrat DTK
+**réussit** dans KSP, le pont le détecte dans la sauvegarde et **valide la quête** côté
+entreprise (et débloque la suite) ; un échec est noté. Rien au hasard : tout vient de KSP.
+
+---
+
+## 6. Installer & jouer (pour n'importe qui)
+
+**Prérequis** : KSP (1.8–1.12), [CKAN](https://github.com/KSP-CKAN/CKAN/releases),
+[Node.js](https://nodejs.org) 18+, [Python](https://python.org) 3.
+
+1. **Récupérer le projet** : `git clone https://github.com/DawteK/DTK_Enterprise.git`
+2. **Mods KSP** (via CKAN) : **kRPC**, **MechJeb 2**, **Contract Configurator**.
+   *Ne pas installer KRPC MechJeb* (conflit CKAN connu avec kRPC ; le pilotage assisté reste
+   optionnel et s'installe à la main). Ou ouvrir `ksp-bridge/DTK-Enterprise.ckan` dans CKAN.
+3. **Clé API** : copier `server/.env.example` en `server/.env`, y coller sa propre clé
+   Anthropic (chaque joueur la sienne). Optionnel : le HUD marche sans.
+4. **Dossier KSP** : dans `ksp-bridge/config.ini`, renseigner `ksp_root` (le dossier qui
+   contient `GameData`). Le pont détecte seul la partie active.
+5. **Lancer** : `play.bat` (Windows) / `play.sh` — installe/vérifie les mods, copie les
+   contrats DTK, démarre serveur + pont, ouvre le jeu sur http://localhost:8787.
+6. **Dans KSP** : charger sa partie, ouvrir la fenêtre **kRPC → Start server**.
+
+Le serveur n'écoute que la machine locale (127.0.0.1) : rien n'est exposé sur le réseau.
+
+---
+
+## 7. Idées pour rendre l'expérience satisfaisante (roadmap)
+
+- **Revenus d'entreprise calculés** du réel : chaque satellite réel en orbite rapporte, chaque
+  contrat réussi paie — une vraie P&L mensuelle dérivée de KSP (badge `calc`).
+- **Objectifs clairs** : une « prochaine étape » lisible (le premier vol, la première orbite…)
+  pour ne jamais se sentir perdu.
+- **Carte orbitale fidèle** : le dessin du réseau reflète les vrais vaisseaux en orbite.
+- **Mode « démo »** jouable sans KSP (simulation interne), pour découvrir avant d'installer.
+- **Un seul paquet** à terme : KSP + le pack de mods + le site, installable d'un geste.

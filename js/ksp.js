@@ -100,20 +100,55 @@
       <div class="kspFleetWrap"><div class="kspFleetTitle">Flotte réelle · ${c.vs.length}</div>${fleet}${trackedLine}</div>`;
   }
 
-  // Écrase les compteurs opérationnels du HUD par la vérité KSP, et neutralise le
+  // Étiquette d'origine d'une donnée : KSP (réel, lecture seule), calc (dérivé du réel), RP (jeu d'entreprise).
+  function badge(kind){
+    const m={ksp:["KSP","odg-ksp"], calc:["calc","odg-calc"], rp:["RP","odg-rp"]};
+    const [t,c]=m[kind]||m.rp;
+    return `<span class="odg ${c}" title="${kind==='ksp'?'Donnée réelle, lue depuis ta partie KSP (lecture seule)':kind==='calc'?'Calculé à partir de données réelles KSP':'Couche entreprise / RP — ne vient pas de KSP'}">${t}</span>`;
+  }
+  // Origine de chaque carte de stat, par son libellé.
+  const STAT_ORIGIN=[
+    [/satellites/i,"ksp"], [/réputation|reputation/i,"ksp"], [/employés|employes/i,"ksp"],
+    [/moral/i,"rp"], [/sécurité|securite/i,"rp"], [/r&d/i,"rp"], [/menace kane/i,"rp"],
+  ];
+
+  // Écrase le HUD par la vérité KSP, étiquette l'origine de chaque donnée, neutralise le
   // lancement « au dé ». Appelé après chaque rendu du jeu + à chaque sondage.
   window.DTK_applyKsp=function(){
     if(!KSP.connected) return;
-    const c=counts(KSP.data);
+    const c=counts(KSP.data), save=(KSP.data&&KSP.data.save)||{};
+    const crew=(save.crew||[]).length;
+
+    // Trésorerie = vrais fonds KSP (lecture seule). Plus de CHF inventé.
+    const tv=document.getElementById("tresVal");
+    if(tv && save.funds!=null) tv.innerHTML=`√ ${nfmt(save.funds)} ${badge("ksp")}`;
+    const tf=document.getElementById("tresFlow");
+    if(tf){
+      const bits=[];
+      if(save.science!=null)    bits.push(`science <b class="num">${nfmt(save.science)}</b>`);
+      if(save.reputation!=null) bits.push(`réputation <b class="num">${nfmt(save.reputation)}</b>`);
+      tf.innerHTML=(bits.join(" · ")||"&nbsp;") + ` <span class="faint">— lecture seule depuis KSP</span>`;
+    }
+    const pl=document.getElementById("persoLine");          // fortune perso : pure fiction -> RP
+    if(pl && !pl.querySelector(".odg")) pl.insertAdjacentHTML("beforeend"," "+badge("rp"));
+
     const oc=document.getElementById("orbitCount");
-    if(oc) oc.textContent=c.orbit+" en orbite";
-    // Carte « Satellites » : vraie valeur.
+    if(oc) oc.innerHTML=c.orbit+" en orbite "+badge("ksp");
+
+    // Cartes de stats : vraies valeurs pour celles mappées sur KSP + badge d'origine.
     document.querySelectorAll("#stats .stat").forEach(st=>{
-      const k=st.querySelector(".k"); if(k && /satellites/i.test(k.textContent)){
-        const v=st.querySelector(".v"); if(v) v.innerHTML=c.sats+`<small> réels</small>`;
+      const k=st.querySelector(".k"), v=st.querySelector(".v"); if(!k) return;
+      const label=k.textContent;
+      if(/satellites/i.test(label) && v) v.innerHTML=c.sats+`<small> en orbite</small>`;
+      if(/réputation|reputation/i.test(label) && v && save.reputation!=null) v.innerHTML=nfmt(save.reputation);
+      if(/employés|employes/i.test(label) && v) v.innerHTML=crew+`<small> Kerbals</small>`;
+      if(!k.querySelector(".odg")){
+        let kind="rp"; for(const [re,o] of STAT_ORIGIN){ if(re.test(label)){ kind=o; break; } }
+        k.insertAdjacentHTML("beforeend"," "+badge(kind));
       }
     });
-    // Décision fictive « Lancer un satellite » : on la bloque, les tirs se font dans KSP.
+
+    // Décision fictive « Lancer un satellite » : bloquée, les tirs se font dans KSP.
     document.querySelectorAll("#actions .act").forEach(b=>{
       const n=b.querySelector(".n"); if(n && /lancer un satellite/i.test(n.textContent)){
         b.setAttribute("disabled","");
