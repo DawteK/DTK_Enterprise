@@ -177,9 +177,11 @@ def main():
             except Exception:
                 pass
 
-    # kRPC.MechJeb : si toujours absent, repli GitHub
-    if gamedata and not os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll")):
-        print("kRPC.MechJeb non détecté — repli GitHub…")
+    # kRPC.MechJeb : repli GitHub UNIQUEMENT si CKAN est absent.
+    # Avec CKAN présent, on le laisse gérer ce mod : déposer le .dll à la main dans
+    # GameData/kRPC entre en conflit avec CKAN (« fichier appartenant à un autre mod »).
+    if not ckan and gamedata and not os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll")):
+        print("CKAN absent — repli GitHub pour kRPC.MechJeb…")
         ok, msg = install_mechjeb_github(gamedata)
         print(("✓ " if ok else "✗ ") + msg)
 
