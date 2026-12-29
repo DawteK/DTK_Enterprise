@@ -346,3 +346,19 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .rppickItem:hover{ border-color:var(--accent); transform:translateY(-1px); }
 .rppickItem .nm{ font-size:13.5px; font-weight:700; color:var(--ink); }
 .rppickItem .rl{ font-size:11.5px; color:var(--dim); }
+
+/* ===== renommer la secrétaire (inline dans son panneau) ===== */
+.secRename{ background:none; border:none; color:var(--dim); cursor:pointer; font-size:12px;
+  padding:0 2px; opacity:.6; transition:opacity .15s,color .15s; vertical-align:middle; }
+.secRename:hover{ opacity:1; color:var(--accent); }
+.secNameIn{ width:100%; max-width:240px; background:var(--panel2); border:1px solid var(--line);
+  border-radius:8px; color:var(--ink); font:700 14px/1.2 inherit; padding:7px 9px; margin-bottom:7px; }
+.secNameIn:focus{ outline:none; border-color:var(--accent); }
+.secGender{ display:flex; gap:6px; }
+.secG{ background:var(--panel2); border:1px solid var(--line); color:var(--dim); font-size:12px;
+  font-weight:600; padding:5px 11px; border-radius:8px; cursor:pointer; transition:border-color .15s,color .15s; }
+.secG.on{ border-color:var(--accent); color:var(--ink); background:rgba(77,163,255,.12); }
+.secEditBtns{ display:flex; flex-direction:column; gap:6px; flex:0 0 auto; }
+.secCancel{ background:var(--panel2); border:1px solid var(--line); color:var(--dim);
+  font-weight:600; font-size:12.5px; padding:8px 14px; border-radius:11px; cursor:pointer; }
+.secCancel:hover{ border-color:var(--bad); color:var(--ink); }

@@ -89,6 +89,7 @@ function kspConnected(){ return !!(window.DTK_KSP && window.DTK_KSP.connected); 
 function nfmt(n){ return (n==null||isNaN(n)) ? "—" : Math.round(n).toLocaleString("fr-CH"); }
 
 /* ===== secrétaire : interface vocale principale ===== */
+let secEditing=false, secEditName="", secEditGender="f";
 function renderSec(){
   const box=$("secBox"); if(!box) return;
   if(rpOpen) return;                 // une conversation est ouverte en place : ne pas l'écraser
@@ -97,16 +98,49 @@ function renderSec(){
   const first=name.split(/\s+/)[0]||name;
   const ini=name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'NC';
   const role=(S.secretary&&S.secretary.gender==="h")?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur";
+
+  if(secEditing){
+    const edIni=(secEditName||name).split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
+    box.innerHTML=`
+      <div class="secAva">${edIni}</div>
+      <div class="secMain">
+        <input id="secNameIn" class="secNameIn" maxlength="24" value="${esc(secEditName)}" placeholder="Nom de la secrétaire" spellcheck="false">
+        <div class="secGender">
+          <button class="secG ${secEditGender==='f'?'on':''}" data-g="f">Femme</button>
+          <button class="secG ${secEditGender==='h'?'on':''}" data-g="h">Homme</button>
+        </div>
+      </div>
+      <div class="secEditBtns">
+        <button class="secTalk" id="secSave">Enregistrer</button>
+        <button class="secCancel" id="secCancel">Annuler</button>
+      </div>`;
+    const inp=$("secNameIn"); if(inp){ inp.oninput=()=>{ secEditName=inp.value; }; inp.onkeydown=(e)=>{ if(e.key==='Enter') secSaveName(); if(e.key==='Escape') secCancelEdit(); }; setTimeout(()=>{ try{ inp.focus(); }catch(e){} },0); }
+    box.querySelectorAll(".secG").forEach(b=>b.onclick=()=>{ secEditGender=b.dataset.g; renderSec(); });
+    const sv=$("secSave"); if(sv) sv.onclick=secSaveName;
+    const cc=$("secCancel"); if(cc) cc.onclick=secCancelEdit;
+    return;
+  }
+
   const voiceOk=rpVoiceOk();
   box.innerHTML=`
     <div class="secAva">${ini}</div>
     <div class="secMain">
-      <div class="secName">${esc(name)}</div>
+      <div class="secName">${esc(name)} <button class="secRename" id="secRename" title="Renommer la secrétaire">✎</button></div>
       <div class="secRole">${role} · reliée à ta partie KSP en direct</div>
     </div>
     <button class="secTalk" id="secTalk">${voiceOk?'🎤 Parler à '+esc(first):'💬 Ouvrir la discussion'}</button>`;
   const b=$("secTalk"); if(b) b.onclick=openSecretary;
+  const rn=$("secRename"); if(rn) rn.onclick=()=>{ secEditName=name; secEditGender=(S.secretary&&S.secretary.gender)||"f"; secEditing=true; renderSec(); };
 }
+function secSaveName(){
+  const nm=(secEditName||"").trim();
+  if(!S.secretary) S.secretary={name:"Noémie Carron",gender:"f"};
+  if(nm) S.secretary.name=nm.slice(0,24);
+  S.secretary.gender=secEditGender;
+  secEditing=false; save(); render();
+  toast("Secrétaire renommée : "+S.secretary.name,"ok");
+}
+function secCancelEdit(){ secEditing=false; renderSec(); }
 function openSecretary(){
   rpOpen=true;
   rpChar={id:"noemie",n:(S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
