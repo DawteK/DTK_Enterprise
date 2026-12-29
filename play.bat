@@ -4,9 +4,16 @@ cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js est requis ^(18+^). Installe-le depuis https://nodejs.org puis relance play.bat
+  echo Node.js est requis ^(22 ou plus^). Installe-le depuis https://nodejs.org puis relance play.bat
   pause
   exit /b 1
+)
+
+REM La voix OpenAI a besoin de Node 22 : on previent sans bloquer, le reste marche avec une version plus ancienne.
+node -e "process.exit(typeof WebSocket==='undefined'?1:0)"
+if errorlevel 1 (
+  echo Ta version de Node.js est trop ancienne pour la nouvelle voix. Installe la version 22 ou plus depuis https://nodejs.org
+  echo Le jeu demarre quand meme.
 )
 
 if not exist server\node_modules (
