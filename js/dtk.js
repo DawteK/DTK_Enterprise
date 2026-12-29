@@ -434,6 +434,7 @@ async function rpDoSend(txt){
     const j=await r.json();
     if(r.ok && j && j.reply){
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
+      if(j.actions && j.actions.length) rpDoActions(j.actions);
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
       if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
@@ -443,6 +444,23 @@ async function rpDoSend(txt){
   }catch(e){ rpMsgs.push({role:"assistant",content:"(La conversation fonctionne via le serveur auto-hébergé, avec ta clé API Claude.)"}); }
   rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
+}
+// Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
+function rpDoActions(actions){
+  (actions||[]).forEach(a=>{ try{
+    const inp=a.input||{};
+    if(a.name==="open_panel"){
+      const p=inp.panel;
+      if(p==="personnel") openStaff();
+      else if(p==="aide") openAide();
+      else if(p==="sauvegarde") openSaveMenu();
+    }
+    else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
+    else if(a.name==="montrer_quetes"){ const el=$("questBox"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    else if(a.name==="lire_tableau_de_bord"){ const el=$("kspLive"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
+    else if(a.name==="set_son"){ S.sfx=!!inp.on; save(); render(); toast("Son "+(S.sfx?"activé":"coupé"),"ok"); }
+  }catch(e){} });
 }
 function rpPicker(){
   rpOpen=true;

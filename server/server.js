@@ -129,6 +129,22 @@ function flyToolRun(name, input) {
   return "Outil inconnu.";
 }
 
+// ---- Outils « bureau » : actions RÉELLES sur l'interface du directeur (exécutées côté client) ----
+const OFFICE_TOOL_NAMES = new Set(["open_panel", "recruter", "montrer_quetes", "lire_tableau_de_bord", "set_voix", "set_son"]);
+function officeTools() {
+  return [
+    { name: "open_panel", description: "Ouvrir un panneau de l'interface pour le directeur.", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["personnel", "aide", "sauvegarde"] } }, required: ["panel"] } },
+    { name: "recruter", description: "Embaucher une nouvelle recrue dans l'équipe (ajoute vraiment une personne au personnel).", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "montrer_quetes", description: "Mettre en avant à l'écran les quêtes DTK en cours.", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "lire_tableau_de_bord", description: "Mettre en avant le tableau de bord KSP (fonds, science, flotte).", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "set_voix", description: "Activer ou couper la voix de synthèse de l'interface.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
+    { name: "set_son", description: "Activer ou couper les sons de l'interface.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } }
+  ];
+}
+function officeInject() {
+  return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, dépenser des fonds, accepter un contrat dans le jeu) : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]";
+}
+
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
 function sysFor(p, ctx) {
   ctx = ctx || {};
@@ -165,8 +181,9 @@ app.post("/api/rp", async (req, res) => {
   const msgs = (messages || []).slice(-24).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
   const model = process.env.MODEL || "claude-3-5-haiku-latest";
   const maxt = +(process.env.MAX_TOKENS || 400);
-  const system = sysFor(p, ctx) + kspInject() + flyInject();
-  const tools = FLIGHT_CREW.includes(character) ? flyTools() : null; // pilotage RP pour l'équipe de vol
+  const isFlight = FLIGHT_CREW.includes(character);
+  const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  const system = sysFor(p, ctx) + kspInject() + flyInject() + (isFlight ? "" : officeInject());
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
@@ -181,20 +198,25 @@ app.post("/api/rp", async (req, res) => {
     let j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     if (j.usage) addSpent(priceFor(j.usage));
-    // Un tour d'outil au plus : l'ingénieur propose ou valide une manœuvre, puis répond en RP.
+    // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
+    // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
+    const actions = [];
     if (j.stop_reason === "tool_use") {
       const tus = (j.content || []).filter(c => c.type === "tool_use");
-      const toolResults = tus.map(t => ({ type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) }));
+      const toolResults = tus.map(t => {
+        if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
+        return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
+      });
       const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
       if (j.usage) addSpent(priceFor(j.usage));
     }
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
-    if (!reply.trim()) reply = "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
-    // Mémoire durable du personnage : on enregistre la transcription (échange inclus).
+    if (!reply.trim()) reply = actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
+    // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
-    res.json({ reply });
+    res.json({ reply, actions });
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
 });
 
