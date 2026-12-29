@@ -34,7 +34,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.3.0";
+        const string VERSION = "0.3.1";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -44,6 +44,7 @@ namespace DTKEnterprise
         HttpListener listener;
         Thread httpThread;
         volatile bool running;
+        static volatile bool sleeps; // KSP se met en pause dès que sa fenêtre n'est plus devant
 
         readonly object qlock = new object();
         readonly Queue<Job> jobs = new Queue<Job>();
@@ -90,7 +91,7 @@ namespace DTKEnterprise
             {
                 HttpListenerContext ctx = null;
                 try { ctx = listener.GetContext(); }
-                catch { if (!running) return; else continue; }
+                catch { if (!running) return; Thread.Sleep(200); continue; }
                 try { Handle(ctx); }
                 catch (Exception e) { Log("erreur requête : " + e.Message); }
             }
@@ -130,6 +131,7 @@ namespace DTKEnterprise
             }
 
             byte[] buf = Encoding.UTF8.GetBytes(resp);
+            ctx.Response.KeepAlive = false; // une connexion par demande : rien de périmé si KSP redémarre
             ctx.Response.ContentType = "application/json";
             ctx.Response.ContentLength64 = buf.Length;
             ctx.Response.OutputStream.Write(buf, 0, buf.Length);
@@ -143,7 +145,7 @@ namespace DTKEnterprise
             if (!j.done.WaitOne(3000))
             {
                 if (Interlocked.CompareExchange(ref j.taken, 2, 0) == 0)
-                    return "{\"error\":\"timeout\",\"cancelled\":true}";
+                    return "{\"error\":\"timeout\",\"cancelled\":true" + (sleeps ? ",\"sleeps\":true}" : "}");
                 if (!j.done.WaitOne(1000)) return "{\"error\":\"timeout\"}";
             }
             return j.result ?? "{\"error\":\"vide\"}";
@@ -159,6 +161,7 @@ namespace DTKEnterprise
         // SEUL endroit sûr pour toucher l'API KSP : le thread principal Unity.
         void Update()
         {
+            sleeps = !Application.runInBackground;
             while (true)
             {
                 Job j = null;
@@ -227,7 +230,11 @@ namespace DTKEnterprise
             if (Funding.Instance != null) sb.Append(",\"funds\":").Append(Num(Funding.Instance.Funds));
             if (ResearchAndDevelopment.Instance != null) sb.Append(",\"science\":").Append(Num(ResearchAndDevelopment.Instance.Science));
             if (Reputation.Instance != null) sb.Append(",\"reputation\":").Append(Num(Reputation.Instance.reputation));
-            sb.Append(",\"vessels\":").Append(FlightGlobals.Vessels != null ? FlightGlobals.Vessels.Count : 0);
+            // Selon la scène (hangar, par exemple), KSP peut ne pas avoir de FlightGlobals et lever une
+            // exception : ce compteur accessoire ne doit pas rendre fonds et écriture indisponibles.
+            int vessels = 0;
+            try { if (FlightGlobals.Vessels != null) vessels = FlightGlobals.Vessels.Count; } catch { }
+            sb.Append(",\"vessels\":").Append(vessels);
             sb.Append("}");
             return sb.ToString();
         }

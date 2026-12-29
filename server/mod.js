@@ -52,7 +52,7 @@ function refresh(force) {
       else if (s && s.ok) { live = s; liveAt = Date.now(); note = ""; }
       else {
         live = null; liveAt = 0; other = "";
-        note = s && s.error === "timeout" ? "KSP ne répond pas (chargement en cours ?)" : (s && s.error) || "réponse illisible du mod";
+        note = s && s.error === "timeout" ? frozen(s) : (s && s.error) || "réponse illisible du mod";
       }
     } catch (e) { connected = false; other = ""; live = null; liveAt = 0; note = "mod KSP non détecté"; }
     finally { inflight = null; }
@@ -75,6 +75,8 @@ function mismatch(s) {
   return other ? "KSP a ouvert « " + other + " », ce n'est pas la partie choisie ici" : "";
 }
 const openId = s => typeof s.folder === "string" ? s.folder : s.save || "";
+
+const frozen = s => s.sleeps ? "KSP est en pause parce que sa fenêtre n'est pas devant (active « Simulate in background » dans ses réglages)" : "KSP ne répond pas (chargement en cours ?)";
 
 const freshLive = () => (live && Date.now() - liveAt < FRESH_MS ? live : null);
 
@@ -126,7 +128,7 @@ async function confirm(id) {
       return end("done", signed(applied) + " en " + k.nom + " appliqué dans KSP. Nouveau total : " + fmt(r[k.field]) + ".");
     }
     if (r && r.error === "timeout" && !r.cancelled) throw new Error("timeout");
-    return end("failed", "Rien n'a été appliqué : " + (r && r.error === "timeout" ? "KSP n'a pas répondu à temps" : (r && r.error) || "réponse illisible du mod") + ".");
+    return end("failed", "Rien n'a été appliqué : " + (r && r.error === "timeout" ? frozen(r) : (r && r.error) || "réponse illisible du mod") + ".");
   } catch (e) {
     // La demande est partie mais la réponse manque : ne jamais réessayer tout seul.
     return end("unknown", "KSP n'a pas confirmé. Vérifie tes " + k.nom + " dans le jeu avant de recommencer.");
@@ -145,15 +147,16 @@ function cancel(id) {
 function isGo(text) {
   const raw = String(text || "").trim();
   if (!raw || raw[0] === "[" || /\?\s*$/.test(raw)) return false; // consigne automatique, ou question
-  const s = " " + raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ") + " ";
+  let s = " " + raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ") + " ";
+  s = s.replace(/ (pas de|sans) (probleme|souci)s? /g, " ");   // « oui, pas de problème » est un accord
   if (/ (non|pas|jamais|annul\w*|refus\w*|attend\w*|stop|no|not|don|cancel|wait) /.test(s)) return false;
-  return / (oui|ouais|go|ok|okay|d accord|valid\w*|confirm\w*|approuv\w*|vas y|allez y|feu vert|c est bon|fais le|faites le|entendu|yes) /.test(s);
+  return / (oui|ouais|go|ok|okay|d accord|valid\w*|confirm\w*|approuv\w*|vas y|allez y|feu vert|c est bon|c est parti|bien sur|absolument|fais le|faites le|entendu|yes) /.test(s);
 }
 
 const TOOL_NAMES = new Set(["propose_ksp", "confirm_ksp", "cancel_ksp"]);
 function tools() {
   return [
-    { name: "propose_ksp", description: "Proposer une modification RÉELLE de la partie KSP : fonds, science ou réputation. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. À utiliser quand le directeur demande un ajout ou un retrait. S'il n'a pas donné de montant, demande-le-lui au lieu d'en inventer un.", input_schema: { type: "object", properties: { kind: { type: "string", enum: Object.keys(KINDS) }, delta: { type: "number", description: "Montant signé : positif pour ajouter, négatif pour retirer. Limites : fonds 1000000, science 1000, réputation 100." }, reason: { type: "string", description: "Motif court, en français." } }, required: ["kind", "delta", "reason"] } },
+    { name: "propose_ksp", description: "Proposer une modification RÉELLE de la partie KSP : fonds, science ou réputation. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. À appeler TOUT DE SUITE quand le directeur demande un ajout ou un retrait, sans lui redemander s'il est sûr : la carte sert à ça. S'il n'a pas donné de montant, demande-le-lui au lieu d'en inventer un.", input_schema: { type: "object", properties: { kind: { type: "string", enum: Object.keys(KINDS) }, delta: { type: "number", description: "Montant signé : positif pour ajouter, négatif pour retirer. Limites : fonds 1000000, science 1000, réputation 100." }, reason: { type: "string", description: "Motif court, en français." } }, required: ["kind", "delta", "reason"] } },
     { name: "confirm_ksp", description: "Appliquer la proposition KSP EN ATTENTE. Uniquement si le dernier message du directeur est un accord explicite (« oui », « valide », « vas-y »).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "cancel_ksp", description: "Annuler la proposition KSP en attente, si le directeur refuse.", input_schema: { type: "object", properties: {}, required: [] } }
   ];

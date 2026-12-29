@@ -287,12 +287,13 @@ app.post("/api/rp", async (req, res) => {
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
   const model = modelId();
-  const maxt = +(process.env.MAX_TOKENS || 240) * (team ? 2 : 1); // réponses plus courtes -> voix plus rapide + moins de coût
+  let maxt = +(process.env.MAX_TOKENS || 240) * (team ? 2 : 1); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
   // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
   const userText = msgs.length ? msgs[msgs.length - 1].content : "";
   const auto = /^\s*\[/.test(userText);
   const canWrite = character === "noemie" && !auto, canFly = isFlight && !auto;
+  if (canWrite || canFly) maxt = Math.max(maxt, 400); // une demande d'outil coupée en route serait perdue sans bruit
   if (canWrite) await kspMod.refresh();
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   const tools = team ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
@@ -328,6 +329,7 @@ app.post("/api/rp", async (req, res) => {
     // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
     const actions = [];
     let modMsg = "";
+    if (j.stop_reason === "max_tokens" && (j.content || []).some(c => c.type === "tool_use")) return res.status(502).json({ error: "réponse coupée avant la fin, rien n'a été fait : redemande" });
     if (j.stop_reason === "tool_use") {
       const tus = (j.content || []).filter(c => c.type === "tool_use");
       const toolResults = [];

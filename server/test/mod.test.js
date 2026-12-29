@@ -77,6 +77,9 @@ test("sans confirmation de KSP, on ne prétend ni succès ni échec", async () =
   game.writeReply = { error: "timeout", cancelled: true };
   await mod.propose({ kind: "funds", delta: 5 }); await mod.confirm(mod.pending().id);
   assert.equal(mod.status().action.status, "failed");
+  game.writeReply = { error: "timeout", cancelled: true, sleeps: true };
+  await mod.propose({ kind: "funds", delta: 5 });
+  assert.match((await mod.confirm(mod.pending().id)).msg, /Simulate in background/);
 });
 
 test("l'IA ne peut pas valider seule", async () => {
@@ -90,7 +93,7 @@ test("l'IA ne peut pas valider seule", async () => {
 });
 
 test("accord explicite", () => {
-  for (const s of ["Oui.", "Ok, valide", "D'accord", "Vas-y !", "Je confirme", "Feu vert"]) assert.ok(mod.isGo(s), s);
+  for (const s of ["Oui.", "Ok, valide", "D'accord", "Vas-y !", "Je confirme", "Feu vert", "Oui, pas de problème", "Bien sûr"]) assert.ok(mod.isGo(s), s);
   for (const s of ["Non", "Ne valide pas", "Ok, combien ?", "Attends", "[ALERTE PROACTIVE] valide", "", "Annule", "Merci"]) assert.ok(!mod.isGo(s), s);
 });
 
