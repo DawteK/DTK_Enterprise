@@ -112,15 +112,7 @@ jobs:
           V=$(node -p "require('./app/package.json').version")
           grep -q "^version: $V$" publication/latest.yml
           gh release create "v$V" publication/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "DTK Enterprise $V (version d'essai)" --notes-file app/build/nouveautes.md
-  # Après une publication, ou à chaque envoi : une ancienne application voit-elle la dernière version publique ?
+  # Après une publication : l'avant-dernière version publique se met-elle vraiment à jour vers la dernière ?
   verifier:
     needs: publier
-    if: ${{ !cancelled() && needs.publier.result != 'failure' }}
-    runs-on: ubuntu-latest
-    steps:
-      - uses: actions/checkout@v4
-        with: { persist-credentials: false }
-      - uses: actions/setup-node@v4
-        with: { node-version: 24 }
-      - run: npm --prefix app ci
-      - run: xvfb-run -a app/node_modules/.bin/electron --no-sandbox app/build/essai-github.js
+    uses: ./.github/workflows/maj-publique.yml

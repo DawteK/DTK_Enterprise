@@ -1,0 +1,27 @@
+# Le parcours exact d'un joueur : installer l'avant-dernière version publique, cliquer sur « Mettre à jour », retrouver ses données.
+name: Mise à jour publique
+on:
+  workflow_call:
+  push:
+    branches: [claude/application-windows]
+    paths: [.github/workflows/maj-publique.yml]
+permissions:
+  contents: read
+jobs:
+  mise-a-jour:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@v4
+        with: { node-version: 24, cache: npm, cache-dependency-path: "*/package-lock.json" }
+      - run: npm --prefix app ci
+      - shell: bash
+        env: { GH_TOKEN: "${{ github.token }}", CAPTURES: captures }
+        run: |
+          mapfile -t V < <(gh release list --repo "$GITHUB_REPOSITORY" --limit 2 --json tagName --jq '.[].tagName')
+          echo "de ${V[1]} vers ${V[0]}"; mkdir captures
+          gh release download "${V[1]}" --repo "$GITHUB_REPOSITORY" --pattern "*.exe" --dir ancienne
+          powershell -Command "Start-Process -Wait ancienne/Installer-DTK-Enterprise.exe -ArgumentList '/S'"
+          node app/build/essai-maj.js "$LOCALAPPDATA/Programs/dtk-enterprise/DTK Enterprise.exe" github "${V[0]#v}"
