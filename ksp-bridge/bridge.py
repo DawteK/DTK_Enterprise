@@ -234,7 +234,7 @@ def _workshop(s, index, root):
     key = (id(index), None if parts is None else tuple(parts))
     if key != _shop["key"]:
         w = ateliermod.workshop(None if parts is None else set(parts), index)
-        if w: w["rss"] = os.path.isdir(os.path.join(root or "", "GameData", "RealSolarSystem"))
+        if w: w["rss"] = questsmod.has_rss(root)
         _shop.update(key=key, val=w)
     return _shop["val"]
 
@@ -301,7 +301,7 @@ def build_state(cfg):
 
     # 5) Missions DTK : l'IA pioche dans la banque selon la progression + l'état courant
     try:
-        bank = questsmod.load_bank()
+        bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg)))
         prog = questsmod.load_progress(questsmod.progress_path(save_name))
         qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 2)  # allégé : 2 quêtes DTK à la fois, les contrats de base restent
         if qtext:
@@ -439,7 +439,7 @@ def mode_serve(cfg):
             # Contrat DTK « Completed » => quête validée (débloque la suite) ; « Failed » => noté.
             contracts = ((data.get("save") or {}).get("contracts")) or []
             if contracts:
-                bank = questsmod.load_bank(); ppath = questsmod.progress_path(data.get("save_name")); prog = questsmod.load_progress(ppath)
+                bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg))); ppath = questsmod.progress_path(data.get("save_name")); prog = questsmod.load_progress(ppath)
                 prog.setdefault("failed", [])
                 titles = {q["id"]: q["title"] for q in bank["quests"]}
                 changed = False
@@ -497,7 +497,7 @@ def main():
     elif args.mode == "fly":
         mode_fly(cfg, args)
     elif args.mode == "quests":
-        bank = questsmod.load_bank(); ppath = questsmod.progress_path(current_save(cfg)[0]); prog = questsmod.load_progress(ppath)
+        bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg))); ppath = questsmod.progress_path(current_save(cfg)[0]); prog = questsmod.load_progress(ppath)
         if args.done:
             if args.done not in prog["done"]: prog["done"].append(args.done)
             questsmod.save_progress(prog, ppath); print("Accomplie :", args.done)

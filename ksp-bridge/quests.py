@@ -18,9 +18,28 @@ DATA = os.environ.get("DTK_DATA_DIR") or HERE   # l'application Windows range le
 PROGRESS = os.path.join(DATA, "dtk_progress.json")
 
 
-def load_bank(path=BANK):
+def has_rss(root):
+    """Vraie échelle (Real Solar System) installée ? Les missions visent alors la Terre, la Lune et Mars."""
+    return os.path.isdir(os.path.join(root or "", "GameData", "RealSolarSystem"))
+
+
+def world_text(s, rss):
+    """« {base|RSS} » : une valeur par monde. Mun et Kerbin changent aussi de nom dans RSS."""
+    s = re.sub(r"\{([^{}|]*)\|([^{}|]*)\}", lambda m: m.group(2 if rss else 1), s)
+    return re.sub(r"\bKerbin\b", "la Terre", re.sub(r"\bMun\b", "la Lune", s)) if rss else s
+
+
+def _world(o, rss):
+    if isinstance(o, str):
+        return world_text(o, rss)
+    if isinstance(o, dict):
+        return {k: v if k == "check" else _world(v, rss) for k, v in o.items()}   # « check » : lu par contracts.py
+    return [_world(x, rss) for x in o] if isinstance(o, list) else o
+
+
+def load_bank(path=BANK, rss=False):
     with open(path, "r", encoding="utf-8") as f:
-        return json.load(f)
+        return _world(json.load(f), rss)
 
 
 def _progress_file(name):
