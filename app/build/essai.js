@@ -22,6 +22,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
   fs.mkdirSync(shots, { recursive: true });
   fs.mkdirSync(path.join(ksp, "GameData", "Squad"), { recursive: true });
   put(path.join(ksp, "saves", "Carrière été", "persistent.sfs"), "GAME\n{\n\tversion = 1.12.5\n\tTitle = Carrière été (CAREER)\n\tMode = CAREER\n\tSCENARIO\n\t{\n\t\tname = Funding\n\t\tfunds = 123456\n\t}\n\tFLIGHTSTATE\n\t{\n\t\tversion = 1.12.5\n\t\tUT = 100\n\t}\n}\n");
+  put(path.join(ksp, "buildID64.txt"), "build id = 03190\n"); put(path.join(ksp, "readme.txt"), "Version 1.12.5\n"); put(path.join(ksp, "KSP_x64.exe"), "");
   // L'ancienne version : ses fichiers, et son serveur encore en marche.
   const root = path.join(__dirname, "..", "..");
   for (const d of ["server", "css", "js", "ksp-bridge"]) fs.cpSync(path.join(root, d), path.join(old, d), { recursive: true });
@@ -59,6 +60,11 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForSelector("text=Ancienne SA", { timeout: 15000 }); console.log("✓ la partie apparaît dans l'application");
     assert.equal(await page.evaluate(() => localStorage.getItem("dtk_rp:Ancienne SA:noemie")), '[{"role":"assistant","content":"Bonjour"}]');
     await page.screenshot({ path: path.join(shots, "3-apres-reprise.png") });
+    if (WIN && process.env.ESSAI_CKAN) {   // vrai CKAN, vrais mods, dans le faux KSP
+      await page.click('[data-a="mods"]');
+      await until("CKAN installe les mods de KSP", async () => { const m = await api("/api/ksp/mods"); if (m.error) { console.log(m.error); throw 0; } return m.done && !m.missing.length; }, 240000).catch(e => { console.log("✗", e.message); try { console.log(fs.readFileSync(path.join(data, "ckan.log"), "utf8").slice(-4000)); } catch (x) {} process.exitCode = 1; });
+      await page.waitForSelector('[data-a="mods"]', { state: "detached", timeout: 15000 });
+    }
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));

@@ -38,7 +38,7 @@ jobs:
       - name: Essai complet
         run: node app/build/essai.js "$EXE"
         shell: bash
-        env: { CAPTURES: captures }
+        env: { CAPTURES: captures, ESSAI_CKAN: "1" }
       - name: Empreinte
         if: always()
         shell: bash
