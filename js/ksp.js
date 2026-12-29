@@ -9,9 +9,6 @@
   const KSP = { data:null, at:0, connected:false, live:false };
   const FRESH_MS = 120*1000;   // au-delà, on considère KSP déconnecté (le pont rafraîchit ~toutes les 6 s)
 
-  const TYPE_ICON = { satellite:"🛰️", probe:"📡", relay:"📡", ship:"🚀", lander:"🛬",
-    rover:"🚙", station:"🛰️", base:"🏗️", plane:"✈️", spaceobject:"☄️", debris:"🗑️",
-    eva:"🧑‍🚀", flag:"🚩", unknown:"❔" };
   const SIT_FR = { ORBITING:"en orbite", FLYING:"en vol", SUB_ORBITAL:"suborbital",
     PRELAUNCH:"prêt au tir", LANDED:"posé", SPLASHED:"amerri", ESCAPING:"en fuite",
     DOCKED:"amarré" };
@@ -22,7 +19,6 @@
   const NOT_CRAFT = new Set(["spaceobject","asteroid","comet","debris","unknown","flag",
     "eva","deployedsciencecontroller","deployedscience"]);
 
-  function icon(t){ return TYPE_ICON[(t||"").toLowerCase()] || "🛰️"; }
   function sitFr(s){ s=(s||"").toUpperCase(); return SIT_FR[s] || (s? s.toLowerCase() : ""); }
   function nfmt(n){ return (n==null||isNaN(n)) ? "—" : Math.round(n).toLocaleString("fr-CH"); }
 
@@ -76,7 +72,6 @@
     const sum=[n(c.total,"vaisseau","vaisseaux"), c.orbit+" en orbite", n(c.sats,"satellite","satellites")].join(", ");
     fleetBox.innerHTML=`<h3 class="secHead">Flotte <span>${c.total?sum:"aucun vaisseau pour l'instant"}</span></h3>
       <div class="fleetList">${c.vs.map(v=>`<div class="kv-item">
-          <span class="ic" aria-hidden="true">${icon(v.type)}</span>
           <span class="nm">${esc(v.name||"sans nom")}</span>
           <span class="meta">${esc(sitFr(v.situation)+(v.body?" · "+v.body:""))}</span></div>`).join("")}</div>
       ${c.tracked?`<div class="kspTracked">+ ${n(c.tracked,"objet suivi","objets suivis")} hors flotte (astéroïdes, débris)</div>`:""}`;
@@ -85,11 +80,11 @@
     const line=(a,b)=>`<div class="kv-item"><span class="nm">${esc(a)}</span><span class="meta">${esc(b)}</span></div>`;
     const plans=Array.isArray(d.fleet)?d.fleet:[];
     hangarBox.innerHTML=`<h3 class="secHead">Hangar <span>${plans.length?n(plans.length,"plan","plans"):"aucun plan enregistré, dessine ta première fusée dans KSP"}</span></h3>
-      <div class="fleetList">${plans.map(p=>line(p.ship||p.file||"sans nom", n(p.parts||0,"pièce","pièces")+(p.stages?", "+n(p.stages,"étage","étages"):""))).join("")}</div>`;
+      <div class="fleetList">${plans.map(p=>line(p.ship||p.file||"sans nom", [n(p.parts||0,"pièce","pièces"),p.stages?n(p.stages,"étage","étages"):"",p.mass?p.mass.toLocaleString("fr-CH",{maximumFractionDigits:1})+" t":"",p.twr?"poussée/poids "+p.twr.toLocaleString("fr-CH",{maximumFractionDigits:1})+(p.twr<1?", trop lourd":""):""].filter(Boolean).join(", "))).join("")}</div>`;
     const crew=(Array.isArray(save.crew)?save.crew:[]).slice().sort((a,b)=>(LOST[a.state]?1:0)-(LOST[b.state]?1:0));
     const alive=crew.filter(k=>!LOST[k.state]), away=alive.filter(k=>k.state==="Assigned").length;
     crewBox.innerHTML=`<h3 class="secHead">Astronautes <span>${alive.length?n(alive.length,"actif","actifs")+(away?", "+away+" en mission":""):"aucun pour l'instant"}</span></h3>
-      <div class="fleetList">${crew.map(k=>line(k.name, (TRAIT[k.trait]||k.trait||"")+" · "+(LOST[k.state]||(k.state==="Assigned"?"en mission":"disponible")))).join("")}</div>`;
+      <ul class="cards">${crew.map(k=>`<li class="pcard${LOST[k.state]?" lost":""}"><span class="pic">${window.DTK_ART.helmet(k.trait)}</span><span><b>${esc(k.name)}</b><span>${esc(TRAIT[k.trait]||k.trait||"")}</span><span class="st">${LOST[k.state]||(k.state==="Assigned"?"en mission":"disponible")}</span></span></li>`).join("")}</ul>`;
   }
 
   // Signature des données réelles : on ne reconstruit le DOM que quand elle change.
@@ -101,7 +96,7 @@
     const q=(Array.isArray(d.quests)?d.quests:[]).map(x=>x.id).join(",");
     const c=(Array.isArray(s.contracts)?s.contracts:[]).map(x=>x.id+":"+x.state).join(",");
     const fl=l.available?[l.situation,Math.round(l.altitude||0),Math.round(l.apoapsis||0)].join(":"):"";
-    return [s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,c,fl].join("~");
+    return [JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,c,fl].join("~");
   }
   let lastSig=null, lastConn=null;
   let seq=0;
@@ -127,6 +122,8 @@
   }
   async function poll(){ await refresh(); setTimeout(poll, 4000); }
   KSP.refresh=refresh;
+  // On entre dans une partie : la prochaine lecture compte comme nouvelle, même si les chiffres n'ont pas bougé.
+  KSP.reset=()=>{ KSP.connected=false; lastSig=lastConn=null; };
 
   window.DTK_KSP=KSP;
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", poll);

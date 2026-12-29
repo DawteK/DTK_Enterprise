@@ -26,3 +26,4 @@ mod/GameData/DTKEnterprise/DTKEnterprise.dll
 server/staff.local.json
 server/ksp_choice.json
 ksp-bridge/dtk_progress*.json
+server/history.json

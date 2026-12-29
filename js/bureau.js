@@ -1,0 +1,216 @@
+"use strict";
+/* ===== DTK Enterprise : le bureau vivant =====
+   Le décor avec l'équipe autour du directeur, les objets à ouvrir, et les panneaux Mission,
+   Fusées, Finances et Équipage. Tous les chiffres viennent de la partie KSP ; ce qui est
+   calculé ici (vitesse gagnée, minimum à atteindre) est annoncé comme un calcul. */
+(function(){
+  const $=id=>document.getElementById(id);
+  const VIEWS=["bureau","mission","fusees","finances","equipage"];
+  const nf=n=>n==null||isNaN(n)?"—":Math.round(n).toLocaleString("fr-CH");
+  const nd=(n,d)=>Number(n).toLocaleString("fr-CH",{maximumFractionDigits:d==null?1:d});
+  const LOST={Dead:1,Missing:1};
+  let view="bureau", pickRocket=null, hist=[], histKey="";
+  const put=(el,html)=>{ if(el&&el.__html!==html){ el.__html=html; el.innerHTML=html; return true; } return false; };   // ne pas recréer ce qui n'a pas changé
+
+  /* ----- taille : une page 16:9, agrandie d'un bloc sur les grands écrans ----- */
+  function fit(){
+    const w=innerWidth, h=innerHeight, big=w>=1000&&h>=540;
+    document.documentElement.classList.toggle("onepage",big);
+    document.documentElement.style.setProperty("--z",big?Math.max(.72,Math.min(w/1600,h/900,2.4)).toFixed(3):1);
+  }
+  addEventListener("resize",fit); fit();
+
+  /* ----- le décor ----- */
+  // Places autour du bureau : la première est face au directeur.
+  const SEAT=[[1085,252,2.06],[1300,248,2.06],[905,286,1.9],[700,310,1.8]];
+  const tag=(x,y,t,w)=>`<rect x="${x-w/2}" y="${y}" width="${w}" height="34" rx="6" fill="#0b1114"/><text x="${x}" y="${y+23}" text-anchor="middle" font-size="18" font-weight="600" fill="#f3efe6">${t}</text>`;
+  function drawScene(){
+    const box=$("scene"); if(!box||box.firstChild) return;
+    box.innerHTML=`<svg role="group" aria-label="Le bureau du directeur" viewBox="0 100 1600 900" preserveAspectRatio="xMaxYMax slice">
+<defs><linearGradient id="sk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0f2029"/><stop offset=".55" stop-color="#2f4a55"/><stop offset="1" stop-color="#b5714d"/></linearGradient><linearGradient id="wa" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#0d1417"/><stop offset="1" stop-color="#141d21"/></linearGradient><linearGradient id="dk" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#2a1d18"/><stop offset=".55" stop-color="#4a3328"/><stop offset="1" stop-color="#241915"/></linearGradient><linearGradient id="gl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f0c48c" stop-opacity=".34"/><stop offset="1" stop-color="#f0c48c" stop-opacity="0"/></linearGradient></defs>
+<g aria-hidden="true"><rect x="-1600" width="3200" height="1000" fill="url(#wa)"/>
+<rect x="700" y="-300" width="900" height="380" fill="#0f2029"/><rect x="700" y="80" width="900" height="500" fill="url(#sk)"/>
+<path d="M700 512C820 498 900 506 1010 496C1140 484 1250 502 1380 490C1470 482 1540 492 1600 486L1600 600L700 600Z" fill="#4d3c3b"/>
+<path d="M700 540C900 530 1120 538 1300 532C1420 528 1520 534 1600 530L1600 660L700 660Z" fill="#141f24"/>
+<g fill="#0f181c"><rect x="838" y="250" width="4" height="290"/><rect x="862" y="250" width="4" height="290"/><rect x="838" y="250" width="28" height="3"/><rect x="851" y="214" width="2" height="38"/><rect x="866" y="292" width="36" height="4"/><rect x="866" y="372" width="30" height="4"/><rect x="800" y="536" width="150" height="8"/><rect x="766" y="330" width="2" height="208"/><rect x="960" y="330" width="2" height="208"/><path d="M1452 540L1452 470L1540 470L1540 540Z"/><rect x="1476" y="446" width="3" height="26"/><path d="M1000 540L1000 516L1090 516L1090 540Z"/></g>
+<path d="M838 253L866 282L838 311L866 340L838 369L866 398L838 427L866 456L838 485L866 514L838 540" stroke="#0f181c" stroke-width="2" fill="none"/>
+<g fill="#f3b27c"><circle cx="852" cy="213" r="2.6"/><circle cx="767" cy="329" r="2.2"/><circle cx="961" cy="329" r="2.2"/><rect x="1462" y="484" width="68" height="4" opacity=".75"/><rect x="1008" y="524" width="26" height="3" opacity=".7"/></g>
+<g fill="#080d10"><rect x="692" y="-300" width="10" height="940"/><rect x="996" y="-300" width="6" height="940"/><rect x="1300" y="-300" width="6" height="940"/><rect x="692" y="632" width="908" height="12"/></g></g>
+<g id="seats"></g>
+<g aria-hidden="true"><path d="M640 742L1600 742L1600 1000L600 1000Z" fill="url(#dk)"/><path d="M640 742L1600 742L1600 747L638.5 747Z" fill="#8a6148"/>
+<path d="M655 566L735 566L812 742L620 742Z" fill="url(#gl)"/><path d="M690 742L690 562L738 548" stroke="#90887c" stroke-width="3" fill="none"/><path d="M652 560L742 544L744 554L654 570Z" fill="#2b3135"/><path d="M654 568L744 552L744 555L654 571Z" fill="#ffe0ae"/><rect x="664" y="737" width="54" height="6" fill="#2b3135"/></g>
+<g id="objects">
+<g class="obj" data-view="fusees" role="button" tabindex="0" aria-label="Ouvrir l'atelier des fusées"><rect x="880" y="540" width="140" height="205" fill="#000" fill-opacity="0"/><rect x="908" y="736" width="84" height="7" fill="#1a1f22"/><g transform="translate(950 726) scale(.62)">${DTK_ART.rocket({h:1.5})}</g>${tag(950,560,"Fusées",92)}</g>
+<g class="obj" data-view="finances" role="button" tabindex="0" aria-label="Ouvrir les finances"><path d="M770 742L782 652L880 652L872 742Z" fill="#0a0e10"/><path d="M779 735L789 659L873 659L866 735Z" fill="#17272e"/><path d="M795 722L812 722L814 706L832 706L835 688L852 688L854 676L862 676" fill="none" stroke="#e8b27c" stroke-width="3"/>${tag(826,612,"Finances",106)}</g>
+<g class="obj" data-view="mission" role="button" tabindex="0" aria-label="Ouvrir le dossier de mission"><rect x="1400" y="670" width="180" height="76" fill="#000" fill-opacity="0"/><path d="M1408 744L1560 744L1572 734L1420 734Z" fill="#b8b1a3"/><path d="M1412 736L1556 736L1566 728L1424 728Z" fill="#8c867a"/>${tag(1492,684,"Mission",96)}</g></g></svg>`;
+    box.querySelectorAll("[data-view]").forEach(g=>{ g.onclick=()=>open(g.dataset.view); g.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); open(g.dataset.view); } }; });
+  }
+  // ids : qui est là, la première personne au centre. On ne redessine que si l'assemblée change.
+  let seated="", present=["noemie"];
+  const isMan=id=>id==="noemie"&&!!(S.secretary&&S.secretary.gender==="h");
+  function seats(ids){
+    present=ids.length?ids:["noemie"];
+    drawScene(); const g=$("seats"); if(!g) return;
+    const key=present.map(id=>id+(isMan(id)?"h":"")).join(","); if(key===seated) return; seated=key;
+    const order=present.slice(0,SEAT.length).map((id,i)=>[id,i]).reverse();   // la personne au centre est dessinée devant
+    g.innerHTML=order.map(([id,i])=>{ const [x,y,k]=SEAT[i]; return `<g class="seat" data-id="${esc(id)}" style="animation-delay:${i*90}ms"><g transform="translate(${x} ${y}) scale(${k})">${DTK_ART.person(id,isMan(id))}</g></g>`; }).join("");
+  }
+  function speaking(id){ document.querySelectorAll("#seats .seat").forEach(s=>s.classList.toggle("quiet",!!id&&s.dataset.id!==id)); }
+
+  /* ----- ouvrir, fermer ----- */
+  function open(v){
+    if(!VIEWS.includes(v)) v="bureau";
+    view=v; menu(false);
+    VIEWS.forEach(x=>{ $("v-"+x).hidden=x!==v; });
+    $("app").dataset.view=v;
+    document.querySelectorAll("#nav button").forEach(b=>{ if(b.dataset.view===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
+    $("v-"+v).scrollTop=0;
+    refresh();
+  }
+  function close(){ if($("tools").classList.contains("open")){ menu(false); return true; } if(view==="bureau") return false; open("bureau"); return true; }
+  function menu(on){ $("tools").classList.toggle("open",on); $("menuBtn").setAttribute("aria-expanded",String(on)); }
+  function wire(){
+    document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
+    $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
+    document.addEventListener("click",e=>{ if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix)")) menu(false); });
+    $("crewStrip").onclick=()=>open("equipage");
+    document.querySelectorAll(".pan").forEach(p=>p.addEventListener("click",e=>{ if(e.target.closest("[data-close]")) close(); }));
+  }
+  const head=(t,sub)=>`<div class="panHead"><div><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close>Fermer</button></div>`;
+  const off=()=>window.DTK_LOADING.waiting()?"Lecture de votre partie KSP…":"KSP n'est pas connecté. Lancez le jeu et ouvrez votre partie : tout se remplira ici.";
+
+  /* ----- la mission : celle acceptée dans KSP, sinon la première proposée (même règle que l'accueil) ----- */
+  function current(d){
+    const cs=(d&&d.save&&d.save.contracts)||[], qs=((d&&d.quests)||[]).map(q=>({q,k:questState(q.id,cs).k}));
+    return qs.find(x=>x.k==="active")||qs.find(x=>x.k==="proposed")||null;
+  }
+  const isRss=d=>!!(d&&d.atelier&&d.atelier.rss);
+  // Ce que la mission demande à la fusée : une altitude, ou une orbite.
+  function goal(m,d){
+    const t=((m&&m.q.objective)||"").toLowerCase(), km=t.match(/plus de (\d+)\s*km d'altitude/);
+    if(km&&!/orbite stable|en orbite/.test(t)){
+      const h=+km[1], R=isRss(d)?6371:600;
+      return {kind:"jump",km:h,need:Math.round(Math.sqrt(2*9.81*h*1000*R/(R+h))),text:`le minimum pour atteindre ${h} km, sans compter l'air ni la pesanteur pendant la poussée`};
+    }
+    if(/orbit|satellite/.test(t)) return {kind:"orbit",need:isRss(d)?9400:3400,text:`l'ordre de grandeur pour rester en orbite autour ${isRss(d)?"de la Terre":"de Kerbin"}`};
+    return null;
+  }
+  function jumpChart(km,air){
+    const top=Math.max(km,air), y=k=>Math.round(532-480*k/top), a=y(air), k=y(km), sum=k-28;
+    return `<svg role="img" aria-label="Profil du vol : décollage, passage de l'atmosphère à ${air} km, sommet au-dessus de ${km} km, retour au sol" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMax meet">
+<rect x="-600" y="-200" width="2300" height="${a+200}" fill="#0b151a"/><rect x="-600" y="${a}" width="2300" height="${532-a}" fill="#1d3139"/><rect x="-600" y="${Math.round((a+532)/2)}" width="2300" height="${Math.round((532-a)/2)}" fill="#27414b"/><rect x="-600" y="532" width="2300" height="68" fill="#4a3328"/><rect x="-600" y="532" width="2300" height="5" fill="#8a6148"/>
+<path d="M-600 ${a}L1700 ${a}" stroke="#7fa3b0" stroke-width="2"/><path d="M-600 ${k}L1700 ${k}" stroke="#e8b27c" stroke-width="3" stroke-dasharray="3 12" stroke-linecap="round"/>
+<g font-size="22" font-weight="600"><text x="24" y="${k-12}" fill="#e8b27c">${km} km, la hauteur à dépasser</text><text x="24" y="${a-12}" fill="#b9cacb">${air} km, fin de l'atmosphère</text></g>
+<path d="M330 530C350 300 430 ${sum} 620 ${sum}C810 ${sum} 890 300 910 530" fill="none" stroke="#f3efe6" stroke-width="5" stroke-linecap="round" stroke-dasharray="1 15"/><circle cx="620" cy="${sum}" r="9" fill="#e8b27c"/>
+<g transform="translate(330 526) scale(.62)">${DTK_ART.rocket({h:1.5})}</g>
+<g transform="translate(910 520)"><path d="M-44 -62C-40 -100 40 -100 44 -62C30 -70 16 -70 0 -62C-16 -70 -30 -70 -44 -62Z" fill="#b0693f"/><path d="M0 -92C20 -92 40 -84 44 -62C36 -68 26 -69 16 -67Z" fill="#6f3f26"/><path d="M-44 -62L-8 -18M44 -62L8 -18M0 -62L0 -18" stroke="#b9cacb" stroke-width="2"/><path d="M-14 8L-8 -20L8 -20L14 8Z" fill="#c4c5c0"/></g>
+<g font-size="22" font-weight="600" fill="#f3efe6"><text x="392" y="512">Décollage</text><text x="620" y="${sum+64}" text-anchor="middle">Sommet</text><text x="976" y="512">Retour</text></g></svg>`;
+  }
+  const orbitChart=body=>`<svg role="img" aria-label="Schéma : monter, incliner, puis accélérer au sommet pour rester en orbite autour de ${body}" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMid meet"><rect x="-600" y="-200" width="2300" height="1000" fill="#0b151a"/><circle cx="550" cy="780" r="470" fill="#1d3139"/><circle cx="550" cy="780" r="430" fill="#27414b"/><path d="M550 350A430 430 0 0 1 980 780L550 780Z" fill="#1f353e"/>
+<circle cx="550" cy="780" r="640" fill="none" stroke="#e8b27c" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/><path d="M424 368C420 260 470 150 640 146" fill="none" stroke="#f3efe6" stroke-width="5" stroke-dasharray="1 15" stroke-linecap="round"/><circle cx="640" cy="146" r="10" fill="#e8b27c"/>
+<g font-size="22" font-weight="600" fill="#f3efe6"><text x="404" y="400" text-anchor="end">Décollage</text><text x="664" y="134">Accélérer ici pour rester en orbite</text><text x="550" y="520" text-anchor="middle" fill="#b9cacb">${body}</text></g></svg>`;
+  function drawMission(d,on){
+    const m=on?current(d):null;
+    if(!m) return put($("missionPlan"),head(on?"Aucune mission en cours":"Mission",on?"Votre secrétaire vous en proposera selon votre progression.":off()));
+    const g=goal(m,d), career=((d.save||{}).mode||"CAREER")==="CAREER", r=m.q.rewards||{}, rss=isRss(d);
+    const next=m.k==="active"?"La réussir dans KSP":career?"L'accepter dans KSP":"À faire quand vous voulez";
+    const gain=[r.funds?"+ "+nf(r.funds)+" fonds":"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
+    put($("missionPlan"),head(esc(m.q.title||"Mission"),esc(m.q.objective||""))+
+      (g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
+      `<dl class="facts">${career&&gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${next}</dd></div>${m.q.giver?`<div><dt>Confiée par</dt><dd>${esc(m.q.giver)}</dd></div>`:""}</dl>`);
+  }
+
+  /* ----- l'atelier : des fusées faites avec les pièces débloquées ----- */
+  function drawWorkshop(d,on){
+    const box=$("workshop"), w=on&&d.atelier;
+    if(!w) return put(box,head("Atelier des fusées",on?"La liste de vos pièces se prépare à partir de votre jeu. La première lecture peut prendre une minute.":off()));
+    const cats=(w.cats||[]).slice(0,6).map(([c,k])=>`${esc(c)} ${k}`).join(", ");
+    const sub=`${nf(w.total)} pièces disponibles dans votre partie${cats?" : "+cats:""}.`;
+    if(!w.rockets.length) return put(box,head("Atelier des fusées",sub)+`<p class="note">${w.pod?"Aucun moteur débloqué ne fait décoller une capsule pour l'instant.":"Il manque une capsule habitée ou un parachute pour composer une fusée d'essai."} La recherche en débloquera.</p>`);
+    const free=w.rockets.filter(r=>!r.locked), sel=w.rockets.find(r=>r.engine===pickRocket)||free[free.length-1]||w.rockets[0];
+    const g=goal(current(d),d), max=Math.max(...w.rockets.map(r=>r.dv),g?g.need:0)*1.06, H=sel.h*60+100, step=sel.h>9?5:1, half=Math.max(110,H*.3);
+    let lines=""; for(let m=0;m*60<=H;m+=step) lines+=`M${-half} ${16-m*60}L${half} ${16-m*60}`;
+    const ok=!g||sel.dv>=g.need;
+    const verdict=!g?(sel.locked?"À débloquer en recherche.":"Disponible dans votre partie."):ok?(sel.locked?"Assez puissante sur le papier, à débloquer en recherche.":"Assez puissante sur le papier."):`Trop juste pour la mission : il manque au moins ${nf(g.need-sel.dv)} m/s.`;
+    const part=(n,x,lock)=>`<li><span>${esc(n)}${x?` <span>${esc(x)}</span>`:""}</span><b class="${lock?"hot":"good"}">${lock?"À débloquer":"Disponible"}</b></li>`;
+    const redraw=put(box,head("Atelier des fusées",sub)+`<div class="shop">
+      <svg class="model" role="img" aria-label="Maquette de la fusée ${esc(sel.engine)}, ${nd(sel.h)} mètres sans la capsule" viewBox="${-half} ${-H-20} ${2*half} ${H+44}" preserveAspectRatio="xMidYMax meet"><path d="${lines}" stroke="#2c3e46" stroke-width="${half/110}"/>${DTK_ART.rocket(sel)}</svg>
+      <div class="shopInfo">
+        <h3>Vitesse que chaque fusée peut gagner, en m/s</h3>
+        <div class="bars"${g?` style="--n:${(g.need/max).toFixed(4)}"`:""}>${w.rockets.map((r,i)=>`<button data-i="${i}" aria-pressed="${r===sel}" title="${esc(r.engine)} : ${nf(r.dv)} m/s"><span class="bn">${esc(r.engine)}${r.locked?" <i>à débloquer</i>":""}</span><span class="bt"><span class="bf" style="width:${(r.dv/max*100).toFixed(1)}%"></span><b>${nf(r.dv)}</b></span></button>`).join("")}${g?'<span class="need" aria-hidden="true"></span>':""}</div>
+        ${g?`<p class="note">Trait blanc : ${nf(g.need)} m/s, ${g.text}.</p>`:""}
+        <p class="verdict ${ok&&!sel.locked?"good":"hot"}">${verdict}</p>
+        <ul class="partList">${part(w.pod,"")}${part(w.chute,"")}${sel.tank?part(sel.tank,sel.tanks>1?"× "+sel.tanks:""):""}${part(sel.engine,nf(sel.thrust)+" kN",sel.locked)}</ul>
+        <p class="note">${nd(sel.mass,2)} t au décollage, poussée ${nd(sel.twr)} fois son poids. Calcul dans le vide ; le dessin est indicatif, traits tous les ${step} m.</p>
+      </div></div>`);
+    if(redraw) box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ pickRocket=w.rockets[+b.dataset.i].engine; drawWorkshop(d,on); const n=box.querySelector('[aria-pressed="true"]'); if(n) n.focus(); });
+  }
+
+  /* ----- les finances : la courbe se remplit au fil de la partie ----- */
+  async function loadHist(d){
+    const s=(d&&d.save)||{}, key=[S.id,s.funds,s.science].join("~"); if(!S.id||key===histKey) return;
+    histKey=key;
+    try{ const j=await (await fetch("/api/ksp/history?game="+encodeURIComponent(S.id),{cache:"no-store"})).json(); hist=Array.isArray(j.points)?j.points:[]; }catch(e){ histKey=""; }
+    if(view==="finances") refresh();
+  }
+  const when=t=>new Date(t).toLocaleString("fr-CH",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"});
+  function drawMoney(d,on){
+    const box=$("money"), s=(on&&d.save)||{}; if(!on) return put(box,head("Finances",off()));
+    loadHist(d);
+    const i=s.funds!=null?1:2, name=i===1?"fonds":"science", sym=i===1?"√ ":"", now=i===1?s.funds:s.science;
+    if(now==null) return put(box,head("Finances","Cette partie n'a ni fonds ni science : en Bac à sable, tout est gratuit."));
+    const pts=hist.filter(p=>p[i]!=null).slice(-120), m=current(d), gain=i===1&&m&&(m.q.rewards||{}).funds, after=gain?now+gain:null;
+    const diff=pts.length>1?now-pts[0][i]:null;
+    let chart=`<p class="note big">La courbe commence aujourd'hui : elle gagnera une marche à chaque changement de vos ${name} dans KSP.</p>`;
+    if(pts.length>1){
+      const W=870,Hh=300,L=84,Rr=after!=null?120:24,T=26,B=36, vals=pts.map(p=>p[i]).concat(after!=null?[after]:[]);
+      let lo=Math.min(0,...vals), hi=Math.max(...vals,1); const raw=(hi-lo)/3, p10=Math.pow(10,Math.floor(Math.log10(raw))), st=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=raw); hi=Math.ceil(hi/st)*st; lo=Math.floor(lo/st)*st;
+      const x=k=>L+(W-L-Rr)*k/(pts.length-1), y=v=>T+(Hh-T-B)*(hi-v)/(hi-lo);
+      let path=`M${x(0)} ${y(pts[0][i])}`; for(let k=1;k<pts.length;k++) path+=`H${x(k).toFixed(1)}V${y(pts[k][i]).toFixed(1)}`;
+      let grid=""; for(let v=lo;v<=hi+st/2;v+=st) grid+=`<path d="M${L} ${y(v)}H${W}" stroke="#26343a"/><text x="${L-12}" y="${y(v)+5}" text-anchor="end">${nf(v)}</text>`;
+      const lx=x(pts.length-1), ly=y(pts[pts.length-1][i]);
+      chart=`<div class="curve"><svg role="img" aria-label="Évolution des ${name}, de ${nf(pts[0][i])} à ${nf(now)}" viewBox="0 0 ${W} ${Hh}"><g font-size="15" fill="#b9cacb">${grid}<text x="${L}" y="${Hh-8}">${when(pts[0][0])}</text><text x="${lx}" y="${Hh-8}" text-anchor="end">${when(pts[pts.length-1][0])}</text></g>
+        ${after!=null?`<path d="M${lx} ${ly}H${lx+46}V${y(after)}H${lx+62}" fill="none" stroke="#7fa3b0" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${lx+62}" cy="${y(after)}" r="4" fill="#7fa3b0"/><text x="${lx+52}" y="${y(after)-10}" text-anchor="middle" font-size="15" fill="#b9cacb">si réussie</text>`:""}
+        <path d="${path}" fill="none" stroke="#e8b27c" stroke-width="2.5" stroke-linejoin="round"/><g id="cur"><path d="M0 ${T}V${Hh-B}" stroke="#f3efe6" stroke-width="1" opacity="0"/><circle r="5.5" fill="#e8b27c" stroke="#10191d" stroke-width="2" cx="${lx}" cy="${ly}"/></g></svg>
+        <p class="note" id="curTxt">Chaque marche est un changement lu dans KSP. Survolez la courbe pour le détail.</p></div>`;
+      const html=moneyHead(name,sym,now,diff,gain,after,m)+chart;
+      if(put(box,html)){
+        const svg=box.querySelector("svg"), dot=svg.querySelector("#cur circle"), bar=svg.querySelector("#cur path"), txt=$("curTxt"), base=txt.textContent;
+        svg.onpointermove=e=>{ const r=svg.getBoundingClientRect(), k=Math.max(0,Math.min(pts.length-1,Math.round(((e.clientX-r.left)/r.width*W-L)/(W-L-Rr)*(pts.length-1)))), v=pts[k][i], dv=k?v-pts[k-1][i]:0;
+          dot.setAttribute("cx",x(k)); dot.setAttribute("cy",y(v)); bar.setAttribute("transform",`translate(${x(k)} 0)`); bar.setAttribute("opacity",".5");
+          txt.textContent=`${when(pts[k][0])} : ${sym}${nf(v)}${dv?` (${dv>0?"+":"−"} ${nf(Math.abs(dv))})`:""}`; };
+        svg.onpointerleave=()=>{ dot.setAttribute("cx",lx); dot.setAttribute("cy",ly); bar.setAttribute("opacity","0"); txt.textContent=base; };
+      }
+      return;
+    }
+    put(box,moneyHead(name,sym,now,diff,gain,after,m)+chart);
+  }
+  const moneyHead=(name,sym,now,diff,gain,after,m)=>head("Finances",name==="fonds"?"Vos fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici votre science.")+
+    `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${sym}${nf(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${nf(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>Si « ${esc(m.q.title)} » réussit</dt><dd>${sym}${nf(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${nf(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
+
+  /* ----- les gens ----- */
+  function drawPeople(d,on){
+    const act=rosterActive();
+    if(put($("people"),head("Équipage",on?"Vos collègues au bureau et vos astronautes.":"Vos collègues au bureau. Les astronautes apparaîtront dès que KSP sera connecté.")+
+      `<h3 class="secHead">Au bureau <span>cliquez pour parler à quelqu'un</span></h3><div class="cards">${act.map(p=>`<button class="pcard" data-talk="${esc(p.id)}"><span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span>${esc(rpDisplayRole({id:p.id,r:p.role}))}</span></span></button>`).join("")}</div>`))
+      $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
+  }
+  function drawStrip(d,on){
+    const all=((d&&d.save&&d.save.crew)||[]).filter(k=>!LOST[k.state]), box=$("crewStrip"); box.hidden=!on||!all.length; if(box.hidden) return;
+    const home=all.filter(k=>k.state!=="Assigned").length, TR={Pilot:"Pilote",Engineer:"Ingénieur",Scientist:"Scientifique",Tourist:"Touriste"};
+    put(box,`<span class="kl">${home} astronaute${home>1?"s":""} disponible${home>1?"s":""}${all.length>home?`, ${all.length-home} en mission`:""}</span><span class="strip">${all.slice(0,4).map(k=>`<span><span class="pic">${DTK_ART.helmet(k.trait)}</span><b>${esc(k.name.replace(/ Kerman$/,""))}</b><span>${esc(TR[k.trait]||k.trait||"")}</span></span>`).join("")}${all.length>4?`<span class="more">+ ${all.length-4}</span>`:""}</span>`);
+  }
+
+  function refresh(){
+    if(!S.id) return;
+    const d=kspData(), on=kspConnected()&&!!d;
+    seats(present);
+    drawStrip(d,on);
+    if(view==="mission") drawMission(d,on);
+    else if(view==="fusees") drawWorkshop(d,on);
+    else if(view==="finances") drawMoney(d,on);
+    else if(view==="equipage") drawPeople(d,on);
+  }
+  window.DTK_BUREAU={open,close,refresh,seats,speaking};
+  wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
+})();

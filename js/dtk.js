@@ -11,9 +11,8 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const rnd=n=>Math.floor(Math.random()*n);
 const pick=a=>a[rnd(a.length)];
 const SAVE_V=4;
-
-/* ===== starfield ===== */
-(function(){ const s=$("stars"); if(!s)return; let h=""; for(let i=0;i<70;i++){ h+=`<i style="left:${(Math.random()*100).toFixed(1)}%;top:${(Math.random()*100).toFixed(1)}%;animation-delay:${(Math.random()*4).toFixed(1)}s"></i>`; } s.innerHTML=h; })();
+const MIC='<svg class="ic-mic" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><rect x="9" y="3" width="6" height="11" rx="3" fill="currentColor"/><path d="M5 11C5 20 19 20 19 11M12 18L12 21"/></svg>';
+const WAVE='<span class="wave" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>';
 
 /* ===== état (épuré : identité + journal + réglages) ===== */
 function freshState(opts){
@@ -71,7 +70,7 @@ function burst(ms){
   const cv=$("confetti"); if(!cv)return;
   const ctx=cv.getContext && cv.getContext("2d"); if(!ctx){ return; }
   cv.style.display="block"; cv.width=innerWidth; cv.height=innerHeight;
-  const cols=["#4da3ff","#38d39f","#f4c04a","#7b61ff","#ff6b6b"];
+  const cols=["#e8b27c","#7fa3b0","#a9cbb8","#f3efe6","#a65f3a"];
   const P=[]; for(let i=0;i<120;i++) P.push({x:innerWidth/2+(Math.random()-.5)*200,y:innerHeight*.3,vx:(Math.random()-.5)*7,vy:Math.random()*-8-2,c:pick(cols),r:3+Math.random()*4,a:1});
   const end=Date.now()+(ms||1500);
   (function loop(){
@@ -92,15 +91,11 @@ function renderSec(){
   const box=$("secBox"); if(!box) return;
   if(rpOpen) return;                 // une conversation est ouverte en place : ne pas l'écraser
   box.className="secBox";
-  const name=(S.secretary&&S.secretary.name)||"Noémie Carron";
-  const first=name.split(/\s+/)[0]||name;
-  const ini=name.split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'NC';
+  const name=secName(), firstName=first(name);
   const role=(S.secretary&&S.secretary.gender==="h")?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur";
 
   if(secEditing){
-    const edIni=(secEditName||name).split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
     box.innerHTML=`
-      <div class="secAva">${edIni}</div>
       <div class="secMain">
         <input id="secNameIn" class="secNameIn" maxlength="24" value="${esc(secEditName)}" placeholder="Nom de la secrétaire" spellcheck="false">
         <div class="secGender">
@@ -121,12 +116,11 @@ function renderSec(){
 
   const voiceOk=rpVoiceOk();
   box.innerHTML=`
-    <div class="secAva">${ini}</div>
     <div class="secMain">
-      <div class="secName">${esc(name)} <button class="secRename" id="secRename" title="Renommer la secrétaire">✎</button></div>
-      <div class="secRole">${role} · reliée à ta partie KSP en direct</div>
+      <div class="secName">${esc(name)} <button class="secRename" id="secRename" title="Renommer la secrétaire">Renommer</button></div>
+      <div class="secRole">${role} </div>
     </div>
-    <button class="secTalk" id="secTalk">${voiceOk?'🎤 Parler à '+esc(first):'💬 Ouvrir la discussion'}</button>`;
+    <button class="secTalk" id="secTalk">${voiceOk?MIC+'Parler à '+esc(firstName):'Ouvrir la discussion'}</button>`;
   const b=$("secTalk"); if(b) b.onclick=openSecretary;
   const rn=$("secRename"); if(rn) rn.onclick=()=>{ secEditName=name; secEditGender=(S.secretary&&S.secretary.gender)||"f"; secEditing=true; renderSec(); };
 }
@@ -175,7 +169,8 @@ function renderQuests(){
     main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":free?"Idée de mission, sans contrat en mode "+(mode==="SANDBOX"?"Bac à sable":"Science"):"Mission proposée, à accepter dans KSP"}</div>
       <h2>${esc(q.title||"Mission")}</h2>
       ${q.objective?`<p class="msObj">${esc(q.objective)}</p>`:""}
-      ${q.giver?`<p class="msGiver">Confiée par ${esc(q.giver)}</p>`:""}`;
+      <button class="hm-text" id="msMore">Voir le plan de vol</button>`;
+    $("msMore").onclick=()=>window.DTK_BUREAU.open("mission");
   }
   const rest=quests.filter(x=>x!==top);
   box.hidden=!rest.length;
@@ -204,7 +199,7 @@ function onKspUpdate(){
       if(s) _lastContract[c.id]=s;
     });
   }
-  renderQuests(); renderLog();
+  renderQuests(); renderLog(); window.DTK_BUREAU.refresh();
   rpProactive(d);   // la secrétaire te prévient d'elle-même si quelque chose le mérite
 }
 window.DTK_onKsp=onKspUpdate;
@@ -220,6 +215,7 @@ function render(){
   renderSec();
   renderQuests();
   renderLog();
+  window.DTK_BUREAU.refresh();
 }
 
 /* ===== aide (réelle) ===== */
@@ -302,13 +298,14 @@ function openStaff(skipFetch){
 }
 
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
+let rpFull=false;   // toute la conversation à l'écran, ou seulement le dernier échange
 let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false;
 let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
 // Secrétaire proactive : elle te prévient d'elle-même à partir de tes VRAIES données KSP.
 let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0;
 // La conversation vit DANS l'HUD (panneau #secBox), jamais dans une modale qui cache le reste.
 function rpHost(){ return $("secBox"); }
-function rpCollapse(){ rpOpen=false; try{ rpStopListen(); }catch(e){} rpHands=false; renderSec(); }
+function rpCollapse(){ rpOpen=rpFull=false; try{ rpStopListen(); }catch(e){} rpHands=false; renderSec(); }
 function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary.name) ? S.secretary.name : c.n; }
 function rpDisplayRole(c){ if(c.id==="noemie" && S.secretary){ return S.secretary.gender==="h"?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur"; } return c.r; }
@@ -374,10 +371,11 @@ function rpAskForget(){
 async function rpForget(){
   const id=rpChar.id;
   rpStopListen(); try{ window.DTK_TTS.stop(); }catch(e){}
-  rpMsgs=[]; rpError=""; rpSaveMsgs(id); rpThinking=true; rpView();
+  rpMsgs=[]; rpFull=false; rpError=""; rpSaveMsgs(id); rpThinking=true; rpView();
   try{ await fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.mem||'',character:id})}); }catch(e){}
   toast("Conversation effacée","ok");
   if(!rpChar || rpChar.id!==id){ rpThinking=false; return; }
+  if(id==="reunion"){ rpThinking=false; return rpView(); }
   if(id!=="noemie"){ rpThinking=false; return rpIntro(); }
   await rpGreetOpening(); rpThinking=false;
   if(!rpChar || rpChar.id!==id) return;
@@ -445,7 +443,7 @@ function rpVadStart(stream){
 }
 function rpSyncMic(){
   const c=rpHost(); if(!c)return;
-  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent = rpBusy?"⏳ transcription…" : rpListening?(rpHands?"● Je t'écoute… (parle, je t'entends)":"● Écoute… (reclique pour envoyer)") : (rpHands?"🎤 Démarrer la conversation":"🎤 Parler"); mic.classList.toggle("rec",rpListening); }
+  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.innerHTML = MIC+(rpBusy?"<span>Je note</span>" : rpListening?"<span>Je vous écoute</span>"+WAVE : "<span>Parler</span>"); mic.classList.toggle("rec",rpListening); }
 }
 function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
 async function rpStartListen(manual){
@@ -489,17 +487,21 @@ async function rpDoSend(txt){
   let spoke=false;
   try{
     const payload={ character:rpChar.id, messages:rpMsgs, director:S.director, company:S.company, game:S.mem };
-    if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    if(rpChar.id==="reunion") payload.people=rpTeam().map(p=>p.id);
+    if((rpChar.id==="noemie"||rpChar.id==="reunion") && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const who=rpChar.id;
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
     rpThinking=false;
     if(r.ok && j && j.reply){
+      if(!rpChar || rpChar.id!==who) return;   // on est passé à quelqu'un d'autre entre-temps : la réponse est gardée côté serveur
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
       if(j.actions && j.actions.length) rpDoActions(j.actions);
       if(window.DTK_MOD) window.DTK_MOD.refresh();   // une proposition KSP a pu être faite, validée ou annulée
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
-      if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
+      if(who==="reunion") rpSpeakTeam(j.reply,rearm);
+      else if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, who==="noemie"?"secretary":who, rearm); else rearm();
       return;
     }
     else { rpError="Pas de réponse : "+((j&&j.error)||"erreur inconnue")+"."; }
@@ -507,6 +509,39 @@ async function rpDoSend(txt){
   rpThinking=false; rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
 }
+// ===== Réunion : plusieurs membres de l'équipe à la fois, Noémie comprise =====
+function rpTeam(){
+  const act=rosterActive(), chosen=(Array.isArray(S.team)?S.team:[]).filter(id=>id!=="noemie"&&act.some(p=>p.id===id));
+  const ids=(chosen.length?chosen:act.filter(p=>p.id!=="noemie").map(p=>p.id)).slice(0,3);
+  return ["noemie"].concat(ids).map(id=>act.find(p=>p.id===id)).filter(Boolean).map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name}),r:p.role}));
+}
+const first=n=>String(n||"").split(/\s+/)[0];
+// « Prénom : texte », une réplique par ligne (server/meeting.js garantit ce format).
+function rpLines(text){
+  const team=rpTeam();
+  return String(text||"").split(/\n+/).map(l=>{ const m=l.match(/^([^:]{1,40}?) : (.+)$/); if(!m) return {n:"",t:l}; const p=team.find(x=>first(x.n)===m[1]); return {id:p&&p.id,n:m[1],t:m[2]}; }).filter(l=>l.t.trim());
+}
+function rpSpeakTeam(reply,done){
+  const lines=rpLines(reply); let i=0;
+  (function next(){
+    const l=lines[i++];
+    if(!l || !rpChar || rpChar.id!=="reunion" || rpListening){ window.DTK_BUREAU.speaking(null); if(!l) done(); return; }   // il a pris la parole : on se tait
+    if(!window.DTK_TTS || !window.DTK_TTS.enabled()) return next();
+    window.DTK_BUREAU.speaking(l.id);
+    window.DTK_TTS.speak(l.t, l.id==="noemie"?"secretary":(l.id||"secretary"), next);
+  })();
+}
+function rpMeet(){
+  if(rpTeam().length<2){ toast("Il faut au moins un autre collègue en poste : Menu, Personnel.","bad"); return; }
+  rpSwitch({id:"reunion",n:"Réunion",r:""});
+}
+function rpSwitch(c){
+  rpStopListen(); try{ window.DTK_TTS.stop(); }catch(e){}
+  rpThinking=false; rpChar=c; rpMsgs=rpLoad(c.id); rpView(); rpSyncFromServer(c.id);
+  if(!rpMsgs.length && c.id!=="reunion" && c.id!=="noemie") return rpIntro();
+  setTimeout(()=>{ if(rpOpen && rpChar===c && !rpThinking) rpStartListen(); },300);   // mains libres : on enchaîne sans recliquer
+}
+function rpTalkTo(id){ if(id==="noemie") return rpSwitch({id:"noemie",n:secName(),r:"Direction du secrétariat"}); const p=rosterActive().find(x=>x.id===id); if(p) rpSwitch({id:p.id,n:p.name,r:p.role}); }
 // Premier contact avec un personnage : il se présente lui-même (nom + rôle), à sa propre voix.
 async function rpIntro(){
   try{
@@ -584,59 +619,75 @@ function rpDoActions(actions){
     const inp=a.input||{};
     if(a.name==="open_panel"){
       const p=inp.panel;
-      if(p==="personnel") openStaff();
+      if(["bureau","mission","fusees","finances","equipage"].includes(p)) window.DTK_BUREAU.open(p);
+      else if(p==="personnel") openStaff();
       else if(p==="aide") openAide();
       else if(p==="sauvegarde") openSaveMenu();
     }
     else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
-    else if(a.name==="montrer_quetes"){ const el=$("mission"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
-    else if(a.name==="lire_tableau_de_bord"){ const el=$("kspLive"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");
+    else if(a.name==="lire_tableau_de_bord")window.DTK_BUREAU.open("bureau");
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
     else if(a.name==="set_son"){ S.sfx=!!inp.on; save(); render(); toast("Son "+(S.sfx?"activé":"coupé"),"ok"); }
   }catch(e){} });
 }
 function rpPicker(){
-  rpOpen=true;
+  rpOpen=true; rpFull=false;
   const C=rpHost(); if(!C) return;
-  C.className="secBox talking";
-  C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Un membre de l'équipe — <b>HRP:</b> pour une remarque hors-jeu</div></div><button class="rpmin" data-a="min" title="Réduire">▾</button></div>
-    <div class="rppick">${rosterActive().map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<button class="rppickItem" data-c="${c.id}"><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></button>`).join("")}</div>
-    <div class="rpfoot"><button class="rplink" data-a="min">▾ réduire</button></div>`;
-  C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
-  C.querySelectorAll(".rppickItem").forEach(b=>b.onclick=()=>{ const p=rosterActive().find(x=>x.id===b.dataset.c); if(!p)return; rpChar={id:p.id,n:p.name,r:p.role}; rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); if(!rpMsgs.length) rpIntro(); });
+  const others=rosterActive(), chosen=new Set(rpTeam().map(p=>p.id));
+  C.className="secBox talking picking";
+  C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Une seule personne, ou cochez jusqu'à trois collègues pour les réunir autour de vous.</div></div><button class="rplink" data-a="min">Fermer</button></div>
+    <div class="rppick">${others.map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<div class="rppickItem"><button data-c="${c.id}"><span class="pic">${window.DTK_ART.portrait(c.id,c.id==="noemie"&&S.secretary&&S.secretary.gender==="h")}</span><span><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></span></button>${c.id==="noemie"?"":`<label title="Inviter à la réunion"><input type="checkbox" value="${c.id}" ${chosen.has(c.id)?"checked":""}><span class="sr">Inviter ${esc(c.n)} à la réunion</span></label>`}</div>`).join("")}</div>
+    <div class="rpfoot"><button class="rpbtn" data-a="meet">Réunir les personnes cochées</button></div>`;
+  C.querySelector('[data-a="min"]').onclick=()=>rpSwitch(rpChar||{id:"noemie",n:secName(),r:""});
+  C.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>rpTalkTo(b.dataset.c));
+  const boxes=[...C.querySelectorAll("input")], sync=()=>{ const n=boxes.filter(b=>b.checked).length; boxes.forEach(b=>b.disabled=!b.checked&&n>=3); C.querySelector('[data-a="meet"]').disabled=!n; };
+  boxes.forEach(b=>b.onchange=sync); sync();
+  C.querySelector('[data-a="meet"]').onclick=()=>{ S.team=boxes.filter(b=>b.checked).map(b=>b.value); save(); rpMeet(); };
 }
 function rpView(){
   if(rpVoiceOk()) rpHands=true;   // mode principal : conversation vocale mains libres
   rpOpen=true;
   const C=rpHost(); if(!C) return;
-  C.className="secBox talking";
+  const meet=rpChar.id==="reunion", draft=$("rpin")?$("rpin").value:"", writing=$("rpwrite")&&!$("rpwrite").hidden, focus=document.activeElement===$("rpin");
+  C.className="secBox talking"+(rpFull?" full":"");
   const voiceKey=!!(window.DTK_STATUS && window.DTK_STATUS.openai);   // sans clé OpenAI, on écrit : le champ passe devant le micro
-  const dispName=rpDisplayName(rpChar);
-  const ini=dispName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
-  const dirIni=(((S&&S.director)||'V')[0]||'V').toUpperCase();
-  C.innerHTML=`<div class="rphead"><div class="rpava them">${ini}</div><div style="flex:1"><div class="rpname">${esc(dispName)}</div><div class="rprole">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div></div><button class="rpmin" data-a="min" title="Réduire">▾</button></div>
-    <div id="rplog" class="rplog">${
-      (rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${rpText(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):(rpThinking?'':'<div class="rpempty">La conversation commence… clique sur « Démarrer la conversation » et parle.</div>'))
-      + (rpThinking?`<div class="rpbub them"><div class="rpava them sm">${ini}</div><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
+  const dispName=rpDisplayName(rpChar), sec=first(secName());
+  let from=0; if(!rpFull) for(let i=rpMsgs.length-1;i>=0;i--) if(rpMsgs[i].role==="user"||i===0){ from=i; break; }   // en bas d'écran : le dernier échange
+  const bub=m=>m.role==="user" ? `<div class="rpbub me"><div class="rpbub-txt">${rpText(m.content)}</div></div>`
+    : (meet?rpLines(m.content):[{n:"",t:m.content}]).map(l=>`<div class="rpbub them"><div class="rpbub-txt">${l.n?`<b>${esc(l.n)}</b> `:""}${rpText(l.t)}</div></div>`).join("");
+  C.innerHTML=`<div class="rphead"><div class="rpname">${esc(meet?"Réunion":first(dispName))}</div><div class="rprole">${esc(meet?"avec "+rpTeam().map(p=>first(p.n)).join(", "):rpDisplayRole(rpChar))}</div></div>
+    <div id="rplog" class="rplog" aria-live="polite">${
+      (rpMsgs.length?rpMsgs.slice(from).map(bub).join(""):(rpThinking?'':`<div class="rpempty">${meet?"Tout le monde est là. Posez votre question.":"La conversation commence. Parlez, ou écrivez."}</div>`))
+      + (rpThinking?`<div class="rpbub them"><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
       + (rpError?`<div class="rperr" role="alert">${esc(rpError)} <button class="hm-text" data-a="retry">Réessayer</button></div>`:'')
     }</div>
-    <div class="rpvoice">
-      ${rpVoiceOk()?'<button class="rpmic'+(voiceKey?'':' quiet')+'" data-a="mic">🎤 Démarrer la conversation</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
+    <div class="rpctl">
+      <button class="rpbtn" data-a="meet">${meet?"Revenir à "+esc(sec)+" seul"+(S.secretary&&S.secretary.gender==="h"?"":"e"):"Réunir l'équipe"}</button>
+      ${rpVoiceOk()?'<button class="rpmic'+(voiceKey?'':' quiet')+'" data-a="mic"></button>':'<span class="rprole">Micro indisponible dans ce navigateur</span>'}
     </div>
-    <div class="rpwrite" id="rpwrite"${voiceKey?" hidden":""}><textarea id="rpin" placeholder="Ou écris… (HRP: pour une remarque hors-RP)"></textarea><button class="choice" data-a="send">Envoyer</button></div>
+    <div class="rpwrite" id="rpwrite"${voiceKey&&!writing?" hidden":""}><textarea id="rpin" aria-label="Votre message" placeholder="Écrivez ici. Entrée pour envoyer, HRP: pour une remarque hors-jeu."></textarea><button class="rpbtn" data-a="send">Envoyer</button></div>
     <div class="rpfoot">
-      <button class="rplink" data-a="writetoggle">⌨ écrire</button>
-      <button class="rplink" data-a="back">Changer de personne</button>
-      ${rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
+      <button class="rplink" data-a="writetoggle">Écrire</button>
+      <button class="rplink" data-a="full" aria-expanded="${rpFull}">${rpFull?"Réduire":"Toute la conversation"}</button>
+      <button class="rplink" data-a="back">${meet?"Changer les présents":"Changer de personne"}</button>
+      ${rpFull&&rpChar.id==="noemie"?'<button class="rplink" data-a="rename">Renommer</button>':''}
+      ${rpFull&&rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
     </div>`;
-  const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
-  C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
-  C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
-  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=rpAskForget;
-  const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
-  const rt=C.querySelector('[data-a="retry"]'); if(rt) rt.onclick=()=>{ const last=rpMsgs[rpMsgs.length-1]; if(last&&last.role==='user'){ rpMsgs.pop(); rpDoSend(last.content); } };
-  const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
-  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(true); };
+  window.DTK_BUREAU.seats(meet?rpTeam().map(p=>p.id):[rpChar.id]);
+  const logEl=$("rplog"); if(logEl) logEl.scrollTop=rpFull?logEl.scrollHeight:0;
+  const ta=$("rpin"); ta.value=rpThinking?"":draft; if(focus) ta.focus();
+  ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); if(!rpThinking) rpDoSend(ta.value); } };
+  const on=(a,f)=>{ const b=C.querySelector('[data-a="'+a+'"]'); if(b) b.onclick=f; };
+  on("meet",()=>meet?rpTalkTo("noemie"):rpMeet());
+  on("full",()=>{ rpFull=!rpFull; rpView(); });
+  on("rename",()=>{ secEditName=secName(); secEditGender=(S.secretary&&S.secretary.gender)||"f"; secEditing=true; rpCollapse(); });
+  on("back",()=>{ rpStopListen(); rpHands=false; rpPicker(); });
+  on("forget",rpAskForget);
+  on("send",()=>{ if(!rpThinking) rpDoSend(ta.value); });
+  on("retry",()=>{ const last=rpMsgs[rpMsgs.length-1]; if(last&&last.role==='user'){ rpMsgs.pop(); rpDoSend(last.content); } });
+  on("writetoggle",()=>{ const w=$("rpwrite"); w.hidden=!w.hidden; if(!w.hidden) ta.focus(); });
+  on("mic",()=>{ if(rpListening)rpStopListen(true); else rpStartListen(true); });
   rpSyncMic();
 }
 
@@ -680,7 +731,7 @@ $("t-aide").onclick=openAide;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpOpen) rpCollapse(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
 // Mode vocal automatique : le navigateur bloque micro+son tant qu'il n'y a eu aucune action.
 // Au tout premier geste, si l'accueil de la secrétaire est ouvert, on démarre l'écoute mains libres.
 let _voiceKicked=false;
@@ -694,14 +745,14 @@ function kickVoiceOnce(){
 document.addEventListener('pointerdown', kickVoiceOnce);
 document.addEventListener('keydown', kickVoiceOnce);
 let eggI=0;
-const EGG=["DTK : viser haut, aller en orbite.","Ad astra — mais d'abord, la checklist.","Tout vient de ta vraie partie KSP.","Bounty approuve ce lanceur. 🐾"];
+const EGG=["DTK : viser haut, aller en orbite.","Ad astra — mais d'abord, la checklist.","Tout vient de ta vraie partie KSP.","Bounty approuve ce lanceur."];
 $("logo").onclick=()=>{ toast(EGG[eggI%EGG.length],"ok"); eggI++; beep(720,.1,"sine"); };
 
 /* ===== démarrage : l'écran d'accueil, puis la partie choisie ===== */
 function enter(game){
   S=game; hrInit();
   const people=Object.keys(S.hr.status).map(id=>{ const p=seedById(id)||{id}; return {id,name:p.name,role:p.role,dept:p.dept,status:S.hr.status[id],firedOn:S.hr.firedOn[id]}; });
-  if(window.DTK_KSP) window.DTK_KSP.connected=false;   // les chiffres affichés doivent être ceux de cette partie
+  if(window.DTK_KSP) window.DTK_KSP.reset();   // les chiffres affichés doivent être ceux de cette partie
   const ready=fetch("/api/game/enter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.id,save:S.ksp||"",people})}).then(r=>r.ok,()=>false);
   rpSeedWelcome(); save(); render();
   window.DTK_LOADING.run(S,ready).then(()=>{ render(); rpGreetSoon(); });

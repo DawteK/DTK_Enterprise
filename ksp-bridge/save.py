@@ -54,6 +54,9 @@ def read_save(path, max_vessels=40):
             out["funds"] = _num(block, "funds")
         elif nm == "ResearchAndDevelopment" and out.get("science") is None:
             out["science"] = _num(block, "sci")
+            # Pièces débloquées : chaque technologie recherchée liste les siennes. Absent en Bac à sable.
+            out["parts"] = sorted({m.strip() for t in _blocks(block, "Tech")
+                                   for m in re.findall(r"^\s*part\s*=\s*(.+)$", t, re.M)})
         elif nm == "Reputation" and out.get("reputation") is None:
             rep = _num(block, "rep")   # le nom réel dans persistent.sfs
             out["reputation"] = rep if rep is not None else _num(block, "reputation")

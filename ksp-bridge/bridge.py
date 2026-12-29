@@ -17,9 +17,10 @@ Config : ksp-bridge/config.ini (voir config.example.ini). Les variables
 d'environnement du même nom (KSP_SHIPS_DIR, DTK_SERVER, ANTHROPIC_API_KEY, ...)
 l'emportent. Lis le README pour l'installation.
 """
-import argparse, configparser, os, sys, time, glob, json
+import argparse, configparser, os, sys, time, glob, json, threading
 
 import craft as craftmod
+import atelier as ateliermod
 import partsindex
 import live as livemod
 import save as savemod
@@ -205,6 +206,39 @@ def publish_saves(cfg, server):
                               "current": default_save(cfg, root)[0] or ""})   # partie suivie avant que chacune soit reliée
 
 
+_index = {"path": None, "mt": 0, "val": None, "busy": False}
+def parts_index(cfg):
+    """Index des pièces, relu seulement s'il change. Absent ou d'une ancienne version : construit
+    en arrière-plan, car parcourir un gros GameData peut prendre du temps."""
+    path = cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json")
+    try: mt = os.path.getmtime(path)
+    except OSError: mt = 0
+    if (path, mt) != (_index["path"], _index["mt"]):
+        _index.update(path=path, mt=mt, val=partsindex.load_index(path) if mt else None)
+        _cache.clear()   # les plans déjà lus l'ont été sans ces masses
+    gd = os.path.join(ksp_root(cfg) or "", "GameData")
+    if (_index["val"] or {}).get("_v") != partsindex.VERSION and not _index["busy"] and os.path.isdir(gd):
+        _index["busy"] = True   # une seule tentative par lancement
+        threading.Thread(target=partsindex.build_index, args=(gd, path), daemon=True).start()
+    return _index["val"]
+
+
+_shop = {"key": None, "val": None}
+def _workshop(s, index, root):
+    """Atelier recalculé seulement quand les pièces débloquées ou l'index changent."""
+    if not index or index.get("_v") != partsindex.VERSION:
+        return None
+    parts = None if s.get("mode") == "SANDBOX" else s.get("parts")
+    if parts is None and s.get("mode") != "SANDBOX":
+        return None
+    key = (id(index), None if parts is None else tuple(parts))
+    if key != _shop["key"]:
+        w = ateliermod.workshop(None if parts is None else set(parts), index)
+        if w: w["rss"] = os.path.isdir(os.path.join(root or "", "GameData", "RealSolarSystem"))
+        _shop.update(key=key, val=w)
+    return _shop["val"]
+
+
 def build_state(cfg):
     """Assemble l'état courant, le plus complet possible, en ne relisant que les fichiers
     qui ont changé (cache par mtime) :
@@ -213,7 +247,7 @@ def build_state(cfg):
       - la flotte : tous les plans .craft (VAB/SPH) ;
       - kRPC : vol en direct (toujours relu, c'est le temps réel)."""
     save_name, save_path, ships = current_save(cfg)
-    index = partsindex.load_index(cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json"))
+    index = parts_index(cfg)
     data = {"save_name": save_name}
     texts = []
 
@@ -221,7 +255,11 @@ def build_state(cfg):
     if save_path:
         s = _read_cached(save_path, savemod.read_save)
         if s:
-            data["save"] = s
+            data["save"] = {k: v for k, v in s.items() if k != "parts"}   # la page reçoit l'atelier, pas la liste brute
+            try:
+                data["atelier"] = _workshop(s, index, ksp_root(cfg))
+            except Exception as e:
+                data["atelier_note"] = str(e)[:100]
             st = savemod.summary_fr(s)
             if st: texts.append(st)
 
@@ -241,7 +279,8 @@ def build_state(cfg):
             cc = _read_cached(f, lambda p: craftmod.read_craft(p, index=index))
             if cc:
                 fleet.append({"file": os.path.basename(f), "bay": sub,
-                              "ship": cc["ship"], "parts": cc["part_count"], "stages": cc["stages"]})
+                              "ship": cc["ship"], "parts": cc["part_count"], "stages": cc["stages"],
+                              "mass": cc["wet_mass_t"], "thrust": cc["thrust_kN"], "twr": cc["twr_asl"]})
     if fleet:
         data["fleet"] = fleet
         names = "; ".join(f"{x['ship']} ({x['parts']} pièces)" for x in fleet[:10])
@@ -269,6 +308,7 @@ def build_state(cfg):
             texts.append(qtext)
             data["quests"] = [{"id": q["id"], "title": q["title"], "direction": q["direction"],
                                "objective": q["ksp_objective"], "giver": q["giver"],
+                               "rewards": {k: (q.get("rewards") or {}).get(k) for k in ("funds", "rep")},
                                "base_milestone": (questsmod.base_milestone_for(bank, q) or {}).get("title")} for q in chosen]
     except Exception as e:
         data["quests_note"] = str(e)[:100]

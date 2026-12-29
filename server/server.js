@@ -24,6 +24,7 @@ const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const STAFF_LOCAL = path.join(__dirname, "staff.local.json"); // changements de la partie en cours (hors dépôt)
+const meeting = require("./meeting"); // réunion : plusieurs voix en un appel
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const STORE_BACKEND = store.init();
 const setup = require("./setup"); // clés, GitHub, choix de la partie KSP
@@ -137,12 +138,15 @@ app.post("/api/ksp", (req, res) => {
   if ((picked || setup.choice().game) && b.data && b.data.save && b.data.save_name !== picked) return res.json({ ok: false }); // envoi parti avant un changement de partie
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
+  store.addPoint(setup.choice().game, nd.save);
   res.json({ ok: true });
 });
 app.get("/api/ksp", async (req, res) => { await kspMod.refresh(); const k = kspMod.overlay(kspState) || { summary: "", at: 0 };
   // Le vol en direct appartient à la partie ouverte dans le jeu : ne pas le prêter à ce bureau.
   res.json(k.data && kspLink().open ? Object.assign({}, k, { data: Object.assign({}, k.data, { live: { available: false, reason: "autre partie ouverte" } }) }) : k);
 });
+
+app.get("/api/ksp/history", (req, res) => res.json({ points: store.getHistory(String(req.query.game || "")) }));
 
 // ---- Écriture dans KSP (mod natif) : la secrétaire propose, le directeur valide ici ----
 const modReply = (res, r) => res.json(Object.assign({}, kspMod.status(), r));
@@ -204,7 +208,7 @@ app.post("/api/fly/report", (req, res) => res.json(fly.report(req.body || {})));
 const OFFICE_TOOL_NAMES = new Set(["open_panel", "recruter", "montrer_quetes", "lire_tableau_de_bord", "set_voix", "set_son"]);
 function officeTools() {
   return [
-    { name: "open_panel", description: "Ouvrir un panneau de l'interface pour le directeur.", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["personnel", "aide", "sauvegarde"] } }, required: ["panel"] } },
+    { name: "open_panel", description: "Ouvrir un panneau de l'interface pour le directeur : mission (profil du vol, journal), fusees (atelier selon les pièces débloquées, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "aide", "sauvegarde"] } }, required: ["panel"] } },
     { name: "recruter", description: "Embaucher une nouvelle recrue dans l'équipe (ajoute vraiment une personne au personnel).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "montrer_quetes", description: "Mettre en avant à l'écran les quêtes DTK en cours.", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "lire_tableau_de_bord", description: "Mettre en avant le tableau de bord KSP (fonds, science, flotte).", input_schema: { type: "object", properties: {}, required: [] } },
@@ -213,7 +217,7 @@ function officeTools() {
   ];
 }
 function officeInject(canWrite) {
-  return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, accepter un contrat dans le jeu" + (canWrite ? "" : ", modifier les fonds, la science ou la réputation") + ") : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]" + (canWrite ? kspMod.inject() : "");
+  return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (mission, fusées, finances, équipage, personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, accepter un contrat dans le jeu" + (canWrite ? "" : ", modifier les fonds, la science ou la réputation") + ") : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]" + (canWrite ? kspMod.inject() : "");
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
@@ -263,14 +267,15 @@ app.post("/api/rp", async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
   const { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
-  const p = staff().people.find(x => x.id === character);
-  if (!p) return res.status(400).json({ error: "personnage inconnu" });
   const ctx = { director, company, secretaryName, secretaryGender };
+  const team = character === "reunion" ? meeting.pick(staff().people, req.body.people, ctx) : null;   // plusieurs voix, aucun outil
+  const p = team ? team.length > 1 && team[0] : staff().people.find(x => x.id === character);
+  if (!p) return res.status(400).json({ error: team ? "il faut au moins deux personnes pour une réunion" : "personnage inconnu" });
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
   const model = modelId();
-  const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
+  const maxt = +(process.env.MAX_TOKENS || 240) * (team ? 2 : 1); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
   // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
   const userText = msgs.length ? msgs[msgs.length - 1].content : "";
@@ -278,10 +283,10 @@ app.post("/api/rp", async (req, res) => {
   const canWrite = character === "noemie" && !auto, canFly = isFlight && !auto;
   if (canWrite) await kspMod.refresh();
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
-  const tools = isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  const tools = team ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = sysFor(p, ctx) + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite));
+  const system = team ? meeting.system(team, ctx) + kspInject() + factsInject() + crewInject(director) : sysFor(p, ctx) + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite));
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
@@ -326,6 +331,7 @@ app.post("/api/rp", async (req, res) => {
     }
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     if (!reply.trim()) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
+    if (team) reply = meeting.clean(reply, team);
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { remember(game || company, character, messages, reply); } catch (e) {}
     res.json({ reply, actions });

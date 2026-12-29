@@ -7,66 +7,72 @@
 <meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — pilote des quêtes DTK calées sur l'état réel des contrats KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
 
 <link rel="stylesheet" href="css/dtk.css">
+<link rel="stylesheet" href="css/bureau.css">
 </head>
 <body>
-<div id="stars"></div>
-<div class="wrap" id="app">
+<div class="wrap" id="app" data-view="bureau">
+<!-- Le décor : la pièce, l'équipe et les objets à ouvrir (js/bureau.js) -->
+<div class="scene" id="scene"></div>
 
-<!-- Ordre voulu : la mission et l'argent d'abord, la secrétaire ensuite, le reste en retrait -->
-<div class="topbar">
-  <div class="logo" id="logo" title="DTK">DTK</div>
-  <div class="topId">
-    <h1 id="coName">DTK Enterprise</h1>
-    <div class="sub muted" id="coSub"></div>
+<header class="topbar">
+  <button class="logo" id="logo" title="DTK">DTK</button>
+  <div class="topId"><h1 id="coName">DTK Enterprise</h1><div class="sub muted" id="coSub"></div></div>
+  <nav class="nav" id="nav" aria-label="Bureau">
+    <button data-view="bureau">Bureau</button>
+    <button data-view="mission">Mission</button>
+    <button data-view="fusees">Fusées</button>
+    <button data-view="finances">Finances</button>
+    <button data-view="equipage">Équipage</button>
+  </nav>
+  <div class="menu">
+    <button class="rpbtn" id="menuBtn" aria-expanded="false" aria-controls="tools">Menu</button>
+    <div class="tools" id="tools">
+      <button class="tool" id="t-staff">Personnel</button>
+      <button class="tool" id="t-rp">Parler à quelqu'un</button>
+      <button class="tool" id="t-voix">Voix : off</button>
+      <button class="tool" id="t-son">Son : on</button>
+      <button class="tool" id="savemenu">Sauvegarde</button>
+      <button class="tool" id="settings">Réglages</button>
+      <button class="tool" id="t-aide">Aide</button>
+      <button class="tool" id="switch">Changer de partie</button>
+    </div>
   </div>
-  <div class="tools">
-    <button class="tool" id="t-staff">Personnel</button>
-    <button class="tool" id="t-rp">Équipe</button>
-    <button class="tool" id="t-aide">Aide</button>
-    <button class="tool" id="t-voix">Voix : off</button>
-    <button class="tool" id="t-son">Son : on</button>
-    <span class="toolSep" aria-hidden="true"></span>
-    <button class="tool" id="savemenu">Sauvegarde</button>
-    <button class="tool" id="settings">Réglages</button>
-    <button class="tool" id="switch">Changer de partie</button>
-  </div>
-</div>
+</header>
 
-<div class="desk">
-<div class="deskMain">
-<!-- La partie ouverte dans KSP n'est pas celle de ce bureau -->
+<!-- La partie ouverte dans KSP n'est pas celle de ce bureau : visible quel que soit le panneau -->
 <div class="linkWarn" id="kspLink" role="alert" hidden></div>
-<div class="dtkSetup" id="dtkSetup" hidden></div>
 
-<!-- L'essentiel, lu dans KSP : mission en cours, puis fonds, science, réputation -->
-<section class="mission" id="mission"></section>
-<section class="kspLive" id="kspLive" hidden></section>
+<main class="stage">
+<!-- Vue d'ensemble : mission, fonds, équipage, lus dans KSP -->
+<section class="homeView" id="v-bureau" aria-label="Vue d'ensemble">
+  <div class="dtkSetup" id="dtkSetup" hidden></div>
+  <section class="mission" id="mission"></section>
+  <section class="kspLive" id="kspLive" hidden></section>
+  <button class="crewStrip" id="crewStrip" hidden></button>
+</section>
 
-<!-- Le secondaire : défile dans son coin si la liste est longue -->
-<div class="more">
-<div class="moreCol">
-<section class="questBox" id="questBox" hidden></section>
-<section class="fleetBox" id="kspFleet" hidden></section>
-<section class="fleetBox" id="kspHangar" hidden></section>
-</div>
-<div class="moreCol">
-<section class="fleetBox" id="kspCrew" hidden></section>
+<section class="pan" id="v-mission" aria-label="Mission" hidden>
+  <div id="missionPlan"></div>
+  <div class="cols"><section class="questBox" id="questBox" hidden></section>
+  <section class="board"><h3>Journal de bord</h3><div class="log" id="log"></div></section></div>
+</section>
+<section class="pan" id="v-fusees" aria-label="Fusées" hidden>
+  <div id="workshop"></div>
+  <div class="cols"><section class="fleetBox" id="kspHangar" hidden></section><section class="fleetBox" id="kspFleet" hidden></section></div>
+</section>
+<section class="pan" id="v-finances" aria-label="Finances" hidden><div id="money"></div></section>
+<section class="pan" id="v-equipage" aria-label="Équipage" hidden>
+  <div id="people"></div>
+  <section class="fleetBox" id="kspCrew" hidden></section>
+</section>
+</main>
 
-<div class="board">
-  <h3>Journal de bord</h3>
-  <div class="log" id="log"></div>
-</div>
-</div>
-</div>
-</div>
-
-<div class="deskSide">
+<div class="talk">
 <!-- Action proposée dans KSP : rien ne part sans validation -->
 <section class="kspAction" id="flyAction" aria-live="polite" hidden></section>
 <section class="kspAction" id="kspAction" aria-live="polite" hidden></section>
-<!-- Secrétaire : interface vocale -->
-<section class="secBox" id="secBox"></section>
-</div>
+<!-- Conversation : la secrétaire, un collègue ou une réunion -->
+<section class="secBox" id="secBox" aria-label="Conversation"></section>
 </div>
 
 <div class="modal" id="modal"><div class="card" id="card"></div></div>
@@ -76,6 +82,8 @@
 
 </div>
 
+<script src="js/art.js"></script>
+<script src="js/bureau.js"></script>
 <script src="js/tts.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/games.js"></script>
