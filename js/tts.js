@@ -8,7 +8,8 @@
   var curUrl = null;     // objectURL à révoquer
   var unavailable = false; // serveur sans TTS : on arrête d'essayer cette session
 
-  function enabled() { try { return localStorage.getItem("dtk_voice") === "1"; } catch (e) { return false; } }
+  // Voix ACTIVE par défaut (mode vocal automatique) : coupée seulement si le joueur l'a explicitement désactivée.
+  function enabled() { try { var v = localStorage.getItem("dtk_voice"); return v === null ? true : v === "1"; } catch (e) { return true; } }
   function setEnabled(b) { try { localStorage.setItem("dtk_voice", b ? "1" : "0"); } catch (e) {} if (!b) stop(); else unavailable = false; }
 
   function clean(t) {

@@ -323,7 +323,7 @@ function openStaff(skipFetch){
 
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
 let rpChar=null, rpMsgs=[], rpOpen=false;
-let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null;
+let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
 // La conversation vit DANS l'HUD (panneau #secBox), jamais dans une modale qui cache le reste.
 function rpHost(){ return $("secBox"); }
 function rpCollapse(){ rpOpen=false; try{ rpStopListen(); }catch(e){} rpHands=false; renderSec(); }
@@ -382,7 +382,9 @@ async function rpGreetOpening(){
     if(r && r.ok && j && j.reply){
       rpMsgs=[{role:"assistant",content:j.reply}]; rpSaveMsgs("noemie");
       if(rpOpen && rpChar && rpChar.id==="noemie") rpView();
-      if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, "secretary");
+      // Mode vocal automatique : elle parle, puis se met à t'écouter toute seule (mains libres).
+      const autoListen=()=>{ if(rpOpen && rpHands && rpChar) rpStartListen(); };
+      if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, "secretary", autoListen); else autoListen();
     }
   }catch(e){}
 }
@@ -427,15 +429,16 @@ function rpSyncMic(){
 }
 function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
 async function rpStartListen(){
-  if(!rpVoiceOk()||!rpChar||rpListening||rpBusy) return;
+  if(!rpVoiceOk()||!rpChar||rpListening||rpBusy||rpStarting) return;
+  rpStarting=true;   // bloque toute double-entrée pendant l'await getUserMedia
   let stream;
   try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
-  catch(e){ toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
+  catch(e){ rpStarting=false; toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
   rpStream=stream; rpChunks=[]; rpCancel=false;
   let mime="";
   try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported){ mime=MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":(MediaRecorder.isTypeSupported("audio/ogg")?"audio/ogg":""); } }catch(e){}
   try{ rpMedia=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream); }
-  catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStopStream(); toast("Enregistrement non supporté ici.","bad"); return; } }
+  catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStarting=false; rpStopStream(); toast("Enregistrement non supporté ici.","bad"); return; } }
   rpMedia.ondataavailable=(e)=>{ if(e.data && e.data.size) rpChunks.push(e.data); };
   rpMedia.onstop=async ()=>{
     rpStopStream();
@@ -452,7 +455,7 @@ async function rpStartListen(){
       else { toast((j&&j.error)||"Transcription indisponible (clé OpenAI ?).","bad"); if(rpHands&&rpChar)rpStartListen(); }
     }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }
   };
-  rpListening=true; rpSyncMic();
+  rpStarting=false; rpListening=true; rpSyncMic();
   try{ rpMedia.start(); if(rpHands) rpVadStart(rpStream); }catch(e){ rpListening=false; rpStopStream(); rpSyncMic(); }
 }
 async function rpDoSend(txt){
@@ -600,6 +603,17 @@ $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); re
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée — nécessite le serveur auto-hébergé + une clé TTS","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpOpen) rpCollapse(); } });
+// Mode vocal automatique : le navigateur bloque micro+son tant qu'il n'y a eu aucune action.
+// Au tout premier geste, si l'accueil de la secrétaire est ouvert, on démarre l'écoute mains libres.
+let _voiceKicked=false;
+function kickVoiceOnce(){
+  if(_voiceKicked) return;
+  if(!(rpOpen && rpChar && rpChar.id==="noemie")) return;   // seulement pendant l'accueil auto
+  _voiceKicked=true;
+  if(!rpListening && !rpBusy && !rpStarting && rpHands && rpChar) rpStartListen();
+}
+document.addEventListener('pointerdown', kickVoiceOnce);
+document.addEventListener('keydown', kickVoiceOnce);
 let eggI=0;
 const EGG=["DTK : viser haut, aller en orbite.","Ad astra — mais d'abord, la checklist.","Tout vient de ta vraie partie KSP.","Bounty approuve ce lanceur. 🐾"];
 $("logo").onclick=()=>{ toast(EGG[eggI%EGG.length],"ok"); eggI++; beep(720,.1,"sine"); };
