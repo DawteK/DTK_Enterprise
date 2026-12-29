@@ -35,11 +35,11 @@ button:focus-visible, a:focus-visible, .obj:focus-visible, textarea:focus-visibl
 /* ----- le décor ----- */
 .wrap>.scene{ position:absolute; inset:0; overflow:hidden; }
 .scene svg{ position:absolute; inset:0; width:100%; height:100%; font-family:inherit; }
-/* un peu de vie : ils clignent des yeux, chacun à son rythme */
-@keyframes blink{ 0%,95.5%,100%{ transform:scaleY(1); } 97.5%{ transform:scaleY(.08); } }
-.eyes{ transform-box:fill-box; transform-origin:50% 60%; animation:blink 5.2s linear infinite; } .seat:nth-child(2n) .eyes, .strip>span:nth-child(2n) .eyes, .cards>*:nth-child(2n) .eyes{ animation-duration:6.7s; animation-delay:-2.3s; } .seat:nth-child(3n) .eyes, .cards>*:nth-child(3n) .eyes, .strip>span:nth-child(3n) .eyes{ animation-duration:7.9s; animation-delay:-4.1s; }
-@media (prefers-reduced-motion:reduce){ .eyes{ animation:none; } }
-.seat{ animation:rise .5s ease backwards; transition:opacity .35s ease; } .seat.quiet{ opacity:.45; }
+/* un peu de vie : ils respirent, et celui qui parle bouge un peu plus */
+@keyframes breathe{ from{ transform:scale(1); } to{ transform:scale(1.008,1.014); } }
+.alive{ transform-box:fill-box; transform-origin:50% 100%; animation:breathe 2.8s ease-in-out infinite alternate; } .seat:nth-child(2n) .alive{ animation-duration:3.3s; animation-delay:-1.4s; } .seat:nth-child(3n) .alive{ animation-duration:3.7s; animation-delay:-2.2s; } .seat.speaks .alive{ animation-duration:.9s; }
+@media (prefers-reduced-motion:reduce){ .alive{ animation:none; } }
+.seat{ animation:rise .5s ease backwards; transition:filter .35s ease; } .seat.quiet{ filter:brightness(.55) saturate(.7); }
 .obj{ cursor:pointer; outline-offset:4px; } .obj:hover{ filter:brightness(1.25); }
 #objects{ transition:opacity .3s ease; } .wrap:not([data-view=bureau]) #objects{ opacity:0; pointer-events:none; }
 
@@ -62,7 +62,7 @@ button:focus-visible, a:focus-visible, .obj:focus-visible, textarea:focus-visibl
 .strip>span{ width:106px; text-align:center; display:grid; gap:2px; font-size:14px; color:var(--dim); }
 .strip b{ font-size:16px; font-weight:600; color:var(--ink); overflow:hidden; text-overflow:ellipsis; }
 .strip .more{ align-self:center; width:auto; font-size:20px; }
-.pic{ display:block; background:var(--line); border-radius:8px; overflow:hidden; transition:background .25s; } .pic svg{ display:block; width:100%; }
+.pic{ display:block; background:var(--line); border-radius:8px; overflow:hidden; transition:background .25s; } .pic svg, .pic img{ display:block; width:100%; height:auto; }
 .crewStrip:hover .pic, .pcard[data-talk]:hover .pic{ background:var(--line2); }
 
 /* ----- panneaux ----- */

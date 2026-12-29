@@ -22,7 +22,7 @@
 
   /* ----- le décor ----- */
   // Places autour du bureau : la première est face au directeur.
-  const SEAT=[[1085,252,2.06],[1300,248,2.06],[905,286,1.9],[700,310,1.8]];
+  const SEAT=[[1278,560],[1476,535],[1078,535],[885,515]];   // milieu, hauteur
   const tag=(x,y,t,w)=>`<rect x="${x-w/2}" y="${y}" width="${w}" height="34" rx="6" fill="#0b1114"/><text x="${x}" y="${y+23}" text-anchor="middle" font-size="18" font-weight="600" fill="#f3efe6">${t}</text>`;
   function drawScene(){
     const box=$("scene"); if(!box||box.firstChild) return;
@@ -53,9 +53,9 @@
     drawScene(); const g=$("seats"); if(!g) return;
     const key=present.map(id=>id+(isMan(id)?"h":"")).join(","); if(key===seated) return; seated=key;
     const order=present.slice(0,SEAT.length).map((id,i)=>[id,i]).reverse();   // la personne au centre est dessinée devant
-    g.innerHTML=order.map(([id,i])=>{ const [x,y,k]=SEAT[i]; return `<g class="seat" data-id="${esc(id)}" style="animation-delay:${i*90}ms"><g transform="translate(${x} ${y}) scale(${k})">${DTK_ART.person(id,isMan(id))}</g></g>`; }).join("");
+    g.innerHTML=order.map(([id,i])=>{ const [x,h]=SEAT[i]; return `<g class="seat" data-id="${esc(id)}" style="animation-delay:${i*90}ms"><g class="alive">${DTK_ART.person(id,isMan(id),x,h,744)}</g></g>`; }).join("");
   }
-  function speaking(id){ document.querySelectorAll("#seats .seat").forEach(s=>s.classList.toggle("quiet",!!id&&s.dataset.id!==id)); }
+  function speaking(id){ document.querySelectorAll("#seats .seat").forEach(s=>{ s.classList.toggle("quiet",!!id&&s.dataset.id!==id); s.classList.toggle("speaks",s.dataset.id===id); }); }
 
   /* ----- ouvrir, fermer ----- */
   function open(v){
