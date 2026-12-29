@@ -87,20 +87,37 @@ def _capability_bonus(q, state):
     return b
 
 
+def _funds_of(state):
+    """Fonds réels KSP, ou None si inconnus."""
+    if not state:
+        return None
+    return ((state.get("data") or {}).get("save") or {}).get("funds")
+
+
 def select(bank, progress, state=None, n=3):
-    """Choisit jusqu'à n quêtes : proches du palier courant, avec diversité de directions."""
+    """Choisit jusqu'à n quêtes, COHÉRENTES avec la progression réelle :
+    - jamais plus d'un palier au-dessus de ce qui est déjà accompli (pas de quête hors de portée) ;
+    - quand les fonds réels sont bas, on pousse les quêtes qui rapportent de l'argent ;
+    - diversité de directions."""
     tier = current_tier(bank, progress)
-    avail = available(bank, progress)
+    cap = tier + 1                                # cohérence : rien de plus d'un palier au-dessus
+    avail = [q for q in available(bank, progress) if q["stage"] <= cap]
+    if not avail:                                 # repli : si tout est au-delà du cap, on reprend tout
+        avail = available(bank, progress)
     recent_dirs = set()
     acc = set(progress.get("accepted", []))
     idx = _by_id(bank)
     for i in acc:
         if i in idx:
             recent_dirs.add(idx[i]["direction"])
+    funds = _funds_of(state)
+    short_on_cash = (funds is not None and funds < 20000)
 
     def score(q):
         s = -abs(q["stage"] - tier) * 3          # proximité du palier
         s += _capability_bonus(q, state)
+        if short_on_cash and q.get("rewards", {}).get("funds"):
+            s += 1.5                              # à court d'argent -> privilégier ce qui en rapporte
         if q["direction"] in recent_dirs:
             s -= 1                                # éviter de reproposer la même direction
         s -= q["stage"] * 0.1                     # léger biais : avancer dans l'ordre
