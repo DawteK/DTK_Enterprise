@@ -79,8 +79,8 @@ button{font:inherit;cursor:pointer;border:0;border-radius:10px}
 .ghost{background:var(--panel2);border:1px solid var(--line);color:var(--dim);padding:14px 16px;font-weight:600}
 .ghost:hover{border-color:var(--accent);color:var(--ink)}
 
-.modal{position:fixed;inset:0;background:rgba(3,6,12,.76);backdrop-filter:blur(3px);display:none;align-items:center;justify-content:center;padding:18px;z-index:60}
-.modal.on{display:flex}
+.modal{position:fixed;inset:0;background:rgba(3,6,12,.76);backdrop-filter:blur(3px);display:flex;align-items:center;justify-content:center;padding:18px;z-index:60;opacity:0;visibility:hidden;pointer-events:none;transition:opacity .2s ease,visibility .2s ease}
+.modal.on{opacity:1;visibility:visible;pointer-events:auto}
 .card{background:var(--panel);border:1px solid var(--line);border-radius:16px;max-width:490px;width:100%;padding:20px;box-shadow:0 24px 70px rgba(0,0,0,.55);max-height:88vh;overflow:auto}
 .card .tag{font-size:11px;text-transform:uppercase;letter-spacing:.08em;font-weight:700;margin-bottom:8px}
 .card h2{font-size:19px;margin-bottom:8px}

@@ -45,4 +45,7 @@ echo.
 echo DTK Enterprise tourne sur http://localhost:8787
 echo Ferme les fenetres "DTK - serveur" et "DTK - pont KSP" pour tout arreter.
 echo.
+echo Astuce : la prochaine fois, double-clique play-silent.vbs pour tout lancer SANS
+echo fenetre CMD visible (et stop.vbs pour arreter proprement).
+echo.
 pause
