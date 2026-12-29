@@ -549,7 +549,7 @@ function openStaff(skipFetch){
     }).catch(()=>{}); }
 }
 let rpChar=null, rpMsgs=[];
-let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false;
+let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null;
 function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 // La secrétaire porte le nom/genre choisis par le joueur ; les autres gardent leur fiche.
 function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary.name) ? S.secretary.name : c.n; }
@@ -609,13 +609,35 @@ async function rpSyncFromServer(id){
 // et le serveur le transcrit (Whisper). Clique « Parler » pour démarrer, reclique pour envoyer.
 function rpVoiceOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
 function rpStopStream(){ try{ if(rpStream){ rpStream.getTracks().forEach(t=>t.stop()); rpStream=null; } }catch(e){} }
+// Détection de silence (VAD) : en mains libres, on envoie tout seul dès que tu te tais.
+function rpVadStop(){ try{ if(rpVad){ clearInterval(rpVad); rpVad=null; } }catch(e){} try{ if(rpVadAC){ rpVadAC.close(); rpVadAC=null; } }catch(e){} }
+function rpVadStart(stream){
+  rpVadStop();
+  try{
+    const AC=window.AudioContext||window.webkitAudioContext; if(!AC) return;
+    rpVadAC=new AC();
+    const an=rpVadAC.createAnalyser(); an.fftSize=512;
+    rpVadAC.createMediaStreamSource(stream).connect(an);
+    const buf=new Uint8Array(an.fftSize);
+    let spoke=false, silence=0; const t0=Date.now();
+    rpVad=setInterval(()=>{
+      if(!rpListening){ rpVadStop(); return; }
+      an.getByteTimeDomainData(buf);
+      let dev=0; for(let i=0;i<buf.length;i++){ const d=buf[i]-128; dev+=d*d; }
+      const rms=Math.sqrt(dev/buf.length);
+      if(rms>7){ spoke=true; silence=0; } else if(spoke){ silence+=130; }
+      if(spoke && silence>=1100){ rpVadStop(); rpStopListen(false); return; }          // parlé puis silence -> on envoie
+      if(!spoke && Date.now()-t0>9000){ rpVadStop(); rpStopListen(true); if(rpHands&&rpChar) rpStartListen(); } // rien dit -> on relance
+    },130);
+  }catch(e){}
+}
 function rpSyncMic(){
   const c=$("card"); if(!c)return;
-  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent=rpBusy?"⏳ transcription…":(rpListening?"● Écoute… (reclique pour envoyer)":"🎤 Parler"); mic.classList.toggle("rec",rpListening); }
+  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent = rpBusy?"⏳ transcription…" : rpListening?(rpHands?"● Je t'écoute… (parle, je t'entends)":"● Écoute… (reclique pour envoyer)") : (rpHands?"🎤 Démarrer la conversation":"🎤 Parler"); mic.classList.toggle("rec",rpListening); }
   const hf=c.querySelector('[data-a="hands"]'); if(hf){ hf.textContent="Mains libres : "+(rpHands?"on":"off"); hf.classList.toggle("on",rpHands); }
 }
 // cancel !== false  => on annule (fermeture, retour) ; rpStopListen(false) => on transcrit et on envoie.
-function rpStopListen(cancel){ rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
+function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
 async function rpStartListen(){
   if(!rpVoiceOk()||!rpChar||rpListening||rpBusy) return;
   let stream;
@@ -643,7 +665,7 @@ async function rpStartListen(){
     }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }
   };
   rpListening=true; rpSyncMic();
-  try{ rpMedia.start(); }catch(e){ rpListening=false; rpStopStream(); rpSyncMic(); }
+  try{ rpMedia.start(); if(rpHands) rpVadStart(rpStream); }catch(e){ rpListening=false; rpStopStream(); rpSyncMic(); }
 }
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
@@ -678,15 +700,16 @@ function rpPicker(){
   $("card").querySelectorAll(".choice").forEach(b=>b.onclick=()=>{ const c=b.dataset.c; if(c==="cancel"){closeModal();return;} const p=rosterActive().find(x=>x.id===c); if(!p)return; rpChar={id:p.id,n:p.name,r:p.role}; rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); });
 }
 function rpView(){
+  if(rpVoiceOk()) rpHands=true;   // mode principal : conversation vocale mains libres (sans clic pour envoyer)
   const dispName=rpDisplayName(rpChar);
   const ini=dispName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
   const dirIni=(((S&&S.director)||'V')[0]||'V').toUpperCase();
   openModal(`<div class="rphead"><div class="rpava them">${ini}</div><div><div class="rpname">${esc(dispName)}</div><div class="rprole">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div></div></div>
     <div id="rplog" class="rplog">${
-      rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):'<div class="rpempty">La scène commence… clique sur Parler et lance-toi.</div>'
+      rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):'<div class="rpempty">La scène commence… clique sur « Démarrer la conversation » et parle.</div>'
     }</div>
     <div class="rpvoice">
-      ${rpVoiceOk()?'<button class="rpmic" data-a="mic">🎤 Parler</button><button class="rphands" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
+      ${rpVoiceOk()?'<button class="rpmic" data-a="mic">🎤 Démarrer la conversation</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
     </div>
     <div class="rpwrite" id="rpwrite" hidden><textarea id="rpin" placeholder="Ou écris… (HRP: pour une remarque hors-RP)"></textarea><button class="choice" data-a="send">Envoyer</button></div>
     <div class="rpfoot">
@@ -700,7 +723,7 @@ function rpView(){
   const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
   const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
   const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
-  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(false); else rpStartListen(); };
+  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(); };
   const hfB=C.querySelector('[data-a="hands"]'); if(hfB) hfB.onclick=()=>{ rpHands=!rpHands; if(rpHands&&!rpListening)rpStartListen(); else if(!rpHands)rpStopListen(); rpSyncMic(); };
   rpSyncMic();
 }
