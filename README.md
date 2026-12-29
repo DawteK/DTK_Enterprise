@@ -2,7 +2,11 @@
 
 Ta carrière **Kerbal Space Program**, dirigée comme une vraie entreprise : une secrétaire IA t'accueille, suit ta vraie partie (fonds, science, flotte, contrats) et te parle.
 
-## Commencer (Windows)
+## Installer (Windows, version d'essai)
+
+Télécharge `Installer-DTK-Enterprise.exe` dans la [dernière version d'essai](https://github.com/DawteK/DTK_Enterprise/releases), puis double-clique dessus. Rien d'autre à installer. Windows peut afficher une alerte, car l'application n'est pas signée : « Informations complémentaires », puis « Exécuter quand même ». Ensuite, DTK se met à jour en un clic. Détails : [`app/README.md`](app/README.md).
+
+## Commencer depuis le code (Windows)
 
 1. Installe [Node.js](https://nodejs.org) et [Python](https://www.python.org/downloads/) (coche « Add Python to PATH »).
 2. Télécharge le projet : bouton vert **Code → Download ZIP**, puis décompresse-le.
