@@ -69,6 +69,11 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
+    // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
+    const noms = fs.readdirSync(path.join(root, "css", "equipe"));
+    const rates = await page.evaluate(l => Promise.all(l.map(async n => { const i = new Image(); i.src = "css/equipe/" + n; try { await i.decode(); return i.naturalWidth ? "" : n; } catch (e) { return n; } })).then(r => r.filter(Boolean)), noms);
+    assert.deepEqual(rates, []); assert.ok(await page.evaluate(() => document.querySelector('#seats image[href*="css/equipe/"]')));
+    console.log("✓ " + noms.length + " portraits affichables");
     const micro = await page.evaluate(() => navigator.permissions.query({ name: "microphone" }).then(p => p.state)); console.log("  micro :", micro);
     if (WIN) {
       const titles = ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName + ' | ' + $_.MainWindowTitle }"); console.log("Fenêtres visibles :\n" + titles);
