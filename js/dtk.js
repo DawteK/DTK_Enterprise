@@ -419,6 +419,15 @@ async function rpSyncFromServer(id){
 }
 // Micro UNIVERSEL : le navigateur enregistre, le serveur transcrit (Whisper).
 function rpVoiceOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+// Whisper invente souvent une phrase type sur un silence ("Merci d'avoir regardé cette vidéo",
+// "Sous-titres...", etc.). On les filtre pour ne pas les envoyer comme un vrai message.
+function sttJunk(t){
+  var s=(t||"").toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9 ]/g," ").replace(/\s+/g," ").trim();
+  if(!s) return true;
+  if(/merci d avoir regarde|sous titr|amara org|radio canada|thanks for watching|please subscribe|abonnez vous|like et abonne/.test(s)) return true;
+  var exact=["merci","merci a tous","thank you","au revoir","a bientot","bye","sous titres"];
+  return exact.indexOf(s)>-1;
+}
 function rpStopStream(){ try{ if(rpStream){ rpStream.getTracks().forEach(t=>t.stop()); rpStream=null; } }catch(e){} }
 function rpVadStop(){ try{ if(rpVad){ clearInterval(rpVad); rpVad=null; } }catch(e){} try{ if(rpVadAC){ rpVadAC.close(); rpVadAC=null; } }catch(e){} }
 function rpVadStart(stream){
@@ -470,7 +479,7 @@ async function rpStartListen(){
       const j=await r.json().catch(()=>({}));
       rpBusy=false; rpSyncMic();
       const txt=((j&&j.text)||"").trim();
-      if(r.ok && txt){ const ta=$("rpin"); if(ta)ta.value=txt; rpDoSend(txt); }
+      if(r.ok && txt && !sttJunk(txt)){ const ta=$("rpin"); if(ta)ta.value=txt; rpDoSend(txt); }
       else if(r.ok){ toast("Je ne t'ai pas entendu — reparle, un peu plus fort.","bad"); if(rpHands&&rpChar)rpStartListen(); }
       else { toast((j&&j.error)||"Transcription indisponible (clé OpenAI ?).","bad"); if(rpHands&&rpChar)rpStartListen(); }
     }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }

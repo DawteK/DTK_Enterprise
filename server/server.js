@@ -221,12 +221,21 @@ app.post("/api/rp", async (req, res) => {
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
-    const r = await fetch("https://api.anthropic.com/v1/messages", {
-      method: "POST",
-      headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-      body: JSON.stringify(body)
-    });
-    return r.json();
+    let lastErr;
+    for (let i = 0; i < 3; i++) {   // jusqu'a 3 tentatives sur echec reseau passager (fetch failed)
+      try {
+        const r = await fetch("https://api.anthropic.com/v1/messages", {
+          method: "POST",
+          headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+          body: JSON.stringify(body)
+        });
+        return r.json();
+      } catch (e) {
+        lastErr = e;
+        if (i < 2) await new Promise(res => setTimeout(res, 400 * (i + 1)));
+      }
+    }
+    throw lastErr;
   };
   try {
     let j = await callAPI(msgs);
