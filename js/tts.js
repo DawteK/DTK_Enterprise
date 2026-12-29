@@ -54,6 +54,7 @@
         if (r.status === 400 || r.status === 404) unavailable = true;
         done(); return;
       }
+      if (r.status === 204) { done(); return; } // un geste seul : rien à dire
       var ct = r.headers.get("content-type") || "";
       if (ct.indexOf("audio") === -1) { unavailable = true; done(); return; }
       var blob = await r.blob();

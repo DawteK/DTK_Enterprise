@@ -25,7 +25,7 @@ Chaque chiffre du HUD porte une étiquette qui dit d'où il vient. Rien n'est am
 |-------|------|----------|
 | **KSP** (vert) | **Réel**, lu depuis ta partie, **lecture seule** | Trésorerie (fonds √), science, réputation, vaisseaux, en orbite, satellites, employés (Kerbals) |
 | **calc** (bleu) | **Calculé** à partir du réel, avec une règle transparente | Revenus réseau (fonction des satellites réels en orbite) |
-| **RP** (ambre) | **Couche entreprise/jeu**, ne vient pas de KSP | Moral équipe, sécurité, menace Kane, fortune personnelle, trame narrative |
+| **RP** (ambre) | **Couche entreprise/jeu**, ne vient pas de KSP | Moral équipe, sécurité, fortune personnelle, trame narrative |
 
 Règle d'or : **si une donnée existe dans KSP, on affiche la vraie.** Sinon, c'est du RP, et
 c'est badgé comme tel. Pas de chiffre inventé présenté comme réel.

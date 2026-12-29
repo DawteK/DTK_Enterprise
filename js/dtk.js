@@ -278,14 +278,33 @@ function openStaff(){
     ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
     ${group("À embaucher",pool,p=>row(p,"Embaucher","hire"))}
     ${group("Anciens",fired,p=>row(p,"Reprendre","hire"))}`,"staffCard");
-  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire")hrFire(id); else hrHire(id); render(); openStaff(); });
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else hrHire(id); render(); openStaff(); });
   $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" rejoint l'équipe.","ok"); render(); openStaff(); };
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
 }
 
+/* ===== carnet de la secrétaire (écrit par elle, côté serveur) ===== */
+async function openCarnet(){
+  let l=[]; try{ l=(await (await fetch("/api/carnet?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).items||[]; }catch(e){}
+  const at=t=>new Date(t).toLocaleString("fr-CH",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}), who=first(secName());
+  const head=x=>x.due?(x.told?"Rappel donné, ":"Rappel, ")+at(x.due):(x.kind==="compte rendu"?"Compte rendu, ":"Note, ")+at(x.at);
+  openModal(`<div class="panHead"><div><h2>Carnet de ${esc(who)}</h2><p>Dis-lui « note ceci », « fais le compte rendu » ou « rappelle-moi à 15 heures ».</p></div><div class="headBtns"><button class="rpbtn" data-a="close">Fermer</button></div></div>
+    ${l.length?`<ul class="carnet">${l.slice().reverse().map(x=>`<li class="${x.told?"past":""}"><div><b>${head(x)}</b><p>${esc(x.text)}</p></div><button class="hireBtn" data-del="${esc(x.id)}" aria-label="Rayer : ${esc(x.text.slice(0,40))}">Rayer</button></li>`).join("")}</ul>`:`<p class="note big">Le carnet est vide.</p>`}`,"staffCard");
+  $("card").querySelector('[data-a="close"]').onclick=closeModal;
+  $("card").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ await fetch("/api/carnet/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||"",id:b.dataset.del})}).catch(()=>{}); openCarnet(); });
+}
+// Un rappel échu : elle le dit de vive voix, même si elle avait quitté la pièce.
+setInterval(async()=>{
+  if(!S.id||rpBusy||rpThinking||rpStarting||rpMoves) return;
+  try{ const j=await (await fetch("/api/carnet/due",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||""})})).json(); if(j.item) rpProDeliver("Rappel qu'il t'avait demandé : "+j.item.text,true); }catch(e){}
+},15000);
+
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
 let rpFull=false;   // toute la conversation à l'écran, ou seulement le dernier échange
 let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false;
+let rpHere=null;      // qui est dans la pièce pendant une réunion (null : l'équipe choisie)
+let rpMoves=null;     // entrées et sorties décidées par le dernier échange, jouées une fois la réplique dite
+const rpGone=new Set();   // priés de sortir : ils ne reprennent pas la parole d'eux-mêmes
 let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
 // Secrétaire proactive : elle te prévient d'elle-même à partir de tes VRAIES données KSP.
 let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0;
@@ -334,8 +353,7 @@ async function rpGreetOpening(){
     const instr="[OUVERTURE DE PARTIE] Le directeur arrive à l'entreprise pour la première fois de la session. Accueille-le TOI-MÊME, de façon chaleureuse et NATURELLE, en 1 à 2 phrases, pleinement en RP (aucune méta). "
       + (known ? ("Salue-le par son nom (« "+dir+" »), présente-toi d'une touche, et propose ton aide pour démarrer.")
                : ("Présente-toi brièvement, puis demande-lui poliment comment tu dois l'appeler."));
-    const payload={ character:"noemie", messages:[{role:"user",content:instr}], director:S.director, company:S.company, game:S.mem };
-    if(S&&S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const payload=rpPayload([{role:"user",content:instr}],"noemie");
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
     if(r && r.ok && j && j.reply && rpChar && rpChar.id==="noemie" && !rpMsgs.some(m=>m.role==="user")){
@@ -436,6 +454,7 @@ function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListeni
 async function rpStartListen(manual){
   if(window.DTK_STATUS && !window.DTK_STATUS.openai){ if(manual) toast("Pour parler au micro, ajoute ta clé OpenAI dans Réglages. Tu peux déjà lui écrire.","bad"); return; }
   if(!rpVoiceOk()||!rpChar||rpListening||rpBusy||rpStarting) return;
+  rpSettle(true);
   rpStarting=true;   // bloque toute double-entrée pendant l'await getUserMedia
   try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}   // barge-in : si elle parle, on la coupe quand tu prends la parole
   let stream;
@@ -468,14 +487,13 @@ async function rpStartListen(manual){
 }
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
-  rpStopListen();
+  rpStopListen(); rpSettle(true);
+  if(rpChar.id==="vide") return rpCall(txt);
   rpError=""; rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
   let spoke=false;
   try{
-    const payload={ character:rpChar.id, messages:rpMsgs, director:S.director, company:S.company, game:S.mem };
-    if(rpChar.id==="reunion") payload.people=rpTeam().map(p=>p.id);
-    if((rpChar.id==="noemie"||rpChar.id==="reunion") && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const payload=rpPayload(rpMsgs);
     const who=rpChar.id;
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
@@ -487,8 +505,10 @@ async function rpDoSend(txt){
       if(window.DTK_MOD) window.DTK_MOD.refresh();   // une proposition KSP a pu être faite, validée ou annulée
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
-      if(who==="reunion") rpSpeakTeam(j.reply,rearm);
-      else if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, who==="noemie"?"secretary":who, rearm); else rearm();
+      const mv=j.moves||{}, mine=rpMoves=(mv.out||[]).length||(mv.in||[]).length?{out:mv.out||[],in:mv.in||[],said:txt,reply:j.reply}:null;
+      const then=()=>{ if(!mine) rearm(); else if(rpMoves===mine) setTimeout(()=>{ if(rpMoves===mine) rpSettle(false); },window.DTK_TTS&&window.DTK_TTS.enabled()?150:1800); };   // sans voix, le temps de lire
+      if(who==="reunion") rpSpeakTeam(j.reply,then);
+      else if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, who==="noemie"?"secretary":who, then); else then();
       return;
     }
     else { rpError="Pas de réponse : "+((j&&j.error)||"erreur inconnue")+"."; }
@@ -498,20 +518,77 @@ async function rpDoSend(txt){
 }
 // ===== Réunion : plusieurs membres de l'équipe à la fois, Noémie comprise =====
 function rpTeam(){
+  if(rpHere) return rpHere.map(id=>seedById(id)).filter(Boolean).map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name}),r:p.role}));
   const act=rosterActive(), chosen=(Array.isArray(S.team)?S.team:[]).filter(id=>id!=="noemie"&&act.some(p=>p.id===id));
   const ids=(chosen.length?chosen:act.filter(p=>p.id!=="noemie").map(p=>p.id)).slice(0,3);
   return ["noemie"].concat(ids).map(id=>act.find(p=>p.id===id)).filter(Boolean).map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name}),r:p.role}));
 }
+const rpPeople=()=>!rpChar||rpChar.id==="vide"?[]:rpChar.id==="reunion"?rpTeam().map(p=>p.id):[rpChar.id];
+function rpPayload(messages,id){
+  const p={ character:id||rpChar.id, messages, director:S.director, company:S.company, game:S.mem, colleagues:rosterActive().map(x=>x.id) };
+  if(p.character==="reunion") p.people=rpPeople();
+  if(S.secretary){ p.secretaryName=S.secretary.name; p.secretaryGender=S.secretary.gender; }
+  return p;
+}
+const rpOne=id=>{ const p=seedById(id); return {id,n:id==="noemie"?secName():p.name,r:p.role}; };
+// ===== Entrées et sorties : la pièce, la conversation et le dessin changent ensemble =====
+// quick : le directeur a déjà repris la parole, on applique sans faire parler l'arrivant.
+function rpSettle(quick){
+  const m=rpMoves; rpMoves=null; if(!m||!rpChar) return;
+  const from=rpChar.id, now=rpPeople(), stay=now.filter(id=>!m.out.includes(id)), come=m.in.filter(id=>!now.includes(id)&&seedById(id)&&staffStatus(id)==="active").slice(0,4-stay.length), next=stay.concat(come);
+  m.out.forEach(id=>rpGone.add(id)); next.forEach(id=>rpGone.delete(id));
+  const told={role:"user",content:m.said}, lines=from==="reunion"?rpLines(m.reply):[{id:from,n:first(rpDisplayName(rpChar)),t:m.reply.replace(/\s*\n+\s*/g," ")}];
+  if(!next.length){ rpChar={id:"vide",n:"",r:""}; rpMsgs=[]; rpHere=null; }
+  else if(next.length===1){
+    rpChar=rpOne(next[0]); rpHere=null; rpMsgs=rpLoad(next[0]);
+    if(stay.length&&m.said){ const mine=lines.filter(l=>l.id===next[0]).map(l=>l.t).join(" "); rpMsgs.push(told,{role:"assistant",content:mine||"*reste dans le bureau avec vous.*"}); rpSaveMsgs(next[0]); }   // l'échange d'avant le suit en tête-à-tête
+  } else {
+    rpHere=next;
+    if(from!=="reunion"){ rpChar={id:"reunion",n:"Réunion",r:""}; rpMsgs=rpLoad("reunion"); if(m.reply) rpMsgs.push(told,{role:"assistant",content:lines.map(l=>l.n+" : "+l.t).join("\n")}); rpSaveMsgs("reunion"); }
+  }
+  rpThinking=false; rpError=""; window.DTK_BUREAU.speaking(null); rpView();
+  if(quick) return;
+  if(come.length) return rpArrive(come,m.said);
+  if(rpHands) rpStartListen();
+}
+// Celui qui arrive dit un mot, à sa propre voix.
+async function rpArrive(ids,said){
+  const here=rpChar, names=ids.map(id=>first(rpDisplayName(rpOne(id)))).join(" et "), many=ids.length>1, msgs=rpMsgs;
+  const rearm=()=>{ if(rpOpen&&rpHands&&rpChar===here) rpStartListen(); };
+  rpThinking=true; rpView();
+  try{
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent : chacun salue":" parle : il ou elle salue")+" en une phrase courte et se met à disposition, ou répond à ce qui vient d'être demandé."})))});
+    const j=await r.json().catch(()=>null);
+    if(rpChar!==here||rpMsgs!==msgs) return;
+    rpThinking=false;
+    if(r.ok&&j&&j.reply){
+      rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(here.id); rpView();
+      if(here.id==="reunion") rpSpeakTeam(j.reply,rearm); else window.DTK_TTS.speak(j.reply,here.id==="noemie"?"secretary":here.id,rearm);
+      return;
+    }
+  }catch(e){}
+  if(rpChar===here){ rpThinking=false; rpView(); rearm(); }
+}
+// Bureau vide : on appelle quelqu'un par son prénom.
+async function rpCall(txt){
+  rpThinking=true; rpView();
+  let ids=[]; try{ ids=((await (await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload([{role:"user",content:txt}]))})).json()).moves||{}).in||[]; }catch(e){}
+  if(!rpChar||rpChar.id!=="vide") return;
+  rpThinking=false; rpView();
+  if(!ids.length){ toast("Il n'y a personne ici. Appelle quelqu'un par son prénom."); if(rpHands) rpStartListen(); return; }
+  rpMoves={out:[],in:ids,said:txt,reply:""}; rpSettle(false);
+}
 const first=n=>String(n||"").split(/\s+/)[0];
 // « Prénom : texte », une réplique par ligne (server/meeting.js garantit ce format).
 function rpLines(text){
-  const team=rpTeam();
+  const all=rosterAll().map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name})})), team=rpTeam().concat(all);   // un collègue parti garde son nom dans l'historique
   return String(text||"").split(/\n+/).map(l=>{ const m=l.match(/^([^:]{1,40}?) : (.+)$/); if(!m) return {n:"",t:l}; const p=team.find(x=>first(x.n)===m[1]); return {id:p&&p.id,n:m[1],t:m[2]}; }).filter(l=>l.t.trim());
 }
 function rpSpeakTeam(reply,done){
   const lines=rpLines(reply); let i=0;
   (function next(){
-    const l=lines[i++];
+    const past=lines[i-1], l=lines[i++];
+    if(past && past.id && rpMoves && rpMoves.out.includes(past.id) && !lines.slice(i-1).some(x=>x.id===past.id) && rpChar && rpChar.id==="reunion" && !rpListening) window.DTK_BUREAU.leave(past.id);   // il a dit son mot : il sort
     if(!l || !rpChar || rpChar.id!=="reunion" || rpListening){ window.DTK_BUREAU.speaking(null); if(!l) done(); return; }   // il a pris la parole : on se tait
     if(!window.DTK_TTS || !window.DTK_TTS.enabled()) return next();
     window.DTK_BUREAU.speaking(l.id);
@@ -519,12 +596,14 @@ function rpSpeakTeam(reply,done){
   })();
 }
 function rpMeet(){
+  rpHere=null;
   if(rpTeam().length<2){ toast("Il faut au moins un autre collègue en poste : Menu, Personnel.","bad"); return; }
   rpSwitch({id:"reunion",n:"Réunion",r:""});
 }
 function rpSwitch(c){
   rpStopListen(); try{ window.DTK_TTS.stop(); }catch(e){}
-  rpThinking=false; rpChar=c; rpMsgs=rpLoad(c.id); rpView(); rpSyncFromServer(c.id);
+  rpMoves=null; if(c.id!=="reunion") rpHere=null;
+  rpThinking=false; rpChar=c; rpPeople().forEach(id=>rpGone.delete(id)); rpMsgs=rpLoad(c.id); rpView(); rpSyncFromServer(c.id);
   if(!rpMsgs.length && c.id!=="reunion" && c.id!=="noemie") return rpIntro();
   setTimeout(()=>{ if(rpOpen && rpChar===c && !rpThinking) rpStartListen(); },300);   // mains libres : on enchaîne sans recliquer
 }
@@ -534,8 +613,7 @@ async function rpIntro(){
   try{
     if(!rpChar || rpMsgs.length) return;
     const instr="[PREMIER CONTACT] Le directeur ("+((S&&S.director)||"le directeur")+") vient te voir pour la première fois de la session. Présente-toi TOI-MÊME, brièvement et chaleureusement — ton nom et ton rôle dans l'entreprise — en 1 à 2 phrases, pleinement en RP (aucune méta).";
-    const payload={ character:rpChar.id, messages:[{role:"user",content:instr}], director:S.director, company:S.company, game:S.mem };
-    if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const payload=rpPayload([{role:"user",content:instr}]);
     rpThinking=true; rpView();
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
@@ -581,13 +659,12 @@ function rpProactive(d){
     rpProDeliver(alert);
   }catch(e){}
 }
-async function rpProDeliver(condition){
+async function rpProDeliver(condition,aloud){
   const wasListening = rpListening;
   try{ if(wasListening) rpStopListen(true); }catch(e){}
   let line=condition;
   try{
-    const payload={ character:"noemie", messages:[{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}], director:S.director, company:S.company, game:S.mem };
-    if(S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}],"noemie");
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
     if(r && r.ok && j && j.reply) line=j.reply;
@@ -597,7 +674,8 @@ async function rpProDeliver(condition){
   else { try{ const k=rpKey("noemie"); const ex=JSON.parse(localStorage.getItem(k)||"[]"); ex.push({role:"assistant",content:line}); localStorage.setItem(k, JSON.stringify(ex.slice(-60))); }catch(e){} }
   toast(secName().split(/\s+/)[0]+" : "+line.slice(0,70)+(line.length>70?"…":""),"ok");
   const resume=()=>{ if(wasListening && rpHands && rpChar) rpStartListen(); };
-  if(window.DTK_TTS && window.DTK_TTS.enabled()) window.DTK_TTS.speak(line, "secretary", resume); else resume();
+  const out=rpGone.has("noemie")&&!aloud;   // on lui a demandé de sortir : elle prévient par écrit
+  if(!out && window.DTK_TTS && window.DTK_TTS.enabled()) window.DTK_TTS.speak(line, "secretary", resume); else resume();
 }
 
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
@@ -608,10 +686,12 @@ function rpDoActions(actions){
       const p=inp.panel;
       if(["bureau","mission","fusees","finances","equipage"].includes(p)) window.DTK_BUREAU.open(p);
       else if(p==="personnel") openStaff();
+      else if(p==="carnet") openCarnet();
       else if(p==="aide") openAide();
       else if(p==="sauvegarde") openSaveMenu();
     }
     else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
+    else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
     else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");
     else if(a.name==="lire_tableau_de_bord")window.DTK_BUREAU.open("bureau");
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
@@ -635,7 +715,7 @@ function rpView(){
   if(rpVoiceOk()) rpHands=true;   // mode principal : conversation vocale mains libres
   rpOpen=true;
   const C=rpHost(); if(!C) return;
-  const meet=rpChar.id==="reunion", draft=$("rpin")?$("rpin").value:"", writing=$("rpwrite")&&!$("rpwrite").hidden, focus=document.activeElement===$("rpin");
+  const meet=rpChar.id==="reunion", empty=rpChar.id==="vide", draft=$("rpin")?$("rpin").value:"", writing=$("rpwrite")&&!$("rpwrite").hidden, focus=document.activeElement===$("rpin");
   const shown=rpMsgs[rpMsgs.length-1];
   C.className="secBox talking"+(rpFull?" full":shown&&shown.role!=="user"&&shown.content.length>420?" long":"");   // longue réponse : un peu plus petite, pour tenir en entier
   const voiceKey=!!(window.DTK_STATUS && window.DTK_STATUS.openai);   // sans clé OpenAI, on écrit : le champ passe devant le micro
@@ -643,14 +723,14 @@ function rpView(){
   let from=0; if(!rpFull) for(let i=rpMsgs.length-1;i>=0;i--) if(rpMsgs[i].role==="user"||i===0){ from=i; break; }   // en bas d'écran : le dernier échange
   const bub=m=>m.role==="user" ? `<div class="rpbub me"><div class="rpbub-txt">${rpText(m.content)}</div></div>`
     : (meet?rpLines(m.content):[{n:"",t:m.content}]).map(l=>`<div class="rpbub them"><div class="rpbub-txt">${l.n?`<b>${esc(l.n)}</b> `:""}${rpText(l.t)}</div></div>`).join("");
-  C.innerHTML=`<div class="rphead"><div class="rpname">${esc(meet?"Réunion":first(dispName))}</div><div class="rprole">${esc(meet?"avec "+rpTeam().map(p=>first(p.n)).join(", "):rpDisplayRole(rpChar))}</div></div>
+  C.innerHTML=`<div class="rphead"><div class="rpname">${esc(empty?"Bureau":meet?"Réunion":first(dispName))}</div><div class="rprole">${esc(empty?"tu es seul":meet?"avec "+rpTeam().map(p=>first(p.n)).join(", "):rpDisplayRole(rpChar))}</div></div>
     <div id="rplog" class="rplog" aria-live="polite">${
-      (rpMsgs.length?rpMsgs.slice(from).map(bub).join(""):(rpThinking?'':`<div class="rpempty">${meet?"Tout le monde est là. Pose ta question.":"La conversation commence. Parle, ou écris."}</div>`))
+      (rpMsgs.length?rpMsgs.slice(from).map(bub).join(""):(rpThinking?'':`<div class="rpempty">${empty?"Il n'y a plus personne ici. Appelle quelqu'un par son prénom.":meet?"Tout le monde est là. Pose ta question.":"La conversation commence. Parle, ou écris."}</div>`))
       + (rpThinking?`<div class="rpbub them"><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
       + (rpError?`<div class="rperr" role="alert">${esc(rpError)} <button class="hm-text" data-a="retry">Réessayer</button></div>`:'')
     }</div>
     <div class="rpctl">
-      <button class="rpbtn" data-a="meet">${meet?"Revenir à "+esc(sec)+" seul"+(S.secretary&&S.secretary.gender==="h"?"":"e"):"Réunir l'équipe"}</button>
+      <button class="rpbtn" data-a="meet">${empty?"Faire revenir "+esc(sec):meet?"Revenir à "+esc(sec)+" seul"+(S.secretary&&S.secretary.gender==="h"?"":"e"):"Réunir l'équipe"}</button>
       ${rpVoiceOk()?'<button class="rpmic'+(voiceKey?'':' quiet')+'" data-a="mic"></button>':'<span class="rprole">Micro indisponible dans ce navigateur</span>'}
     </div>
     <div class="rpwrite" id="rpwrite"${voiceKey&&!writing?" hidden":""}><textarea id="rpin" aria-label="Ton message" placeholder="Écris ici. Entrée pour envoyer, HRP: pour une remarque hors-jeu."></textarea><button class="rpbtn" data-a="send">Envoyer</button></div>
@@ -661,12 +741,12 @@ function rpView(){
       ${rpFull&&rpChar.id==="noemie"?'<button class="rplink" data-a="rename">Renommer</button>':''}
       ${rpFull&&rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
     </div>`;
-  window.DTK_BUREAU.seats(meet?rpTeam().map(p=>p.id):[rpChar.id]);
+  window.DTK_BUREAU.seats(rpPeople());
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=rpFull?logEl.scrollHeight:0;
   const ta=$("rpin"); ta.value=rpThinking?"":draft; if(focus) ta.focus();
   ta.onkeydown=e=>{ if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); if(!rpThinking) rpDoSend(ta.value); } };
   const on=(a,f)=>{ const b=C.querySelector('[data-a="'+a+'"]'); if(b) b.onclick=f; };
-  on("meet",()=>meet?rpTalkTo("noemie"):rpMeet());
+  on("meet",()=>meet||empty?rpTalkTo("noemie"):rpMeet());
   on("full",()=>{ rpFull=!rpFull; rpView(); });
   on("rename",()=>{ secEditName=secName(); secEditGender=(S.secretary&&S.secretary.gender)||"f"; secEditing=true; rpCollapse(); });
   on("back",()=>{ rpStopListen(); rpHands=false; rpPicker(); });
@@ -715,6 +795,7 @@ $("savemenu").onclick=openSaveMenu;
 $("t-staff").onclick=openStaff;
 $("t-rp").onclick=rpPicker;
 $("t-aide").onclick=openAide;
+$("t-carnet").onclick=openCarnet;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
