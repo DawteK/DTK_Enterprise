@@ -8,6 +8,7 @@ asar: true
 files:
   - main.js
   - ancienne.js
+  - maj.js
   - package.json
   - build/icon.ico
   - { from: .., to: ., filter: [index.html, "css/**/*", "js/**/*.js", LICENSE.md] }
@@ -25,6 +26,7 @@ nsis:
   shortcutName: DTK Enterprise
   artifactName: Installer-DTK-Enterprise.${ext}
   language: "1036"
+releaseInfo: { releaseNotesFile: build/nouveautes.md }
 publish: { provider: github, owner: DawteK, repo: DTK_Enterprise }
 electronFuses:
   runAsNode: false

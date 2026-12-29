@@ -57,6 +57,7 @@ app.post("/api/save", (req, res) => {
 });
 
 reprise.routes(app);
+require("./maj").routes(app);
 modInstall.start(() => setup.saves().root);
 
 // ---- Personnel (base de données) ----

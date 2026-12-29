@@ -20,6 +20,10 @@ npm --prefix app run dist
 
 `build/mod-ksp/DTKEnterprise.dll` est compilé depuis `mod/src`. Après un changement du mod, recompile-le (voir `mod/README.md`) et remplace la DLL et le `.version` ici, sinon l'application installe l'ancien.
 
-## Publier une version
+## Publier une version d'essai
 
-Change `version` dans `package.json`, puis joins à une version GitHub les trois fichiers de `dist` : l'installateur, son `.blockmap` et `latest.yml`. Les applications déjà installées se mettent à jour seules à la fermeture.
+1. Change `version` dans `package.json` et `package-lock.json` (toujours plus grande que la précédente).
+2. Écris ce qui change dans `build/nouveautes.md` : c'est ce que le joueur lit dans la fenêtre de mise à jour.
+3. Envoie sur la branche avec `[publier]` dans le message. Si tous les essais passent, GitHub Actions crée la version, marquée « pre-release ».
+
+Les applications installées (0.5.0 ou plus) la proposent au lancement ou depuis le menu, et l'installent en un clic (`maj.js`). Ne crée pas d'autre étiquette (tag) dans le dépôt : l'application prend la plus récente.

@@ -1,5 +1,6 @@
 # Construit l'installateur Windows, l'installe sur un vrai Windows et joue un essai complet.
-# Ne publie rien : l'installateur est gardé 30 jours avec le résultat, sans version publique.
+# L'installateur est gardé 30 jours avec le résultat. Une version d'essai publique n'est créée que si le message
+# de l'envoi contient [publier], et seulement après la réussite de tous les essais.
 name: Application Windows
 on:
   push:
@@ -57,10 +58,20 @@ jobs:
           if ((Get-Content "$data\.env") -ne "MODEL=temoin") { throw "données perdues" }
           if (!(Test-Path $env:EXE) -or !(Test-Path (Join-Path (Split-Path $env:EXE) "resources\python\python.exe"))) { throw "installation incomplète" }
           "Réinstallation : données gardées, version $((Get-Item $env:EXE).VersionInfo.ProductVersion)"
-      - name: Empreinte
-        if: always()
+      - name: Construire une fausse version suivante
+        working-directory: app
+        run: npx electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=99.0.0" "-c.directories.output=dist-essai"
+        env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Essai d'une vraie mise à jour
         shell: bash
-        run: sha256sum app/dist/*.exe
+        run: node app/build/essai-maj.js "$EXE" app/dist-essai
+        env: { CAPTURES: captures }
+      - name: Aucune clé dans l'application
+        shell: bash
+        run: |
+          if grep -raoEl "sk-ant-[A-Za-z0-9_-]{20}|sk-(proj|svcacct)-[A-Za-z0-9_-]{20}|gh[pousr]_[A-Za-z0-9]{30}|github_pat_[A-Za-z0-9_]{30}" app/dist/win-unpacked captures; then echo "clé trouvée"; exit 1; fi
+          if find app/dist/win-unpacked -name ".env" -o -name "*.db" -o -name "saves.json" | grep .; then exit 1; fi
+          echo "Aucune clé trouvée"; cat app/dist/latest.yml; sha256sum app/dist/*.exe
       - name: Contenu de l'application
         shell: bash
         run: |
@@ -75,3 +86,29 @@ jobs:
       - uses: actions/upload-artifact@v7
         if: always()
         with: { name: captures, path: captures, retention-days: 7 }
+      - uses: actions/upload-artifact@v7
+        with:
+          name: publication
+          retention-days: 7
+          if-no-files-found: error
+          path: |
+            app/dist/Installer-DTK-Enterprise.exe
+            app/dist/Installer-DTK-Enterprise.exe.blockmap
+            app/dist/latest.yml
+  publier:
+    needs: windows
+    if: github.event_name == 'push' && contains(github.event.head_commit.message, '[publier]')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with: { persist-credentials: false }
+      - uses: actions/download-artifact@v7
+        with: { name: publication, path: publication }
+      - name: Créer la version d'essai
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          V=$(node -p "require('./app/package.json').version")
+          grep -q "^version: $V$" publication/latest.yml
+          gh release create "v$V" publication/* --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --prerelease --title "DTK Enterprise $V (version d'essai)" --notes-file app/build/nouveautes.md

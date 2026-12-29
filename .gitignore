@@ -32,3 +32,4 @@ __pycache__/
 # Application Windows : ressources téléchargées et résultat
 app/build/ressources/
 app/dist/
+app/dist-essai/

@@ -35,8 +35,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
   await until("l'ancienne version tourne", async () => (await api("/api/status")).server);
   if (!WIN) { oldSrv.kill(); await new Promise(r => setTimeout(r, 500)); }
 
-  const cmd = exe || require("electron"), args = (exe ? [] : [path.join(__dirname, "..")]).concat("--remote-debugging-port=9333", WIN ? [] : "--no-sandbox");
-  const appli = spawn(cmd, args, { env: Object.assign({}, env, { DTK_TEST: "1", DTK_DATA_DIR: data, DTK_ANCIEN: old }), stdio: "inherit" });
+  // Fausse IA : elle répond poliment, le serveur reconnaît seul les demandes d'entrée et de sortie.
+  const ia = require("http").createServer((q, r) => { q.resume(); q.on("end", () => { r.setHeader("content-type", "application/json"); r.end(JSON.stringify({ content: [{ type: "text", text: "Très bien, monsieur le directeur." }], stop_reason: "end_turn", usage: { input_tokens: 1, output_tokens: 1 } })); }); });
+  await new Promise(r => ia.listen(0, "127.0.0.1", r));
+
+  const cmd = exe || require("electron"), args = (exe ? [] : [path.join(__dirname, "..")]).concat("--remote-debugging-port=9333", WIN ? [] : ["--no-sandbox", "--user-data-dir=" + path.join(base, "profil")]);
+  const appli = spawn(cmd, args, { env: Object.assign({}, env, { DTK_TEST: "1", DTK_DATA_DIR: data, DTK_ANCIEN: old, ANTHROPIC_BASE: "http://127.0.0.1:" + ia.address().port }), stdio: "inherit" });
   let fini = false; appli.on("exit", () => { fini = true; });
   try {
     const cdp = await until("la fenêtre s'ouvre", () => chromium.connectOverCDP("http://127.0.0.1:9333"));
@@ -74,6 +78,25 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     const rates = await page.evaluate(l => Promise.all(l.map(async n => { const i = new Image(); i.src = "css/equipe/" + n; try { await i.decode(); return i.naturalWidth ? "" : n; } catch (e) { return n; } })).then(r => r.filter(Boolean)), noms);
     assert.deepEqual(rates, []); assert.ok(await page.evaluate(() => document.querySelector('#seats image[href*="css/equipe/"]')));
     console.log("✓ " + noms.length + " portraits affichables");
+    // Entrées et sorties, avec les portraits : on les demande à Noémie, comme le joueur.
+    const dire = async t => { await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled; }); if (!await page.isVisible("#rpin")) await page.click('[data-a="writetoggle"]'); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
+    // Qui est assis, où (milieu, en part de la largeur), et le portrait est-il celui de la bonne personne ?
+    const places = () => page.evaluate(() => [...document.querySelectorAll("#seats .seat")].map(s => { const i = s.querySelector("image"), b = i.getBoundingClientRect(); return { id: s.dataset.id, move: /enter|leaving|rise/.test(s.getAttribute("class")), img: i.getAttribute("href"), x: (b.left + b.width / 2) / innerWidth, h: b.height / innerHeight, bas: b.bottom / innerHeight }; }));
+    const assis = async ids => { const p = await places(); return p.length === ids.length && p.every(q => ids.includes(q.id) && !q.move && q.img === "css/equipe/" + q.id + ".webp" && q.x > .4 && q.x < 1 && q.h > .3) && p; };
+    const seule = await until("Noémie est à son bureau", () => assis(["noemie"]), 10000);
+    await dire("Appelle Rafael et Dimitri.");
+    await until("Rafael et Dimitri marchent vers le bureau", async () => (await places()).filter(p => p.move).length === 2, 15000);
+    await page.waitForTimeout(700); await page.screenshot({ path: path.join(shots, "5-entree.png") });
+    const trois = await until("ils sont en place", () => assis(["noemie", "rafael", "dimitri"]), 15000);
+    assert.equal(new Set(trois.map(p => Math.round(p.x * 20))).size, 3, "chacun à sa place");
+    await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, "6-reunion.png") });
+    await dire("Rafael, vous pouvez sortir.");
+    await until("Rafael s'en va", async () => (await places()).some(p => p.id === "rafael" && p.move), 15000);
+    await page.waitForTimeout(900); await page.screenshot({ path: path.join(shots, "7-sortie.png") });
+    await until("il est parti, les autres restent", () => assis(["noemie", "dimitri"]), 15000);
+    await dire("Noémie, vous pouvez sortir.");
+    await until("Dimitri, resté seul, prend la place de face", async () => { const p = await assis(["dimitri"]); return p && Math.abs(p[0].x - seule[0].x) < .01 && Math.abs(p[0].h - seule[0].h) < .02; }, 20000);
+    await page.screenshot({ path: path.join(shots, "8-dimitri-seul.png") });
     const micro = await page.evaluate(() => navigator.permissions.query({ name: "microphone" }).then(p => p.state)); console.log("  micro :", micro);
     if (WIN) {
       const titles = ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName + ' | ' + $_.MainWindowTitle }"); console.log("Fenêtres visibles :\n" + titles);

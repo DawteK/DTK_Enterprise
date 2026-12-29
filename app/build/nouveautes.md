@@ -1,0 +1,5 @@
+- DTK se met à jour en un clic, sans perdre tes parties ni tes clés
+- Toute l'équipe et les astronautes ont un nouveau portrait illustré
+- On entre et on sort de ton bureau : « Appelle Dimitri », « Rafael, vous pouvez sortir »
+- Noémie tient un carnet : notes, comptes rendus et rappels
+- Les réponses se lisent en entier et les métiers suivent ta vraie partie

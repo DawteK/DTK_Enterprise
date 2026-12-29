@@ -17,7 +17,7 @@ const DATA = process.env.DTK_DATA_DIR || path.join(app.getPath("userData"), "don
 const PORT = 8787, URL_APP = "http://localhost:" + PORT;                         // fixe : les parties sont rangées sous cette adresse
 const TEST = !!process.env.DTK_TEST;                                             // essais automatiques : aucune question posée
 
-let win = null, server = null, bridge = null, quitting = false;
+let win = null, maj = null, server = null, bridge = null, quitting = false;
 const logFile = n => path.join(DATA, "journaux", n + ".log");
 function log(name, d) { try { fs.appendFileSync(logFile(name), d); } catch (e) {} }
 
@@ -31,7 +31,7 @@ function startServer(reprise) {
   return new Promise((ok, ko) => {
     server = utilityProcess.fork(path.join(ROOT, "server", "server.js"), [], { stdio: "pipe", serviceName: "DTK serveur", env: childEnv({ DTK_MOD_DIR: path.join(RES, "mod-ksp"), DTK_REPRISE: reprise ? "1" : "" }) });
     server.stdout.on("data", d => log("serveur", d)); server.stderr.on("data", d => log("serveur", d));
-    server.on("message", m => { if (m === "ready") ok(); });
+    server.on("message", m => { if (m === "ready") { ok(); if (maj) maj.resend(); } else if (m && m.maj && maj) maj.on(m.maj); });
     server.on("exit", code => {
       log("serveur", "[arrêt " + code + "]\n"); ko(new Error("le serveur s'est arrêté (" + code + ")"));
       if (!quitting && win) setTimeout(() => quitting || startServer(false).catch(() => {}), 2000);
@@ -119,10 +119,8 @@ async function main() {
   startBridge();
   createWindow(wait);
   if (reprise && !TEST) shell.openExternal(URL_APP + "/reprise");
-  if (app.isPackaged && !TEST) {
-    // Mises à jour depuis GitHub Releases, posées à la fermeture. Aucune version publiée : rien ne se passe.
-    try { const { autoUpdater } = require("electron-updater"); autoUpdater.logger = null; autoUpdater.on("error", e => log("maj", String(e && e.message).slice(0, 300) + "\n")); autoUpdater.checkForUpdates().catch(() => {}); } catch (e) {}
-  }
+  const feed = /^http:\/\/127\.0\.0\.1:\d+\/$/.test(process.env.DTK_MAJ_URL || "") ? process.env.DTK_MAJ_URL : "";   // essais automatiques : une fausse page de versions, sur cet ordinateur
+  if (app.isPackaged && (!TEST || feed)) maj = require("./maj").start({ version: app.getVersion(), feed, log: t => log("maj", t), tell: s => { try { server.postMessage({ maj: s }); } catch (e) {} } });
 }
 
 if (!app.requestSingleInstanceLock()) app.quit();
