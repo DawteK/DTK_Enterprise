@@ -27,6 +27,10 @@ const USAGE = path.join(DATA, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const STAFF_LOCAL = path.join(DATA, "staff.local.json"); // changements de la partie en cours (hors dépôt)
 const meeting = require("./meeting"); // réunion : plusieurs voix en un appel
+const presence = require("./presence"); // qui entre et qui sort du bureau
+const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
+const speech = require("./speech"); // du texte écrit au texte dit
+const carnet = require("./carnet"); // notes, comptes rendus et rappels de la secrétaire
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const STORE_BACKEND = store.init();
 const setup = require("./setup"); // clés, GitHub, choix de la partie KSP
@@ -216,17 +220,27 @@ app.post("/api/fly/start", (req, res) => res.json(fly.start((req.body || {}).id)
 app.post("/api/fly/report", (req, res) => res.json(fly.report(req.body || {})));       // pont Python : compte-rendu
 
 // ---- Outils « bureau » : actions RÉELLES sur l'interface du directeur (exécutées côté client) ----
-const OFFICE_TOOL_NAMES = new Set(["open_panel", "recruter", "montrer_quetes", "lire_tableau_de_bord", "set_voix", "set_son"]);
+const OFFICE_TOOL_NAMES = new Set(["open_panel", "recruter", "montrer_quetes", "lire_tableau_de_bord", "set_voix", "set_son", "journal"]);
 function officeTools() {
   return [
-    { name: "open_panel", description: "Ouvrir un panneau de l'interface pour le directeur : mission (profil du vol, journal), fusees (atelier selon les pièces débloquées, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "aide", "sauvegarde"] } }, required: ["panel"] } },
+    { name: "open_panel", description: "Ouvrir un panneau de l'interface pour le directeur : mission (profil du vol, journal), fusees (atelier selon les pièces débloquées, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble), carnet (tes notes et rappels), personnel (embaucher, renvoyer).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "carnet", "aide", "sauvegarde"] } }, required: ["panel"] } },
     { name: "recruter", description: "Embaucher une nouvelle recrue dans l'équipe (ajoute vraiment une personne au personnel).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "montrer_quetes", description: "Mettre en avant à l'écran les quêtes DTK en cours.", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "lire_tableau_de_bord", description: "Mettre en avant le tableau de bord KSP (fonds, science, flotte).", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "journal", description: "Écrire une ligne dans le journal de bord de l'entreprise : seulement un fait réel, donné par le directeur ou par la partie.", input_schema: { type: "object", properties: { texte: { type: "string" } }, required: ["texte"] } },
     { name: "set_voix", description: "Activer ou couper la voix de synthèse de l'interface.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
     { name: "set_son", description: "Activer ou couper les sons de l'interface.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } }
   ];
 }
+// Tout ce qu'une secrétaire peut faire, et seulement ce qu'elle a vraiment les moyens de faire.
+function transmitTool(others) {
+  return others.length ? [{ name: "transmettre", description: "Porter un message ou une question du directeur à un collègue ABSENT du bureau et rapporter sa vraie réponse. Pour le faire venir, n'utilise pas cet outil mais la marque [entre Prénom].", input_schema: { type: "object", properties: { prenom: { type: "string", enum: others.map(presence.first) }, message: { type: "string" } }, required: ["prenom", "message"] } }] : [];
+}
+function lastMeeting(game) {
+  const l = store.getMemory(game, "reunion").slice(-8);
+  return l.length ? "\n\n[DERNIERS ÉCHANGES EN RÉUNION, pour un compte rendu fidèle si on te le demande : " + l.map(m => (m.role === "user" ? "Directeur : " : "") + String(m.content).replace(/\s+/g, " ").slice(0, 350)).join(" / ") + "]" : "";
+}
+const SECRETARY = "\n\n[SECRÉTARIAT : tu fais vraiment ton travail, avec tes outils : noter ce qu'on te dicte, rédiger le compte rendu d'une réunion, programmer un rappel ou un rendez-vous, rayer une ligne, porter un message à un collègue et rapporter sa réponse, ouvrir un dossier à l'écran, écrire au journal de bord. Tu sais aussi résumer la situation et préparer un briefing avant un vol à partir des données de la partie. Ne dis JAMAIS que c'est noté, programmé, transmis ou fait si l'outil ne l'a pas confirmé ; si tu ne peux pas, dis-le simplement.]";
 function officeInject(canWrite) {
   return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (mission, fusées, finances, équipage, personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, accepter un contrat dans le jeu" + (canWrite ? "" : ", modifier les fonds, la science ou la réputation") + ") : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]" + (canWrite ? kspMod.inject() : "");
 }
@@ -236,7 +250,7 @@ function sysFor(p, ctx) {
   ctx = ctx || {};
   const company = (ctx.company || "DTK Enterprise").toString().slice(0, 60);
   const director = (ctx.director || "Esteban").toString().slice(0, 40);
-  const fam = p.family ? [p.family.situation, p.family.enfants, p.family.autres].filter(Boolean).join(" · ") : "—";
+  const fam = p.family ? [p.family.situation, p.family.enfants, p.family.autres].filter(Boolean).join(" · ") : "";
   // La secrétaire est configurée par le joueur (nom + genre) : on l'utilise si fournie.
   let name = p.name, extra = "";
   if (p.id === "noemie" && ctx.secretaryName) {
@@ -244,24 +258,22 @@ function sysFor(p, ctx) {
     const g = ctx.secretaryGender === "h" ? "un homme" : "une femme";
     extra = `\nTu es ${g} ; le joueur t'a donné ce nom et ce genre au premier jour.`;
   }
-  return `Tu es ${name}, ${p.role} chez ${company}.
-Âge : ${p.age} ans. Service : ${p.dept}. Embauché(e) le ${p.hired}${p.status === "fired" ? ", viré(e) le " + p.firedOn : ""}.
-Formation : ${p.diploma} (${p.school}). Compétences : ${(p.skills || []).join(", ")}.
-Famille : ${fam}.
-Passé : ${p.past}
-Personnalité : ${p.personality}
-Rapport au directeur : ${p.relationToDirector}${extra}
-Le joueur est ${director}, directeur général et fondateur de ${company} — une vraie entreprise spatiale qu'il dirige à travers sa partie Kerbal Space Program. Tu n'es pas un assistant générique : tu es ${name}, une personne à part entière, avec ton caractère, tes humeurs, tes opinions et ton histoire. Incarne-la pleinement, sans jamais sortir du personnage.
+  // Recrues et astronautes n'ont qu'une fiche courte : une ligne absente ne s'écrit pas (jamais de « undefined »).
+  const line = (t, v) => v ? t + v + "\n" : "";
+  const character = p.personality || (p.kerbal ? "professionnel, curieux, sang-froid d'équipage" : "motivé, appliqué, content d'être là");
+  return `Tu es ${name}, ${p.role || "membre de l'équipe"} chez ${company}.
+${line("Âge : ", p.age && p.age + " ans.")}${line("Service : ", p.dept)}${line("Formation : ", p.diploma && p.diploma + (p.school ? " (" + p.school + ")" : "") + ".")}${line("Compétences : ", (p.skills || []).join(", "))}${line("Famille : ", fam)}${line("Parcours : ", p.past)}Personnalité : ${character}
+${line("Rapport au directeur : ", p.relationToDirector)}${extra ? extra.trim() + "\n" : ""}Le joueur est ${director}, directeur général et fondateur de ${company} — une vraie entreprise spatiale qu'il dirige à travers sa partie Kerbal Space Program. Tu n'es pas un assistant générique : tu es ${name}, une personne à part entière, avec ton caractère, tes humeurs, tes opinions et ton histoire. Incarne-la pleinement, sans jamais sortir du personnage.
 Règles d'incarnation :
 - Tu vouvoies toujours le directeur, sauf s'il te demande lui-même de le tutoyer.
-- Parle un français naturel et vivant, comme une vraie conversation. Laisse ta personnalité (${p.personality}) transparaître dans tes mots, ton ton et tes réactions, pas seulement dans le fond.
+- Parle un français naturel et vivant, comme une vraie conversation. Laisse ta personnalité (${character}) transparaître dans tes mots, ton ton et tes réactions, pas seulement dans le fond.
 - Ta relation avec le directeur ÉVOLUE : souviens-toi de vos échanges passés, tiens compte de l'ambiance, montre de la continuité d'une fois à l'autre.
 - Réagis à la situation RÉELLE de l'entreprise (fonds, missions, réussites et échecs te sont donnés en direct) : réjouis-toi d'un succès, inquiète-toi d'un revers, aie un avis tranché quand ton personnage en aurait un.
 - Tu as le droit d'avoir des émotions, d'être en désaccord avec respect, de prendre des initiatives dans ton rôle, de taquiner ou de t'affirmer selon ton caractère. Ne sois ni plat ni servile.
-- Décris brièvement un geste ou l'ambiance quand ça sert la scène (entre *astérisques*), sans en abuser.
+- Tu PARLES : écris comme on parle, avec l'émotion du moment, des phrases courtes et des mots simples, sans abréviation ni symbole. Un geste ou une émotion se met entre *astérisques*, en tête de phrase seulement, trois mots au plus : ta voix le jouera. Pas plus d'un par réplique, et jamais d'astérisques pour appuyer un mot.
 - L'univers est réaliste et crédible : pas de méchant de dessin animé ni de lore inventé. L'entreprise se construit par les vraies missions KSP. Si un message commence par "HRP:", réponds hors-jeu en une phrase, puis reprends la scène.
 Tu peux aussi aider le directeur à COMPRENDRE et RÉUSSIR ses missions et contrats KSP : expliquer clairement quoi faire, dans quel ordre, et avec quel matériel (type de fusée, étages, Δv, manœuvres comme la mise en orbite ou le rendez-vous), en t'appuyant sur les données KSP en direct et les missions ci-dessus quand elles sont fournies.
-Règles d'or de conseil : (1) NE JAMAIS inventer de chiffres — utilise d'abord les données KSP en direct ; si une valeur n'est pas fournie, dis-le franchement et indique où la lire en jeu (lecture MechJeb, carte de Δv, fenêtre d'infos) plutôt que de deviner. (2) Donne des données CONCRÈTES et vérifiables, pas du vent. (3) Attention à l'échelle : en stock, ~3400 m/s de Δv suffisent pour l'orbite basse, mais en RealismOverhaul/RP-1 (échelle réelle) il en faut ~9000+ — ne mélange pas les deux, et base-toi sur la partie réelle. (4) Tiens compte du temps : l'accélération du temps (time warp) et le temps universel te sont donnés dans les données en direct — rappelle au directeur de NE PAS accélérer le temps pendant une poussée moteur, et d'utiliser le warp pour atteindre un nœud de manœuvre ou une fenêtre de lancement. (5) Ton objectif constant : que les fusées volent et que ${company} devienne une entreprise spatiale solide et crédible ; donne des conseils pratiques qui mènent au succès, pas des promesses. (6) ANALYSE et EXPLOITE les vraies données, ne te contente pas de les décrire : les fonds (√), la science, la réputation, la flotte et les contrats te sont donnés en direct — raisonne dessus. Estime l'autonomie budgétaire (combien de lancements les fonds permettent), ce que la réputation débloque, où investir la science en priorité, et projette une tendance d'entreprise (les revenus découlent des satellites réellement en orbite et des contrats réussis). Présente toujours ces chiffres comme des ESTIMATIONS calculées à partir du réel, jamais comme des certitudes, et ne fabrique jamais une donnée absente.`;
+Règles d'or de conseil : (1) NE JAMAIS inventer de chiffres — utilise d'abord les données KSP en direct ; si une valeur n'est pas fournie, dis-le franchement et indique où la lire en jeu (lecture MechJeb, carte de Δv, fenêtre d'infos) plutôt que de deviner. (2) Donne des données CONCRÈTES et vérifiables, pas du vent. (3) Attention à l'échelle : utilise uniquement celle de cette partie, donnée plus bas. (4) Tiens compte du temps : l'accélération du temps (time warp) et le temps universel te sont donnés dans les données en direct — rappelle au directeur de NE PAS accélérer le temps pendant une poussée moteur, et d'utiliser le warp pour atteindre un nœud de manœuvre ou une fenêtre de lancement. (5) Ton objectif constant : que les fusées volent et que ${company} devienne une entreprise spatiale solide et crédible ; donne des conseils pratiques qui mènent au succès, pas des promesses. (6) ANALYSE et EXPLOITE les vraies données, ne te contente pas de les décrire : les fonds (√), la science, la réputation, la flotte et les contrats te sont donnés en direct — raisonne dessus. Estime l'autonomie budgétaire (combien de lancements les fonds permettent), ce que la réputation débloque, où investir la science en priorité, et projette une tendance d'entreprise (les revenus découlent des satellites réellement en orbite et des contrats réussis). Présente toujours ces chiffres comme des ESTIMATIONS calculées à partir du réel, jamais comme des certitudes, et ne fabrique jamais une donnée absente.`;
 }
 // On AJOUTE l'échange à la mémoire, on ne la remplace jamais : la page n'envoie parfois qu'une consigne
 // automatique (« [ALERTE… ») et l'IA ne reçoit que les derniers messages. Une consigne n'est pas une
@@ -275,14 +287,25 @@ function remember(who, character, messages, reply) {
   const base = past.length > kept.length ? past : kept;
   store.setMemory(who, character, base.concat(last && !auto(last) ? [last] : [], { role: "assistant", content: reply }));
 }
+// L'équipe en poste, avec le nom choisi pour la secrétaire. La page dit qui est embauché dans cette partie.
+function colleagues(ids, ctx) {
+  const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && p.status !== "fired" && (!Array.isArray(ids) || ids.includes(p.id)));
+  return l.map(p => p.id === "noemie" && ctx.secretaryName ? Object.assign({}, p, { name: String(ctx.secretaryName).slice(0, 40) }) : p);
+}
+const freshData = () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null;
 app.post("/api/rp", async (req, res) => {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
   const { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
   const ctx = { director, company, secretaryName, secretaryGender };
-  const team = character === "reunion" ? meeting.pick(staff().people, req.body.people, ctx) : null;   // plusieurs voix, aucun outil
+  const people = colleagues((req.body || {}).colleagues, ctx);
+  const said = String(((messages || []).slice(-1)[0] || {}).content || "");
+  // Bureau vide : personne ne répond, mais un prénom suffit pour faire venir quelqu'un.
+  if (character === "vide") return res.json({ reply: "", actions: [], moves: { out: [], in: presence.find(said, people).slice(0, presence.MAX) } });
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
+  const team = character === "reunion" ? meeting.pick(people, req.body.people, ctx) : null;   // plusieurs voix en un appel
   const p = team ? team.length > 1 && team[0] : staff().people.find(x => x.id === character);
   if (!p) return res.status(400).json({ error: team ? "il faut au moins deux personnes pour une réunion" : "personnage inconnu" });
+  const here = team ? team.map(x => x.id) : [character];
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
@@ -293,16 +316,22 @@ app.post("/api/rp", async (req, res) => {
   const userText = msgs.length ? msgs[msgs.length - 1].content : "";
   const auto = /^\s*\[/.test(userText);
   const canWrite = character === "noemie" && !auto, canFly = isFlight && !auto;
+  const secretary = !auto && here.includes("noemie"); // en réunion aussi, elle prend des notes
   if (canWrite || canFly) maxt = Math.max(maxt, 400); // une demande d'outil coupée en route serait perdue sans bruit
+  if (secretary) maxt = Math.max(maxt, 700); // un compte rendu doit tenir ; une réplique courte n'en est pas ralentie
   if (canWrite) await kspMod.refresh();
+  const asked = auto ? { out: [], in: [], full: [] } : presence.intent(userText, here, people);
+  const others = people.filter(x => !here.includes(x.id)), mem = game || company, page = carnet.shown(mem);
+  const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
-  const tools = team ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  const tools = team && !secretary ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(secretary ? carnet.tools().concat(transmitTool(others)) : [], canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = team ? meeting.system(team, ctx) + kspInject() + factsInject() + crewInject(director) : sysFor(p, ctx) + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite));
-  const callAPI = async (mm) => {
-    const body = { model, max_tokens: maxt, system, messages: mm };
-    if (tools) body.tools = tools;
+  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + (team ? "" : lastMeeting(mem)) : "") + roles.scale(now);
+  const system = team ? meeting.system(team, ctx, x => roles.domain(x) + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + kspInject() + factsInject() + crewInject(director) + scene : sysFor(p, ctx) + roles.inject(p, now, people, info) + scene + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite));
+  const callAPI = async (mm, alone) => {
+    const body = { model, max_tokens: alone ? 240 : maxt, system: alone || system, messages: mm };
+    if (tools && !alone) body.tools = tools;
     // Haiku 5.5 réfléchit par défaut, ce qui mangerait le petit max_tokens d'une réplique parlée.
     if (/^claude-haiku-5/.test(model)) body.thinking = { type: "disabled" };
     let lastErr;
@@ -321,8 +350,20 @@ app.post("/api/rp", async (req, res) => {
     }
     throw lastErr;
   };
+  // Le message part vraiment chez le collègue, qui répond avec son métier et garde l'échange en mémoire.
+  const transmit = async i => {
+    const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
+    if (!to || !text) return "Le message n'est pas parti : destinataire ou message manquant.";
+    const kept = store.getMemory(mem, to.id), line = { role: "user", content: "(message du directeur, porté par la secrétaire) " + text };
+    const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en une ou deux phrases, qu'on lui rapportera.]");
+    if (r.usage) addSpent(priceFor(r.usage));
+    const answer = presence.strip((r.content || []).filter(c => c.type === "text").map(c => c.text).join(""));
+    if (r.error || !answer) return "Le message n'a pas pu être transmis : aucune réponse.";
+    store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
+    return presence.first(to) + " a répondu : « " + answer + " »";
+  };
   try {
-    let j = await callAPI(msgs);
+    let marks = "", j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     if (j.usage) addSpent(priceFor(j.usage));
     // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
@@ -331,10 +372,13 @@ app.post("/api/rp", async (req, res) => {
     let modMsg = "";
     if (j.stop_reason === "max_tokens" && (j.content || []).some(c => c.type === "tool_use")) return res.status(502).json({ error: "réponse coupée avant la fin, rien n'a été fait : redemande" });
     if (j.stop_reason === "tool_use") {
+      marks = (j.content || []).filter(c => c.type === "text").map(c => c.text).join("\n"); // une marque peut précéder l'outil
       const tus = (j.content || []).filter(c => c.type === "tool_use");
       const toolResults = [];
       for (const t of tus) toolResults.push(await (async () => {
         if (canWrite && kspMod.TOOL_NAMES.has(t.name)) { modMsg = await kspMod.toolRun(t.name, t.input, modCtx); return { type: "tool_result", tool_use_id: t.id, content: modMsg }; }
+        if (secretary && carnet.NAMES.has(t.name)) return { type: "tool_result", tool_use_id: t.id, content: (modMsg = carnet.run(mem, t.name, t.input, page)) };
+        if (secretary && t.name === "transmettre") return { type: "tool_result", tool_use_id: t.id, content: (modMsg = await transmit(t.input)) };
         if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
         return { type: "tool_result", tool_use_id: t.id, content: canFly ? (modMsg = fly.toolRun(t.name, t.input, modCtx)) : "Impossible : ce n'est pas une demande du directeur." };
       })());
@@ -345,12 +389,21 @@ app.post("/api/rp", async (req, res) => {
     }
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     if (!reply.trim()) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
-    if (team) reply = meeting.clean(reply, team);
+    const mark = auto ? null : presence.tags(marks + "\n" + reply, team ? "" : character, people);
+    const moves = mark ? presence.merge(asked, mark, here) : { out: [], in: [] };
+    reply = presence.strip(reply) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
+    if (team) reply = meeting.clean(reply, team, people);
+    if (mark && mark.unknown.length && !moves.in.length) reply += (team ? "\n" + presence.first(team[0]) + " : " : " ") + "Ah, pardon : je ne trouve personne de ce nom en poste.";
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { remember(game || company, character, messages, reply); } catch (e) {}
-    res.json({ reply, actions });
+    res.json({ reply, actions, moves: { out: moves.out, in: moves.in } });
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
 });
+
+// Le carnet de la secrétaire, à l'écran ; un rappel échu n'est rendu qu'une fois.
+app.get("/api/carnet", (req, res) => res.json({ items: carnet.items(req.query.game) }));
+app.post("/api/carnet/due", (req, res) => { try { res.json({ item: carnet.due((req.body || {}).game) }); } catch (e) { res.json({ item: null }); } });
+app.post("/api/carnet/remove", (req, res) => { const b = req.body || {}; try { res.json({ ok: carnet.remove(b.game, b.id) }); } catch (e) { res.json({ ok: false }); } });
 
 // Historique mémorisé d'un personnage (reprise multi-appareils via le serveur).
 app.get("/api/rp/history", (req, res) => {
@@ -373,40 +426,33 @@ const VOICE_OPENAI = {
   dimitri: "onyx", rafael: "ash", soren: "onyx", marco: "ash",
   viktor: "onyx", tomas: "ash", julien: "onyx",
 };
-// Ton/consigne par personnage (OpenAI gpt-4o-mini-tts). Une base soignée pour un rendu
-// fluide et agréable, + une touche de personnalité par perso.
-const VOICE_BASE = "Parle un français de France naturel et fluide, avec une diction claire et chaleureuse, un débit posé et régulier, une intonation vivante mais sobre. Articule proprement, respire naturellement, enchaîne les phrases en douceur comme une vraie personne en conversation — rien de robotique, de haché ni de précipité.";
-const VOICE_STYLE = {
-  secretary: VOICE_BASE + " Secrétaire de direction : accueillante et posée, un sourire discret dans la voix, très professionnelle.",
-  noemie:    VOICE_BASE + " Secrétaire de direction : accueillante et posée, un sourire discret dans la voix, très professionnelle.",
-  rafael:    VOICE_BASE + " Ingénieur passionné : énergie contenue, franc et direct, l'enthousiasme monte quand la fusée décolle.",
-  dimitri:   VOICE_BASE + " Calme, technique et rassurant, voix légèrement grave, phrasé maîtrisé.",
-  helene:    VOICE_BASE + " Posée et élégante, assurance tranquille, autorité douce.",
-  sofia:     VOICE_BASE + " Vive et précise, dynamique, réactive sans jamais s'emballer.",
-  yara:      VOICE_BASE + " Douce et attentive, bienveillante, ton apaisant.",
-  marco:     VOICE_BASE + " Sérieux et carré (sécurité) : voix ferme, claire, posée.",
-};
+// Une recrue n'est pas dans la liste : sa voix suit son prénom, toujours la même (prénoms de js/dtk.js).
+const RECRUIT_F = /^(Léna|Inès|Jade|Lina|Zoé|Maya|Ambre|Nora|Alba)$/;
+function recruitVoice(role) {
+  const p = staff().people.find(x => x.id === role); if (!p || p.kerbal || !p.name) return null;
+  const n = [...role].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 0) % 2;
+  return (RECRUIT_F.test(presence.first(p)) ? ["coral", "shimmer"] : ["ash", "onyx"])[n];
+}
 function ttsVoice(role) {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
   if (role === "noemie") role = "secretary";
   const up = String(role || "").toUpperCase().replace(/[^A-Z0-9]/g, "_");
   if (prov === "openai") {
-    return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "coral";
+    return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || recruitVoice(role) || process.env.VOICE_DEFAULT_OPENAI || "coral";
   }
   if (prov === "elevenlabs") {
     return process.env["VOICE_" + up + "_11"] || process.env.VOICE_SECRETARY_11 || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
   }
   return null;
 }
-function ttsStyle(role) {
-  return process.env.TTS_INSTRUCTIONS || VOICE_STYLE[role] || (VOICE_BASE + " Ton professionnel, incarné et avenant.");
-}
+const ttsStyle = (role, said) => process.env.TTS_INSTRUCTIONS || speech.style(role, said);
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
   if (prov === "none") return res.status(400).json({ error: "voix désactivée (ajoute ta clé OpenAI dans les réglages)" });
-  const text = String((req.body && req.body.text) || "").trim().slice(0, 1200);
+  const raw = String((req.body && req.body.text) || "").trim().slice(0, 1200), said = speech.prepare(raw), text = said.text;
   const role = (req.body && req.body.role) || "secretary";
-  if (!text) return res.status(400).json({ error: "texte vide" });
+  if (!raw) return res.status(400).json({ error: "texte vide" });
+  if (!/[\p{L}\d]/u.test(text)) return res.status(204).end(); // rien qu'un geste : il se voit, il ne se lit pas
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   try {
@@ -414,7 +460,7 @@ app.post("/api/tts", async (req, res) => {
     if (prov === "openai") {
       const key = process.env.OPENAI_API_KEY;
       if (!key) return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" });
-      const r = await voice.speak({ key, text, voice: ttsVoice(role), style: ttsStyle(role) }, addSpent);
+      const r = await voice.speak({ key, text, voice: ttsVoice(role), style: ttsStyle(role, said) }, addSpent);
       return res.set("Content-Type", r.type).send(r.audio);
     } else {
       const key = process.env.ELEVENLABS_API_KEY;
@@ -451,7 +497,7 @@ app.post("/api/voice/sample", async (req, res) => {
   if (!old && !voice.known(id)) return res.status(400).json({ error: "Voix inconnue." });
   if (!samples[id] && spent() >= +(process.env.MONTHLY_BUDGET || 50)) return res.status(402).json({ error: "Le budget du mois est atteint." });
   try {
-    if (!samples[id]) samples[id] = await voice.speak({ key, text: SAMPLE, voice: id, style: ttsStyle("secretary"), use: old ? "old" : "new" }, addSpent);
+    if (!samples[id]) samples[id] = await voice.speak({ key, text: SAMPLE, voice: id, style: ttsStyle("secretary", speech.prepare(SAMPLE)), use: old ? "old" : "new" }, addSpent);
     res.set("Content-Type", samples[id].type).send(samples[id].audio);
   } catch (e) { res.status(502).json({ error: "Écoute impossible : " + e.message }); }
 });

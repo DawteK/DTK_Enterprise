@@ -15,8 +15,8 @@
   const url=n=>"css/equipe/"+n+".webp";
   const head=n=>`<img src="${url(n+"-tete")}" alt="" width="224" height="224" decoding="async">`;
   const portrait=(id,man)=>head(look(id,man));
-  // Un buste posé derrière le bureau : x est le milieu, h la hauteur, le bas touche le plateau.
-  const person=(id,man,x,h,base)=>`<image href="${url(look(id,man))}" x="${x-h*.3773}" y="${base-h}" width="${h*.7546}" height="${h}"/>`;
+  // Un buste : le milieu en x = 0, le bas en y = 0 (posé sur le plateau par js/bureau.js).
+  const person=(id,man)=>`<image href="${url(look(id,man))}" x="-211" y="-560" width="422" height="560"/>`;
   // Les quatre premiers astronautes de KSP ont leur portrait ; les autres prennent celui de leur métier.
   function helmet(trait,name){
     const f=String(name||"").split(" ")[0], own={Jebediah:"jeb",Bill:"bill",Bob:"bob",Valentina:"val"}[f];

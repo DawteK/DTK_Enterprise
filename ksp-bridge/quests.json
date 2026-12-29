@@ -6,8 +6,8 @@
     "etat": "Contrats d'État et de défense",
     "science": "Science et exploration",
     "humain": "Vol habité",
-    "kane": "Guerre contre Kane Dynamics",
-    "espionnage": "Renseignement orbital"
+    "vitrine": "Réputation de l'entreprise",
+    "observation": "Observation orbitale"
   },
   "base_milestones": [
     { "stage": 1, "id": "m_premiers_pas", "title": "Premiers pas : premiers lancements et vol suborbital",
@@ -37,27 +37,27 @@
     {
       "id": "orb1", "direction": "orbite", "stage": 2,
       "title": "Première orbite",
-      "giver": "Rafael Ortega",
-      "rp": "Rafael, l'ingénieur en chef, estime que la fenêtre est bonne : il est temps de prouver que DTK sait mettre quelque chose en orbite stable, pas juste de faire un feu d'artifice. C'est le vrai ticket d'entrée du secteur.",
+      "giver": "Hélène Vasseur",
+      "rp": "Hélène, la directrice technique, estime que la fenêtre est bonne : il est temps de prouver que DTK sait mettre quelque chose en orbite stable, pas juste de faire un feu d'artifice. C'est le vrai ticket d'entrée du secteur.",
       "ksp_objective": "Placer un vaisseau en orbite stable autour de Kerbin (périapside au-dessus de l'atmosphère).",
       "requires": ["sub1"], "unlocks": ["sat1", "client1", "etat1", "sci1", "kane1"],
       "rewards": { "funds": 60000, "rep": 12, "moral": 10 },
-      "consequences_fail": "Un lanceur perdu, de l'argent brûlé, et Kane Dynamics qui ricane dans la presse."
+      "consequences_fail": "Un lanceur perdu, de l'argent brûlé, et tout est à refaire."
     },
     {
-      "id": "kane1", "direction": "kane", "stage": 2,
-      "title": "Le tacle de Kane",
+      "id": "kane1", "direction": "vitrine", "stage": 2,
+      "title": "Un vol propre, en public",
       "giver": "Noémie Carron",
-      "rp": "Victor Kane a accordé une interview où il traite DTK d'« amateurs sympathiques ». Noémie est furieuse. Un vol propre et public, mieux que ce que Kane a montré, lui fermerait le clapet.",
+      "rp": "La presse locale vient voir décoller DTK pour la première fois. Noémie a préparé l'accueil : un vol net, sans étage perdu, montrera que l'entreprise est sérieuse.",
       "ksp_objective": "Réussir une mise en orbite propre (apoapside et périapside stables) sans perdre d'étage utile.",
       "requires": ["sub1"], "unlocks": ["kane2"],
-      "rewards": { "funds": 30000, "rep": 15, "moral": 12, "menaceKane": -10 },
-      "consequences_fail": "Kane exploite l'échec : sa réputation monte, la tienne stagne."
+      "rewards": { "funds": 30000, "rep": 15, "moral": 12 },
+      "consequences_fail": "Les articles parlent d'amateurisme : la réputation stagne."
     },
     {
       "id": "sat1", "direction": "anneau", "stage": 3,
       "title": "SAT-1, premier maillon",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Le projet d'anneau de satellites commence ici. SAT-1 doit être opérationnel sur une orbite propre : c'est la preuve de concept du réseau qui fera vivre DTK.",
       "ksp_objective": "Placer un satellite (sonde avec panneaux et antenne) sur une orbite quasi circulaire stable.",
       "requires": ["orb1"], "unlocks": ["ring3", "kane2", "esp1", "client2"],
@@ -72,7 +72,7 @@
       "ksp_objective": "Mettre en orbite un satellite relais et le laisser opérationnel.",
       "requires": ["orb1"], "unlocks": ["client2"],
       "rewards": { "funds": 75000, "rep": 8, "moral": 6 },
-      "consequences_fail": "Orbitel se tourne vers Kane : contrat perdu et réputation écornée."
+      "consequences_fail": "Orbitel se tourne vers un autre lanceur : contrat perdu et réputation écornée."
     },
     {
       "id": "etat1", "direction": "etat", "stage": 3,
@@ -87,17 +87,17 @@
     {
       "id": "sci1", "direction": "science", "stage": 3,
       "title": "Première moisson scientifique",
-      "giver": "Rafael Ortega",
-      "rp": "Rafael veut financer la R&D de DTK par la science : une sonde qui collecte des données en haute altitude et en orbite rapporterait des points de recherche précieux.",
+      "giver": "Hélène Vasseur",
+      "rp": "Hélène veut financer la R&D de DTK par la science : une sonde qui collecte des données en haute altitude et en orbite rapporterait des points de recherche précieux.",
       "ksp_objective": "Collecter et transmettre des données scientifiques depuis la haute atmosphère et l'orbite.",
       "requires": ["orb1"], "unlocks": ["sci2"],
       "rewards": { "funds": 40000, "rep": 6, "science": 60, "moral": 6 },
-      "consequences_fail": "Données perdues : la R&D prend du retard sur Kane."
+      "consequences_fail": "Données perdues : la R&D prend du retard."
     },
     {
       "id": "ring3", "direction": "anneau", "stage": 4,
       "title": "Les trois premiers de l'anneau",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Après SAT-1, il faut amorcer vraiment l'anneau équatorial. Trois satellites régulièrement espacés : la première portion du réseau qui, un jour, en comptera quarante.",
       "ksp_objective": "Placer 3 satellites sur des orbites équatoriales proches, bien réparties.",
       "requires": ["sat1"], "unlocks": ["ring20"],
@@ -105,24 +105,24 @@
       "consequences_fail": "Un déploiement raté désorganise le réseau : reprise coûteuse."
     },
     {
-      "id": "kane2", "direction": "kane", "stage": 4,
-      "title": "Devancé d'un cheveu",
+      "id": "kane2", "direction": "vitrine", "stage": 4,
+      "title": "Tenir la date",
       "giver": "Noémie Carron",
-      "rp": "Kane Dynamics a annoncé un lancement pile le jour prévu pour le tien, pour voler la vedette. Noémie propose de riposter : livrer mieux et plus vite, publiquement.",
+      "rp": "Une date de lancement a été annoncée aux clients. Noémie insiste : la tenir, avec un satellite qui fonctionne, vaut mieux que toutes les brochures.",
       "ksp_objective": "Réussir une mission orbitale complète (satellite opérationnel) sans échec de lancement.",
       "requires": ["sat1"], "unlocks": ["kane3"],
-      "rewards": { "funds": 60000, "rep": 20, "moral": 10, "menaceKane": -15 },
-      "consequences_fail": "Kane triomphe dans les médias : menace de Kane en hausse, moral en baisse."
+      "rewards": { "funds": 60000, "rep": 20, "moral": 10 },
+      "consequences_fail": "La date glisse ou le satellite est perdu : les clients doutent, moral en baisse."
     },
     {
-      "id": "esp1", "direction": "espionnage", "stage": 4,
-      "title": "Regard discret",
-      "giver": "Contact anonyme",
-      "rp": "Un client qui préfère rester anonyme veut un satellite d'observation discret sur une orbite précise. Bien payé, mais sensible : si ça fuite, la presse posera des questions.",
-      "ksp_objective": "Placer un satellite d'observation sur une orbite basse définie, en restant discret.",
+      "id": "esp1", "direction": "observation", "stage": 4,
+      "title": "Observation terrestre",
+      "giver": "Noémie Carron",
+      "rp": "Un institut veut un satellite d'observation sur une orbite précise. Bien payé, mais les images ne valent rien si l'orbite est mauvaise.",
+      "ksp_objective": "Placer un satellite d'observation sur une orbite basse définie.",
       "requires": ["sat1"], "unlocks": ["etat2"],
       "rewards": { "funds": 110000, "rep": 4, "moral": 4 },
-      "consequences_fail": "La mission fuite : réputation entachée et client mécontent."
+      "consequences_fail": "Images inexploitables : client mécontent et réputation entachée."
     },
     {
       "id": "client2", "direction": "clients", "stage": 4,
@@ -137,7 +137,7 @@
     {
       "id": "ring20", "direction": "anneau", "stage": 5,
       "title": "L'anneau prend forme — 20 satellites",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "La moitié du réseau. Vingt satellites en orbite, c'est le moment où DTK devient un acteur qui compte, et où la couverture commence à rapporter gros.",
       "ksp_objective": "Porter le total de satellites opérationnels de l'anneau équatorial à 20.",
       "requires": ["ring3"], "unlocks": ["ring40", "human1"],
@@ -162,22 +162,22 @@
       "ksp_objective": "Déployer un réseau de satellites de surveillance sur des orbites hautes définies.",
       "requires": ["esp1"], "unlocks": [],
       "rewards": { "funds": 260000, "rep": 22, "moral": 6 },
-      "consequences_fail": "Échec stratégique : l'État se détourne et Kane se propose à ta place."
+      "consequences_fail": "Échec stratégique : l'État se détourne et cherche un autre partenaire."
     },
     {
-      "id": "kane3", "direction": "kane", "stage": 5,
+      "id": "kane3", "direction": "vitrine", "stage": 5,
       "title": "La course au contrat majeur",
       "giver": "Noémie Carron",
-      "rp": "Un énorme contrat est sur la table, et Kane le veut autant que toi. Celui qui démontre la meilleure capacité de lancement l'emporte. Noémie a déjà préparé la salle de presse.",
+      "rp": "Un très gros contrat est ouvert à tous les lanceurs du marché. L'emportera celui qui démontre la meilleure capacité de lancement. Noémie a déjà réuni le dossier de candidature.",
       "ksp_objective": "Réaliser une mission lourde (charge utile importante) en orbite précise, sans échec.",
       "requires": ["kane2"], "unlocks": ["kane4"],
-      "rewards": { "funds": 320000, "rep": 28, "moral": 14, "menaceKane": -20 },
-      "consequences_fail": "Kane rafle le contrat : sa menace grimpe fortement, la trésorerie souffre."
+      "rewards": { "funds": 320000, "rep": 28, "moral": 14 },
+      "consequences_fail": "Le contrat part ailleurs : la trésorerie devra attendre."
     },
     {
       "id": "ring40", "direction": "anneau", "stage": 6,
       "title": "Le réseau complet — 40 satellites",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "L'aboutissement du rêve de DTK : quarante satellites, anneau équatorial et couronne polaire réunis, une couverture totale de Kerbin. Le projet qui t'a fait fonder l'entreprise.",
       "ksp_objective": "Compléter le réseau à 40 satellites opérationnels (équatorial + polaire).",
       "requires": ["ring20"], "unlocks": [],
@@ -187,7 +187,7 @@
     {
       "id": "human2", "direction": "humain", "stage": 6,
       "title": "Station orbitale DTK",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Une station habitée en orbite : laboratoire, point de ravitaillement, et symbole. DTK ne vend plus seulement des lancements, elle habite l'espace.",
       "ksp_objective": "Assembler en orbite une station habitée et y maintenir un équipage.",
       "requires": ["human1", "ring20"], "unlocks": [],
@@ -195,19 +195,19 @@
       "consequences_fail": "Un assemblage raté en orbite coûte très cher et fait douter du programme habité."
     },
     {
-      "id": "kane4", "direction": "kane", "stage": 6,
-      "title": "L'heure des comptes",
+      "id": "kane4", "direction": "vitrine", "stage": 6,
+      "title": "Entrer dans la cour des grands",
       "giver": "Noémie Carron",
-      "rp": "Kane Dynamics vacille. L'occasion est là de régler l'affaire pour de bon — par une démonstration de force qui laisse Victor Kane sans réponse, ou en préparant le terrain d'un rachat.",
-      "ksp_objective": "Réaliser une mission spectaculaire et publique qui surpasse tout ce que Kane a fait.",
+      "rp": "DTK n'est plus une petite entreprise. Une mission spectaculaire, suivie par le public, l'installerait durablement parmi les grands lanceurs.",
+      "ksp_objective": "Réaliser une mission spectaculaire et publique, la plus ambitieuse de l'entreprise.",
       "requires": ["kane3", "ring20"], "unlocks": [],
-      "rewards": { "funds": 500000, "rep": 40, "moral": 20, "menaceKane": -40 },
-      "consequences_fail": "Kane survit et contre-attaque : la guerre repart de plus belle."
+      "rewards": { "funds": 500000, "rep": 40, "moral": 20 },
+      "consequences_fail": "La démonstration tombe à plat : il faudra faire ses preuves encore une fois."
     },
     {
       "id": "sci2", "direction": "science", "stage": 6,
       "title": "Au-delà de Kerbin",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Une sonde interplanétaire : la science de pointe qui place DTK dans la cour des grands et débloque les technologies qui feront la décennie suivante.",
       "ksp_objective": "Envoyer une sonde vers un autre corps (Mun, Minmus ou au-delà) et transmettre ses données.",
       "requires": ["sci1", "human1"], "unlocks": [],
@@ -217,8 +217,8 @@
     {
       "id": "orb2", "direction": "orbite", "stage": 2,
       "title": "Orbite de précision",
-      "giver": "Rafael Ortega",
-      "rp": "Mettre quelque chose en orbite, c'est bien ; viser une altitude précise, c'est le vrai métier. Rafael veut valider la précision des équipes avant d'accepter des contrats exigeants.",
+      "giver": "Hélène Vasseur",
+      "rp": "Mettre quelque chose en orbite, c'est bien ; viser une altitude précise, c'est le vrai métier. Hélène veut valider la précision des équipes avant d'accepter des contrats exigeants.",
       "ksp_objective": "Atteindre une orbite ciblée (apoapside et périapside à une altitude donnée, à faible écart).",
       "requires": ["sub1"], "unlocks": [],
       "rewards": { "funds": 45000, "rep": 10, "moral": 6 },
@@ -227,7 +227,7 @@
     {
       "id": "promo1", "direction": "clients", "stage": 2,
       "title": "Lancement sponsorisé",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Une marque veut associer son image à un lancement spectaculaire et filmé. Peu d'exigences techniques, mais tout doit être propre et photogénique : c'est de l'argent facile et de la visibilité.",
       "ksp_objective": "Réaliser un lancement réussi et le mener jusqu'en orbite ou retour contrôlé, sans incident visible.",
       "requires": ["sub1"], "unlocks": [],
@@ -237,7 +237,7 @@
     {
       "id": "atmo1", "direction": "science", "stage": 2,
       "title": "Sondage atmosphérique",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Des mesures de haute atmosphère se vendent bien aux labos. Une fusée-sonde suffit : peu de risque, de la science à la clé.",
       "ksp_objective": "Collecter des données scientifiques à très haute altitude et les transmettre.",
       "requires": ["sub1"], "unlocks": ["sci1"],
@@ -245,14 +245,14 @@
       "consequences_fail": "Capteurs perdus : la commande scientifique tombe à l'eau."
     },
     {
-      "id": "debauche1", "direction": "kane", "stage": 3,
-      "title": "Débaucher un cerveau de Kane",
+      "id": "debauche1", "direction": "vitrine", "stage": 3,
+      "title": "Attirer les talents",
       "giver": "Noémie Carron",
-      "rp": "Une ingénieure clé de Kane Dynamics serait prête à partir. Un beau lancement qui prouve l'ambition de DTK pourrait la décider à rejoindre l'équipe — et affaiblir Kane au passage.",
+      "rp": "Pour grandir, DTK doit donner envie aux bons ingénieurs de la rejoindre. Un beau lancement en dira plus que n'importe quelle offre d'emploi.",
       "ksp_objective": "Réussir une mission orbitale marquante (satellite ou charge utile) sans échec.",
       "requires": ["orb1"], "unlocks": ["kane2"],
-      "rewards": { "funds": 20000, "rep": 10, "moral": 10, "menaceKane": -12 },
-      "consequences_fail": "Elle reste chez Kane : occasion manquée, moral en légère baisse."
+      "rewards": { "funds": 20000, "rep": 10, "moral": 10 },
+      "consequences_fail": "Les candidatures restent rares : moral en légère baisse."
     },
     {
       "id": "carto1", "direction": "etat", "stage": 3,
@@ -267,8 +267,8 @@
     {
       "id": "live1", "direction": "clients", "stage": 3,
       "title": "Opération com en direct",
-      "giver": "Hélène Vasseur",
-      "rp": "Hélène veut un grand show : un lancement retransmis en direct, avec enjeu réel. Si tout se passe bien, DTK gagne un capital sympathie énorme auprès du public.",
+      "giver": "Noémie Carron",
+      "rp": "Noémie propose un grand show : un lancement retransmis en direct, avec enjeu réel. Si tout se passe bien, DTK gagne un capital sympathie énorme auprès du public.",
       "ksp_objective": "Réussir une mise en orbite sans incident, du décollage à la satellisation.",
       "requires": ["orb1"], "unlocks": [],
       "rewards": { "funds": 50000, "rep": 16, "moral": 10 },
@@ -277,7 +277,7 @@
     {
       "id": "ringp3", "direction": "anneau", "stage": 4,
       "title": "Amorcer la couronne polaire",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "L'anneau n'est pas qu'équatorial : il lui faut une couronne polaire pour une vraie couverture globale. Les trois premiers satellites polaires posent cette seconde colonne vertébrale.",
       "ksp_objective": "Placer 3 satellites sur des orbites polaires réparties.",
       "requires": ["sat1"], "unlocks": ["ringp10"],
@@ -287,7 +287,7 @@
     {
       "id": "geo1", "direction": "clients", "stage": 4,
       "title": "Diffusion haute orbite",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Un diffuseur veut un satellite très haut, quasi fixe au-dessus d'une région, pour couvrir un marché entier. Techniquement exigeant : il faut monter loin et se stabiliser.",
       "ksp_objective": "Placer un satellite sur une orbite haute (type géostationnaire) stable au-dessus d'une zone.",
       "requires": ["sat1"], "unlocks": [],
@@ -297,7 +297,7 @@
     {
       "id": "scope1", "direction": "science", "stage": 4,
       "title": "Télescope orbital",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Un télescope en orbite, c'est du prestige scientifique et une rente de données. Un beau projet pour asseoir la crédibilité R&D de DTK.",
       "ksp_objective": "Mettre en orbite stable un satellite d'observation scientifique et transmettre ses données.",
       "requires": ["sci1"], "unlocks": ["sci2"],
@@ -305,14 +305,14 @@
       "consequences_fail": "Instrument perdu : coup dur pour le programme scientifique."
     },
     {
-      "id": "esp2", "direction": "espionnage", "stage": 4,
-      "title": "Surveiller Kane",
-      "giver": "Contact anonyme",
-      "rp": "On te propose de placer un satellite capable de surveiller discrètement les lancements de Kane Dynamics. Risqué, mais l'avantage stratégique serait énorme.",
-      "ksp_objective": "Placer un satellite d'observation sur une orbite permettant un suivi discret.",
+      "id": "esp2", "direction": "observation", "stage": 4,
+      "title": "Suivi des lancements",
+      "giver": "Noémie Carron",
+      "rp": "Les autorités veulent suivre les lancements depuis l'orbite pour la sécurité du trafic. Le contrat demande une orbite bien choisie et un satellite fiable.",
+      "ksp_objective": "Placer un satellite d'observation sur une orbite permettant un suivi régulier.",
       "requires": ["esp1"], "unlocks": [],
-      "rewards": { "funds": 120000, "rep": 2, "moral": 4, "menaceKane": -10 },
-      "consequences_fail": "Opération éventée : scandale médiatique et menace de Kane accrue."
+      "rewards": { "funds": 120000, "rep": 2, "moral": 4 },
+      "consequences_fail": "Suivi trop irrégulier : le contrat n'est pas renouvelé."
     },
     {
       "id": "nav1", "direction": "etat", "stage": 4,
@@ -337,7 +337,7 @@
     {
       "id": "ringp10", "direction": "anneau", "stage": 5,
       "title": "Couronne polaire à 10",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "La couronne polaire monte en puissance : dix satellites pour compléter la couverture des hautes latitudes, en parallèle de l'anneau équatorial.",
       "ksp_objective": "Porter la couronne polaire à 10 satellites opérationnels.",
       "requires": ["ringp3"], "unlocks": ["ring40"],
@@ -347,7 +347,7 @@
     {
       "id": "mine1", "direction": "clients", "stage": 5,
       "title": "Prospection minière",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Un groupe minier veut un satellite de prospection pour repérer les gisements. Contrat gras, exigences précises sur l'orbite et les instruments.",
       "ksp_objective": "Placer un satellite de prospection sur une orbite basse définie et transmettre ses relevés.",
       "requires": ["client2"], "unlocks": [],
@@ -355,14 +355,14 @@
       "consequences_fail": "Relevés inexploitables : le client résilie et réclame des pénalités."
     },
     {
-      "id": "sabotage1", "direction": "kane", "stage": 5,
-      "title": "Contrer le sabotage",
+      "id": "sabotage1", "direction": "vitrine", "stage": 5,
+      "title": "Malgré un composant défectueux",
       "giver": "Noémie Carron",
-      "rp": "Un composant défectueux s'est glissé dans la chaîne : on soupçonne Kane. Il faut réussir un lancement critique malgré tout, pour montrer que DTK ne se laisse pas abattre.",
+      "rp": "Un lot de composants défectueux s'est glissé dans la chaîne d'assemblage. Il faut tout revérifier, puis réussir un lancement critique malgré le retard.",
       "ksp_objective": "Réussir une mission importante malgré la pression, sans échec de lancement.",
       "requires": ["kane2"], "unlocks": ["kane3"],
-      "rewards": { "funds": 150000, "rep": 22, "moral": 12, "menaceKane": -18 },
-      "consequences_fail": "Le sabotage paie : échec coûteux et Kane qui jubile."
+      "rewards": { "funds": 150000, "rep": 22, "moral": 12 },
+      "consequences_fail": "Un contrôle bâclé coûte un lanceur : échec coûteux."
     },
     {
       "id": "eva1", "direction": "humain", "stage": 5,
@@ -377,7 +377,7 @@
     {
       "id": "labo1", "direction": "science", "stage": 5,
       "title": "Laboratoire orbital",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Un petit laboratoire en orbite basse produirait de la science en continu et des revenus de recherche réguliers. Un socle pour la future station.",
       "ksp_objective": "Mettre en orbite un module de laboratoire scientifique et le maintenir opérationnel.",
       "requires": ["scope1"], "unlocks": ["human2"],
@@ -397,7 +397,7 @@
     {
       "id": "munflyby", "direction": "science", "stage": 6,
       "title": "Survol de Mun",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Envoyer une sonde frôler Mun et renvoyer ses images : le premier pas de DTK au-delà de l'orbite de Kerbin, et un énorme coup médiatique.",
       "ksp_objective": "Faire survoler Mun par une sonde et transmettre ses données.",
       "requires": ["sci2"], "unlocks": ["munland"],
@@ -408,7 +408,7 @@
       "id": "munland", "direction": "humain", "stage": 6,
       "title": "Un pas sur Mun",
       "giver": "Rafael Ortega",
-      "rp": "Poser un équipage sur Mun et le ramener : le genre d'exploit qui fait entrer DTK dans l'histoire et éclipse définitivement Kane.",
+      "rp": "Poser un équipage sur Mun et le ramener : le genre d'exploit qui fait entrer DTK dans l'histoire.",
       "ksp_objective": "Poser un équipage sur Mun et le ramener vivant sur Kerbin.",
       "requires": ["munflyby", "human1"], "unlocks": [],
       "rewards": { "funds": 700000, "rep": 60, "moral": 30 },
@@ -417,7 +417,7 @@
     {
       "id": "megaconst", "direction": "clients", "stage": 6,
       "title": "Internet mondial",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Un géant veut une méga-constellation pour couvrir toute la planète en connexion. Le plus gros contrat jamais signé par DTK, au prix d'une logistique de déploiement colossale.",
       "ksp_objective": "Déployer une grande constellation de satellites répartis en plusieurs plans orbitaux.",
       "requires": ["ring20"], "unlocks": [],
@@ -428,7 +428,7 @@
       "id": "ipo1", "direction": "anneau", "stage": 6,
       "title": "DTK entre en bourse",
       "giver": "Noémie Carron",
-      "rp": "Avec le réseau complet et Kane écarté, DTK peut viser l'introduction en bourse : l'aboutissement financier de tout ce que tu as bâti. Un dernier grand lancement symbolique scellera la confiance des marchés.",
+      "rp": "Avec le réseau complet et une réputation solide, DTK peut viser l'introduction en bourse : l'aboutissement financier de tout ce que tu as bâti. Un dernier grand lancement symbolique scellera la confiance des marchés.",
       "ksp_objective": "Réaliser un lancement-vitrine irréprochable qui démontre la maturité complète de DTK.",
       "requires": ["ring40", "kane4"], "unlocks": [],
       "rewards": { "funds": 1000000, "rep": 70, "moral": 30 },
@@ -437,7 +437,7 @@
     {
       "id": "cheap1", "direction": "clients", "stage": 2,
       "title": "Lancement low-cost en rafale",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Un client veut le tarif le plus bas du marché pour un petit satellite. Peu de marge : il faut un lancement sobre et sans gâchis. L'occasion de montrer que DTK sait aussi être économe.",
       "ksp_objective": "Réussir une mise en orbite avec un lanceur simple et peu coûteux.",
       "requires": ["sub1"], "unlocks": [],
@@ -467,7 +467,7 @@
     {
       "id": "weather_agri", "direction": "clients", "stage": 3,
       "title": "Météo agricole",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Une coopérative agricole veut ses propres prévisions fines. Marché de niche, mais fidèle et récurrent si DTK livre une couverture fiable.",
       "ksp_objective": "Mettre en orbite un satellite d'observation météo sur une orbite adaptée.",
       "requires": ["orb1"], "unlocks": [],
@@ -475,14 +475,14 @@
       "consequences_fail": "Données trop rares : la coopérative se détourne."
     },
     {
-      "id": "kane_pr", "direction": "kane", "stage": 3,
-      "title": "Guerre de communication",
+      "id": "kane_pr", "direction": "vitrine", "stage": 3,
+      "title": "Parler par les actes",
       "giver": "Hélène Vasseur",
-      "rp": "Kane inonde les médias de pubs agressives contre DTK. Hélène veut répliquer par un lancement propre, filmé, qui parle de lui-même et retourne l'opinion.",
+      "rp": "Le public connaît encore mal DTK. Hélène préfère une image à un discours : un lancement propre, filmé, qui parle de lui-même.",
       "ksp_objective": "Réussir un lancement public sans le moindre incident, de bout en bout.",
       "requires": ["orb1"], "unlocks": ["kane2"],
-      "rewards": { "funds": 30000, "rep": 14, "moral": 8, "menaceKane": -10 },
-      "consequences_fail": "La campagne de Kane porte : ta réputation stagne, la sienne grimpe."
+      "rewards": { "funds": 30000, "rep": 14, "moral": 8 },
+      "consequences_fail": "La vidéo fait rire plus que rêver : la réputation stagne."
     },
     {
       "id": "debris1", "direction": "etat", "stage": 4,
@@ -507,7 +507,7 @@
     {
       "id": "relay_deep", "direction": "science", "stage": 4,
       "title": "Relais longue portée",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Pour viser plus loin que l'orbite de Kerbin, il faut un réseau de relais capable de garder le contact avec des sondes lointaines. Un investissement d'avenir.",
       "ksp_objective": "Déployer des satellites-relais à haute altitude pour une couverture de communication étendue.",
       "requires": ["sci1"], "unlocks": ["sci2"],
@@ -517,7 +517,7 @@
     {
       "id": "ringmaint1", "direction": "anneau", "stage": 5,
       "title": "Maintenance de l'anneau",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Un satellite de l'anneau est tombé en panne et laisse un trou dans la couverture. Il faut le remplacer vite, proprement, sans perturber les autres.",
       "ksp_objective": "Remplacer un satellite défaillant sur son orbite exacte dans l'anneau.",
       "requires": ["ring3"], "unlocks": [],
@@ -525,19 +525,19 @@
       "consequences_fail": "Le trou persiste : clients mécontents et revenus réduits."
     },
     {
-      "id": "counter_esp", "direction": "espionnage", "stage": 5,
-      "title": "Contre-espionnage",
-      "giver": "Contact anonyme",
-      "rp": "On soupçonne un satellite hostile d'espionner DTK. On te demande de placer un dispositif pour le surveiller en retour — discrètement, évidemment.",
+      "id": "counter_esp", "direction": "observation", "stage": 5,
+      "title": "Inspection en orbite",
+      "giver": "Noémie Carron",
+      "rp": "Un objet en orbite doit être examiné de près avant toute intervention. S'en approcher sans le toucher est un exercice de pilotage délicat, et un savoir-faire qui se vend.",
       "ksp_objective": "Positionner un satellite pour suivre un autre objet en orbite de près.",
       "requires": ["esp1"], "unlocks": [],
-      "rewards": { "funds": 150000, "rep": 3, "moral": 4, "menaceKane": -12 },
-      "consequences_fail": "Opération découverte : scandale et menace accrue."
+      "rewards": { "funds": 150000, "rep": 3, "moral": 4 },
+      "consequences_fail": "Approche manquée : du carburant dépensé pour rien."
     },
     {
       "id": "tourist1", "direction": "humain", "stage": 5,
       "title": "Premier touriste en orbite",
-      "giver": "Hélène Vasseur",
+      "giver": "Noémie Carron",
       "rp": "Un client fortuné veut voir Kerbin depuis l'orbite. Le tourisme spatial, c'est une manne et une vitrine — à condition de le ramener enchanté et entier.",
       "ksp_objective": "Emmener un passager en orbite et le ramener sain et sauf.",
       "requires": ["human1"], "unlocks": [],
@@ -557,7 +557,7 @@
     {
       "id": "minmus1", "direction": "science", "stage": 6,
       "title": "Cap sur Minmus",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "Minmus, plus loin et plus délicat que Mun. Une sonde qui s'y pose place DTK parmi les rares à maîtriser les trajectoires interplanétaires fines.",
       "ksp_objective": "Envoyer une sonde se poser sur Minmus et transmettre ses données.",
       "requires": ["sci2"], "unlocks": [],
@@ -567,7 +567,7 @@
     {
       "id": "resupply1", "direction": "humain", "stage": 6,
       "title": "Ravitailler la station",
-      "giver": "Rafael Ortega",
+      "giver": "Hélène Vasseur",
       "rp": "La station DTK a besoin de vivres et de carburant. Un rendez-vous et un amarrage précis : la logistique habitée de routine, mais vitale.",
       "ksp_objective": "Lancer un cargo, rejoindre la station et s'y amarrer pour la ravitailler.",
       "requires": ["human2"], "unlocks": [],

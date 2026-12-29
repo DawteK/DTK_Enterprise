@@ -39,7 +39,13 @@ button:focus-visible, a:focus-visible, .obj:focus-visible, textarea:focus-visibl
 @keyframes breathe{ from{ transform:scale(1); } to{ transform:scale(1.008,1.014); } }
 .alive{ transform-box:fill-box; transform-origin:50% 100%; animation:breathe 2.8s ease-in-out infinite alternate; } .seat:nth-child(2n) .alive{ animation-duration:3.3s; animation-delay:-1.4s; } .seat:nth-child(3n) .alive{ animation-duration:3.7s; animation-delay:-2.2s; } .seat.speaks .alive{ animation-duration:.9s; }
 @media (prefers-reduced-motion:reduce){ .alive{ animation:none; } }
-.seat{ animation:rise .5s ease backwards; transition:filter .35s ease; } .seat.quiet{ filter:brightness(.55) saturate(.7); }
+.seat{ transition:filter .35s ease; } .seat.rise{ animation:rise .5s ease backwards; } .place{ transition:transform .8s ease; }
+@keyframes walkout{ to{ transform:translateX(var(--go)); } }
+@keyframes walkin{ from{ transform:translateX(var(--go)); } }
+@keyframes step{ from{ transform:translateY(0); } to{ transform:translateY(-9px); } }
+.seat.leaving{ animation:walkout var(--t) cubic-bezier(.45,0,.8,.7) forwards; } .seat.enter{ animation:walkin var(--t) cubic-bezier(.2,.4,.5,1) backwards; } .seat.leaving .step, .seat.enter .step{ animation:step .24s ease-in-out infinite alternate; }
+@media (prefers-reduced-motion:reduce){ .seat, .seat.leaving, .seat.enter, .seat.leaving .step, .seat.enter .step{ animation:none; } .seat.leaving{ opacity:0; } .place{ transition:none; } }
+.seat.quiet{ filter:brightness(.55) saturate(.7); }
 .obj{ cursor:pointer; outline-offset:4px; } .obj:hover{ filter:brightness(1.25); }
 #objects{ transition:opacity .3s ease; } .wrap:not([data-view=bureau]) #objects{ opacity:0; pointer-events:none; }
 
@@ -185,3 +191,8 @@ html:not(.onepage) .strip{ gap:8px; flex-wrap:wrap; } html:not(.onepage) .strip>
 /* défilement discret, aux couleurs du bureau (sinon Windows affiche sa barre grise) */
 *::-webkit-scrollbar{ width:8px; height:8px; } *::-webkit-scrollbar-track, *::-webkit-scrollbar-corner{ background:transparent; } *::-webkit-scrollbar-thumb{ background:var(--line2); border-radius:4px; } *::-webkit-scrollbar-button{ display:none; }
 @supports not selector(::-webkit-scrollbar){ *{ scrollbar-width:thin; scrollbar-color:var(--line2) transparent; } }
+
+/* ----- le carnet de la secrétaire ----- */
+.carnet{ list-style:none; margin:0; padding:0; display:grid; gap:10px; max-height:56vh; overflow:auto; }
+.carnet li{ display:flex; gap:16px; align-items:flex-start; justify-content:space-between; padding:12px 0; border-top:1px solid var(--line); }
+.carnet b{ display:block; color:var(--accent); font-size:15px; } .carnet p{ margin:4px 0 0; white-space:pre-wrap; } .carnet .past p{ color:var(--dim); }
