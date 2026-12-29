@@ -4,7 +4,7 @@
 name: Application Windows
 on:
   push:
-    branches: [claude/application-windows, claude/confiance-windows, claude/project-thread-fqknme]
+    branches: [claude/application-windows]
   workflow_dispatch:
 permissions:
   contents: read

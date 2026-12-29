@@ -2,7 +2,7 @@
 name: Paquet Microsoft Store
 on:
   push:
-    branches: [claude/application-windows, claude/confiance-windows]
+    branches: [claude/application-windows]
   workflow_dispatch:
 permissions:
   contents: read

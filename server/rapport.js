@@ -32,7 +32,6 @@ function clean(text, hide = {}) {
     if (dir && dir.length > 3) for (const d of new Set([dir, dir.replace(/\\/g, "/"), dir.replace(/\\/g, "\\\\")])) t = t.replace(new RegExp(rx(d), "gi"), () => name);
   t = t.replace(/(?<![A-Za-z])[A-Za-z]:[\\/]+(?:[^\\/:*?"<>|\r\n]+[\\/]+)*/g, "…\\").replace(/\/(home|Users)\/[^/\s]+/g, "~");
   for (const n of (hide.names || []).slice().sort((a, b) => b.length - a.length)) t = swap(t, n, "[partie]");
-  try { t = swap(t, os.userInfo().username, "[utilisateur]"); } catch (e) {}
   return t;
 }
 
@@ -70,13 +69,23 @@ function logs() {
 }
 
 const yes = v => v ? "oui" : "non";
+// Numéro de version d'un mod, lu dans son fichier .version (format KSP-AVC). "" s'il n'en donne pas.
+function modVersion(dir) {
+  let f; try { f = fs.readdirSync(dir).find(n => /\.version$/i.test(n)); } catch (e) {}
+  const v = f && (readJson(path.join(dir, f)) || {}).VERSION;
+  return !v ? "" : typeof v === "string" ? v : [v.MAJOR, v.MINOR, v.PATCH].filter(x => x != null).join(".");
+}
 // s : ce que server.js sait à cet instant. Rend le texte complet, déjà masqué.
 async function build(s, now = Date.now()) {
   const root = s.saves.root, gd = d => !!root && fs.existsSync(path.join(root, "GameData", d));
-  const saved = readJson(path.join(root || DATA, "GameData", "DTKEnterprise", "DTKEnterprise.version")), v = saved && saved.VERSION;
+  const ver = d => root ? modVersion(path.join(root, "GameData", d)) : "", has = d => d + " " + (gd(d) ? ver(d) || "oui" : "non");
+  let user = ""; try { user = os.userInfo().username; } catch (e) {}
+  // Les noms ne sont masqués que dans les textes venus d'ailleurs : une partie nommée « Micro » ou « DTK » ne doit pas trouer le rapport.
+  const names = s.saves.saves.flatMap(x => [x.name, x.title]).concat(s.saves.save, s.link.open, user).filter(n => n && !/^(dtk|ksp)$/i.test(n));
+  const m = x => clean(x, { root, names });
   const live = (s.data && s.data.live) || {}, contracts = (s.data && s.data.save && s.data.save.contracts) || [];
   const klog = root ? await scan(path.join(root, "KSP.log")) : null;
-  const ver = /Version\s+(\d+\.\d+\.\d+)/i.exec(root ? readTail(path.join(root, "readme.txt"), 20000) : "");
+  const game = /Version\s+(\d+\.\d+\.\d+)/i.exec(root ? readTail(path.join(root, "readme.txt"), 20000) : "");
   const dtk = contracts.filter(c => c && c.id), by = st => dtk.filter(c => String(c.state).toLowerCase() === st);
   const act = s.mod.action, fly = s.fly && s.fly.label ? s.fly : null;
   const L = [], h = t => L.push("", "## " + t), li = (k, x) => L.push("- " + k + " : " + x);
@@ -87,23 +96,22 @@ async function build(s, now = Date.now()) {
   li("Système", os.type() + " " + os.release() + ", Node " + process.versions.node);
   if (page.fenetre) li("Fenêtre", page.fenetre);
   h("KSP");
-  li("Dossier de KSP trouvé", yes(root) + (ver ? ", version " + ver[1] : "") + (s.saves.error ? " (" + s.saves.error + ")" : ""));
+  li("Dossier de KSP trouvé", yes(root) + (game ? ", version " + game[1] : "") + (s.saves.error ? " (" + m(s.saves.error) + ")" : ""));
   li("KSP ouvert", s.running === null ? "inconnu" : yes(s.running));
   li("Pont démarré", yes(s.saves.bridge) + ", " + s.saves.saves.length + " partie(s) vue(s)");
   li("Partie reliée à ce bureau", yes(s.saves.save) + (s.link.open ? ", mais KSP en a ouvert une autre" : s.link.missing ? ", mais introuvable dans KSP" : ""));
   li("Données de la partie reçues", s.at ? "oui, il y a " + Math.round((now - s.at) / 1000) + " s" : "non");
-  li("Jeu en direct (kRPC)", live.available ? "oui" : "non" + (live.reason ? " (" + live.reason + ")" : ""));
-  li("Mods présents", ["kRPC", "MechJeb2", "ContractConfigurator", "DTKContracts", "RealSolarSystem"].map(d => d + " " + yes(gd(d))).join(", "));
-  const kv = root && mods.krpcVersion(root);
-  if (kv) li("kRPC", "version " + kv.join(".") + ", démarrage automatique " + (mods.krpcOff(root) ? "coupé" : "actif"));
-  if (s.game && s.game.error) li("Dernier lancement de KSP depuis DTK", s.game.error);
+  li("Jeu en direct (kRPC)", live.available ? "oui" : "non" + (live.reason ? " (" + m(live.reason) + ")" : ""));
+  li("Mods présents", ["kRPC", "MechJeb2", "ContractConfigurator", "DTKContracts", "RealSolarSystem"].map(has).join(", "));
+  if (root && mods.krpcVersion(root)) li("Démarrage automatique de kRPC", mods.krpcOff(root) ? "coupé" : "actif");
+  if (s.game && s.game.error) li("Dernier lancement de KSP depuis DTK", m(s.game.error));
   li("Missions DTK dans la partie", dtk.length ? by("active").length + " en cours, " + by("completed").length + " réussie(s), " + (by("failed").length + by("deadlineexpired").length) + " échouée(s), " + by("offered").length + " proposée(s)" : "aucune vue");
   h("Mod DTK");
-  li("Installé", yes(gd("DTKEnterprise/DTKEnterprise.dll")) + (v ? ", fichier " + (typeof v === "string" ? v : [v.MAJOR, v.MINOR, v.PATCH].join(".")) : ""));
-  li("Répond", yes(s.mod.connected) + (s.mod.state && s.mod.state.version ? ", version " + s.mod.state.version : "") + (s.mod.connected && s.mod.note ? " (" + s.mod.note + ")" : !s.mod.connected && s.hint ? " (" + s.hint + ")" : ""));
+  li("Installé", yes(gd("DTKEnterprise/DTKEnterprise.dll")) + (ver("DTKEnterprise") ? ", fichier " + ver("DTKEnterprise") : ""));
+  li("Répond", yes(s.mod.connected) + (s.mod.state && s.mod.state.version ? ", version " + s.mod.state.version : "") + (s.mod.connected && s.mod.note ? " (" + m(s.mod.note) + ")" : !s.mod.connected && s.hint ? " (" + m(s.hint) + ")" : ""));
   li("Peut écrire dans la partie", yes(s.mod.ready));
-  li("Dernière écriture", act ? act.label + ", état « " + act.status + " »" + (act.result ? " : " + act.result : "") : "aucune depuis le démarrage");
-  if (fly) li("Dernier pilotage", fly.label + ", état « " + fly.status + " »" + (fly.result ? " : " + fly.result : ""));
+  li("Dernière écriture", act ? act.label + ", état « " + act.status + " »" + (act.result ? " : " + m(act.result) : "") : "aucune depuis le démarrage");
+  if (fly) li("Dernier pilotage", fly.label + ", état « " + fly.status + " »" + (fly.result ? " : " + m(fly.result) : ""));
   h("Voix, micro et IA");
   li("Clés enregistrées", "Claude " + yes(process.env.ANTHROPIC_API_KEY) + ", OpenAI " + yes(process.env.OPENAI_API_KEY));
   li("Modèle", s.model + ", voix " + (process.env.TTS_PROVIDER || "aucune"));
@@ -111,8 +119,8 @@ async function build(s, now = Date.now()) {
   for (const n of Object.values(WATCH)) if (calls[n]) li(n, (calls[n].ok ? "a répondu" : "en erreur (" + calls[n].code + ")") + " à " + hour(calls[n].at) + ", en " + (calls[n].ms / 1000).toFixed(1) + " s");
   h("Dernières erreurs");
   const errs = notes.map(n => hour(n.at) + " " + n.from + " : " + n.text + (n.n > 1 ? " (" + n.n + " fois)" : "")).concat(logs(), ((klog && klog.errors) || []).map(x => "KSP.log : " + x));
-  L.push(...(errs.length ? errs.map(e => "- " + e) : ["Aucune erreur notée."]));
-  return clean(L.join("\n") + "\n", { root, names: s.saves.saves.flatMap(x => [x.name, x.title]).concat(s.saves.save, s.link.open).filter(Boolean) });
+  L.push(...(errs.length ? errs.map(e => "- " + m(e)) : ["Aucune erreur notée."]));
+  return clean(L.join("\n") + "\n", { root });
 }
 
 function routes(app, info, envoi) {

@@ -1,7 +1,6 @@
-- Tes clés Claude et OpenAI sont maintenant chiffrées par Windows sur ton ordinateur. Rien à refaire, elles sont reprises toutes seules
-- DTK n'accepte plus que sa propre fenêtre et son propre lien avec KSP : un site web ou un autre programme ne peut pas agir à ta place
-- Un code de partie ou un nom de vaisseau piégé ne peut rien exécuter
-- CKAN n'est lancé que si le fichier téléchargé est exactement celui attendu
-- Chaque version est analysée par Microsoft Defender et porte une preuve de son origine
-- Menu, Rapport : montre l'état de DTK et les dernières erreurs, sans tes clés ni tes conversations
-- Le vol en direct de KSP est enfin lu : une erreur empêchait l'application de parler à kRPC. Pas encore essayé dans le vrai KSP
+- Un bouton prépare KSP : il installe les mods manquants avec CKAN, met à jour un kRPC trop ancien, puis lance le jeu
+- KSP peut ensuite s'ouvrir en même temps que DTK, si tu laisses la case cochée
+- Plus besoin de cliquer sur « Start server » dans kRPC : la liaison se fait toute seule
+- Le pilote automatique MechJeb suit la nouvelle version de kRPC
+- Le rapport est plus lisible, avec la version de chaque mod
+- Version d'essai : rien de tout cela n'a encore été essayé dans le vrai KSP, dis-moi si quelque chose coince
