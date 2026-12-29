@@ -10,6 +10,17 @@
 
   // Voix ACTIVE par défaut (mode vocal automatique) : coupée seulement si le joueur l'a explicitement désactivée.
   function enabled() { try { var v = localStorage.getItem("dtk_voice"); return v === null ? true : v === "1"; } catch (e) { return true; } }
+
+  // Déblocage de l'autoplay : à appeler DANS un geste utilisateur (clic/touche). On joue un
+  // court silence (WAV valide de 0 échantillon) pour que la lecture audio soit autorisée ensuite.
+  var _unlocked = false;
+  function unlock() {
+    if (_unlocked) return; _unlocked = true;
+    try {
+      var a = new Audio("data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEARKwAAIhYAQACABAAZGF0YQAAAAA=");
+      a.volume = 0; var p = a.play(); if (p && p.catch) p.catch(function () {});
+    } catch (e) {}
+  }
   function setEnabled(b) { try { localStorage.setItem("dtk_voice", b ? "1" : "0"); } catch (e) {} if (!b) stop(); else unavailable = false; }
 
   function clean(t) {
@@ -58,5 +69,5 @@
     }
   }
 
-  window.DTK_TTS = { speak: speak, stop: stop, enabled: enabled, setEnabled: setEnabled };
+  window.DTK_TTS = { speak: speak, stop: stop, enabled: enabled, setEnabled: setEnabled, unlock: unlock };
 })();

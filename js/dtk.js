@@ -643,6 +643,7 @@ document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").cla
 // Au tout premier geste, si l'accueil de la secrétaire est ouvert, on démarre l'écoute mains libres.
 let _voiceKicked=false;
 function kickVoiceOnce(){
+  try{ if(window.DTK_TTS && window.DTK_TTS.unlock) window.DTK_TTS.unlock(); }catch(e){}  // débloque l'audio dès le 1er geste
   if(_voiceKicked) return;
   if(!(rpOpen && rpChar && rpChar.id==="noemie")) return;   // seulement pendant l'accueil auto
   _voiceKicked=true;

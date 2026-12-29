@@ -28,6 +28,16 @@
         t:"", c:"good",
         m:`Premier jour à la tête de ${st.company}. ${st.secretary.name} vous accueille. Votre bureau est relié à votre partie Kerbal Space Program — lancez le jeu, et tout s'affiche ici.`
       }];
+      // Débloque le MICRO et la VOIX PENDANT ce clic (sinon le navigateur bloque l'écoute/la lecture
+      // ensuite) : la secrétaire pourra t'accueillir à voix haute et t'écouter direct, sans re-cliquer.
+      try{
+        if(navigator.mediaDevices && navigator.mediaDevices.getUserMedia){
+          navigator.mediaDevices.getUserMedia({audio:true})
+            .then(function(s){ try{ s.getTracks().forEach(function(t){ t.stop(); }); }catch(e){} })
+            .catch(function(){});
+        }
+      }catch(e){}
+      try{ if(window.DTK_TTS && window.DTK_TTS.unlock) window.DTK_TTS.unlock(); }catch(e){}
       ov.classList.add("out");
       setTimeout(()=>{ ov.remove(); done(st); }, 260);
     }
