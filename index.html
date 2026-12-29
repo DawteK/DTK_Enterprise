@@ -3,8 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DTK Enterprise — Simulateur de direction</title>
-<meta name="claude:search" content="Jeu de gestion au tour par tour où l'on dirige DTK Enterprise, une startup spatiale privée fictive. Trésorerie au franc près, lancements de satellites, arbre de R&D, recrutement, sécurité, contrats, rachat de Kane Dynamics, deux anneaux orbitaux de satellites avec visuel de Terre. Inclut succès à débloquer, bilan de carrière, bandeau de presse, dossier d'entreprise, sauvegarde transférable, effets de victoire. Tycoon / management sim spatial en français, thème sombre.">
+<title>DTK Enterprise — carrière spatiale KSP</title>
+<meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — pilote des quêtes DTK calées sur l'état réel des contrats KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
 
 <link rel="stylesheet" href="css/dtk.css">
 </head>
@@ -17,58 +17,40 @@
   <div style="flex:1">
     <h1 id="coName">DTK Enterprise</h1>
     <div class="sub muted" id="coSub">Direction générale — Esteban</div>
-    <div class="phasePill" id="phasePill">Anneau équatorial</div>
-  </div>
-  <div class="moisBox">
-    <div class="k">Mois</div><div class="v num" id="mois">1</div>
-    <div class="clock" title="Journée de bureau"><span class="tick" id="clockTick"></span><span class="num" id="heure">09:00</span></div>
+    <div class="phasePill" id="phasePill">Programme spatial</div>
   </div>
 </div>
+
 <div class="tools">
-  <button class="tool" id="t-dossier">Dossier</button>
-  <button class="tool" id="t-succes">Succès</button>
-  <button class="tool" id="t-bilan">Bilan</button>
-  <button class="tool" id="t-aide">Aide</button>
   <button class="tool" id="t-staff">Personnel</button>
-  <button class="tool" id="t-rp">Scènes RP</button>
+  <button class="tool" id="t-rp">Équipe</button>
+  <button class="tool" id="t-aide">Aide</button>
   <button class="tool" id="t-voix">Voix : off</button>
   <button class="tool" id="t-son">Son : on</button>
 </div>
-<div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise entre dans l'histoire spatiale.</span></div>
+
+<div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.</span></div>
 
 <div class="dtkSetup" id="dtkSetup" hidden></div>
 
+<!-- Secrétaire : interface vocale, à égalité avec le tableau de bord -->
+<section class="secBox" id="secBox"></section>
+
+<!-- Tableau de bord RÉEL (alimenté par KSP via le pont) -->
 <section class="kspLive" id="kspLive" hidden></section>
 
-<div class="hero">
-  <div class="tres">
-    <div class="k">Trésorerie</div>
-    <div class="big num" id="tresVal">30 000 000 CHF</div>
-    <div class="flow" id="tresFlow"></div>
-    <div class="flow faint" id="persoLine" style="margin-top:6px"></div>
-  </div>
-  <div class="orbitBox">
-    <div class="cap">Réseau orbital</div>
-    <div id="orbit"></div>
-    <div class="count num" id="orbitCount">0 / 40</div>
-  </div>
-</div>
-
-<div class="stats" id="stats"></div>
+<!-- Quêtes DTK : pilotées par l'état réel des contrats KSP -->
+<section class="questBox" id="questBox"></section>
 
 <div class="board">
   <h3>Journal de bord</h3>
   <div class="log" id="log"></div>
 </div>
 
-<h3 class="actsHead">Décisions du mois</h3>
-<div class="actions" id="actions"></div>
-<div class="dayNudge" id="dayNudge" hidden></div>
 <div class="footer">
-  <div class="ap">Décisions restantes&nbsp;: <b id="ap">2</b> <span class="faint" style="font-size:11px">· sauvegarde auto</span></div>
+  <span class="faint" style="font-size:11px;flex:1">Sauvegarde auto · tout vient de ta vraie partie KSP</span>
   <button class="ghost" id="savemenu">Sauvegarde</button>
   <button class="ghost" id="reset">Nouvelle partie</button>
-  <button class="endturn" id="end">Clôturer le mois ▸</button>
 </div>
 
 <div class="modal" id="modal"><div class="card" id="card"></div></div>
