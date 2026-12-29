@@ -569,11 +569,14 @@ function rpForgetAll(){
 function rpSeedWelcome(){
   try{
     const co=(S&&S.company)||"DTK Enterprise";
+    const key="dtk_rp:"+co+":noemie";
+    // Ne s'affiche que s'il n'y a AUCUNE conversation (nouvelle partie OU partie en cours jamais entamée côté RP).
+    try{ const ex=localStorage.getItem(key); if(ex){ const a=JSON.parse(ex); if(Array.isArray(a)&&a.length) return; } }catch(e){}
     const sec=(S&&S.secretary&&S.secretary.name)||"Noémie Carron";
     const first=sec.split(/\s+/)[0]||"Noémie";
     const dir=(S&&S.director)||"Esteban";
-    const msg="*"+first+" vous accueille dans le hall de la direction, un dossier sous le bras.* Bienvenue à la tête de "+co+", "+dir+". Je suis "+sec+", votre secrétaire. Votre bureau est relié en direct à votre programme Kerbal Space Program : vos fonds, votre science, votre réputation et votre flotte sont ceux de votre vraie partie, je les suis en temps réel. Quand vous voulez préparer un lancement ou faire le point sur l'entreprise, je suis là.";
-    localStorage.setItem("dtk_rp:"+co+":noemie", JSON.stringify([{role:"assistant",content:msg}]));
+    const msg="*"+first+" vient à votre rencontre dans le hall de la direction, un dossier sous le bras, et se présente.* Bienvenue à la tête de "+co+", "+dir+". Je suis "+sec+", votre secrétaire — c'est moi qui vous accompagne au quotidien. Votre bureau est relié en direct à votre programme Kerbal Space Program : vos fonds, votre science, votre réputation et votre flotte sont ceux de votre vraie partie, je les suis en temps réel. Dites-moi quand vous voulez préparer un lancement, faire le point sur l'entreprise, ou comprendre une mission — je suis là pour ça.";
+    localStorage.setItem(key, JSON.stringify([{role:"assistant",content:msg}]));
   }catch(e){}
 }
 // Reprise de la mémoire côté serveur (self-hébergé) : si le serveur en a plus, on l'adopte.
@@ -593,7 +596,7 @@ function rpVoiceOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices
 function rpStopStream(){ try{ if(rpStream){ rpStream.getTracks().forEach(t=>t.stop()); rpStream=null; } }catch(e){} }
 function rpSyncMic(){
   const c=$("card"); if(!c)return;
-  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent=rpBusy?"… transcription":(rpListening?"● Écoute… (clique pour envoyer)":"Parler"); mic.classList.toggle("rec",rpListening); }
+  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent=rpBusy?"⏳ transcription…":(rpListening?"● Écoute… (reclique pour envoyer)":"🎤 Parler"); mic.classList.toggle("rec",rpListening); }
   const hf=c.querySelector('[data-a="hands"]'); if(hf){ hf.textContent="Mains libres : "+(rpHands?"on":"off"); hf.classList.toggle("on",rpHands); }
 }
 // cancel !== false  => on annule (fermeture, retour) ; rpStopListen(false) => on transcrit et on envoie.
@@ -661,23 +664,27 @@ function rpPicker(){
 }
 function rpView(){
   const dispName=rpDisplayName(rpChar);
-  openModal(`<div class="tag" style="color:var(--accent2)">RP — ${esc(dispName)}</div>
-    <div class="faint" style="font-size:12px;margin:-4px 0 10px">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div>
-    <div id="rplog" style="max-height:42vh;overflow:auto;display:flex;flex-direction:column;gap:8px;margin-bottom:10px">${
-      rpMsgs.length?rpMsgs.map(m=>`<div class="entry" style="border-left-color:${m.role==='user'?'var(--accent)':'var(--accent2)'}"><div class="t">${m.role==='user'?'Vous':esc(dispName)}</div>${esc(m.content)}</div>`).join(""):'<div class="faint" style="font-size:13px">Entre dans la scène…</div>'
+  const ini=dispName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
+  const dirIni=(((S&&S.director)||'V')[0]||'V').toUpperCase();
+  openModal(`<div class="rphead"><div class="rpava them">${ini}</div><div><div class="rpname">${esc(dispName)}</div><div class="rprole">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div></div></div>
+    <div id="rplog" class="rplog">${
+      rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):'<div class="rpempty">La scène commence… clique sur Parler et lance-toi.</div>'
     }</div>
-    <textarea id="rpin" placeholder="Ce que tu dis ou fais…  (préfixe HRP: pour une remarque hors-RP)" style="width:100%;height:62px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px/1.4 inherit;padding:9px;margin-bottom:9px"></textarea>
-    <div class="choices">
-      <button class="choice" data-a="send">Envoyer</button>
-      ${rpVoiceOk()?'<button class="choice mic" data-a="mic">Parler</button><button class="choice" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:11px;align-self:center">🎤 micro non disponible sur ce navigateur</span>'}
-      <button class="choice" data-a="back" style="color:var(--dim)">Changer de personnage</button>
-      ${rpMsgs.length?'<button class="choice" data-a="forget" style="color:var(--dim)">Oublier la conversation</button>':''}
+    <div class="rpvoice">
+      ${rpVoiceOk()?'<button class="rpmic" data-a="mic">🎤 Parler</button><button class="rphands" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
+    </div>
+    <div class="rpwrite" id="rpwrite" hidden><textarea id="rpin" placeholder="Ou écris… (HRP: pour une remarque hors-RP)"></textarea><button class="choice" data-a="send">Envoyer</button></div>
+    <div class="rpfoot">
+      <button class="rplink" data-a="writetoggle">⌨ écrire</button>
+      <button class="rplink" data-a="back">Changer de personnage</button>
+      ${rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
     </div>`);
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   const C=$("card");
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
   const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
-  C.querySelector('[data-a="send"]').onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
+  const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
+  const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
   const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(false); else rpStartListen(); };
   const hfB=C.querySelector('[data-a="hands"]'); if(hfB) hfB.onclick=()=>{ rpHands=!rpHands; if(rpHands&&!rpListening)rpStartListen(); else if(!rpHands)rpStopListen(); rpSyncMic(); };
   rpSyncMic();
@@ -811,7 +818,7 @@ function start(data){
   const m=migrate(data);
   if(m){ S=m; CUR=S.currency||"CHF"; render(); startTicker(); return; }
   let local=null; try{ const r=localStorage.getItem('dtk_save_v3')||localStorage.getItem('dtk_save_v2'); if(r){ local=migrate(JSON.parse(r)); } }catch(e){}
-  if(local){ S=local; CUR=S.currency||"CHF"; render(); startTicker(); return; }
+  if(local){ S=local; CUR=S.currency||"CHF"; rpSeedWelcome(); render(); startTicker(); return; }
   if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); }); }
   else { S=freshState(); rpSeedWelcome(); render(); startTicker(); }
 }
