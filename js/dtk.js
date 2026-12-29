@@ -147,8 +147,8 @@ function questState(id, contracts){
   const s=(c.state||"").toLowerCase();
   if(s==="completed") return {k:"done",t:"validée ✓"};
   if(s==="failed"||s==="deadlineexpired") return {k:"failed",t:"échouée"};
-  if(s==="active"||s==="offered") return {k:"active",t:"en cours dans KSP"};
-  return {k:"active",t:c.state||"en cours"};
+  if(s==="active") return {k:"active",t:"en cours dans KSP"};
+  return {k:"proposed",t:"à accepter dans KSP"};
 }
 // La mission qui compte maintenant : celle acceptée dans KSP, sinon la première proposée.
 function renderQuests(){
@@ -166,7 +166,8 @@ function renderQuests(){
   } else {
     const q=top.q, st=top.st, mode=(d.save&&d.save.mode)||"", free=mode&&mode!=="CAREER";   // les contrats n'existent qu'en Carrière
     main.className="mission "+st.k;
-    main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":free?"Idée de mission, sans contrat en mode "+(mode==="SANDBOX"?"Bac à sable":"Science"):"Mission proposée, à accepter dans KSP"}</div>
+    const ch=d.campaign&&d.campaign.chapters[q.chapter-1];
+    main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":free?"Idée de mission, sans contrat en mode "+(mode==="SANDBOX"?"Bac à sable":"Science"):"Mission proposée, à accepter dans KSP"}${ch?`<br>Chapitre ${ch.n} : ${esc(ch.title)}${q.key?", mission clé":""}`:""}</div>
       <h2>${esc(q.title||"Mission")}</h2>
       ${q.objective?`<p class="msObj">${esc(q.objective)}</p>`:""}
       <button class="hm-text" id="msMore">Voir le plan de vol</button>`;
@@ -176,7 +177,7 @@ function renderQuests(){
   box.hidden=!rest.length;
   box.innerHTML=rest.length?`<h3 class="secHead">Autres missions</h3>
     <div class="quests">`+rest.map(({q,st})=>`<div class="quest ${st.k}">
-        <div class="qtop"><span class="qtitle">${esc(q.title||"Mission")}</span><span class="qstate ${st.k}">${esc(st.t)}</span></div>
+        <div class="qtop"><span class="qtitle">${esc(q.title||"Mission")}${q.key?" (mission clé)":""}</span><span class="qstate ${st.k}">${esc(st.t)}</span></div>
         ${q.objective?`<div class="qobj">${esc(q.objective)}</div>`:""}
       </div>`).join("")+`</div>`:"";
 }
@@ -191,12 +192,12 @@ function onKspUpdate(){
     const quests=d.quests||[];
     const titleOf=id=>{ const q=quests.find(x=>x.id===id); return q?q.title:id; };
     contracts.forEach(c=>{
-      const s=(c.state||"").toLowerCase(), prev=_lastContract[c.id];
-      if(s && prev!==undefined && s!==prev){
-        if(s==="completed"){ logAdd("good","Contrat KSP réussi — « "+titleOf(c.id)+" » validé. L'entreprise enchaîne sur la suite."); toast("Quête validée ✓","ok"); beep(760,.14,"triangle"); setTimeout(()=>beep(1040,.16,"triangle"),120); burst(1500); }
-        else if(s==="failed"||s==="deadlineexpired"){ logAdd("bad","Contrat KSP échoué — « "+titleOf(c.id)+" ». On encaisse et on réessaie."); toast("Quête échouée"); }
+      const s=(c.state||"").toLowerCase(), prev=_lastContract[c.id], fails=c.failed||0;   // une mission ratée peut déjà être reproposée
+      if(prev){
+        if(s==="completed"&&prev.s!==s){ logAdd("good","Contrat KSP réussi — « "+titleOf(c.id)+" » validé. L'entreprise enchaîne sur la suite."); toast("Quête validée ✓","ok"); beep(760,.14,"triangle"); setTimeout(()=>beep(1040,.16,"triangle"),120); burst(1500); }
+        else if(fails>prev.fails){ logAdd("bad","Contrat KSP échoué — « "+titleOf(c.id)+" ». On encaisse et on réessaie."); toast("Quête échouée"); }
       }
-      if(s) _lastContract[c.id]=s;
+      if(s) _lastContract[c.id]={s,fails};
     });
   }
   renderQuests(); renderLog(); window.DTK_BUREAU.refresh();
@@ -567,7 +568,7 @@ async function rpArrive(ids,said){
   const rearm=()=>{ if(rpOpen&&rpHands&&rpChar===here) rpStartListen(); };
   rpThinking=true; rpView();
   try{
-    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent : chacun salue":" parle : il ou elle salue")+" en une phrase courte et se met à disposition, ou répond à ce qui vient d'être demandé."})))});
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent":" parle")+". Si le directeur a dit pourquoi, réponds directement à ce sujet ; sinon, une phrase courte pour saluer et demander ce qu'il attend."})))});
     const j=await r.json().catch(()=>null);
     if(rpChar!==here||rpMsgs!==msgs) return;
     rpThinking=false;
@@ -676,7 +677,7 @@ async function rpProDeliver(condition,aloud){
   try{ if(wasListening) rpStopListen(); }catch(e){}
   let line=condition;
   try{
-    const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}],"noemie");
+    const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] Le directeur ne t'a rien demandé : préviens-le de vive voix, une phrase courte et naturelle par nouvelle, sans en oublier, avec les faits et les chiffres donnés, sans rien y ajouter : "+condition}],"noemie");
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
     if(r && r.ok && j && j.reply) line=j.reply;

@@ -94,7 +94,7 @@
     const vl=(l.available && Array.isArray(l.vessels_all) && l.vessels_all.length)?l.vessels_all:(Array.isArray(s.vessels)?s.vessels:[]);
     const vs=vl.map(v=>(v.name||"")+":"+(v.situation||"")+":"+(v.body||"")).join("|");
     const q=(Array.isArray(d.quests)?d.quests:[]).map(x=>x.id).join(",");
-    const c=(Array.isArray(s.contracts)?s.contracts:[]).map(x=>x.id+":"+x.state).join(",");
+    const c=(Array.isArray(s.contracts)?s.contracts:[]).map(x=>x.id+":"+x.state+(x.failed||"")).join(",");
     const fl=l.available?[l.situation,l.vessel,Math.round(l.altitude_m||0),Math.round(l.apoapsis_m||0)].join(":"):"";
     return [JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,c,fl].join("~");
   }

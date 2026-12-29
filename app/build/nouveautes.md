@@ -1,6 +1,4 @@
-- Un bouton prépare KSP : il installe les mods manquants avec CKAN, met à jour un kRPC trop ancien, puis lance le jeu
-- KSP peut ensuite s'ouvrir en même temps que DTK, si tu laisses la case cochée
-- Plus besoin de cliquer sur « Start server » dans kRPC : la liaison se fait toute seule
-- Le pilote automatique MechJeb suit la nouvelle version de kRPC
-- Le rapport est plus lisible, avec la version de chaque mod
-- Version d'essai : rien de tout cela n'a encore été essayé dans le vrai KSP, dis-moi si quelque chose coince
+- L'équipe répond d'abord à ta question, suit le fil de la conversation et n'oublie plus une partie de ta demande
+- Noémie et ses collègues tiennent leur avis et disent pourquoi, au lieu de s'excuser
+- Une réponse longue n'est plus coupée au milieu d'une phrase
+- Version d'essai : ces dialogues n'ont été essayés qu'avec une fausse IA. Si une réponse te semble illogique, envoie-la-moi

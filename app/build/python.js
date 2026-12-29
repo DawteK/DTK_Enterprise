@@ -30,6 +30,6 @@ const run = (c, a, o) => execFileSync(c, a, Object.assign({ stdio: "inherit" }, 
   for (const f of fs.readdirSync(path.join(ROOT, "ksp-bridge"))) if (/\.py$|^quests\.json$/.test(f)) fs.copyFileSync(path.join(ROOT, "ksp-bridge", f), path.join(kb, f));
   const mod = path.join(OUT, "mod-ksp"); fs.mkdirSync(path.join(mod, "mod"), { recursive: true }); fs.mkdirSync(path.join(mod, "contrats"));
   for (const f of ["DTKEnterprise.dll", "DTKEnterprise.version"]) fs.copyFileSync(path.join(__dirname, "mod-ksp", f), path.join(mod, "mod", f));
-  fs.copyFileSync(path.join(ROOT, "ksp-bridge", "DTKContracts", "DTKEnterprise.cfg"), path.join(mod, "contrats", "DTKEnterprise.cfg"));
+  fs.cpSync(path.join(ROOT, "ksp-bridge", "DTKContracts"), path.join(mod, "contrats"), { recursive: true });
   console.log("Ressources prêtes :", OUT);
 })().catch(e => { console.error(e); process.exit(1); });

@@ -25,11 +25,11 @@ Personnes présentes, et elles seules :
 ${team.map(p => `- ${first(p)} (${p.name}), ${p.role || "membre de l'équipe"}.${p.personality ? " Caractère : " + p.personality : ""}${job ? " Son métier : " + job(p) + "." : ""}`).join("\n")}
 Règles :
 - Réponds UNIQUEMENT par des répliques, une par ligne, au format exact « Prénom : texte ». Aucune ligne sans prénom, aucun titre, aucune liste.
-- De 2 à 4 répliques, une phrase chacune, deux au plus. Seuls ceux qui ont quelque chose d'utile à dire parlent.
-- Ils se répondent vraiment entre eux : un avis, un désaccord, une précision de leur métier, puis si besoin une question au directeur.
+- De 1 à 4 répliques, une phrase chacune, deux au plus. La première répond à ce que le directeur vient de dire. Seuls ceux qui ont quelque chose d'utile à dire parlent.
+- Ils se répondent vraiment entre eux : chaque réplique part de la précédente et apporte du nouveau, un avis, un désaccord ou une précision de leur métier.
 - Si le directeur s'adresse à une personne précise, c'est elle qui répond d'abord.
 - Chacun parle depuis son métier et avec les données de son service ; hors de son domaine, il laisse répondre le collègue concerné.
-- Écris comme on parle : phrases courtes, émotion du moment, pas de symbole ni d'abréviation. Un geste éventuel se met entre *astérisques* juste après le prénom, trois mots au plus, et jamais pour appuyer un mot.
+- Écris comme on parle : phrases courtes, émotion du moment, pas de symbole ni d'abréviation. Les gestes sont rares ; un geste se met entre *astérisques* juste après le prénom, trois mots au plus, et jamais pour appuyer un mot.
 - Tout le monde vouvoie le directeur. Entre collègues, ils se parlent comme ils veulent.
 - N'écris jamais à la place du directeur. Français naturel, réaliste, sans intrigue inventée.
 - N'invente AUCUN chiffre : utilise les données de la partie ci-dessous, ou dis qu'il faut vérifier dans le jeu.

@@ -65,7 +65,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       console.log("✓ clé chiffrée, envois inconnus refusés");
     }
     await until("le pont embarqué lit les parties KSP", async () => { const s = await api("/api/ksp/saves"); return s.bridge && s.saves.length === 1 && s.saves[0].name === "Carrière été"; });
-    await until("le mod se pose dans KSP", () => fs.existsSync(path.join(ksp, "GameData", "DTKEnterprise", "DTKEnterprise.dll")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTKEnterprise.cfg")));
+    await until("le mod se pose dans KSP", () => fs.existsSync(path.join(ksp, "GameData", "DTKEnterprise", "DTKEnterprise.dll")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTKEnterprise.cfg")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTK.png")));
     await page.screenshot({ path: path.join(shots, "1-avant-reprise.png") });
 
     // Le navigateur du joueur, avec ses parties.

@@ -44,6 +44,7 @@ GitHub Actions (`application-windows.yml`) refait tout sur un vrai Windows, inst
 - KSP ne lit les mods qu'à son démarrage et verrouille la DLL : on ne la remplace que KSP fermé.
 - `app/build/mod-ksp/DTKEnterprise.dll` est versionnée. Si `mod/src` change, recompile-la et remplace-la, sinon l'application installe l'ancienne. Les DLL de KSP ne vont jamais dans le dépôt.
 - Ne renomme ni ne retire jamais un identifiant de mission (`ksp-bridge/quests.json`) : un contrat déjà accepté échouerait. Un contrat accepté garde aussi ses anciennes conditions.
+- Contrats : après une modification de `quests.json`, lance `python3 ksp-bridge/contracts.py`. KSP range les offres dans `ContractPreLoader`, pas dans `CONTRACTS`. Tout REQUIREMENT porte `checkOnActiveContract = false`, sinon un contrat accepté peut échouer.
 - Real Solar System change les astres et l'échelle (l'atmosphère monte à 140 km, pas 70). Ne donne jamais un chiffre sans savoir quelle échelle la partie utilise.
 - La page vit à `http://localhost:8787` : changer l'adresse ou le port ferait disparaître les parties, rangées dans le stockage de la fenêtre.
 - `app/electron-builder.yml` est une liste blanche : un nouveau dossier ou type de fichier n'entre pas tout seul dans l'application.

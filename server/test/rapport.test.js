@@ -14,7 +14,7 @@ let srv;
 
 before(async () => {
   put(path.join(ksp, "GameData/DTKEnterprise/DTKEnterprise.dll"), ""); put(path.join(ksp, "readme.txt"), "Version 1.12.5\n");
-  put(path.join(ksp, "KSP.log"), "[LOG 12:00:00.000] tout va bien\n[ERR 12:00:01.000] ContractConfigurator: DTK_sub1 invalide\n[WRN 12:00:01.000] CONTRACT_GROUP 'DTKEnterprise': highly recommended\n");
+  put(path.join(ksp, "KSP.log"), "[LOG 12:00:00.000] tout va bien\n[ERR 12:00:01.000] ContractConfigurator: DTK_sub1 invalide\n[WRN 12:00:01.000] CONTRACT_GROUP 'DTKEnterprise': highly recommended\n[WRN 12:00:02.000] ContractConfigurator.IsNotVesselFactory: CONTRACT_TYPE 'DTK_megaconst': unexpected attribute 'vessel' found, ignored.\n");
   put(path.join(ksp, "GameData/kRPC/kRPC.version"), JSON.stringify({ VERSION: { MAJOR: 0, MINOR: 9, PATCH: 0 } }));
   put(path.join(dir, "donnees/journaux/pont.log"), "[12:00:00] → envoyé : échoué Projet Secret\nerreur: délai dépassé dans C:\\Users\\Jean Dupont\\jeu\\a.py\n");
   srv = spawn(process.execPath, ["server.js"], { cwd: path.join(__dirname, ".."), stdio: "ignore", env: { PATH: process.env.PATH, SystemRoot: process.env.SystemRoot || "", PORT: port, DTK_DATA_DIR: path.join(dir, "donnees"), DTK_PONT: PONT, DTK_RAPPORT_GIT: depot, ANTHROPIC_API_KEY: KEY, ANTHROPIC_BASE: "http://127.0.0.1:1", KSP_MOD_URL: "http://127.0.0.1:1" } });

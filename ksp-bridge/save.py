@@ -97,22 +97,22 @@ def read_save(path, max_vessels=40):
         break  # un seul ROSTER
     out["crew"] = crew
 
-    # Contrats : état des contrats DTK (ceux nommés DTK_<id>) dans le système de contrats.
-    contracts = []
-    seen = set()
-    for cs in _blocks(text, "CONTRACTS"):
-        for c in _blocks(cs, "CONTRACT"):
-            m = re.search(r"DTK_([A-Za-z0-9_]+)", c)
-            if not m:
+    # Contrats DTK (DTK_<id>). KSP range les contrats finis dans CONTRACT_FINISHED, et Contract Configurator
+    # garde ses offres dans son propre scénario. Une mission reprise après un échec y est plusieurs fois :
+    # on rend son état le plus utile, et le nombre d'échecs.
+    order = ["Completed", "Active", "Offered", "Failed", "DeadlineExpired"]
+    best, failed = {}, {}
+    for cs in [*_blocks(text, "CONTRACTS"), *(b for b in _blocks(text, "SCENARIO") if _first(b, "name") == "ContractPreLoader")]:
+        for c in [*_blocks(cs, "CONTRACT"), *_blocks(cs, "CONTRACT_FINISHED")]:
+            m, state = re.search(r"(?m)^\s*subtype\s*=\s*DTK_(\w+)", c), _first(c, "state")
+            if not m or state not in order:
                 continue
             qid = m.group(1)
-            state = (_first(c, "state") or "").strip()
-            key = (qid, state)
-            if key in seen:
-                continue
-            seen.add(key)
-            contracts.append({"id": qid, "state": state})
-    out["contracts"] = contracts
+            if qid not in best or order.index(state) < order.index(best[qid]):
+                best[qid] = state
+            if state in ("Failed", "DeadlineExpired"):
+                failed[qid] = failed.get(qid, 0) + 1
+    out["contracts"] = [dict({"id": i, "state": s}, **({"failed": failed[i]} if i in failed else {})) for i, s in best.items()]
     return out
 
 
