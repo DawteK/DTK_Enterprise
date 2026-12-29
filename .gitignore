@@ -27,6 +27,8 @@ server/staff.local.json
 server/ksp_choice.json
 ksp-bridge/dtk_progress*.json
 server/history.json
+server/rapport.json
+server/rapports-git/
 __pycache__/
 
 # Application Windows : ressources téléchargées et résultat

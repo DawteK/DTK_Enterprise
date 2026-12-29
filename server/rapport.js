@@ -1,0 +1,135 @@
+"use strict";
+/*
+ Le rapport de DTK : ce qu'il faut savoir pour dépanner sans deviner (versions, KSP, mod, voix, micro, erreurs).
+ Il est lisible en entier par le joueur. Jamais dedans : clés, conversations, noms de parties ou de personnes,
+ chemins personnels. Ce qui peut y entrer est choisi ligne par ligne ici, puis tout repasse par clean().
+*/
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { DATA } = require("./paths");
+const { scan } = require("./moddiag");
+
+const readTail = (f, max = 200000) => {
+  let fd; try {
+    fd = fs.openSync(f, "r"); const size = fs.fstatSync(fd).size, buf = Buffer.alloc(Math.min(size, max));
+    fs.readSync(fd, buf, 0, buf.length, size - buf.length); return buf.toString("utf8");
+  } catch (e) { return ""; } finally { if (fd !== undefined) fs.closeSync(fd); }
+};
+const readJson = f => { try { return JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")); } catch (e) { return null; } };
+// Dans l'application, server/ est à côté du package.json de l'application ; dans le dépôt, il est dans app/.
+const VERSION = ["../package.json", "../app/package.json"].map(f => (readJson(path.join(__dirname, f)) || {}).version).find(Boolean) || "inconnue";
+
+// ---- Masquage ----
+const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+const swap = (t, from, to) => String(from || "").length < 3 ? t : t.replace(new RegExp("(?<![\\p{L}\\d])" + rx(from) + "(?![\\p{L}\\d])", "giu"), () => to);
+function clean(text, hide = {}) {
+  let t = String(text == null ? "" : text);
+  for (const [k, v] of Object.entries(process.env)) if (/(_KEY|_TOKEN|SECRET|PASSWORD|DTK_PONT)$/i.test(k) && v && v.length >= 6) t = t.split(v).join("[masqué]");
+  t = t.replace(/\b(sk-|gh[pousr]_|github_pat_)[^\s"',;)]+/g, "[masqué]").replace(/\bBearer\s+\S+/gi, "Bearer [masqué]").replace(/[\w.+-]+@[\w-]+(\.[\w-]+)+/g, "[adresse]");
+  for (const [dir, name] of [[hide.root, "<KSP>"], [DATA, "<données DTK>"], [path.join(__dirname, ".."), "<DTK>"], [os.homedir(), "~"]])
+    if (dir && dir.length > 3) for (const d of new Set([dir, dir.replace(/\\/g, "/"), dir.replace(/\\/g, "\\\\")])) t = t.replace(new RegExp(rx(d), "gi"), () => name);
+  t = t.replace(/(?<![A-Za-z])[A-Za-z]:[\\/]+(?:[^\\/:*?"<>|\r\n]+[\\/]+)*/g, "…\\").replace(/\/(home|Users)\/[^/\s]+/g, "~");
+  for (const n of (hide.names || []).slice().sort((a, b) => b.length - a.length)) t = swap(t, n, "[partie]");
+  try { t = swap(t, os.userInfo().username, "[utilisateur]"); } catch (e) {}
+  return t;
+}
+
+// ---- Ce que le serveur et la page signalent pendant la session ----
+let notes = [], page = {}, wakeup = null;
+const calls = {}; // dernière réponse de Claude, de la voix et du micro
+const hour = at => new Date(at).toLocaleTimeString("fr-CH", { hour12: false });
+function note(from, text) {
+  const s = String(text || "").replace(/\s+/g, " ").trim().slice(0, 300); if (!s) return;
+  const last = notes.find(n => n.from === from && n.text === s);
+  if (last) { last.n++; last.at = Date.now(); } else { notes = notes.concat({ from, text: s, n: 1, at: Date.now() }).slice(-20); if (wakeup) wakeup(); }
+}
+const WATCH = { "/api/rp": "Claude", "/api/tts": "Voix", "/api/stt": "Micro (transcription)", "/api/voice/sample": "Extrait de voix" };
+function watch(req, res, next) {
+  const name = req.method === "POST" && WATCH[req.path]; if (!name) return next();
+  const t0 = Date.now(), json = res.json;
+  let error = "";
+  res.json = function (o) { if (res.statusCode >= 400) error = String((o && o.error) || "sans détail"); return json.call(this, o); };
+  res.on("finish", () => {
+    calls[name] = { at: Date.now(), ms: Date.now() - t0, ok: res.statusCode < 400, code: res.statusCode };
+    if (res.statusCode >= 400) note(name, res.statusCode + " " + error);
+  });
+  next();
+}
+
+// ---- Journaux : seulement les lignes d'erreur, le reste raconte la partie ----
+const BAD = /erreur|error|exception|traceback|impossible|injoignable|échou|✗|\[arrêt (?!0\]|null\])/i;
+function logs() {
+  const out = [];
+  for (const [f, n] of [["serveur", 6], ["pont", 6], ["maj", 3], ["serveur-precedent", 3], ["pont-precedent", 3]]) {
+    const l = readTail(path.join(DATA, "journaux", f + ".log")).split(/\r?\n/).filter(x => BAD.test(x) && !/→ envoyé/.test(x)).map(x => x.trim().slice(0, 300));
+    for (const x of [...new Set(l)].slice(-n)) out.push(f + " : " + x);
+  }
+  return out;
+}
+
+const yes = v => v ? "oui" : "non";
+// s : ce que server.js sait à cet instant. Rend le texte complet, déjà masqué.
+async function build(s, now = Date.now()) {
+  const root = s.saves.root, gd = d => !!root && fs.existsSync(path.join(root, "GameData", d));
+  const saved = readJson(path.join(root || DATA, "GameData", "DTKEnterprise", "DTKEnterprise.version")), v = saved && saved.VERSION;
+  const live = (s.data && s.data.live) || {}, contracts = (s.data && s.data.save && s.data.save.contracts) || [];
+  const klog = root ? await scan(path.join(root, "KSP.log")) : null;
+  const ver = /Version\s+(\d+\.\d+\.\d+)/i.exec(root ? readTail(path.join(root, "readme.txt"), 20000) : "");
+  const dtk = contracts.filter(c => c && c.id), by = st => dtk.filter(c => String(c.state).toLowerCase() === st);
+  const act = s.mod.action, fly = s.fly && s.fly.label ? s.fly : null;
+  const L = [], h = t => L.push("", "## " + t), li = (k, x) => L.push("- " + k + " : " + x);
+
+  L.push("# Rapport DTK Enterprise", "", "Fait le " + new Date(now).toLocaleString("fr-CH", { hour12: false }));
+  h("Versions");
+  li("DTK", VERSION + (process.env.DTK_APP ? " (application)" : " (play.bat)"));
+  li("Système", os.type() + " " + os.release() + ", Node " + process.versions.node);
+  if (page.fenetre) li("Fenêtre", page.fenetre);
+  h("KSP");
+  li("Dossier de KSP trouvé", yes(root) + (ver ? ", version " + ver[1] : "") + (s.saves.error ? " (" + s.saves.error + ")" : ""));
+  li("KSP ouvert", s.running === null ? "inconnu" : yes(s.running));
+  li("Pont démarré", yes(s.saves.bridge) + ", " + s.saves.saves.length + " partie(s) vue(s)");
+  li("Partie reliée à ce bureau", yes(s.saves.save) + (s.link.open ? ", mais KSP en a ouvert une autre" : s.link.missing ? ", mais introuvable dans KSP" : ""));
+  li("Données de la partie reçues", s.at ? "oui, il y a " + Math.round((now - s.at) / 1000) + " s" : "non");
+  li("Jeu en direct (kRPC)", live.available ? "oui" : "non" + (live.reason ? " (" + live.reason + ")" : ""));
+  li("Mods présents", ["kRPC", "MechJeb2", "ContractConfigurator", "DTKContracts", "RealSolarSystem"].map(d => d + " " + yes(gd(d))).join(", "));
+  li("Missions DTK dans la partie", dtk.length ? by("active").length + " en cours, " + by("completed").length + " réussie(s), " + (by("failed").length + by("deadlineexpired").length) + " échouée(s), " + by("offered").length + " proposée(s)" : "aucune vue");
+  h("Mod DTK");
+  li("Installé", yes(gd("DTKEnterprise/DTKEnterprise.dll")) + (v ? ", fichier " + (typeof v === "string" ? v : [v.MAJOR, v.MINOR, v.PATCH].join(".")) : ""));
+  li("Répond", yes(s.mod.connected) + (s.mod.state && s.mod.state.version ? ", version " + s.mod.state.version : "") + (s.mod.connected && s.mod.note ? " (" + s.mod.note + ")" : !s.mod.connected && s.hint ? " (" + s.hint + ")" : ""));
+  li("Peut écrire dans la partie", yes(s.mod.ready));
+  li("Dernière écriture", act ? act.label + ", état « " + act.status + " »" + (act.result ? " : " + act.result : "") : "aucune depuis le démarrage");
+  if (fly) li("Dernier pilotage", fly.label + ", état « " + fly.status + " »" + (fly.result ? " : " + fly.result : ""));
+  h("Voix, micro et IA");
+  li("Clés enregistrées", "Claude " + yes(process.env.ANTHROPIC_API_KEY) + ", OpenAI " + yes(process.env.OPENAI_API_KEY));
+  li("Modèle", s.model + ", voix " + (process.env.TTS_PROVIDER || "aucune"));
+  li("Micro", page.micro || "pas encore vérifié");
+  for (const n of Object.values(WATCH)) if (calls[n]) li(n, (calls[n].ok ? "a répondu" : "en erreur (" + calls[n].code + ")") + " à " + hour(calls[n].at) + ", en " + (calls[n].ms / 1000).toFixed(1) + " s");
+  h("Dernières erreurs");
+  const errs = notes.map(n => hour(n.at) + " " + n.from + " : " + n.text + (n.n > 1 ? " (" + n.n + " fois)" : "")).concat(logs(), ((klog && klog.errors) || []).map(x => "KSP.log : " + x));
+  L.push(...(errs.length ? errs.map(e => "- " + e) : ["Aucune erreur notée."]));
+  return clean(L.join("\n") + "\n", { root, names: s.saves.saves.flatMap(x => [x.name, x.title]).concat(s.saves.save, s.link.open).filter(Boolean) });
+}
+
+function routes(app, info, envoi) {
+  const make = async () => build(await info());
+  wakeup = envoi.start(make);
+  app.get("/api/rapport", async (req, res) => {
+    try { res.json({ text: await make(), envoi: envoi.status() }); } catch (e) { res.status(500).json({ error: clean(e.message) }); }
+  });
+  // La page seule connaît le micro et ses propres erreurs.
+  app.post("/api/rapport/page", (req, res) => {
+    const b = req.body || {}, short = x => String(x).replace(/\s+/g, " ").slice(0, 120);
+    if (b.micro) page.micro = short(b.micro);
+    if (b.fenetre) page.fenetre = short(b.fenetre);
+    if (b.erreur) note("Page", b.erreur);
+    res.json({ ok: true });
+  });
+  app.post("/api/rapport/envoi", async (req, res) => {
+    const on = (req.body || {}).on;
+    if (typeof on !== "boolean") return res.status(400).json({ error: "choix manquant" });
+    if (on) await envoi.enable(); else envoi.disable();
+    res.json(envoi.status());
+  });
+}
+module.exports = { build, clean, note, watch, routes, VERSION };

@@ -20,8 +20,11 @@ async function kspRunning() {
 
 // KSP.log peut peser des dizaines de Mo : on ne lit que ce qui s'est ajouté depuis la dernière fois.
 let log = null;
-const fresh = file => ({ file, pos: 0, rest: "", loaded: false, started: false, error: "" });
-async function scan(file) {
+const fresh = file => ({ file, pos: 0, rest: "", loaded: false, started: false, error: "", errors: [] });
+// Une lecture à la fois : le diagnostic et le rapport partagent la même position dans le fichier.
+let turn = Promise.resolve();
+const scan = file => turn = turn.then(() => read(file));
+async function read(file) {
   let fh;
   try {
     fh = await fs.promises.open(file, "r");
@@ -35,6 +38,8 @@ async function scan(file) {
       const lines = (log.rest + buf.toString("latin1", 0, bytesRead)).split("\n");
       log.rest = lines.pop().slice(-4000);
       for (const l of lines) {
+        // Pour le rapport : ce que KSP reproche au mod ou aux missions DTK.
+        if (/DTK/.test(l) && /\[(ERR|EXC|WRN)|exception|\berror\b/i.test(l)) { const x = Buffer.from(l.trim(), "latin1").toString("utf8").slice(0, 300); if (!log.errors.includes(x)) log.errors = log.errors.concat(x).slice(-8); }
         if (!l.includes("DTKEnterprise")) continue;
         // « DTKContracts/DTKEnterprise » (les contrats) ne prouve pas que la DLL est chargée.
         if (/DTKEnterprise\.dll|Load\(Assembly\): DTKEnterprise|\[DTKEnterprise\]/.test(l)) log.loaded = true;
@@ -68,4 +73,4 @@ function hint(root) {
     busy = diagnose(root).catch(() => "").then(text => { last = { at: Date.now(), root, text }; busy = null; });
   return busy && !last.text ? busy.then(() => last.text) : Promise.resolve(last.text);
 }
-module.exports = { diagnose, hint, kspRunning };
+module.exports = { scan, diagnose, hint, kspRunning };
