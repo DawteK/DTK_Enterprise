@@ -89,6 +89,8 @@ def check(gamedata):
     dll = gamedata and os.path.exists(os.path.join(gamedata, "kRPC", "KRPC.MechJeb.dll"))
     print(f"  {'kRPC.MechJeb':12}: {'présent ✓' if dll else 'absent (optionnel)'}")
     print(f"  {'ContractConf':12}: {'présent ✓' if mod_present(gamedata, 'ContractConfigurator') else 'absent'}")
+    dtk = gamedata and os.path.exists(os.path.join(gamedata, "DTKEnterprise", "DTKEnterprise.dll"))
+    print(f"  {'Mod DTK':12}: {'présent ✓' if dtk else 'absent'}")
     cfg_ok = gamedata and os.path.exists(os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg"))
     print(f"  {'Contrats DTK':12}: {'présent ✓' if cfg_ok else 'absent'}")
 
@@ -110,6 +112,37 @@ def install_contracts(gamedata):
         return False, str(e)[:120]
     p = os.path.join(gamedata, "DTKContracts", "DTKEnterprise.cfg")
     return os.path.exists(p), p
+
+
+def install_dtk_mod(gamedata):
+    """Compile si besoin puis copie le mod natif DTK (écriture dans KSP) dans GameData."""
+    mod = os.path.join(os.path.dirname(HERE), "mod")
+    src = os.path.join(mod, "src", "DTKEnterprise.cs")
+    folder = os.path.join(mod, "GameData", "DTKEnterprise")
+    dll = os.path.join(folder, "DTKEnterprise.dll")
+    if not os.path.exists(dll) or os.path.getmtime(dll) < os.path.getmtime(src):
+        root = os.path.dirname(os.path.abspath(gamedata))
+        managed = next((p for p in (os.path.join(root, d, "Managed") for d in ("KSP_x64_Data", "KSP_Data"))
+                        if os.path.isdir(p)), None)
+        if not managed:
+            return False, "DLL de KSP introuvables à côté de " + gamedata
+        if not shutil.which("dotnet"):
+            return False, "le SDK .NET manque (https://dotnet.microsoft.com/download), puis relance"
+        r = subprocess.run(["dotnet", "build", os.path.join(mod, "DTKEnterprise.csproj"), "-c", "Release",
+                            "-p:KSPManaged=" + managed], stdout=subprocess.PIPE, stderr=subprocess.STDOUT)
+        if r.returncode != 0 or not os.path.exists(dll):
+            return False, "compilation échouée :\n" + r.stdout.decode("utf-8", "replace")[-1200:]
+        os.utime(dll)  # une compilation « déjà à jour » garde l'ancienne date
+    target = os.path.join(gamedata, "DTKEnterprise")
+    try:
+        os.makedirs(target, exist_ok=True)
+        for name in ("DTKEnterprise.dll", "DTKEnterprise.version"):
+            a, b = os.path.join(folder, name), os.path.join(target, name)
+            if not (os.path.exists(b) and open(a, "rb").read() == open(b, "rb").read()):
+                shutil.copyfile(a, b)
+    except OSError as e:
+        return False, "copie impossible, ferme KSP puis relance (" + str(e)[:120] + ")"
+    return True, target
 
 
 def install_mechjeb_github(gamedata):
@@ -152,6 +185,10 @@ def main():
         check(gamedata); return
     if not gamedata:
         print("Renseigne [ksp] ksp_root (ou gamedata) dans config.ini, puis relance."); return
+
+    if os.path.isdir(gamedata):
+        ok, msg = install_dtk_mod(gamedata)
+        print(("✓ Mod DTK (écriture dans KSP) -> " if ok else "✗ Mod DTK : ") + msg)
 
     if all_installed(gamedata) and "--force" not in sys.argv:
         print("Tout est déjà en place (mods + contrats DTK). --force pour réinstaller.")

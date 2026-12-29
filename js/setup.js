@@ -20,7 +20,8 @@
       [!!st.anthropic,"Clé IA (Claude) détectée",  "Colle ta clé après ANTHROPIC_API_KEY dans server/.env, puis relance play.bat."],
       [!!st.tts,      "Voix (OpenAI) prête",       "Mets TTS_PROVIDER=openai et ta clé OPENAI_API_KEY dans server/.env, relance play.bat."],
       [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
-      [!!st.ksp,      "KSP connecté (en direct)",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."]
+      [!!st.ksp,      "KSP connecté (en direct)",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
+      [!!st.mod,      "Mod DTK dans KSP (écriture)", "Relance <code>play.bat</code> avec KSP fermé (il installe le mod), puis lance KSP."]
     ];
     const left=items.filter(i=>!i[0]).length;
 

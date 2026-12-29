@@ -13,7 +13,7 @@ soit concret, cohérent, et accessible à n'importe qui depuis GitHub.
 - **DTK Enterprise (l'appli web)** : une couche de gestion/RP posée **par-dessus**, qui **lit**
   KSP et l'affiche comme ton entreprise spatiale. Elle ne peut pas casser KSP.
 
-Le site **lit** KSP. Il ne modifie jamais ton économie (voir §4).
+Le site **lit** KSP. Il ne modifie ton économie qu'avec ton accord, via le mod natif (voir §4).
 
 ---
 
@@ -59,11 +59,11 @@ KSP ──persistent.sfs──┐
 
 ## 4. Ce qui est lecture seule vs pilotable
 
-kRPC expose les fonds, la science et la réputation en **lecture seule** : le site ne peut pas
-les modifier. C'est volontaire et sain — ta carrière reste réaliste, sans triche.
-
-- **Économie (fonds/science/réputation)** → **lecture seule**. Le site reflète, ne change pas.
-  Pour gagner des fonds, tu joues (contrats, missions) ; le site suit.
+- **Économie (fonds/science/réputation)** → **modifiable avec ton accord**, si le mod natif
+  (`mod/`) est installé. La secrétaire propose, une carte montre le total avant et après, et rien
+  ne s'applique sans « Valider » ou un oui à la voix. Le serveur vérifie lui-même cet accord,
+  plafonne le montant et n'applique une proposition qu'une seule fois (`server/mod.js`).
+  Sans le mod, ces données restent en lecture seule.
 - **Pilotage (lancer, étager, manœuvrer)** → **pilotable** depuis le site via kRPC (+ MechJeb,
   optionnel). C'est la seule chose que le site peut faire *dans* le jeu, et toujours avec ta
   validation (l'ingénieur propose, tu confirmes).

@@ -9,6 +9,13 @@ const path = require("path");
 
 const app = express();
 app.use(cors());
+// Seule la page du jeu peut AGIR (POST) : sans ça, n'importe quel site ouvert dans le navigateur
+// pourrait valider une action KSP. Le pont Python n'envoie pas d'en-tête Origin : il passe.
+app.use("/api", (req, res, next) => {
+  const o = req.headers.origin;
+  if (req.method === "GET" || !o || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return next();
+  res.status(403).json({ error: "origine refusée" });
+});
 app.use(express.json({ limit: "2mb" }));
 
 const ROOT = path.join(__dirname, "..");
@@ -17,6 +24,7 @@ const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const STORE_BACKEND = store.init();
+const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
 const wr = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch (e) {} };
@@ -64,6 +72,7 @@ app.get("/api/status", (req, res) => {
     openai: !!process.env.OPENAI_API_KEY,
     tts, ttsProvider: tp,
     ksp: kspFresh,
+    mod: kspMod.status().connected,
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
   });
@@ -81,7 +90,15 @@ app.post("/api/ksp", (req, res) => {
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
   res.json({ ok: true });
 });
-app.get("/api/ksp", (req, res) => res.json(kspState || { summary: "", at: 0 }));
+app.get("/api/ksp", async (req, res) => { await kspMod.refresh(); res.json(kspMod.overlay(kspState) || { summary: "", at: 0 }); });
+
+// ---- Écriture dans KSP (mod natif) : la secrétaire propose, le directeur valide ici ----
+const modReply = (res, r) => res.json(Object.assign({}, kspMod.status(), r));
+app.get("/api/mod", async (req, res) => { await kspMod.refresh(); res.json(kspMod.status()); });
+app.post("/api/mod/propose", async (req, res) => modReply(res, await kspMod.propose(req.body)));
+app.post("/api/mod/confirm", async (req, res) => modReply(res, await kspMod.confirm((req.body || {}).id)));
+app.post("/api/mod/cancel", (req, res) => modReply(res, kspMod.cancel((req.body || {}).id)));
+
 function kspInject() {
   if (!kspState || !kspState.summary) return "";
   if (Date.now() - kspState.at > 15 * 60 * 1000) return ""; // périmé (>15 min) : on ignore
@@ -166,8 +183,8 @@ function officeTools() {
     { name: "set_son", description: "Activer ou couper les sons de l'interface.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } }
   ];
 }
-function officeInject() {
-  return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, dépenser des fonds, accepter un contrat dans le jeu) : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]";
+function officeInject(canWrite) {
+  return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, accepter un contrat dans le jeu" + (canWrite ? "" : ", modifier les fonds, la science ou la réputation") + ") : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]" + (canWrite ? kspMod.inject() : "");
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
@@ -214,10 +231,15 @@ app.post("/api/rp", async (req, res) => {
   const model = process.env.MODEL || "claude-3-5-haiku-latest";
   const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
-  const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
+  const userText = msgs.length ? msgs[msgs.length - 1].content : "";
+  const canWrite = character === "noemie" && !/^\s*\[/.test(userText);
+  if (canWrite) await kspMod.refresh();
+  const modCtx = { userText, pendingId: (kspMod.pending() || {}).id };
+  const tools = isFlight ? flyTools() : officeTools().concat(canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
+  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject(canWrite));
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
@@ -244,19 +266,22 @@ app.post("/api/rp", async (req, res) => {
     // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
     // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
     const actions = [];
+    let modMsg = "";
     if (j.stop_reason === "tool_use") {
       const tus = (j.content || []).filter(c => c.type === "tool_use");
-      const toolResults = tus.map(t => {
+      const toolResults = [];
+      for (const t of tus) toolResults.push(await (async () => {
+        if (canWrite && kspMod.TOOL_NAMES.has(t.name)) { modMsg = await kspMod.toolRun(t.name, t.input, modCtx); return { type: "tool_result", tool_use_id: t.id, content: modMsg }; }
         if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
         return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
-      });
+      })());
       const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
       if (j.usage) addSpent(priceFor(j.usage));
     }
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
-    if (!reply.trim()) reply = actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
+    if (!reply.trim()) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     res.json({ reply, actions });

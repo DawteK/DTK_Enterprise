@@ -16,3 +16,8 @@ server/dtk.db
 server/rpmem.json
 server/rpmem.json.migrated
 ksp-bridge/fly_pending.json
+
+# Mod natif : fichiers compilés
+mod/bin/
+mod/obj/
+mod/GameData/DTKEnterprise/DTKEnterprise.dll

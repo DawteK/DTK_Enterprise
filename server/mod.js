@@ -1,0 +1,181 @@
+"use strict";
+/*
+ Écriture dans KSP via le mod natif (mod/DTKEnterprise.dll, 127.0.0.1:8900).
+ Garde-fou : la secrétaire PROPOSE, le directeur VALIDE (bouton ou voix), le mod APPLIQUE.
+ Une proposition ne s'applique qu'une fois, expire, et reste liée à la partie où elle est née.
+*/
+const crypto = require("crypto");
+
+const BASE = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
+const TTL_MS = 10 * 60 * 1000;   // une proposition oubliée ne doit pas s'appliquer une heure plus tard
+const FRESH_MS = 15 * 1000;      // au-delà, on ne présente plus les chiffres du mod comme « en direct »
+// Mêmes plafonds que mod/src/DTKEnterprise.cs : le montant affiché doit être celui appliqué.
+const KINDS = {
+  funds: { max: 1000000, nom: "fonds", field: "funds" },
+  science: { max: 1000, nom: "science", field: "science" },
+  reputation: { max: 100, nom: "réputation", field: "reputation" }
+};
+
+let live = null;      // dernier /state valide du mod
+let liveAt = 0;
+let connected = false;
+let note = "";        // pourquoi on ne peut pas écrire
+let inflight = null;
+let action = null;    // proposition courante ou dernier résultat
+let told = true;      // le dernier résultat a-t-il été transmis à la secrétaire ?
+
+const fmt = n => Math.round(n * 100 % 100) ? n.toLocaleString("fr-CH", { maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("fr-CH");
+const signed = n => (n > 0 ? "+" : "−") + fmt(Math.abs(n));
+
+async function call(path, payload) {
+  const r = await fetch(BASE + path, {
+    method: payload ? "POST" : "GET",
+    headers: payload ? { "content-type": "application/json; charset=utf-8" } : {},
+    body: payload ? JSON.stringify(payload) : undefined,
+    signal: AbortSignal.timeout(5000)
+  });
+  return r.json();
+}
+
+function refresh(force) {
+  if (inflight) return inflight;
+  if (!force && Date.now() - liveAt < 2500) return Promise.resolve();
+  inflight = (async () => {
+    try {
+      const s = await call("/state");
+      connected = true;
+      if (s && s.ok) { live = s; liveAt = Date.now(); note = ""; }
+      else {
+        live = null; liveAt = 0;
+        note = s && s.error === "timeout" ? "KSP ne répond pas (chargement en cours ?)" : (s && s.error) || "réponse illisible du mod";
+      }
+    } catch (e) { connected = false; live = null; liveAt = 0; note = "mod KSP non détecté"; }
+    finally { inflight = null; }
+  })();
+  return inflight;
+}
+
+const freshLive = () => (live && Date.now() - liveAt < FRESH_MS ? live : null);
+
+function expire() {
+  if (action && action.status === "pending" && Date.now() - action.at > TTL_MS) action.status = "expired";
+}
+function pending() { expire(); return action && action.status === "pending" ? action : null; }
+
+async function propose(input) {
+  input = input || {};
+  const k = Object.prototype.hasOwnProperty.call(KINDS, input.kind) ? KINDS[input.kind] : null;
+  if (!k) return { ok: false, msg: "Type inconnu : funds, science ou reputation." };
+  const asked = typeof input.delta === "number" ? input.delta : NaN;
+  if (!Number.isFinite(asked)) return { ok: false, msg: "Montant invalide." };
+  if (action && action.status === "applying") return { ok: false, msg: "Une action est déjà en cours d'application." };
+  await refresh(true);
+  if (!live) return { ok: false, msg: "Impossible d'écrire dans KSP : " + note + "." };
+  const before = live[k.field];
+  if (typeof before !== "number") return { ok: false, msg: "Cette partie n'a pas de " + k.nom + " (il faut le mode Carrière)." };
+  let delta = Math.max(-k.max, Math.min(k.max, asked));
+  if (input.kind !== "reputation") delta = Math.max(delta, -Math.max(0, before)); // on ne retire pas plus que ce qu'il y a
+  delta = Math.round(delta * 100) / 100;
+  if (!delta) return { ok: false, msg: "Rien à modifier : le montant est nul." };
+  const reason = String(input.reason || "").replace(/["\\\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+  action = {
+    id: crypto.randomUUID(), kind: input.kind, delta, reason, before, after: before + delta,
+    label: signed(delta) + " en " + k.nom, save: live.save || "", status: "pending", result: "", at: Date.now()
+  };
+  told = true;
+  const capped = delta !== asked ? " Montant ramené à la limite autorisée." : "";
+  return { ok: true, msg: "Proposition affichée au directeur, RIEN n'est encore appliqué : " + action.label + "." + capped };
+}
+
+async function confirm(id) {
+  const a = pending();
+  if (!a) return { ok: false, msg: action && action.status === "expired" ? "La proposition a expiré." : "Aucune proposition en attente." };
+  if (id !== a.id) return { ok: false, msg: "Cette proposition a été remplacée par une autre." };
+  a.status = "applying"; // posé AVANT tout await : un double clic ne peut pas créditer deux fois
+  const end = (status, result) => { a.status = status; a.result = result; a.endedAt = Date.now(); told = false; return { ok: status === "done", msg: result }; };
+  await refresh(true);
+  if (!live) return end("failed", "Rien n'a été appliqué : " + note + ".");
+  if ((live.save || "") !== a.save) return end("failed", "Rien n'a été appliqué : tu as changé de partie depuis la proposition.");
+  const k = KINDS[a.kind];
+  try {
+    const r = await call("/" + a.kind, { delta: a.delta, reason: a.reason });
+    if (r && r.ok) {
+      if (typeof r[k.field] === "number" && live) live[k.field] = r[k.field];
+      const applied = typeof r.applied === "number" ? r.applied : a.delta;
+      return end("done", signed(applied) + " en " + k.nom + " appliqué dans KSP. Nouveau total : " + fmt(r[k.field]) + ".");
+    }
+    if (r && r.error === "timeout" && !r.cancelled) throw new Error("timeout");
+    return end("failed", "Rien n'a été appliqué : " + (r && r.error === "timeout" ? "KSP n'a pas répondu à temps" : (r && r.error) || "réponse illisible du mod") + ".");
+  } catch (e) {
+    // La demande est partie mais la réponse manque : ne jamais réessayer tout seul.
+    return end("unknown", "KSP n'a pas confirmé. Vérifie tes " + k.nom + " dans le jeu avant de recommencer.");
+  }
+}
+
+function cancel(id) {
+  const a = pending();
+  if (!a || (id && id !== a.id)) return { ok: false, msg: "Aucune proposition en attente." };
+  a.status = "cancelled";
+  return { ok: true, msg: "Proposition annulée, rien n'a changé dans KSP." };
+}
+
+// Le directeur a-t-il VRAIMENT donné son accord ? Vérifié ici, pas seulement par l'IA.
+// En cas de doute on refuse : le bouton « Valider » reste à l'écran.
+function isGo(text) {
+  const raw = String(text || "").trim();
+  if (!raw || raw[0] === "[" || /\?\s*$/.test(raw)) return false; // consigne automatique, ou question
+  const s = " " + raw.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/[^a-z0-9]+/g, " ") + " ";
+  if (/ (non|pas|jamais|annul\w*|refus\w*|attend\w*|stop|no|not|don|cancel|wait) /.test(s)) return false;
+  return / (oui|ouais|go|ok|okay|d accord|valid\w*|confirm\w*|approuv\w*|vas y|allez y|feu vert|c est bon|fais le|faites le|entendu|yes) /.test(s);
+}
+
+const TOOL_NAMES = new Set(["propose_ksp", "confirm_ksp", "cancel_ksp"]);
+function tools() {
+  return [
+    { name: "propose_ksp", description: "Proposer une modification RÉELLE de la partie KSP : fonds, science ou réputation. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. À utiliser quand le directeur demande un ajout ou un retrait. S'il n'a pas donné de montant, demande-le-lui au lieu d'en inventer un.", input_schema: { type: "object", properties: { kind: { type: "string", enum: Object.keys(KINDS) }, delta: { type: "number", description: "Montant signé : positif pour ajouter, négatif pour retirer. Limites : fonds 1000000, science 1000, réputation 100." }, reason: { type: "string", description: "Motif court, en français." } }, required: ["kind", "delta", "reason"] } },
+    { name: "confirm_ksp", description: "Appliquer la proposition KSP EN ATTENTE. Uniquement si le dernier message du directeur est un accord explicite (« oui », « valide », « vas-y »).", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "cancel_ksp", description: "Annuler la proposition KSP en attente, si le directeur refuse.", input_schema: { type: "object", properties: {}, required: [] } }
+  ];
+}
+// ctx.pendingId : proposition déjà affichée AVANT ce message ; ctx.userText : dernier message du directeur.
+async function toolRun(name, input, ctx) {
+  if (name === "propose_ksp") return (await propose(input)).msg;
+  if (name === "cancel_ksp") return cancel().msg;
+  if (name === "confirm_ksp") {
+    if (!ctx.pendingId) return "Rien n'est appliqué : le directeur doit d'abord voir la proposition, puis donner son accord.";
+    if (!isGo(ctx.userText)) return "Rien n'est appliqué : l'accord du directeur n'est pas explicite. Demande-lui un oui clair, ou de cliquer sur « Valider ».";
+    const r = await confirm(ctx.pendingId);
+    if (action && action.id === ctx.pendingId) told = true; // elle l'apprend par ce retour d'outil
+    return r.msg;
+  }
+  return "Outil inconnu.";
+}
+
+function inject() {
+  const s = freshLive(); let t = "";
+  if (s) {
+    const bits = Object.values(KINDS).filter(k => typeof s[k.field] === "number").map(k => k.nom + " " + fmt(s[k.field]));
+    if (bits.length) t += "\n\n[CHIFFRES EXACTS À L'INSTANT dans KSP (ils priment sur tout autre chiffre donné ici) : " + bits.join(", ") + ".]";
+  }
+  const p = pending();
+  if (p) t += "\n\n[KSP : proposition affichée, EN ATTENTE de l'accord du directeur : « " + p.label + " »" + (p.reason ? " (" + p.reason + ")" : "") + ". Rien n'est appliqué. S'il accepte clairement, utilise confirm_ksp ; s'il refuse, cancel_ksp.]";
+  else if (action && !told) { t += "\n\n[KSP : le directeur a validé « " + action.label + " ». Résultat : " + action.result + " Tiens-en compte.]"; told = true; }
+  t += "\n\n[ÉCRITURE DANS KSP : " + (s ? "disponible pour les fonds, la science et la réputation, uniquement via tes outils et avec l'accord du directeur. Ne dis JAMAIS qu'un changement est fait avant que l'outil l'ait confirmé." : "indisponible pour l'instant (" + (note || "mod KSP non détecté") + "). Si on te le demande, dis-le franchement.") + "]";
+  return t;
+}
+
+// La sauvegarde lue par le pont date du dernier enregistrement : le mod donne la valeur de l'instant.
+function overlay(ksp) {
+  const s = freshLive();
+  if (!s || !ksp || !ksp.data || !ksp.data.save) return ksp;
+  const save = Object.assign({}, ksp.data.save);
+  for (const k of Object.values(KINDS)) if (typeof s[k.field] === "number") save[k.field] = s[k.field];
+  return Object.assign({}, ksp, { data: Object.assign({}, ksp.data, { save }) });
+}
+
+function status() {
+  expire();
+  return { connected, ready: !!freshLive(), note, state: freshLive(), action };
+}
+
+module.exports = { refresh, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };

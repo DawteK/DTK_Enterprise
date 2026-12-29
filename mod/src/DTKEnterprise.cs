@@ -34,7 +34,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.1.0";
+        const string VERSION = "0.2.0";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -55,6 +55,7 @@ namespace DTKEnterprise
             public double delta;
             public string reason;
             public string result;   // JSON, rempli sur le thread principal
+            public int taken;       // 0 = en file, 1 = pris par le thread principal, 2 = abandonné
             public readonly ManualResetEvent done = new ManualResetEvent(false);
         }
 
@@ -100,22 +101,27 @@ namespace DTKEnterprise
             string path = (req.Url.AbsolutePath ?? "").TrimEnd('/');
             string body = "";
             if (req.HasEntityBody)
-                using (var r = new StreamReader(req.InputStream, req.ContentEncoding)) body = r.ReadToEnd();
+                using (var r = new StreamReader(req.InputStream, Encoding.UTF8)) body = r.ReadToEnd();
 
             string resp;
-            if (path == "" || path == "/ping")
+            // Un navigateur envoie toujours Origin sur un POST : aucun site web ne doit pouvoir écrire ici.
+            if (!string.IsNullOrEmpty(req.Headers["Origin"]))
+            {
+                resp = "{\"error\":\"origine refusée\"}";
+            }
+            else if (path == "" || path == "/ping")
             {
                 resp = "{\"ok\":true,\"mod\":\"DTKEnterprise\",\"version\":\"" + VERSION + "\"}";
             }
             else if (path == "/state")
             {
                 Job j = Enqueue("state", 0, null);
-                resp = j.done.WaitOne(3000) ? (j.result ?? "{\"error\":\"vide\"}") : "{\"error\":\"timeout\"}";
+                resp = Wait(j);
             }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
                 Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"));
-                resp = j.done.WaitOne(3000) ? (j.result ?? "{\"error\":\"vide\"}") : "{\"error\":\"timeout\"}";
+                resp = Wait(j);
             }
             else
             {
@@ -127,6 +133,19 @@ namespace DTKEnterprise
             ctx.Response.ContentLength64 = buf.Length;
             ctx.Response.OutputStream.Write(buf, 0, buf.Length);
             ctx.Response.OutputStream.Close();
+        }
+
+        // Si KSP est figé (chargement), on ABANDONNE la demande : elle ne doit pas s'appliquer
+        // plus tard, alors que le directeur a déjà lu « échec » et peut-être recommencé.
+        static string Wait(Job j)
+        {
+            if (!j.done.WaitOne(3000))
+            {
+                if (Interlocked.CompareExchange(ref j.taken, 2, 0) == 0)
+                    return "{\"error\":\"timeout\",\"cancelled\":true}";
+                if (!j.done.WaitOne(1000)) return "{\"error\":\"timeout\"}";
+            }
+            return j.result ?? "{\"error\":\"vide\"}";
         }
 
         Job Enqueue(string kind, double delta, string reason)
@@ -144,6 +163,7 @@ namespace DTKEnterprise
                 Job j = null;
                 lock (qlock) { if (jobs.Count > 0) j = jobs.Dequeue(); }
                 if (j == null) break;
+                if (Interlocked.CompareExchange(ref j.taken, 1, 0) != 0) continue; // abandonnée entre-temps
                 try { j.result = Execute(j); }
                 catch (Exception e) { j.result = "{\"error\":\"" + Esc(e.Message) + "\"}"; }
                 j.done.Set();
@@ -161,24 +181,30 @@ namespace DTKEnterprise
             if (j.kind == "funds")
             {
                 if (Funding.Instance == null) return "{\"error\":\"fonds indisponibles (pas en mode Carrière)\"}";
-                double d = Clamp(j.delta, -MAX_FUNDS, MAX_FUNDS);
+                double before = Funding.Instance.Funds;
+                double d = Clamp(j.delta, -Math.Min(MAX_FUNDS, Math.Max(0, before)), MAX_FUNDS);
                 Funding.Instance.AddFunds(d, TransactionReasons.None);
+                d = Math.Round(Funding.Instance.Funds - before, 2); // effet réel, pas la demande
                 Journal("funds " + Num(d) + Because(j.reason));
                 return "{\"ok\":true,\"applied\":" + Num(d) + ",\"funds\":" + Num(Funding.Instance.Funds) + "}";
             }
             if (j.kind == "science")
             {
                 if (ResearchAndDevelopment.Instance == null) return "{\"error\":\"science indisponible (pas de R&D)\"}";
-                float d = (float)Clamp(j.delta, -MAX_SCIENCE, MAX_SCIENCE);
-                ResearchAndDevelopment.Instance.AddScience(d, TransactionReasons.None);
+                float before = ResearchAndDevelopment.Instance.Science;
+                double d = Clamp(j.delta, -Math.Min(MAX_SCIENCE, Math.Max(0f, before)), MAX_SCIENCE);
+                ResearchAndDevelopment.Instance.AddScience((float)d, TransactionReasons.None);
+                d = Math.Round(ResearchAndDevelopment.Instance.Science - before, 2);
                 Journal("science " + Num(d) + Because(j.reason));
                 return "{\"ok\":true,\"applied\":" + Num(d) + ",\"science\":" + Num(ResearchAndDevelopment.Instance.Science) + "}";
             }
             if (j.kind == "reputation")
             {
                 if (Reputation.Instance == null) return "{\"error\":\"réputation indisponible (pas en mode Carrière)\"}";
-                float d = (float)Clamp(j.delta, -MAX_REP, MAX_REP);
-                Reputation.Instance.AddReputation(d, TransactionReasons.None);
+                float before = Reputation.Instance.reputation;
+                double d = Clamp(j.delta, -MAX_REP, MAX_REP);
+                Reputation.Instance.AddReputation((float)d, TransactionReasons.None);
+                d = Math.Round(Reputation.Instance.reputation - before, 2); // KSP peut amortir les gains de réputation
                 Journal("reputation " + Num(d) + Because(j.reason));
                 return "{\"ok\":true,\"applied\":" + Num(d) + ",\"reputation\":" + Num(Reputation.Instance.reputation) + "}";
             }

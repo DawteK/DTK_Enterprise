@@ -251,9 +251,10 @@ function openAide(){
     <h2>Comment ça marche</h2>
     <p>DTK Enterprise n'invente rien : votre bureau est le reflet de votre vraie partie <b>Kerbal Space Program</b>. Lancez KSP, ouvrez kRPC (« Start server »), puis <code>play.bat</code> — la checklist en haut passe au vert et le tableau de bord affiche vos vrais fonds, votre science, votre réputation et chaque vaisseau de votre flotte.</p>
     <div class="rows">
-      <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, en lecture seule depuis KSP</span></div>
+      <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
       <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>
       <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} vous accompagne à la voix</span></div>
+      <div class="row"><span class="l">Agir dans KSP</span><span class="r">demandez-lui des fonds, de la science ou de la réputation : elle propose, vous validez (mod DTK requis)</span></div>
       <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code / serveur / GitHub</span></div>
     </div>
     <div class="choices"><button class="choice" data-x="1">Fermer</button></div>`);
@@ -502,6 +503,7 @@ async function rpDoSend(txt){
     if(r.ok && j && j.reply){
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
       if(j.actions && j.actions.length) rpDoActions(j.actions);
+      if(window.DTK_MOD) window.DTK_MOD.refresh();   // une proposition KSP a pu être faite, validée ou annulée
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
       if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();

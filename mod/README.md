@@ -63,13 +63,16 @@ Tu dois voir « Mod natif détecté » + l'état réel. Dans les logs KSP, cherc
 ## Comment ça se branche au reste
 
 ```
-Site web (secrétaire)  →  propose une action, le directeur valide
-        │  (serveur Node, modèle « proposition → feu vert », comme pour le vol)
+Secrétaire (site)  →  propose ; une carte s'affiche, le directeur valide (bouton ou voix)
         ▼
-Pont Python (ksp-bridge/dtkmod.py)  →  POST /funds|/science|/reputation
+Serveur Node (server/mod.js)  →  vérifie l'accord, puis POST /funds|/science|/reputation
         ▼
 Mod natif (DTKEnterprise.dll dans KSP)  →  écrit RÉELLEMENT dans la partie
 ```
+
+`play.bat` compile et copie le mod tout seul (KSP fermé, SDK .NET installé, `ksp_root` renseigné
+dans `ksp-bridge/config.ini`). `ksp-bridge/dtkmod.py` reste un outil de test manuel.
+Tests du serveur : `npm --prefix server test`.
 
 Le mod **remplace à terme** le pont kRPC pour l'accès profond (il lit *et* écrit à la source).
 Le serveur Node, le site et la secrétaire restent inchangés.
