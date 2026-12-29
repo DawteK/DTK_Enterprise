@@ -665,7 +665,7 @@ async function rpProDeliver(condition,aloud){
   try{ if(wasListening) rpStopListen(true); }catch(e){}
   let line=condition;
   try{
-    const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] Le directeur ne t'a rien demandé : préviens-le en UNE phrase courte et naturelle, qui dit le fait et ses chiffres sans rien y ajouter : "+condition}],"noemie");
+    const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] Le directeur ne t'a rien demandé : préviens-le de vive voix, une phrase courte et naturelle par nouvelle, sans en oublier, avec les faits et les chiffres donnés, sans rien y ajouter : "+condition}],"noemie");
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json().catch(()=>null);
     if(r && r.ok && j && j.reply) line=j.reply;
