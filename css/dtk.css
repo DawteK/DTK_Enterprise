@@ -331,3 +331,18 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .quest .qobj{ font-size:12.5px; color:var(--dim); line-height:1.45; }
 .quest .qobj .ql{ color:var(--faint); text-transform:uppercase; font-size:10px; letter-spacing:.05em; margin-right:4px; }
 .quest .qgiver{ font-size:11.5px; color:var(--faint); margin-top:6px; font-style:italic; }
+
+/* ===== conversation INLINE dans l'HUD (pas de modale qui cache le reste) ===== */
+.secBox.talking{ display:block; padding:15px 16px; }
+.secBox.talking .rphead{ margin-bottom:12px; }
+.secBox.talking .rplog{ max-height:38vh; }
+.rpmin{ flex:0 0 auto; background:var(--panel2); border:1px solid var(--line); color:var(--dim);
+  width:30px; height:30px; border-radius:8px; font-size:15px; line-height:1; cursor:pointer; }
+.rpmin:hover{ border-color:var(--accent); color:var(--ink); }
+.rppick{ display:grid; grid-template-columns:1fr 1fr; gap:9px; margin-bottom:10px; }
+@media(max-width:620px){ .rppick{ grid-template-columns:1fr; } }
+.rppickItem{ display:flex; flex-direction:column; gap:2px; text-align:left; background:var(--panel2);
+  border:1px solid var(--line); border-radius:10px; padding:10px 12px; cursor:pointer; transition:border-color .15s,transform .08s; }
+.rppickItem:hover{ border-color:var(--accent); transform:translateY(-1px); }
+.rppickItem .nm{ font-size:13.5px; font-weight:700; color:var(--ink); }
+.rppickItem .rl{ font-size:11.5px; color:var(--dim); }
