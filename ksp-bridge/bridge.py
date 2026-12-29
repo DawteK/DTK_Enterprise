@@ -250,7 +250,7 @@ def build_state(cfg):
     try:
         bank = questsmod.load_bank()
         prog = questsmod.load_progress()
-        qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 3)
+        qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 2)  # allégé : 2 quêtes DTK à la fois, les contrats de base restent
         if qtext:
             texts.append(qtext)
             data["quests"] = [{"id": q["id"], "title": q["title"], "direction": q["direction"],

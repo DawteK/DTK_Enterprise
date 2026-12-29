@@ -151,30 +151,21 @@ def main():
     with open(path, "w", encoding="utf-8") as f:
         f.write(text)
 
-    # Priorité aux quêtes DTK : on neutralise les contrats du jeu de base. Patch Module Manager
-    # robuste et sans nom de type en dur (@* = tous les types) : quota ramené à 0 pour chacun.
-    nostock = (
-        "// DTK Enterprise — laisse la priorité aux quêtes DTK en neutralisant les contrats stock.\n"
-        "// Sans nom de type en dur : @* vise tous les types de contrats du jeu de base.\n"
-        "// Alternative/garantie en jeu : réglages de difficulté de Contract Configurator -> désactiver les contrats stock.\n"
-        "@Contracts:FINAL\n"
-        "{\n"
-        "    @*\n"
-        "    {\n"
-        "        %MaximumAvailable = 0\n"
-        "        %MaximumActive = 0\n"
-        "        %MaximumExistent = 0\n"
-        "    }\n"
-        "}\n"
-    )
-    nspath = os.path.join(outdir, "DTK_NoStockContracts.cfg")
-    with open(nspath, "w", encoding="utf-8") as f:
-        f.write(nostock)
+    # Les contrats du JEU DE BASE sont CONSERVÉS : ils guident bien le début de carrière.
+    # Les quêtes DTK s'ajoutent par-dessus (on ne neutralise plus les contrats stock).
+    # Si un ancien patch traîne, on le supprime pour éviter qu'il désactive les contrats de base.
+    old_nostock = os.path.join(outdir, "DTK_NoStockContracts.cfg")
+    if os.path.exists(old_nostock):
+        os.remove(old_nostock)
 
     n = len(bank["quests"])
-    print(f"{n} contrats générés -> {path}")
-    print(f"Contrats stock neutralisés -> {nspath}")
+    print(f"{n} contrats DTK générés -> {path}")
+    print("Contrats du jeu de base CONSERVÉS (bons pour le début) ; les quêtes DTK s'ajoutent.")
     print("Installe-le : copie le dossier DTKContracts/ dans le GameData de KSP (mod Contract Configurator requis).")
+    if os.path.exists(old_nostock):
+        pass
+    else:
+        print("(Si tu avais déjà copié DTKContracts/ dans KSP, supprime là-bas le fichier DTK_NoStockContracts.cfg.)")
 
 
 if __name__ == "__main__":

@@ -388,7 +388,22 @@ async function rpGreetOpening(){
     }
   }catch(e){}
 }
-function rpGreetSoon(){ setTimeout(()=>{ try{ rpMaybeGreet(); }catch(e){} }, 700); }
+// Accueil AUTOMATIQUE à chaque arrivée : la secrétaire s'ouvre et vient t'accueillir, sans clic.
+// Plus besoin de cliquer « Parler » : elle est déjà là, ouverte, prête. Au premier geste, tu parles direct.
+function rpAutoOpen(){
+  try{
+    rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
+    rpMsgs=rpLoad("noemie");
+    rpOpen=true; rpView();
+    rpSyncFromServer("noemie");
+    const co=(S&&S.company)||"DTK Enterprise";
+    if(!localStorage.getItem("dtk_greeted:"+co) && rpMsgs.length<=1){
+      localStorage.setItem("dtk_greeted:"+co,"1");
+      rpGreetOpening();   // première fois : accueil vivant généré, parlé, puis écoute auto
+    }
+  }catch(e){}
+}
+function rpGreetSoon(){ setTimeout(()=>{ try{ rpAutoOpen(); }catch(e){} }, 500); }
 async function rpSyncFromServer(id){
   try{
     const r=await fetch('/api/rp/history?company='+encodeURIComponent(S.company||'')+'&character='+encodeURIComponent(id));
@@ -417,7 +432,7 @@ function rpVadStart(stream){
       an.getByteTimeDomainData(buf);
       let dev=0; for(let i=0;i<buf.length;i++){ const dd=buf[i]-128; dev+=dd*dd; }
       const rms=Math.sqrt(dev/buf.length);
-      if(rms>7){ spoke=true; silence=0; } else if(spoke){ silence+=130; }
+      if(rms>6){ spoke=true; silence=0; } else if(spoke){ silence+=130; }
       if(spoke && silence>=1100){ rpVadStop(); rpStopListen(false); return; }
       if(!spoke && Date.now()-t0>9000){ rpVadStop(); rpStopListen(true); if(rpHands&&rpChar) rpStartListen(); }
     },130);
@@ -452,6 +467,7 @@ async function rpStartListen(){
       rpBusy=false; rpSyncMic();
       const txt=((j&&j.text)||"").trim();
       if(r.ok && txt){ const ta=$("rpin"); if(ta)ta.value=txt; rpDoSend(txt); }
+      else if(r.ok){ toast("Je ne t'ai pas entendu — reparle, un peu plus fort.","bad"); if(rpHands&&rpChar)rpStartListen(); }
       else { toast((j&&j.error)||"Transcription indisponible (clé OpenAI ?).","bad"); if(rpHands&&rpChar)rpStartListen(); }
     }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }
   };
