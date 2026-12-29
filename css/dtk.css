@@ -1,7 +1,8 @@
 :root{
-  --bg:#060a12; --bg2:#0a1120; --panel:#101a2c; --panel2:#0c1320; --line:#1e2a40; --line2:#28374f;
-  --ink:#eaf1fb; --dim:#8da3c0; --faint:#54667f;
-  --accent:#4da3ff; --accent2:#7b61ff; --good:#38d39f; --warn:#ffce5a; --bad:#ff6b6b; --gold:#f4c04a;
+  /* Sombre épuré : fonds plats et proches, bordures douces, couleurs désaturées, un seul accent. */
+  --bg:#0c0e11; --bg2:#0c0e11; --panel:#15181c; --panel2:#111418; --line:#23282f; --line2:#2d343c;
+  --ink:#e7eaed; --dim:#98a1ab; --faint:#59626b;
+  --accent:#6ea8d8; --accent2:#6ea8d8; --good:#62b996; --warn:#cdb06a; --bad:#cf8984; --gold:#bca268;
 }
 *{box-sizing:border-box}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -381,3 +382,66 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .rptyping span:nth-child(2){ animation-delay:.16s; }
 .rptyping span:nth-child(3){ animation-delay:.32s; }
 @keyframes rpDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }
+
+/* ===================================================================
+   REFONTE « SOMBRE ÉPURÉ » (équilibré) — calme, peu de couleurs, de l'air.
+   On retire étoiles/dégradés/lueurs ; on garde les teintes INFORMATIVES
+   (vert succès, rouge échec) mais désaturées via la palette ci-dessus.
+   =================================================================== */
+#stars{ display:none !important; }
+body{ background:var(--bg); }
+.wrap{ max-width:880px; padding:24px 20px 72px; }
+h1,h2,h3{ font-weight:650; }
+
+/* Identité */
+.logo{ background:var(--panel); border:1px solid var(--line2); color:var(--ink);
+  box-shadow:none; border-radius:11px; font-weight:700; letter-spacing:-.5px; }
+.topbar h1{ font-weight:650; }
+.phasePill{ background:var(--panel2); border:1px solid var(--line); color:var(--dim); font-weight:600; }
+
+/* Outils : discrets, contour fin */
+.tool{ background:transparent; border:1px solid var(--line); border-radius:9px; color:var(--dim); }
+.tool:hover{ border-color:var(--line2); background:var(--panel2); color:var(--ink); transform:none; }
+
+/* Bandeau EN DIRECT : plus de dégradé ni de clignotant rouge */
+.ticker{ background:var(--panel2); border:1px solid var(--line); }
+.ticker .live{ color:var(--dim); font-weight:600; }
+.ticker .live::before{ background:var(--good); animation:none; }
+
+/* Checklist de démarrage : sobre */
+.dtkSetup{ background:var(--panel2); border:1px solid var(--line); }
+
+/* Secrétaire + conversation : fond uni, bordure douce */
+.secBox, .secBox.talking{ background:var(--panel); border:1px solid var(--line); border-radius:14px; box-shadow:none; }
+.secBox .secAva{ background:var(--panel2); border:1px solid var(--line2); color:var(--ink); box-shadow:none; }
+.secBox .secName{ font-weight:650; }
+.secBox .secTalk{ background:var(--panel2); border:1px solid var(--line2); color:var(--ink); box-shadow:none; }
+.secBox .secTalk:hover{ filter:none; border-color:var(--accent); background:var(--panel); }
+.rpava.them{ background:var(--panel2); border:1px solid var(--line2); color:var(--ink); }
+.rpava.me{ background:var(--accent); color:#0c0e11; }
+.rpname{ font-weight:650; }
+.rpbub.them .rpbub-txt{ background:var(--panel2); border:1px solid var(--line); color:var(--ink); }
+.rpbub.me .rpbub-txt{ background:var(--panel2); border:1px solid var(--line2); color:var(--ink); }
+.rpmic{ background:var(--panel2) !important; border:1px solid var(--line2); color:var(--ink); box-shadow:none; }
+.rpmic:hover{ filter:none; border-color:var(--accent); background:var(--panel) !important; }
+.rpmic.rec{ background:var(--panel2) !important; border-color:var(--bad); color:var(--bad); animation:none; }
+.rppickItem{ background:var(--panel2); }
+.rppickItem:hover{ border-color:var(--accent); transform:none; }
+
+/* Tableau de bord KSP : calme, sans lueur pulsée */
+.kspLive{ background:var(--panel); border:1px solid var(--line); box-shadow:none; }
+.kspLive .kspHead b{ font-weight:600; }
+.kspLive .dot.live{ animation:none; box-shadow:none; }
+
+/* Quêtes : cartes sobres, pastilles d'état discrètes mais lisibles */
+.quest{ background:var(--panel); border:1px solid var(--line); }
+.quest .qtitle{ font-weight:650; }
+
+/* Journal + modales + boutons bas */
+.board{ background:var(--panel); border:1px solid var(--line); box-shadow:none; }
+.card{ box-shadow:0 18px 55px rgba(0,0,0,.42); }
+.ghost{ background:transparent; }
+.ghost:hover{ border-color:var(--line2); background:var(--panel2); color:var(--ink); transform:none; }
+
+/* On calme les animations résiduelles d'ambiance (on garde l'apparition des bulles) */
+@keyframes kspPulse{ 0%,100%{ box-shadow:none; } }
