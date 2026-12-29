@@ -26,19 +26,15 @@ async function find(roots, limit = 10000) {
     roots = [path.join(home, "Desktop"), path.join(home, "Documents"), path.join(home, "Downloads"), home];
     for (const l of "CDEFGHIJKLMNOPQRSTUVWXYZ") if (fs.existsSync(l + ":\\")) roots.push(l + ":\\");
   }
-  const end = Date.now() + limit, seen = new Set(), out = [];
-  let level = roots.map(r => path.resolve(r));
-  for (let depth = 0; depth < 7 && level.length; depth++) {
-    const next = [];
-    for (const d of level) {
-      if (Date.now() > end) break;
-      if (seen.has(d)) continue; seen.add(d);
-      if (isOld(d)) out.push(d);
-      let ents = []; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) {}
-      for (const e of ents) if (e.isDirectory() && !SKIP.test(e.name)) next.push(path.join(d, e.name));
-    }
-    // Les dossiers au nom de DTK d'abord : le temps limité doit servir à eux.
-    level = next.sort((a, b) => /dtk/i.test(b) - /dtk/i.test(a));
+  const end = Date.now() + limit, seen = new Set(), out = [], queue = roots.map(r => [path.resolve(r), 0]);
+  while (queue.length && Date.now() < end) {
+    const [d, depth] = queue.shift();
+    if (seen.has(d)) continue; seen.add(d);
+    if (isOld(d)) out.push(d);
+    if (depth > 6) continue;
+    let ents = []; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) {}
+    // Un dossier au nom de DTK passe devant : le temps limité doit servir à lui, sous-dossiers compris.
+    for (const e of ents) if (e.isDirectory() && !SKIP.test(e.name)) queue[/dtk/i.test(e.name) || isOld(d) ? "unshift" : "push"]([path.join(d, e.name), depth + 1]);
   }
   return [...new Set(out)].filter(d => used(d) > 0).sort((a, b) => used(b) - used(a));
 }

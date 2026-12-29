@@ -26,6 +26,13 @@ jobs:
       - run: npm --prefix app run python
       - run: npm --prefix app run dist
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
+      - name: Retrouver un ancien dossier sur un autre disque
+        shell: bash
+        run: |
+          D="/d/Jeux divers/DTK_Enterprise/DTK_Enterprise/DTK_Enterprise"
+          mkdir -p "$D/server" "$D/ksp-bridge"; touch "$D/server/server.js" "$D/ksp-bridge/bridge.py" "$D/server/.env"
+          node -e 'const t=Date.now();require("./app/ancienne").find().then(r=>{console.log(Date.now()-t,"ms",r);process.exit(/Jeux divers/.test(r[0]||"")?0:1)})'
+          rm -r "/d/Jeux divers"
       - name: Installer comme un joueur
         shell: pwsh
         run: |
