@@ -1,6 +1,6 @@
-- Un bouton prépare KSP : il installe les mods manquants avec CKAN, met à jour un kRPC trop ancien, puis lance le jeu
-- KSP peut ensuite s'ouvrir en même temps que DTK, si tu laisses la case cochée
-- Plus besoin de cliquer sur « Start server » dans kRPC : la liaison se fait toute seule
-- Le pilote automatique MechJeb suit la nouvelle version de kRPC
-- Le rapport est plus lisible, avec la version de chaque mod
-- Version d'essai : rien de tout cela n'a encore été essayé dans le vrai KSP, dis-moi si quelque chose coince
+- Les 55 missions DTK suivent une campagne en 8 chapitres : une mission clé ouvre le chapitre suivant
+- Dans KSP, DTK a sa propre agence et son logo, et chaque mission verrouillée dit laquelle réussir avant
+- Nouvel onglet Campagne dans Mission, avec le même avancement que le Centre de contrôle
+- Une mission proposée n'est plus affichée comme « en cours »
+- Ferme KSP pour que la campagne s'installe, puis relance-le. Une mission déjà acceptée garde ses anciens objectifs
+- Version d'essai : la campagne n'a pas encore été essayée dans le vrai KSP
