@@ -362,3 +362,22 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .secCancel{ background:var(--panel2); border:1px solid var(--line); color:var(--dim);
   font-weight:600; font-size:12.5px; padding:8px 14px; border-radius:11px; cursor:pointer; }
 .secCancel:hover{ border-color:var(--bad); color:var(--ink); }
+
+/* ===== conversation : plus compacte, fluide, agréable ===== */
+@keyframes rpIn{ from{ opacity:0; transform:translateY(7px); } to{ opacity:1; transform:none; } }
+.rpbub{ animation:rpIn .2s ease; }
+@keyframes rpPanelIn{ from{ opacity:0; transform:translateY(-5px); } to{ opacity:1; transform:none; } }
+.secBox.talking{ animation:rpPanelIn .18s ease; }
+/* compacité : la conversation ne doit pas manger tout l'écran */
+.secBox.talking{ padding:14px 15px; }
+.secBox.talking .rphead{ margin-bottom:9px; }
+.secBox.talking .rplog{ max-height:32vh; scroll-behavior:smooth; gap:9px; margin-bottom:10px; }
+.secBox.talking .rpvoice{ margin-bottom:8px; }
+.secBox.talking .rpmic{ padding:12px; font-size:14.5px; border-radius:12px; }
+.secBox.talking .rpname{ font-size:15px; }
+/* indicateur « elle écrit… » */
+.rptyping{ display:inline-flex !important; gap:5px; align-items:center; padding:12px 14px !important; }
+.rptyping span{ width:6px; height:6px; border-radius:50%; background:var(--dim); display:inline-block; animation:rpDot 1s infinite ease-in-out; }
+.rptyping span:nth-child(2){ animation-delay:.16s; }
+.rptyping span:nth-child(3){ animation-delay:.32s; }
+@keyframes rpDot{ 0%,80%,100%{ opacity:.3; transform:translateY(0); } 40%{ opacity:1; transform:translateY(-3px); } }

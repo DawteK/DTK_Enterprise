@@ -322,7 +322,7 @@ function openStaff(skipFetch){
 }
 
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
-let rpChar=null, rpMsgs=[], rpOpen=false;
+let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false;
 let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
 // La conversation vit DANS l'HUD (panneau #secBox), jamais dans une modale qui cache le reste.
 function rpHost(){ return $("secBox"); }
@@ -461,7 +461,7 @@ async function rpStartListen(){
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
   rpStopListen();
-  rpMsgs.push({role:"user",content:txt}); rpView();
+  rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
   let spoke=false;
   try{
@@ -469,6 +469,7 @@ async function rpDoSend(txt){
     if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
+    rpThinking=false;
     if(r.ok && j && j.reply){
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
       if(j.actions && j.actions.length) rpDoActions(j.actions);
@@ -478,9 +479,27 @@ async function rpDoSend(txt){
       return;
     }
     else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer la conversation.)"}); }
-  }catch(e){ rpMsgs.push({role:"assistant",content:"(La conversation fonctionne via le serveur auto-hébergé, avec ta clé API Claude.)"}); }
-  rpSaveMsgs(rpChar.id); rpView();
+  }catch(e){ rpThinking=false; rpMsgs.push({role:"assistant",content:"(La conversation fonctionne via le serveur auto-hébergé, avec ta clé API Claude.)"}); }
+  rpThinking=false; rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
+}
+// Premier contact avec un personnage : il se présente lui-même (nom + rôle), à sa propre voix.
+async function rpIntro(){
+  try{
+    if(!rpChar || rpMsgs.length) return;
+    const instr="[PREMIER CONTACT] Le directeur ("+((S&&S.director)||"le directeur")+") vient te voir pour la première fois de la session. Présente-toi TOI-MÊME, brièvement et chaleureusement — ton nom et ton rôle dans l'entreprise — en 1 à 2 phrases, pleinement en RP (aucune méta).";
+    const payload={ character:rpChar.id, messages:[{role:"user",content:instr}], director:S.director, company:S.company };
+    if(rpChar.id==="noemie" && S.secretary){ payload.secretaryName=S.secretary.name; payload.secretaryGender=S.secretary.gender; }
+    rpThinking=true; rpView();
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+    const j=await r.json().catch(()=>null);
+    rpThinking=false;
+    if(r && r.ok && j && j.reply && rpChar && !rpMsgs.length){
+      rpMsgs=[{role:"assistant",content:j.reply}]; rpSaveMsgs(rpChar.id); rpView();
+      const rearm=()=>{ if(rpOpen && rpHands && rpChar) rpStartListen(); };
+      if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
+    } else rpView();
+  }catch(e){ rpThinking=false; rpView(); }
 }
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
 function rpDoActions(actions){
@@ -507,7 +526,7 @@ function rpPicker(){
     <div class="rppick">${rosterActive().map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<button class="rppickItem" data-c="${c.id}"><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></button>`).join("")}</div>
     <div class="rpfoot"><button class="rplink" data-a="min">▾ réduire</button></div>`;
   C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
-  C.querySelectorAll(".rppickItem").forEach(b=>b.onclick=()=>{ const p=rosterActive().find(x=>x.id===b.dataset.c); if(!p)return; rpChar={id:p.id,n:p.name,r:p.role}; rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); });
+  C.querySelectorAll(".rppickItem").forEach(b=>b.onclick=()=>{ const p=rosterActive().find(x=>x.id===b.dataset.c); if(!p)return; rpChar={id:p.id,n:p.name,r:p.role}; rpMsgs=rpLoad(rpChar.id); rpView(); rpSyncFromServer(rpChar.id); if(!rpMsgs.length) rpIntro(); });
 }
 function rpView(){
   if(rpVoiceOk()) rpHands=true;   // mode principal : conversation vocale mains libres
@@ -519,7 +538,8 @@ function rpView(){
   const dirIni=(((S&&S.director)||'V')[0]||'V').toUpperCase();
   C.innerHTML=`<div class="rphead"><div class="rpava them">${ini}</div><div style="flex:1"><div class="rpname">${esc(dispName)}</div><div class="rprole">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div></div><button class="rpmin" data-a="min" title="Réduire">▾</button></div>
     <div id="rplog" class="rplog">${
-      rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):'<div class="rpempty">La conversation commence… clique sur « Démarrer la conversation » et parle.</div>'
+      (rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):(rpThinking?'':'<div class="rpempty">La conversation commence… clique sur « Démarrer la conversation » et parle.</div>'))
+      + (rpThinking?`<div class="rpbub them"><div class="rpava them sm">${ini}</div><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
     }</div>
     <div class="rpvoice">
       ${rpVoiceOk()?'<button class="rpmic" data-a="mic">🎤 Démarrer la conversation</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
