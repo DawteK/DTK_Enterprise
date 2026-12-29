@@ -1,5 +1,5 @@
 # Construit l'installateur Windows, l'installe sur un vrai Windows et joue un essai complet.
-# Ne publie rien : l'installateur est gardé quelques jours avec le résultat, sans version publique.
+# Ne publie rien : l'installateur est gardé 30 jours avec le résultat, sans version publique.
 name: Application Windows
 on:
   push:
@@ -50,11 +50,17 @@ jobs:
         if: always()
         shell: bash
         run: sha256sum app/dist/*.exe
-      - uses: actions/upload-artifact@v4
-        if: always()
+      - name: Contenu de l'application
+        shell: bash
+        run: |
+          npx --prefix app asar list app/dist/win-unpacked/resources/app.asar | grep -v node_modules
+          ls -A app/dist/win-unpacked/resources app/dist/win-unpacked/resources/ksp-bridge app/dist/win-unpacked/resources/mod-ksp/*
+      # Le fichier .exe tel quel, sans archive à décompresser. Seulement si l'essai a réussi.
+      - uses: actions/upload-artifact@v7
         with:
-          name: DTK-Enterprise-Windows
-          retention-days: 7
-          path: |
-            app/dist/*.exe
-            captures
+          path: app/dist/Installer-DTK-Enterprise.exe
+          archive: false
+          retention-days: 30
+      - uses: actions/upload-artifact@v7
+        if: always()
+        with: { name: captures, path: captures, retention-days: 7 }
