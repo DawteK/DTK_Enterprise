@@ -1,0 +1,39 @@
+"use strict";
+// Le découpage de la voix et l'oreille du micro, sans navigateur.
+const { test } = require("node:test");
+const assert = require("node:assert/strict");
+const fs = require("node:fs"), path = require("node:path"), vm = require("node:vm");
+const win = {}; for (const f of ["tts", "micro"]) vm.runInNewContext(fs.readFileSync(path.join(__dirname, "../../js", f + ".js"), "utf8"), { window: win, localStorage: { getItem: () => null }, Audio: function () {}, URL });
+const speech = require("../speech"), voice = require("../voice");
+const flat = t => t.replace(/\s+/g, " ").trim();
+
+test("voix : la première phrase part seule, et rien ne se perd", () => {
+  const P = win.DTK_TTS.pieces;
+  for (const t of ["Bonjour.", "Oui ! Il vous reste 3.5 millions, M. Dupont. Le contrat finit demain. Je m'en occupe ?", "*sourit* Très bien. « On y va », disait-il. Et après… on verra", "mot ".repeat(700), "a".repeat(2500), "Une phrase assez longue pour partir seule. " + "Encore une phrase utile. ".repeat(60)]) {
+    const l = P(flat(t)); assert.equal([...l].join("").replace(/\s/g, ""), t.replace(/\s/g, "")); assert.ok(l.every(p => p.length <= 1000));
+  }
+  assert.deepEqual([...P("Il vous reste vingt-cinq mille en fonds. C'est assez. On y va ?")], ["Il vous reste vingt-cinq mille en fonds.", "C'est assez. On y va ?"]);
+  assert.equal(P("Je vous présente demain matin M. Dupont. Il est ingénieur.")[0], "Je vous présente demain matin M. Dupont.");
+});
+test("voix : les symboles se disent, une lecture qui saute des mots se voit", () => {
+  assert.equal(speech.prepare("Il faut un TWR > 1.2 et ≤ 80 % → on valide").text, "Il faut un rapport poussée-poids supérieur à 1,2 et au plus 80 pour cent, puis on valide");
+  const t = "Le contrat finit demain soir, il manque un parachute, et je prépare la liste des pièces.";
+  assert.equal(voice.fidelity(t, t), 1);
+  assert.ok(voice.fidelity(t, "Le contrat finit demain soir, il manque un parachute.") < .85);
+  assert.ok(voice.fidelity(t, "Bien sûr, avec plaisir, que puis-je faire pour vous aujourd'hui ?") < .6);
+});
+test("micro : un bruit constant devient du silence, une voix se détache", () => {
+  const run = (levels, strict) => { const d = win.DTK_MICRO.detector(strict); let r, t = 0; for (const l of levels) r = d.feed(l, t += 40); return r; };
+  const many = (n, v) => Array(n).fill(v);
+  assert.equal(run(many(100, 2)).spoke, false);
+  const talk = many(100, 2).concat(many(25, 15), many(12, 2)); assert.equal(run(talk).spoke, true); assert.ok(run(talk).quiet >= 400);
+  const motor = many(100, 15).concat(many(25, 60), many(12, 15)); assert.ok(run(motor).quiet >= 400);
+  assert.equal(run(many(100, 2).concat(many(120, 15))).spoke, false);   // un moteur qui s'allume
+  assert.equal(run(many(100, 2).concat(many(4, 30), many(20, 2)), true).spoke, false);   // un claquement ne coupe pas la voix
+  assert.equal(run(many(100, 2).concat(many(12, 30)), true).spoke, true);
+});
+test("micro : une phrase en suspens attend la suite", () => {
+  const U = win.DTK_MICRO.unfinished;
+  for (const t of ["Je voudrais que", "Il faut aussi,", "On prend le…", "Et puis donc."]) assert.equal(U(t), true, t);
+  for (const t of ["Combien nous reste-t-il ?", "Oui.", "Lance la fusée", "Ouvre les finances."]) assert.equal(U(t), false, t);
+});

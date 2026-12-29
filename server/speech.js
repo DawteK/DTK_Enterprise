@@ -26,6 +26,7 @@ function oral(t) {
   s = s.replace(/(Δ|delta)[\s-]?v(?!\p{L})/giu, "delta V").replace(/(^|[^\p{L}])dV(?!\p{L})/gu, "$1delta V");
   s = s.replace(/\bTWR\b/g, "rapport poussée-poids").replace(/\bIsp\b/gi, "impulsion spécifique").replace(/\bgo\s*\/\s*no[\s-]?go\b/gi, "go, no go").replace(/\bno-go\b/gi, "no go");
   s = s.replace(/\b([A-Z]{2,3})-([A-Z]{0,2})(\d+)\b/g, (m, a, b, n) => (a + b).split("").join(" ") + " " + n);   // LV-T45, RT-5
+  s = s.replace(/\s*(?:≤|<=)\s*/g, " au plus ").replace(/\s*(?:≥|>=)\s*/g, " au moins ").replace(/\s*<\s*(?=\d)/g, " inférieur à ").replace(/\s*>\s*(?=\d)/g, " supérieur à ").replace(/\s*[→➜]\s*/g, ", puis ").replace(/\s=\s/g, " égale ").replace(/\s&\s/g, " et ").replace(/(\d)\s*%/g, "$1 pour cent");
   s = s.replace(/[≈~]\s*(?=\d)/g, "environ ").replace(/[×x]\s?(?=\d)/g, "fois ").replace(/(^|\s)[-−](?=\d)/g, "$1moins ").replace(/(^|\s)\+\s?(?=\d)/g, "$1plus ");
   s = s.replace(/^\s*[-•–]\s+/gm, "").replace(/\s+[—–]\s+/g, ", ").replace(/\s*\(([^)]*)\)/g, ", $1,").replace(/[\p{Extended_Pictographic}\u200d\ufe0f#_`]/gu, "").replace(/\.{3}/g, "…");
   return s.replace(/\s+/g, " ").replace(/\s+([,.…])/g, "$1").replace(/,\s*([,.!?;:])/g, "$1").trim();

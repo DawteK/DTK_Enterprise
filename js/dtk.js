@@ -211,6 +211,7 @@ function render(){
   $("coSub").textContent="Direction : "+(S.director||"Directeur");
   $("logo").textContent=(cn.replace(/[^A-Za-zÀ-ÿ ]/g,'').split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join('')||"DTK").slice(0,3);
   $("t-son").textContent="Bruitages : "+(S.sfx?"activés":"coupés");
+  $("t-couper").textContent="Lui couper la parole : "+(rpCutOn()?"activé":"désactivé");
   { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"activée":"coupée"); }
   renderSec();
   renderQuests();
@@ -295,7 +296,7 @@ async function openCarnet(){
 }
 // Un rappel échu : elle le dit de vive voix, même si elle avait quitté la pièce.
 setInterval(async()=>{
-  if(!S.id||rpBusy||rpThinking||rpStarting||rpMoves) return;
+  if(!S.id||rpBusy||rpThinking||rpStarting||rpMoves||window.DTK_TTS.speaking()) return;
   try{ const j=await (await fetch("/api/carnet/due",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||""})})).json(); if(j.item) rpProDeliver("Rappel qu'il t'avait demandé : "+j.item.text,true); }catch(e){}
 },15000);
 
@@ -305,9 +306,10 @@ let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false;
 let rpHere=null;      // qui est dans la pièce pendant une réunion (null : l'équipe choisie)
 let rpMoves=null;     // entrées et sorties décidées par le dernier échange, jouées une fois la réplique dite
 const rpGone=new Set();   // priés de sortir : ils ne reprennent pas la parole d'eux-mêmes
-let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
+let rpListening=false, rpHands=false, rpBusy=false, rpStarting=false;
+let rpLost=null, rpTurn=null, rpSlow=null;   // enregistrement pas encore transcrit ; délais de l'échange en cours ; attente qui se prolonge
 // Secrétaire proactive : elle te prévient d'elle-même à partir de tes VRAIES données KSP.
-let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0;
+let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0, _proNews=[];
 // La conversation vit DANS l'HUD (panneau #secBox), jamais dans une modale qui cache le reste.
 function rpHost(){ return $("secBox"); }
 function rpCollapse(){ rpOpen=rpFull=false; try{ rpStopListen(); }catch(e){} rpHands=false; renderSec(); }
@@ -328,7 +330,7 @@ function rpClean(a){
 let rpError="";   // panne en cours : affichée avec « Réessayer », jamais enregistrée
 // Un geste entre *astérisques* se lit dans la même ligne que la parole ; jamais de ligne vide.
 function rpText(s){ return esc(String(s||"").trim().replace(/(\*[^*\n]+\*)[ \t]*\n+\s*/g,"$1 ").replace(/\n\s*\n+/g,"\n")).replace(/\*([^*\n]+)\*/g,"<em>$1</em>"); }
-function rpLoad(id){ rpError=""; try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return rpClean(a); } }catch(e){} return []; }
+function rpLoad(id){ rpError=""; rpLost=null; try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return rpClean(a); } }catch(e){} return []; }
 function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
 // Accueil scripté (repli hors-ligne) : la secrétaire t'accueille et rappelle le lien KSP.
 function rpSeedWelcome(){
@@ -361,7 +363,7 @@ async function rpGreetOpening(){
       if(rpOpen && rpChar && rpChar.id==="noemie") rpView();
       // Mode vocal automatique : elle parle, puis se met à t'écouter toute seule (mains libres).
       const autoListen=()=>{ if(rpOpen && rpHands && rpChar) rpStartListen(); };
-      if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, "secretary", autoListen); else autoListen();
+      rpSay(j.reply, "secretary", autoListen);
     }
   }catch(e){}
 }
@@ -413,7 +415,7 @@ async function rpSyncFromServer(id){
     }
   }catch(e){}
 }
-// Micro UNIVERSEL : le navigateur enregistre, le serveur transcrit (Whisper).
+// Micro (js/micro.js) : le navigateur enregistre, le serveur transcrit.
 function rpVoiceOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
 // Whisper invente souvent une phrase type sur un silence ("Merci d'avoir regardé cette vidéo",
 // "Sous-titres...", etc.). On les filtre pour ne pas les envoyer comme un vrai message.
@@ -424,70 +426,78 @@ function sttJunk(t){
   var exact=["merci","merci a tous","thank you","au revoir","a bientot","bye","sous titres"];
   return exact.indexOf(s)>-1;
 }
-function rpStopStream(){ try{ if(rpStream){ rpStream.getTracks().forEach(t=>t.stop()); rpStream=null; } }catch(e){} }
-function rpVadStop(){ try{ if(rpVad){ clearInterval(rpVad); rpVad=null; } }catch(e){} try{ if(rpVadAC){ rpVadAC.close(); rpVadAC=null; } }catch(e){} }
-function rpVadStart(stream){
-  rpVadStop();
-  try{
-    const ACc=window.AudioContext||window.webkitAudioContext; if(!ACc) return;
-    rpVadAC=new ACc();
-    const an=rpVadAC.createAnalyser(); an.fftSize=512;
-    rpVadAC.createMediaStreamSource(stream).connect(an);
-    const buf=new Uint8Array(an.fftSize);
-    let spoke=false, quiet=0; const t0=Date.now();
-    rpVad=setInterval(()=>{
-      if(!rpListening){ rpVadStop(); return; }
-      an.getByteTimeDomainData(buf);
-      let dev=0; for(let i=0;i<buf.length;i++){ const dd=buf[i]-128; dev+=dd*dd; }
-      const rms=Math.sqrt(dev/buf.length);
-      if(rms>6){ spoke=true; quiet=0; } else if(spoke&&!quiet) quiet=Date.now();   // heure réelle : un minuteur ralenti ne rallonge pas l'attente
-      if(quiet && Date.now()-quiet>=1100){ rpVadStop(); rpStopListen(false); return; }
-      if(!spoke && Date.now()-t0>9000){ rpVadStop(); rpStopListen(true); if(rpHands&&rpChar) rpStartListen(); }
-    },130);
-  }catch(e){}
-}
 function rpSyncMic(){
   const c=rpHost(); if(!c)return;
-  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.innerHTML = MIC+(rpBusy?"<span>Je note</span>" : rpListening?"<span>Je vous écoute</span>"+WAVE : "<span>Parler</span>"); mic.classList.toggle("rec",rpListening); }
+  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.innerHTML = MIC+(rpBusy?"<span>"+(rpBusy==="lent"?"Connexion lente, je réessaie":"Je note")+"</span>" : rpListening?"<span>Je vous écoute</span>"+WAVE : "<span>Parler</span>"); mic.classList.toggle("rec",rpListening); }
 }
-function rpStopListen(cancel){ rpVadStop(); rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
+function rpSetBusy(on){ clearTimeout(rpSlow); rpBusy=on; if(on) rpSlow=setTimeout(()=>{ if(rpBusy){ rpBusy="lent"; rpSyncMic(); } },3500); rpSyncMic(); }
+function rpStopListen(){ rpListening=false; rpStarting=false; rpSetBusy(false); window.DTK_MICRO.close(); window.DTK_TTS.release(); }
+// Ce que le micro raconte, qu'il écoute ou qu'on parle par-dessus la voix de l'équipe.
+function rpEars(over){
+  return {
+    speech(){ if(over){ window.DTK_TTS.hold(); rpListening=true; rpSyncMic(); } },
+    drone(){ window.DTK_TTS.release(); rpListening=false; rpSyncMic(); },   // un bruit continu, pas une voix
+    closed(){ rpListening=false; rpSetBusy(true); },
+    lost(){ rpListening=false; rpSetBusy(false); window.DTK_TTS.release(); toast("Le micro s'est déconnecté. Rebranche-le, puis clique sur Parler.","bad"); },
+    result(r,t){
+      rpSetBusy(false);
+      const junk=!r.error&&sttJunk(r.text);
+      if(over&&junk){ window.DTK_TTS.release(); if(over()) rpGuard(over); else rpStartListen(); return; }   // un bruit, pas une phrase : la réplique reprend où elle en était
+      if(over){ window.DTK_TTS.stop(); window.DTK_BUREAU.speaking(null); rpSettle(true); }
+      rpHeard(r,t);
+    }
+  };
+}
+function rpHeard(r,t){
+  if(r.error){
+    if(r.network){ rpLost=r.blob; rpError=r.error+" Ta phrase est gardée."; rpView(); } else toast(r.error,"bad"); if(rpHands&&rpChar) rpStartListen(); return;
+  }
+  if(sttJunk(r.text)){ toast("Je ne t'ai pas entendu, reparle un peu plus fort.","bad"); if(rpHands&&rpChar) rpStartListen(); return; }
+  rpTurn=t||null; if(rpTurn) rpTurn.envoi=Date.now();
+  const ta=$("rpin"); if(ta) ta.value=r.text; rpDoSend(r.text);
+}
+// « Réessayer » : la même phrase, sans la redire.
+async function rpResend(){
+  const b=rpLost; if(!b||rpBusy) return;
+  rpStopListen(); rpError=""; rpView(); rpSetBusy(true);
+  const r=await window.DTK_MICRO.transcribe(b); if(rpLost!==b) return;
+  rpSetBusy(false); rpLost=null; rpHeard(r);
+}
 async function rpStartListen(manual){
   if(window.DTK_STATUS && !window.DTK_STATUS.openai){ if(manual) toast("Pour parler au micro, ajoute ta clé OpenAI dans Réglages. Tu peux déjà lui écrire.","bad"); return; }
   if(!rpVoiceOk()||!rpChar||rpListening||rpBusy||rpStarting) return;
   rpSettle(true);
-  rpStarting=true;   // bloque toute double-entrée pendant l'await getUserMedia
-  try{ if(window.DTK_TTS) window.DTK_TTS.stop(); }catch(e){}   // barge-in : si elle parle, on la coupe quand tu prends la parole
-  let stream;
-  try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
-  catch(e){ rpStarting=false; window.DTK_RAPPORT.error("micro : "+e.name+" "+e.message); toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
-  rpStream=stream; rpChunks=[]; rpCancel=false;
-  let mime="";
-  try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported){ mime=MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":(MediaRecorder.isTypeSupported("audio/ogg")?"audio/ogg":""); } }catch(e){}
-  try{ rpMedia=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream); }
-  catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStarting=false; rpStopStream(); window.DTK_RAPPORT.error("enregistrement : "+e2.message); toast("Enregistrement non supporté ici.","bad"); return; } }
-  rpMedia.ondataavailable=(e)=>{ if(e.data && e.data.size) rpChunks.push(e.data); };
-  rpMedia.onstop=async ()=>{
-    rpStopStream();
-    if(rpCancel){ rpBusy=false; rpSyncMic(); return; }
-    const blob=new Blob(rpChunks,{type:(rpMedia&&rpMedia.mimeType)||"audio/webm"}); rpChunks=[];
-    if(!blob.size){ rpBusy=false; rpSyncMic(); if(rpHands&&rpChar)rpStartListen(); return; }
-    rpBusy=true; rpSyncMic();
-    try{
-      const r=await fetch("/api/stt",{method:"POST",headers:{"Content-Type":blob.type||"audio/webm"},body:blob});
-      const j=await r.json().catch(()=>({}));
-      rpBusy=false; rpSyncMic();
-      const txt=((j&&j.text)||"").trim();
-      if(r.ok && txt && !sttJunk(txt)){ const ta=$("rpin"); if(ta)ta.value=txt; rpDoSend(txt); }
-      else if(r.ok){ toast("Je ne t'ai pas entendu — reparle, un peu plus fort.","bad"); if(rpHands&&rpChar)rpStartListen(); }
-      else { toast((j&&j.error)||"Transcription indisponible (clé OpenAI ?).","bad"); if(rpHands&&rpChar)rpStartListen(); }
-    }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }
-  };
+  rpStarting=true;   // bloque toute double-entrée pendant l'ouverture du micro
+  window.DTK_TTS.stop();   // si elle parle, on la coupe quand tu prends la parole
+  try{ await window.DTK_MICRO.open(); }
+  catch(e){ rpStarting=false; window.DTK_RAPPORT.error("micro : "+e.name+" "+e.message); toast(e.name==="NotAllowedError"?"Micro refusé. Autorise le micro pour DTK, puis clique sur Parler.":"Le micro ne s'ouvre pas. Vérifie qu'il est branché et qu'aucun autre programme ne le bloque.","bad"); rpSyncMic(); return; }
+  if(!rpStarting){ window.DTK_MICRO.close(); return; }   // on a fermé la conversation entre-temps
   rpStarting=false; rpListening=true; rpSyncMic();
-  try{ rpMedia.start(); if(rpHands) rpVadStart(rpStream); }catch(e){ rpListening=false; rpStopStream(); rpSyncMic(); }
+  try{ window.DTK_MICRO.listen(rpEars()); }
+  catch(e){ window.DTK_RAPPORT.error("enregistrement : "+e.message); toast("Le micro n'a pas pu enregistrer.","bad"); rpStopListen(); }
+}
+// Pendant que l'équipe parle : on peut lui couper la parole en parlant. playing() dit si la réplique dure encore.
+const rpCutOn=()=>{ try{ return localStorage.getItem("dtk_couper")!=="0"; }catch(e){ return true; } };
+function rpGuard(playing){
+  if(!rpHands||rpListening||rpBusy||!window.DTK_MICRO.ready()) return;
+  if(!rpCutOn()) return window.DTK_MICRO.close();
+  try{ window.DTK_MICRO.guard(rpEars(playing)); }catch(e){}
+}
+// Une réplique à voix haute, interruptible ; done() si elle est allée au bout.
+function rpSay(text,role,done){
+  let on=true;
+  if(!rpListening&&!rpBusy) window.DTK_MICRO.stop();
+  window.DTK_TTS.speak(text,role,()=>{ on=false; if(rpListening||rpBusy) return; done(); },()=>{ rpTimes(); rpGuard(()=>on); });
+}
+// Où part le temps entre la fin de sa phrase et la voix : seulement des durées, pour le rapport.
+function rpTimes(){
+  const t=rpTurn; rpTurn=null; if(!t||!t.reponse) return;
+  const now=Date.now();
+  fetch("/api/rapport/page",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({delais:{ecoute:t.ecoute,texte:t.texte,reponse:t.reponse-t.envoi,voix:now-t.reponse,total:now-t.parole}})}).catch(()=>{});
 }
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
-  rpStopListen(); rpSettle(true);
+  window.DTK_MICRO.stop(); window.DTK_TTS.stop(); rpListening=false; rpLost=null; rpSetBusy(false); rpSettle(true);
   if(rpChar.id==="vide") return rpCall(txt);
   rpError=""; rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
@@ -497,7 +507,7 @@ async function rpDoSend(txt){
     const who=rpChar.id;
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
     const j=await r.json();
-    rpThinking=false;
+    rpThinking=false; if(rpTurn) rpTurn.reponse=Date.now();
     if(r.ok && j && j.reply){
       if(!rpChar || rpChar.id!==who) return;   // on est passé à quelqu'un d'autre entre-temps : la réponse est gardée côté serveur
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
@@ -508,10 +518,10 @@ async function rpDoSend(txt){
       const mv=j.moves||{}, mine=rpMoves=(mv.out||[]).length||(mv.in||[]).length?{out:mv.out||[],in:mv.in||[],said:txt,reply:j.reply}:null;
       const then=()=>{ if(!mine) rearm(); else if(rpMoves===mine) setTimeout(()=>{ if(rpMoves===mine) rpSettle(false); },window.DTK_TTS&&window.DTK_TTS.enabled()?150:1800); };   // sans voix, le temps de lire
       if(who==="reunion") rpSpeakTeam(j.reply,then);
-      else if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, who==="noemie"?"secretary":who, then); else then();
+      else rpSay(j.reply, who==="noemie"?"secretary":who, then);
       return;
     }
-    else { rpError="Pas de réponse : "+((j&&j.error)||"erreur inconnue")+"."; }
+    else { rpError="Pas de réponse : "+String((j&&j.error)||"erreur inconnue").replace(/\.$/,"")+"."; }
   }catch(e){ rpThinking=false; rpError="Le programme DTK ne répond pas. Relance DTK si ça dure."; }
   rpThinking=false; rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
@@ -563,7 +573,7 @@ async function rpArrive(ids,said){
     rpThinking=false;
     if(r.ok&&j&&j.reply){
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(here.id); rpView();
-      if(here.id==="reunion") rpSpeakTeam(j.reply,rearm); else window.DTK_TTS.speak(j.reply,here.id==="noemie"?"secretary":here.id,rearm);
+      if(here.id==="reunion") rpSpeakTeam(j.reply,rearm); else rpSay(j.reply,here.id==="noemie"?"secretary":here.id,rearm);
       return;
     }
   }catch(e){}
@@ -592,7 +602,7 @@ function rpSpeakTeam(reply,done){
     if(!l || !rpChar || rpChar.id!=="reunion" || rpListening){ window.DTK_BUREAU.speaking(null); if(!l) done(); return; }   // il a pris la parole : on se tait
     if(!window.DTK_TTS || !window.DTK_TTS.enabled()) return next();
     window.DTK_BUREAU.speaking(l.id);
-    window.DTK_TTS.speak(l.t, l.id==="noemie"?"secretary":(l.id||"secretary"), next);
+    rpSay(l.t, l.id==="noemie"?"secretary":(l.id||"secretary"), next);
   })();
 }
 function rpMeet(){
@@ -621,7 +631,7 @@ async function rpIntro(){
     if(r && r.ok && j && j.reply && rpChar && !rpMsgs.length){
       rpMsgs=[{role:"assistant",content:j.reply}]; rpSaveMsgs(rpChar.id); rpView();
       const rearm=()=>{ if(rpOpen && rpHands && rpChar) rpStartListen(); };
-      if(window.DTK_TTS) window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
+      rpSay(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm);
     } else rpView();
   }catch(e){ rpThinking=false; rpView(); }
 }
@@ -640,28 +650,30 @@ function rpProactive(d){
     if(window.DTK_KSP && !window.DTK_KSP.connected) return;
     if(!_proInit){ rpProSeed(d); return; }   // premier passage : on mémorise sans alerter
     const s=d.save, now=Date.now();
-    let alert=null;
+    const news=[];   // tout ce qui vient d'arriver : rien n'est laissé de côté
     // 1) Fonds bas (réarmé quand ça remonte)
     if(s.funds!=null){
-      if(s.funds<12000 && !_proFundsLow){ _proFundsLow=true; if(!alert) alert="Les caisses sont basses, "+Math.round(s.funds).toLocaleString('fr-CH')+" en fonds — mieux vaut un contrat rentable avant de relancer."; }
+      if(s.funds<12000 && !_proFundsLow){ _proFundsLow=true; news.push("Les caisses sont basses, "+Math.round(s.funds).toLocaleString('fr-CH')+" en fonds — mieux vaut un contrat rentable avant de relancer."); }
       if(s.funds>=20000) _proFundsLow=false;
     }
     // 2) Nouvelle quête DTK disponible
-    (d.quests||[]).forEach(q=>{ if(q&&q.id&&!_proQuest[q.id]){ _proQuest[q.id]=true; if(!alert) alert="Nouvelle mission pour l'entreprise : « "+q.title+" ». Je vous la détaille quand vous voulez."; } });
+    const fresh=(d.quests||[]).filter(q=>q&&q.id&&!_proQuest[q.id]); fresh.forEach(q=>_proQuest[q.id]=true);
+    if(fresh.length) news.push((fresh.length>1?fresh.length+" nouvelles missions":"Nouvelle mission")+" pour l'entreprise : "+fresh.slice(0,3).map(q=>"« "+q.title+" »").join(", ")+(fresh.length>3?" et "+(fresh.length-3)+" autre"+(fresh.length>4?"s":""):"")+". Je vous détaille tout quand vous voulez.");
     // 3) Palier de science franchi
-    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; if(!alert) alert="Vous dépassez "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."; } }
+    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; news.push("Vous dépassez "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."); } }
     // 4) Réputation : palier de 50
-    if(s.reputation!=null){ const before=Math.floor(_proRep/50), after=Math.floor(s.reputation/50); if(after>before && !alert) alert="La réputation de l'entreprise passe un cap ("+Math.round(s.reputation)+") — de meilleurs contrats devraient s'ouvrir."; _proRep=s.reputation; }
-    if(!alert) return;
-    if(now-_proLast < 45000) return;         // pas plus d'une alerte / 45 s
-    if(rpBusy || rpStarting) return;
+    if(s.reputation!=null){ const before=Math.floor(_proRep/50), after=Math.floor(s.reputation/50); if(after>before) news.push("La réputation de l'entreprise passe un cap ("+Math.round(s.reputation)+") — de meilleurs contrats devraient s'ouvrir."); _proRep=s.reputation; }
+    _proNews=_proNews.concat(news).slice(-6);
+    if(!_proNews.length) return;
+    // Pas plus d'une alerte / 45 s, et jamais par-dessus une conversation : la nouvelle attend son tour.
+    if(now-_proLast < 45000 || rpBusy || rpStarting || rpThinking || rpMoves || window.DTK_TTS.speaking()) return;
     _proLast=now;
-    rpProDeliver(alert);
+    const all=_proNews; _proNews=[]; rpProDeliver(all.join(" "));
   }catch(e){}
 }
 async function rpProDeliver(condition,aloud){
   const wasListening = rpListening;
-  try{ if(wasListening) rpStopListen(true); }catch(e){}
+  try{ if(wasListening) rpStopListen(); }catch(e){}
   let line=condition;
   try{
     const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] De ta PROPRE initiative (le directeur ne t'a rien demandé), préviens-le en UNE phrase courte et naturelle, en RP : "+condition}],"noemie");
@@ -675,7 +687,7 @@ async function rpProDeliver(condition,aloud){
   toast(secName().split(/\s+/)[0]+" : "+line.slice(0,70)+(line.length>70?"…":""),"ok");
   const resume=()=>{ if(wasListening && rpHands && rpChar) rpStartListen(); };
   const out=rpGone.has("noemie")&&!aloud;   // on lui a demandé de sortir : elle prévient par écrit
-  if(!out && window.DTK_TTS && window.DTK_TTS.enabled()) window.DTK_TTS.speak(line, "secretary", resume); else resume();
+  if(!out && window.DTK_TTS.enabled()) rpSay(line, "secretary", resume); else resume();
 }
 
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
@@ -752,9 +764,9 @@ function rpView(){
   on("back",()=>{ rpStopListen(); rpHands=false; rpPicker(); });
   on("forget",rpAskForget);
   on("send",()=>{ if(!rpThinking) rpDoSend(ta.value); });
-  on("retry",()=>{ const last=rpMsgs[rpMsgs.length-1]; if(last&&last.role==='user'){ rpMsgs.pop(); rpDoSend(last.content); } });
+  on("retry",()=>{ if(rpLost) return rpResend(); const last=rpMsgs[rpMsgs.length-1]; if(last&&last.role==='user'){ rpMsgs.pop(); rpDoSend(last.content); } });
   on("writetoggle",()=>{ const w=$("rpwrite"); w.hidden=!w.hidden; if(!w.hidden) ta.focus(); });
-  on("mic",()=>{ if(rpListening)rpStopListen(true); else rpStartListen(true); });
+  on("mic",()=>{ if(rpListening)rpStopListen(); else rpStartListen(true); });
   rpSyncMic();
 }
 
@@ -790,13 +802,14 @@ function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rp
 $("switch").onclick=()=>window.DTK_openSave("");
 // Retour à l'accueil ; avec un nom, il ouvre directement le bureau de cette sauvegarde KSP.
 window.DTK_openSave=name=>{ save(); try{ if(name) sessionStorage.setItem("dtk_open",name); }catch(e){} location.reload(); };
-$("settings").onclick=()=>window.DTK_HOME.settings();
+$("settings").onclick=()=>{ const on=rpListening; if(on) rpStopListen(); window.DTK_HOME.settings(()=>{ if(on&&rpOpen&&rpHands&&rpChar) rpStartListen(); }); };   // le micro se tait pendant l'écoute des voix
 $("savemenu").onclick=openSaveMenu;
 $("t-staff").onclick=openStaff;
 $("t-rp").onclick=rpPicker;
 $("t-aide").onclick=openAide;
 $("t-carnet").onclick=openCarnet;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
+$("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
 document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });

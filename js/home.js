@@ -19,7 +19,7 @@
   }
   const saveLabel=s=>h(s.name)+(MODES[s.mode]?" · "+MODES[s.mode]:"")+" · jouée "+when(s.at);
 
-  let ov=null, st=null, ksp=null, onPlay=null, view="home", timer=null, asking=null, linking=null, notice="", gh=null, last="";
+  let ov=null, st=null, ksp=null, onPlay=null, onBack=null, view="home", timer=null, asking=null, linking=null, notice="", gh=null, last="";
   function overlay(){
     if(ov) return;
     ov=document.createElement("div"); ov.className="ob home"; ov.innerHTML='<main class="ob-card" aria-label="Accueil"></main>';
@@ -28,7 +28,8 @@
   }
   function close(){
     clearTimeout(timer); gh=null; if(!ov) return;
-    ov.remove(); ov=null; last=""; document.getElementById("app").inert=false;
+    ov.remove(); ov=null; last=""; document.getElementById("app").inert=false; stopVoice();
+    const f=onBack; onBack=null; if(f) f();
   }
   const card=()=>ov.firstElementChild;
   // Ne redessine que si l'écran change, et jamais pendant une saisie : on perdrait le texte et le focus.
@@ -190,29 +191,41 @@
       <div class="hm-actions"><button class="ob-next" data-a="back">Terminé</button></div>`;
   }
   /* Voix de la secrétaire : écouter avec sa propre clé, puis choisir. */
-  let vc=null, vsel="", vaud=null;
-  async function loadVoice(){ vc=await api("/api/voice"); if(vc&&!vsel) vsel=vc.current; draw(); }
+  let vc=null, vaud=null;
+  async function loadVoice(){ vc=await api("/api/voice"); draw(); }
   function voiceHtml(){
     if(!vc||!vc.available) return "";
     const m=setMsg.voice, cur=vc.current;
-    return `<section class="hm-field"><label for="hmVoice">Voix de la secrétaire</label><p>Écoute avant de choisir. Un extrait coûte moins d'un centime sur ta clé OpenAI.</p>
-      <div class="hm-in"><select id="hmVoice" class="ob-in">${vc.voices.map(v=>`<option value="${h(v.id)}"${v.id===vsel?" selected":""}>${h(v.id[0].toUpperCase()+v.id.slice(1))} (${h(v.note)})${v.id===cur?" · utilisée":""}</option>`).join("")}</select>
-      <button class="hm-btn" data-a="vplay"${m&&m.busy?" disabled":""}>Écouter</button><button class="hm-btn" data-a="vset"${vsel===cur?" disabled":""}>Utiliser</button></div>
+    const name=v=>h(v.id[0].toUpperCase()+v.id.slice(1)), her=vc.voices.filter(v=>v.femme), rest=vc.voices.filter(v=>!v.femme), wait=m&&m.busy;
+    const line=v=>`<li class="hm-row"><div class="hm-main"><b>${name(v)}${v.id===cur?" · utilisée":""}</b><span>${h(v.note)}${v.id===vplaying?" · en écoute":""}</span></div>
+      <button class="hm-btn" data-a="vplay" data-id="${h(v.id)}" aria-label="Écouter ${name(v)}"${wait?" disabled":""}>Écouter</button><button class="hm-btn" data-a="vset" data-id="${h(v.id)}" aria-label="Choisir ${name(v)}"${v.id===cur?" disabled":""}>Choisir</button></li>`;
+    return `<section class="hm-field"><label>Voix de la secrétaire</label><p>Toutes disent la même phrase : écoute, puis choisis. Un extrait coûte moins d'un centime sur ta clé OpenAI, une seule fois.</p>
+      <div class="hm-actions"><button class="hm-btn" data-a="vall"${wait?" disabled":""}>Écouter toutes les voix féminines</button>${vplaying?'<button class="hm-text" data-a="vstop">Arrêter</button>':""}</div>
+      <ul class="hm-rows">${her.map(line).join("")}</ul>
+      <details${rest.some(v=>v.id===cur)?" open":""}><summary>Voix masculines et neutres</summary><ul class="hm-rows">${rest.map(line).join("")}</ul></details>
       ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>`;
   }
-  async function playVoice(){
-    const id=vsel; setMsg.voice={ok:true,busy:true,text:"Préparation de l'extrait…"}; draw(true);
+  let vplaying="", vrun=0;
+  function stopVoice(){ vrun++; vplaying=""; if(vaud){ vaud.pause(); URL.revokeObjectURL(vaud.src); vaud=null; } }
+  // Les mêmes mots, une voix après l'autre.
+  async function playVoices(ids){
+    stopVoice(); window.DTK_TTS.stop(); const mine=vrun;
     try{
-      const r=await fetch("/api/voice/sample",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({voice:id})});
-      if(!r.ok) throw new Error((await r.json()).error);
-      if(vaud){ vaud.pause(); URL.revokeObjectURL(vaud.src); }
-      try{ window.DTK_TTS.stop(); }catch(e){}
-      vaud=new Audio(URL.createObjectURL(await r.blob())); await vaud.play(); setMsg.voice=null;
-    }catch(e){ setMsg.voice={text:e.message||"Écoute impossible."}; }
+      for(const id of ids){
+        setMsg.voice={ok:true,busy:true,text:"Préparation de l'extrait…"}; draw(true);
+        const r=await fetch("/api/voice/sample",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({voice:id})});
+        if(!r.ok) throw new Error((await r.json()).error);
+        const son=await r.blob(); if(mine!==vrun||!ov) return;
+        const a=vaud=new Audio(URL.createObjectURL(son)), end=new Promise(ok=>a.onended=a.onerror=ok);
+        await a.play(); vplaying=id; setMsg.voice=null; draw(true);
+        await end; if(mine!==vrun) return;
+        URL.revokeObjectURL(a.src); vaud=null; vplaying="";
+      }
+    }catch(e){ if(mine!==vrun) return; stopVoice(); setMsg.voice={text:e.message||"Écoute impossible."}; }
     draw(true);
   }
-  async function setVoice(){
-    const r=await api("/api/voice/choose",{voice:vsel});
+  async function setVoice(id){
+    const r=await api("/api/voice/choose",{voice:id});
     setMsg.voice=r&&r.ok?{ok:true,text:"Voix enregistrée. Elle sert dès la prochaine réplique."}:{text:(r&&r.error)||"Le programme DTK ne répond pas."};
     await loadVoice(); draw(true);
   }
@@ -280,9 +293,11 @@
     if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); }
     else if(a==="reprise"){ await api("/api/reprise/start",{}); rep={waiting:true}; window.open("/reprise","_blank"); }
     else if(a==="launch"){ await api("/api/ksp/launch",{go:true,auto:autoOn()}); st.game.phase=st.game.needs.length?"install":"start"; st.game.error=""; }
-    else if(a==="vplay") return playVoice();
-    else if(a==="vset") return setVoice();
-    else if(a==="back"){ if(vaud) vaud.pause(); if(!onPlay) return close(); view="home"; }
+    else if(a==="vplay") return playVoices([id]);
+    else if(a==="vall") return playVoices(vc.voices.filter(v=>v.femme).map(v=>v.id));
+    else if(a==="vstop"){ stopVoice(); setMsg.voice=null; return draw(true); }
+    else if(a==="vset") return setVoice(id);
+    else if(a==="back"){ stopVoice(); if(!onPlay) return close(); view="home"; }
     else if(a==="pick"){ picking=true; linking=asking=null; }
     else if(a==="picked") picking=false;
     else if(a==="keep"&&g) window.DTK_GAMES.link(g,now.rows.find(r=>r.game&&r.game.id===id).save);
@@ -304,7 +319,7 @@
   }
   function wire(){
     ov.onclick=e=>{ const b=e.target.closest("[data-a]"); if(b) act(b.dataset.a,b.dataset.id); };
-    ov.onchange=e=>{ if(e.target.id==="hmVoice"){ vsel=e.target.value; setMsg.voice=null; return draw(true); }
+    ov.onchange=e=>{
       if("auto" in e.target.dataset){ autoKsp=e.target.checked; if(st.game.auto!==null) api("/api/ksp/launch",{auto:autoKsp}); return; }
       if(e.target.dataset.k){ window.DTK_GAMES.hide(e.target.dataset.k,!e.target.checked); return; }
       if(e.target.id!=="hmKsp") return;
@@ -320,6 +335,6 @@
     if(window.DTK_CLOUD.token()) ghSync();
   }
   // Depuis le bureau : uniquement les réglages, puis retour à la partie.
-  function settings(){ if(ov) return; onPlay=null; view="settings"; setMsg={}; overlay(); wire(); draw(true); refresh(); }
+  function settings(then){ if(ov) return; onPlay=null; onBack=then; view="settings"; setMsg={}; overlay(); wire(); draw(true); refresh(); loadVoice(); }
   window.DTK_HOME={open,settings};
 })();

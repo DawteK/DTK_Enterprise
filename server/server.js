@@ -47,6 +47,9 @@ const modDiag = require("./moddiag"); // pourquoi le mod ne répond pas
 const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
 const fly = require("./fly"); // pilotage MechJeb (proposer -> valider -> le pont exécute -> compte-rendu)
 const voice = require("./voice"); // voix et micro OpenAI
+const reseau = require("./reseau"); // appels vers Claude et OpenAI, qui tiennent pendant que KSP tourne
+const CLAUDE = process.env.ANTHROPIC_BASE || "https://api.anthropic.com";
+reseau.onTrouble(t => rapport.note("Réseau", t));
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
 const moments = require("./moments"); // événements de vol et de contrat récents
 const modInstall = require("./modinstall"); // application Windows : le mod DTK se pose tout seul dans KSP
@@ -349,21 +352,8 @@ app.post("/api/rp", async (req, res) => {
     if (tools && !alone) body.tools = tools;
     // Haiku 5.5 réfléchit par défaut, ce qui mangerait le petit max_tokens d'une réplique parlée.
     if (/^claude-haiku-5/.test(model)) body.thinking = { type: "disabled" };
-    let lastErr;
-    for (let i = 0; i < 3; i++) {   // jusqu'a 3 tentatives sur echec reseau passager (fetch failed)
-      try {
-        const r = await fetch((process.env.ANTHROPIC_BASE || "https://api.anthropic.com") + "/v1/messages", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-          body: JSON.stringify(body)
-        });
-        return r.json();
-      } catch (e) {
-        lastErr = e;
-        if (i < 2) await new Promise(res => setTimeout(res, 400 * (i + 1)));
-      }
-    }
-    throw lastErr;
+    const r = await reseau.call(CLAUDE + "/v1/messages", { headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify(body) });
+    return r.json();
   };
   // Le message part vraiment chez le collègue, qui répond avec son métier et garde l'échange en mémoire.
   const transmit = async i => {
@@ -412,7 +402,7 @@ app.post("/api/rp", async (req, res) => {
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { remember(game || company, character, messages, reply); } catch (e) {}
     res.json({ reply, actions, moves: { out: moves.out, in: moves.in } });
-  } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
+  } catch (e) { res.status(502).json({ error: e.network ? e.message : "appel API échoué : " + e.message, detail: e.detail }); }
 });
 
 // Le carnet de la secrétaire, à l'écran ; un rappel échu n'est rendu qu'une fois.
@@ -491,11 +481,11 @@ app.post("/api/tts", async (req, res) => {
     addSpent((text.length / 1000) * +(process.env.TTS_PRICE_PER_1K_CHARS || 0.015));
     res.set("Content-Type", "audio/mpeg");
     res.send(audio);
-  } catch (e) { res.status(e.status === 400 && !voice.legacy() ? 400 : 502).json({ error: "TTS échoué : " + e.message }); }
+  } catch (e) { res.status(e.status === 400 && !voice.legacy() ? 400 : 502).json({ error: "TTS échoué : " + e.message, detail: e.detail }); }
 });
 
 // ---- Choix de la voix de la secrétaire (Réglages) : écouter, puis choisir ----
-const SAMPLE = "Bonjour, monsieur le directeur. C'est un plaisir de travailler avec vous. Par quoi voulez-vous commencer ?";
+const SAMPLE = "Bonjour, monsieur le directeur, quel plaisir de vous revoir ! Vos 3 dossiers sont prêts, et il reste un seul point à vérifier avant le prochain lancement. Par quoi voulez-vous commencer ?";
 const samples = {}; // un extrait déjà payé se réécoute gratuitement
 const isOldVoice = id => id === "nova" && voice.oldAlive(); // la voix d'origine reste proposée jusqu'à son arrêt
 app.get("/api/voice", (req, res) => {
@@ -503,7 +493,7 @@ app.get("/api/voice", (req, res) => {
   res.json({
     available: (process.env.TTS_PROVIDER || "").toLowerCase() === "openai" && !!process.env.OPENAI_API_KEY,
     current: voice.legacy() ? cur : voice.newVoice(cur),
-    voices: (voice.oldAlive() ? [{ id: "nova", note: "voix d'origine, arrêtée par OpenAI le 6 janvier 2027" }] : []).concat(voice.VOICES)
+    voices: (voice.oldAlive() ? [{ id: "nova", femme: true, note: "voix d'origine, OpenAI l'arrête le 6 janvier 2027" }] : []).concat(voice.VOICES)
   });
 });
 app.post("/api/voice/sample", async (req, res) => {
@@ -523,6 +513,13 @@ app.post("/api/voice/choose", (req, res) => {
   catch (e) { res.status(500).json({ error: "Impossible d'écrire server/.env : " + e.message }); }
 });
 
+// Le joueur commence à parler : on ouvre les connexions pour qu'elles soient prêtes à la fin de sa phrase.
+app.post("/api/voice/warm", (req, res) => {
+  if (process.env.OPENAI_API_KEY) reseau.warm(voice.BASE);
+  if (process.env.ANTHROPIC_API_KEY) reseau.warm(CLAUDE);
+  res.json({ ok: true });
+});
+
 // Micro universel : transcription audio -> texte (OpenAI). Marche dans TOUS les
 // navigateurs (Firefox, Safari, Chrome) car le navigateur n'enregistre que l'audio ;
 // la reconnaissance se fait ici, côté serveur.
@@ -540,7 +537,7 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     // On approxime la durée depuis la taille (opus ~16 ko/s).
     addSpent((buf.length / (16000 * 60)) * voice.sttPrice(r.model));
     res.json({ text: r.text });
-  } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
+  } catch (e) { res.status(502).json({ error: e.network ? e.message : "Transcription refusée par OpenAI : " + e.message, detail: e.detail, network: !!e.network }); }
 });
 
 // ---- Rapport de dépannage (Menu, Rapport) ----

@@ -91,7 +91,7 @@
   function wire(){
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
     $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
-    document.addEventListener("click",e=>{ if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix)")) menu(false); });
+    document.addEventListener("click",e=>{ if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix):not(#t-couper)")) menu(false); });
     document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.closest(".pan"),b.dataset.tab));
     $("crewStrip").onclick=()=>open("equipage");
     document.querySelectorAll(".pan").forEach(p=>p.addEventListener("click",e=>{ if(e.target.closest("[data-close]")) close(); }));

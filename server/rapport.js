@@ -37,6 +37,9 @@ function clean(text, hide = {}) {
 
 // ---- Ce que le serveur et la page signalent pendant la session ----
 let notes = [], page = {}, wakeup = null;
+let turns = []; // délais des derniers échanges à la voix, en millisecondes
+const STEPS = [["ecoute", "fin de phrase reconnue"], ["texte", "transcription"], ["reponse", "réponse"], ["voix", "premier son"], ["total", "attente totale"]];
+const median = l => l.slice().sort((a, b) => a - b)[Math.floor(l.length / 2)];
 const calls = {}; // dernière réponse de Claude, de la voix et du micro
 const hour = at => new Date(at).toLocaleTimeString("fr-CH", { hour12: false });
 function note(from, text) {
@@ -49,7 +52,7 @@ function watch(req, res, next) {
   const name = req.method === "POST" && WATCH[req.path]; if (!name) return next();
   const t0 = Date.now(), json = res.json;
   let error = "";
-  res.json = function (o) { if (res.statusCode >= 400) error = String((o && o.error) || "sans détail"); return json.call(this, o); };
+  res.json = function (o) { if (res.statusCode >= 400) error = String((o && o.error) || "sans détail") + (o && o.detail ? " (" + o.detail + ")" : ""); return json.call(this, o); };
   res.on("finish", () => {
     calls[name] = { at: Date.now(), ms: Date.now() - t0, ok: res.statusCode < 400, code: res.statusCode };
     if (res.statusCode >= 400) note(name, res.statusCode + " " + error);
@@ -117,6 +120,7 @@ async function build(s, now = Date.now()) {
   li("Modèle", s.model + ", voix " + (process.env.TTS_PROVIDER || "aucune"));
   li("Micro", page.micro || "pas encore vérifié");
   for (const n of Object.values(WATCH)) if (calls[n]) li(n, (calls[n].ok ? "a répondu" : "en erreur (" + calls[n].code + ")") + " à " + hour(calls[n].at) + ", en " + (calls[n].ms / 1000).toFixed(1) + " s");
+  if (turns.length) li("Délais à la voix (médiane de " + turns.length + ")", STEPS.map(([k, n]) => n + " " + (median(turns.map(t => t[k])) / 1000).toFixed(1) + " s").join(", "));
   h("Dernières erreurs");
   const errs = notes.map(n => hour(n.at) + " " + n.from + " : " + n.text + (n.n > 1 ? " (" + n.n + " fois)" : "")).concat(logs(), ((klog && klog.errors) || []).map(x => "KSP.log : " + x));
   L.push(...(errs.length ? errs.map(e => "- " + m(e)) : ["Aucune erreur notée."]));
@@ -135,6 +139,7 @@ function routes(app, info, envoi) {
     if (b.micro) page.micro = short(b.micro);
     if (b.fenetre) page.fenetre = short(b.fenetre);
     if (b.erreur) note("Page", b.erreur);
+    if (b.delais && STEPS.every(([k]) => Number.isFinite(b.delais[k]) && b.delais[k] >= 0)) turns = turns.concat(b.delais).slice(-20);
     res.json({ ok: true });
   });
   app.post("/api/rapport/envoi", async (req, res) => {
