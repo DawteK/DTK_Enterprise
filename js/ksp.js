@@ -16,6 +16,9 @@
     PRELAUNCH:"prêt au tir", LANDED:"posé", SPLASHED:"amerri", ESCAPING:"en fuite",
     DOCKED:"amarré" };
   const SAT_TYPES = new Set(["satellite","probe","relay"]);
+  // Pas tes vaisseaux : astéroïdes, débris, drapeaux, objets inconnus, science déployée.
+  const NOT_CRAFT = new Set(["spaceobject","asteroid","comet","debris","unknown","flag",
+    "eva","deployedsciencecontroller","deployedscience"]);
 
   function icon(t){ return TYPE_ICON[(t||"").toLowerCase()] || "🛰️"; }
   function sitFr(s){ s=(s||"").toUpperCase(); return SIT_FR[s] || (s? s.toLowerCase() : ""); }
@@ -28,11 +31,13 @@
     return Array.isArray(save.vessels)? save.vessels : [];
   }
   function counts(d){
-    const vs=vesselList(d);
-    const inOrbit=vs.filter(v=>(v.situation||"").toUpperCase()==="ORBITING");
-    const sats=vs.filter(v=>SAT_TYPES.has((v.type||"").toLowerCase()));
+    const all=vesselList(d);
+    const craft=all.filter(v=>!NOT_CRAFT.has((v.type||"").toLowerCase()));
+    const tracked=all.length-craft.length;   // astéroïdes/débris : suivis, mais pas ta flotte
+    const inOrbit=craft.filter(v=>(v.situation||"").toUpperCase()==="ORBITING");
+    const sats=craft.filter(v=>SAT_TYPES.has((v.type||"").toLowerCase()));
     const satsOrbit=sats.filter(v=>(v.situation||"").toUpperCase()==="ORBITING");
-    return { total:vs.length, orbit:inOrbit.length, sats:sats.length, satsOrbit:satsOrbit.length, vs };
+    return { total:craft.length, orbit:inOrbit.length, sats:sats.length, satsOrbit:satsOrbit.length, vs:craft, tracked };
   }
   function ageTxt(){
     const s=Math.max(0,Math.round((Date.now()-KSP.at)/1000));
@@ -75,6 +80,7 @@
     } else {
       fleet=`<div class="kspEmpty">Aucun vaisseau enregistré pour l'instant — construis et lance depuis KSP.</div>`;
     }
+    const trackedLine = c.tracked ? `<div class="kspTracked">+ ${c.tracked} objet(s) suivi(s) (astéroïdes, débris) — hors flotte</div>` : "";
 
     // Vol en cours (kRPC temps réel).
     let flight="";
@@ -91,7 +97,7 @@
         <span class="age">${ageTxt()}</span></div>
       <div class="kspProg">${prog.join("")}</div>
       ${flight}
-      <div class="kspFleetWrap"><div class="kspFleetTitle">Flotte réelle · ${c.vs.length}</div>${fleet}</div>`;
+      <div class="kspFleetWrap"><div class="kspFleetTitle">Flotte réelle · ${c.vs.length}</div>${fleet}${trackedLine}</div>`;
   }
 
   // Écrase les compteurs opérationnels du HUD par la vérité KSP, et neutralise le

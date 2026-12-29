@@ -228,3 +228,4 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .act.ksp-locked .cost::after{ content:" · KSP"; color:var(--accent); }
 @media(max-width:560px){ .kspProg{ grid-template-columns:repeat(3,1fr); } }
 @media(max-width:420px){ .kspProg{ grid-template-columns:repeat(2,1fr); } .kspFleet{ grid-template-columns:1fr; } }
+.kspTracked{ margin-top:7px; color:var(--faint); font-size:11px; font-style:italic; }
