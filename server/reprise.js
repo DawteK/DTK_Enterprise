@@ -6,6 +6,7 @@
  et la fenêtre DTK les récupère. Rien ne quitte l'ordinateur, rien n'est effacé dans le navigateur.
  Armé seulement par l'application, et pour 15 minutes : une visite au hasard n'injecte rien.
 */
+const crypto = require("crypto");
 const KEY = /^dtk_/;
 let until = 0, data = null, empty = false;
 const armed = () => Date.now() < until;
@@ -33,6 +34,9 @@ const PAGE = `<!DOCTYPE html><html lang="fr"><head><meta charset="utf-8"><meta n
 })();
 </script></body></html>`;
 
+// Le seul script écrit dans une page : autorisé par son empreinte, rien d'autre ne s'exécute.
+const CSP = "default-src 'none'; connect-src 'self'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'; script-src 'sha256-" + crypto.createHash("sha256").update(/<script>([\s\S]*)<\/script>/.exec(PAGE)[1]).digest("base64") + "'";
+
 function receive(body) {
   if (!armed()) return { ok: false };
   const d = clean((body || {}).data);
@@ -46,7 +50,7 @@ function take() { const d = data; data = null; if (d) until = 0; return d; }
 function routes(app) {
   if (!process.env.DTK_APP) return;
   if (process.env.DTK_REPRISE) arm();
-  app.get("/reprise", (req, res) => res.type("html").send(PAGE));
+  app.get("/reprise", (req, res) => res.set("Content-Security-Policy", CSP).type("html").send(PAGE));
   app.post("/api/reprise/start", (req, res) => { arm(); res.json({ ok: true }); });
   app.post("/api/reprise", (req, res) => res.json(receive(req.body)));
   app.get("/api/reprise", (req, res) => res.json(state()));

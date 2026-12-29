@@ -10,12 +10,19 @@ const path = require("path");
 const app = express();
 // Le serveur ne répond qu'à la page locale : pas d'en-tête CORS (un autre site ne peut rien lire),
 // et l'hôte demandé doit être la machine elle-même.
+// En-têtes : seuls nos fichiers s'exécutent (un nom de vaisseau ou un code de partie piégé reste du texte),
+// et aucun site ne peut afficher DTK dans un cadre pour faire cliquer « Valider » sans le savoir.
+const CSP = "default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self'; media-src blob: data:; connect-src 'self' https://api.github.com; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
+app.disable("x-powered-by");
+app.use((req, res, next) => { res.set({ "Content-Security-Policy": CSP, "X-Frame-Options": "DENY", "X-Content-Type-Options": "nosniff", "Referrer-Policy": "no-referrer", "Cross-Origin-Resource-Policy": "same-origin", "Cross-Origin-Opener-Policy": "same-origin" }); next(); });
 app.use((req, res, next) => /^(localhost|127\.0\.0\.1)(:\d+)?$/.test(req.headers.host || "") ? next() : res.status(403).end());
 // Seule la page du jeu peut AGIR (POST) : sans ça, n'importe quel site ouvert dans le navigateur
-// pourrait valider une action KSP. Le pont Python n'envoie pas d'en-tête Origin : il passe.
+// pourrait valider une action KSP. Le pont Python n'envoie pas d'en-tête Origin : dans l'application
+// Windows, il donne à la place le mot de passe tiré au démarrage (un vieux pont oublié est donc refusé).
+const OURS = ["http://localhost:", "http://127.0.0.1:"].map(u => u + (process.env.PORT || 8787)), PONT = process.env.DTK_PONT || "";
 app.use("/api", (req, res, next) => {
   const o = req.headers.origin;
-  if (req.method === "GET" || !o || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return next();
+  if (req.method === "GET" || req.method === "HEAD" || (o ? OURS.includes(o) : !PONT || req.headers["x-dtk-pont"] === PONT)) return next();
   res.status(403).json({ error: "origine refusée" });
 });
 app.use("/api/reprise", express.json({ limit: "50mb" })); // toutes les conversations d'un navigateur
@@ -136,6 +143,7 @@ app.get("/api/status", async (req, res) => {
     mod: mod.connected,
     link: kspLink(),
     app: !!process.env.DTK_APP,
+    vault: !!process.env.DTK_CLES,
     modHint: mod.connected ? "" : modInstall.message() || await modDiag.hint(setup.saves().root),
     kspMods: modInstall.missing(setup.saves().root),
     budget: +(process.env.MONTHLY_BUDGET || 50),

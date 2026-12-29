@@ -1,7 +1,7 @@
 {
   "name": "dtk-enterprise",
   "productName": "DTK Enterprise",
-  "version": "0.5.2",
+  "version": "0.5.3",
   "private": true,
   "description": "Ton équipe IA pour Kerbal Space Program",
   "author": "DawteK",
@@ -15,12 +15,17 @@
   },
   "dependencies": {
     "dotenv": "^16.6.1",
-    "electron-updater": "6.6.8",
+    "electron-updater": "6.8.11",
     "express": "^4.22.3"
   },
   "devDependencies": {
     "electron": "^45.8.2",
     "electron-builder": "^26.18.0",
     "playwright-core": "^1.66.1"
+  },
+  "overrides": {
+    "electron-updater": {
+      "semver": "7.8.6"
+    }
   }
 }

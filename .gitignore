@@ -1,7 +1,9 @@
 .DS_Store
 node_modules/
 server/node_modules/
-server/.env
+.env
+*.env
+cles.bin
 server/saves.json
 server/usage.json
 
@@ -12,7 +14,8 @@ ksp-bridge/__pycache__/
 ksp-bridge/dtk_progress.json
 
 # Mémoire RP du serveur (données de jeu locales)
-server/dtk.db
+server/dtk.db*
+server/carnet.json
 server/rpmem.json
 server/rpmem.json.migrated
 ksp-bridge/fly_pending.json

@@ -48,7 +48,7 @@ function loadLocal(){ try{ const r=localStorage.getItem("dtk_save_v4")||localSto
 
 /* ===== journal ===== */
 function logAdd(c,m){ const t=new Date().toLocaleTimeString('fr-CH',{hour:'2-digit',minute:'2-digit'}); S.log.unshift({t,c,m}); if(S.log.length>60)S.log.pop(); }
-function renderLog(){ const el=$("log"); if(el) el.innerHTML=S.log.map(e=>`<div class="entry ${e.c}"><div class="t">${esc(e.t||'')}</div>${esc(e.m)}</div>`).join(""); }
+function renderLog(){ const el=$("log"); if(el) el.innerHTML=S.log.map(e=>`<div class="entry ${esc(e.c)}"><div class="t">${esc(e.t||'')}</div>${esc(e.m)}</div>`).join(""); }
 
 /* ===== audio (petits bips d'interface) ===== */
 let AC=null;
@@ -311,7 +311,7 @@ let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _
 // La conversation vit DANS l'HUD (panneau #secBox), jamais dans une modale qui cache le reste.
 function rpHost(){ return $("secBox"); }
 function rpCollapse(){ rpOpen=rpFull=false; try{ rpStopListen(); }catch(e){} rpHands=false; renderSec(); }
-function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+function esc(s){ return String(s||"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary.name) ? S.secretary.name : c.n; }
 function rpDisplayRole(c){ if(c.id==="noemie" && S.secretary){ return S.secretary.gender==="h"?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur"; } return c.r; }
 function secName(){ return (S.secretary&&S.secretary.name)||"Noémie Carron"; }
@@ -704,7 +704,7 @@ function rpPicker(){
   const others=rosterActive(), chosen=new Set(rpTeam().map(p=>p.id));
   C.className="secBox talking picking";
   C.innerHTML=`<div class="rphead"><div><div class="rpname">Avec qui parler ?</div><div class="rprole">Une seule personne, ou coche jusqu'à trois collègues pour les réunir autour de toi.</div></div><div class="headBtns"><button class="rpbtn" data-a="meet">Réunir les personnes cochées</button><button class="rpbtn" data-a="min">Fermer</button></div></div>
-    <div class="rppick">${others.map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<div class="rppickItem"><button data-c="${c.id}"><span class="pic">${window.DTK_ART.portrait(c.id,c.id==="noemie"&&S.secretary&&S.secretary.gender==="h")}</span><span><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></span></button>${c.id==="noemie"?"":`<label title="Inviter à la réunion"><input type="checkbox" value="${c.id}" ${chosen.has(c.id)?"checked":""}><span class="sr">Inviter ${esc(c.n)} à la réunion</span></label>`}</div>`).join("")}</div>`;
+    <div class="rppick">${others.map(p=>({id:p.id,n:p.name,r:p.role})).map(c=>`<div class="rppickItem"><button data-c="${esc(c.id)}"><span class="pic">${window.DTK_ART.portrait(c.id,c.id==="noemie"&&S.secretary&&S.secretary.gender==="h")}</span><span><span class="nm">${esc(rpDisplayName(c))}</span><span class="rl">${esc(rpDisplayRole(c))}</span></span></button>${c.id==="noemie"?"":`<label title="Inviter à la réunion"><input type="checkbox" value="${esc(c.id)}" ${chosen.has(c.id)?"checked":""}><span class="sr">Inviter ${esc(c.n)} à la réunion</span></label>`}</div>`).join("")}</div>`;
   C.querySelector('[data-a="min"]').onclick=()=>rpSwitch(rpChar||{id:"noemie",n:secName(),r:""});
   C.querySelectorAll("[data-c]").forEach(b=>b.onclick=()=>rpTalkTo(b.dataset.c));
   const boxes=[...C.querySelectorAll("input")], sync=()=>{ const n=boxes.filter(b=>b.checked).length; boxes.forEach(b=>b.disabled=!b.checked&&n>=3); C.querySelector('[data-a="meet"]').disabled=!n; };

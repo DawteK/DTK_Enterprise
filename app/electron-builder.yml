@@ -9,6 +9,7 @@ files:
   - main.js
   - ancienne.js
   - maj.js
+  - cles.js
   - package.json
   - build/icon.ico
   - { from: .., to: ., filter: [index.html, "css/**/*", "js/**/*.js", LICENSE.md] }
@@ -33,3 +34,5 @@ electronFuses:
   enableNodeCliInspectArguments: false
   enableNodeOptionsEnvironmentVariable: false
   onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  grantFileProtocolExtraPrivileges: false

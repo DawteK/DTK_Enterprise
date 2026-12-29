@@ -9,7 +9,6 @@ const fs = require("fs");
 const path = require("path");
 
 const PY = "3.14.11", OUT = path.join(__dirname, "ressources"), PYDIR = path.join(OUT, "python"), ROOT = path.join(__dirname, "..", "..");
-const LIBS = ["krpc==0.9.0", "protobuf==7.37.1"];
 const run = (c, a, o) => execFileSync(c, a, Object.assign({ stdio: "inherit" }, o));
 
 (async () => {
@@ -24,7 +23,7 @@ const run = (c, a, o) => execFileSync(c, a, Object.assign({ stdio: "inherit" }, 
   if (process.platform === "win32") run(path.join(process.env.SystemRoot, "System32", "tar.exe"), ["-xf", zip, "-C", tmp]); else run("unzip", ["-q", zip, "-d", tmp]);
   fs.renameSync(path.join(tmp, "tools"), PYDIR);
   for (const d of ["include", "libs", "Scripts", "Tools", "Lib/ensurepip", "Lib/idlelib", "Lib/tkinter", "Lib/turtledemo", "Lib/test", "Lib/venv", "Lib/site-packages"]) fs.rmSync(path.join(PYDIR, d), { recursive: true, force: true });
-  run(process.platform === "win32" ? "python" : "python3", ["-m", "pip", "install", "--no-deps", "--no-compile", "--only-binary=:all:", "--platform", "win_amd64", "--python-version", "3.14", "--target", path.join(PYDIR, "Lib", "site-packages"), ...LIBS]);
+  run(process.platform === "win32" ? "python" : "python3", ["-m", "pip", "install", "--no-deps", "--require-hashes", "--no-compile", "--only-binary=:all:", "--platform", "win_amd64", "--python-version", "3.14", "--target", path.join(PYDIR, "Lib", "site-packages"), "-r", path.join(__dirname, "python-libs.txt")]);
   fs.rmSync(tmp, { recursive: true, force: true }); fs.rmSync(zip);
 
   const kb = path.join(OUT, "ksp-bridge"); fs.mkdirSync(kb);

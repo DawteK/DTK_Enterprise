@@ -7,15 +7,21 @@ Deux usages :
 Stdlib uniquement (urllib) : aucune dépendance à installer pour cette partie.
 """
 import json
+import os
 import urllib.request
 import urllib.error
 import urllib.parse
+
+# Mot de passe donné par l'application Windows à son propre pont : le serveur refuse les autres.
+HEAD = {"Content-Type": "application/json"}
+if os.environ.get("DTK_PONT"):
+    HEAD["X-DTK-Pont"] = os.environ["DTK_PONT"]
 
 
 def push_state(server_url, summary, data=None):
     url = server_url.rstrip("/") + "/api/ksp"
     body = json.dumps({"summary": summary, "data": data or {}}).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(url, data=body, headers=HEAD, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
             return r.status == 200
@@ -26,7 +32,7 @@ def push_state(server_url, summary, data=None):
 def push_saves(server_url, payload):
     """Publie la liste des parties KSP pour l'écran d'accueil."""
     req = urllib.request.Request(server_url.rstrip("/") + "/api/ksp/saves", data=json.dumps(payload).encode("utf-8"),
-                                 headers={"Content-Type": "application/json"}, method="POST")
+                                 headers=HEAD, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
             return r.status == 200
@@ -45,7 +51,7 @@ def get_fly(server_url):
 def start_fly(server_url, fid):
     """Réserve la manœuvre validée. False (ou serveur muet) = ne rien exécuter."""
     body = json.dumps({"id": fid}).encode("utf-8")
-    req = urllib.request.Request(server_url.rstrip("/") + "/api/fly/start", data=body, headers={"Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(server_url.rstrip("/") + "/api/fly/start", data=body, headers=HEAD, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=6) as r:
             return json.loads(r.read().decode("utf-8")).get("ok") is True
@@ -56,7 +62,7 @@ def report_fly(server_url, fid, ok, msg):
     """Renvoie au serveur le résultat d'une manœuvre exécutée (pour le compte-rendu RP)."""
     url = server_url.rstrip("/") + "/api/fly/report"
     body = json.dumps({"id": fid, "ok": bool(ok), "msg": msg}).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(url, data=body, headers=HEAD, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
             return r.status == 200
@@ -67,7 +73,7 @@ def push_staff(server_url, sid, patch):
     """Crée/met à jour une fiche de personnel sur le serveur DTK (upsert)."""
     url = server_url.rstrip("/") + "/api/staff/" + urllib.parse.quote(sid)
     body = json.dumps(patch).encode("utf-8")
-    req = urllib.request.Request(url, data=body, headers={"Content-Type": "application/json"}, method="POST")
+    req = urllib.request.Request(url, data=body, headers=HEAD, method="POST")
     try:
         with urllib.request.urlopen(req, timeout=8) as r:
             return r.status == 200

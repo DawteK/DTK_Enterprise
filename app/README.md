@@ -3,6 +3,7 @@
 Une fenêtre (Electron), le serveur (`../server`), le pont KSP (`../ksp-bridge`, avec Python embarqué) et le mod déjà compilé. Rien d'autre à installer pour le joueur.
 
 - **Données du joueur** : `%APPDATA%\DTK Enterprise\donnees` (clés, conversations, journaux). Les parties sont dans le stockage de la fenêtre. Ni une mise à jour ni une désinstallation n'y touchent.
+- **Clés** : `cles.js` les chiffre avec Windows (`cles.bin`). Une clé écrite à la main dans `.env` y est déplacée au démarrage.
 - **Premier lancement** : `ancienne.js` cherche l'ancien dossier (play.bat) et en copie les données ; `/reprise` récupère les parties du navigateur.
 - **Mod** : `server/modinstall.js` le copie dans GameData dès que KSP est fermé.
 
@@ -19,6 +20,10 @@ npm --prefix app run dist
 ## Le mod compilé
 
 `build/mod-ksp/DTKEnterprise.dll` est compilé depuis `mod/src`. Après un changement du mod, recompile-le (voir `mod/README.md`) et remplace la DLL et le `.version` ici, sinon l'application installe l'ancien.
+
+## Fichiers vérifiés
+
+Python (`build/python.sha512`), les bibliothèques du pont (`build/python-libs.txt`) et CKAN (`CKAN_SHA256` dans `server/modinstall.js`) sont acceptés seulement si leur empreinte est celle du dépôt. Change la version et l'empreinte ensemble. Les actions GitHub sont fixées par leur commit.
 
 ## Publier une version d'essai
 

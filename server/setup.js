@@ -1,7 +1,7 @@
 "use strict";
 /*
  Mise en route sans fichier à éditer : clés API, connexion GitHub, choix de la partie KSP.
- Les clés restent sur la machine du joueur (server/.env) et ne ressortent jamais par l'API.
+ Les clés restent sur la machine du joueur (server/.env, ou cles.bin chiffré dans l'application Windows) et ne ressortent jamais par l'API.
 */
 const fs = require("fs");
 const path = require("path");
@@ -12,6 +12,19 @@ const CHOICE = process.env.DTK_CHOICE_FILE || path.join(DATA, "ksp_choice.json")
 const GH = process.env.GITHUB_BASE || "https://github.com";
 // Identifiant PUBLIC de l'application OAuth GitHub « DTK Enterprise » (ce n'est pas un secret).
 const GITHUB_CLIENT_ID = "";
+
+// ---- Clés, dans l'application Windows : chiffrées par le programme principal (app/cles.js), jamais en clair sur le disque ----
+const port = process.env.DTK_CLES ? process.parentPort : null, waiting = new Map();
+let asks = 0;
+if (port) port.on("message", e => { const d = e.data || {}, f = waiting.get(d.clesFait); if (f) { waiting.delete(d.clesFait); f(d.error); } });
+function keySet(vars) {
+  if (!port) return envSet(vars);
+  return new Promise((ok, ko) => {
+    const id = ++asks, t = setTimeout(() => { waiting.delete(id); ko(new Error("pas de réponse")); }, 10000);
+    waiting.set(id, err => { clearTimeout(t); if (err) return ko(new Error(err)); Object.assign(process.env, vars); ok(); });
+    port.postMessage({ cles: vars, id });
+  });
+}
 
 // ---- server/.env ----
 function envSet(vars) {
@@ -44,9 +57,9 @@ async function setKey(name, raw) {
     if (r.status === 401) return { ok: false, error: p.nom + " refuse cette clé. Vérifie-la, ou crée-en une nouvelle." };
     checked = r.ok;
   } catch (e) {}
-  const vars = { [p.env]: key };
+  const vars = {};
   if (name === "openai" && !["openai", "elevenlabs"].includes((process.env.TTS_PROVIDER || "").toLowerCase())) vars.TTS_PROVIDER = "openai";
-  try { envSet(vars); } catch (e) { return { ok: false, error: "Impossible d'écrire server/.env : " + e.message }; }
+  try { await keySet({ [p.env]: key }); if (Object.keys(vars).length) envSet(vars); } catch (e) { return { ok: false, error: "Impossible d'enregistrer la clé : " + e.message }; }
   return { ok: true, checked };
 }
 

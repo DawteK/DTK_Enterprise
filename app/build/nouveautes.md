@@ -1,5 +1,5 @@
-- Les 55 missions DTK demandent enfin ce que leur texte annonce : la bonne orbite, l'équipage, l'amarrage, le retour au sol
-- Les missions s'adaptent à ton jeu : la Terre, la Lune et Mars avec Real Solar System, Kerbin, Mun et Minmus sinon
-- Ferme KSP pour que les missions s'installent, puis relance-le
-- Une mission déjà acceptée garde ses anciens objectifs. Si elle te demande Mun sans raison, annule-la dans KSP
-- Version d'essai : ces missions n'ont pas encore été jouées dans le vrai KSP, dis-moi si l'une d'elles coince
+- Tes clés Claude et OpenAI sont maintenant chiffrées par Windows sur ton ordinateur. Rien à refaire, elles sont reprises toutes seules
+- DTK n'accepte plus que sa propre fenêtre et son propre lien avec KSP : un site web ou un autre programme ne peut pas agir à ta place
+- Un code de partie ou un nom de vaisseau piégé ne peut rien exécuter
+- CKAN n'est lancé que si le fichier téléchargé est exactement celui attendu
+- Chaque version est analysée par Microsoft Defender et porte une preuve de son origine

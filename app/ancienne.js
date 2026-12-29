@@ -5,11 +5,10 @@ const fs = require("fs");
 const path = require("path");
 
 const ps = cmd => new Promise(r => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd], { windowsHide: true, timeout: 15000 }, (e, out) => r(String(out || ""))));
-// Seulement les processus DTK. onlyBridge : un pont resté seul enverrait encore l'ancienne partie à l'application.
-async function stop(onlyBridge) {
+// Seulement les processus DTK, et seulement après l'accord du joueur. Un pont oublié ne gêne pas : le serveur refuse ses envois.
+async function stop() {
   if (process.platform !== "win32") return;
-  const node = onlyBridge ? "" : "($_.Name -eq 'node.exe' -and $_.CommandLine -match 'server\\.js') -or ";
-  await ps("Get-CimInstance Win32_Process | Where-Object { " + node + "($_.Name -match '^pythonw?\\.exe$|^py\\.exe$' -and $_.CommandLine -match 'bridge\\.py\"? serve' -and $_.CommandLine -notmatch 'pycache_prefix') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }");
+  await ps("Get-CimInstance Win32_Process | Where-Object { ($_.Name -eq 'node.exe' -and $_.CommandLine -match 'server\\.js') -or ($_.Name -match '^pythonw?\\.exe$|^py\\.exe$' -and $_.CommandLine -match 'bridge\\.py\"? serve' -and $_.CommandLine -notmatch 'pycache_prefix') } | ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }");
 }
 
 const isOld = d => fs.existsSync(path.join(d, "server", "server.js")) && fs.existsSync(path.join(d, "ksp-bridge", "bridge.py"));

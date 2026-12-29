@@ -1,0 +1,3 @@
+# Bibliothèques du pont KSP dans l'application. pip refuse un fichier dont l'empreinte diffère.
+krpc==0.9.0 --hash=sha256:5d483287adae74df2dff7570b0ca885b256ab0a06ee7766cb0072a405e7d02cc
+protobuf==7.37.1 --hash=sha256:95e9203bdda228df098d4edee78602d00d31939189cddebd488e2c3990834cc8

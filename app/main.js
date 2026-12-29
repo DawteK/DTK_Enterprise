@@ -4,12 +4,14 @@
  - Les données du joueur vont dans %APPDATA%\DTK Enterprise\donnees : ni une mise à jour ni une désinstallation n'y touchent.
  - La fenêtre garde l'adresse http://localhost:8787 : c'est elle qui permet de reprendre les parties du navigateur.
 */
-const { app, BrowserWindow, Menu, dialog, session, shell, utilityProcess } = require("electron");
+const { app, BrowserWindow, Menu, dialog, safeStorage, session, shell, utilityProcess } = require("electron");
 const { spawn } = require("child_process");
+const crypto = require("crypto");
 const fs = require("fs");
 const net = require("net");
 const path = require("path");
 const ancienne = require("./ancienne");
+const { vault } = require("./cles");
 
 const ROOT = app.isPackaged ? app.getAppPath() : path.join(__dirname, "..");     // page et serveur
 const RES = app.isPackaged ? process.resourcesPath : path.join(__dirname, "build", "ressources"); // Python, pont, mod
@@ -17,26 +19,35 @@ const DATA = process.env.DTK_DATA_DIR || path.join(app.getPath("userData"), "don
 const PORT = 8787, URL_APP = "http://localhost:" + PORT;                         // fixe : les parties sont rangées sous cette adresse
 const TEST = !!process.env.DTK_TEST;                                             // essais automatiques : aucune question posée
 
-let win = null, maj = null, server = null, bridge = null, quitting = false;
+const PONT = crypto.randomUUID();                                                // mot de passe du jour entre le pont KSP et le serveur
+
+let win = null, maj = null, server = null, bridge = null, quitting = false, cles = null;
 const logFile = n => path.join(DATA, "journaux", n + ".log");
 function log(name, d) { try { fs.appendFileSync(logFile(name), d); } catch (e) {} }
 
 function childEnv(extra) {
-  const env = Object.assign({}, process.env, { DTK_APP: "1", DTK_DATA_DIR: DATA, DTK_CHOICE_FILE: path.join(DATA, "ksp_choice.json"), DTK_ENV_FILE: path.join(DATA, ".env"), PORT: String(PORT), DTK_SERVER: "http://127.0.0.1:" + PORT }, extra);
+  const env = Object.assign({}, process.env, { DTK_APP: "1", DTK_DATA_DIR: DATA, DTK_CHOICE_FILE: path.join(DATA, "ksp_choice.json"), DTK_ENV_FILE: path.join(DATA, ".env"), PORT: String(PORT), DTK_SERVER: "http://127.0.0.1:" + PORT, DTK_PONT: PONT }, extra);
   delete env.PYTHONHOME; delete env.PYTHONPATH; // un autre Python installé ne doit pas se mêler au nôtre
   return env;
 }
 
 function startServer(reprise) {
   return new Promise((ok, ko) => {
-    server = utilityProcess.fork(path.join(ROOT, "server", "server.js"), [], { stdio: "pipe", serviceName: "DTK serveur", env: childEnv({ DTK_MOD_DIR: path.join(RES, "mod-ksp"), DTK_REPRISE: reprise ? "1" : "" }) });
+    server = utilityProcess.fork(path.join(ROOT, "server", "server.js"), [], { stdio: "pipe", serviceName: "DTK serveur", env: childEnv(Object.assign({ DTK_MOD_DIR: path.join(RES, "mod-ksp"), DTK_REPRISE: reprise ? "1" : "", DTK_CLES: cles ? "1" : "" }, cles && cles.read())) });
     server.stdout.on("data", d => log("serveur", d)); server.stderr.on("data", d => log("serveur", d));
-    server.on("message", m => { if (m === "ready") { ok(); if (maj) maj.resend(); } else if (m && m.maj && maj) maj.on(m.maj); });
+    server.on("message", m => { if (m === "ready") { ok(); if (maj) maj.resend(); } else if (m && m.maj && maj) maj.on(m.maj); else if (m && m.cles) saveKeys(m); });
     server.on("exit", code => {
       log("serveur", "[arrêt " + code + "]\n"); ko(new Error("le serveur s'est arrêté (" + code + ")"));
       if (!quitting && win) setTimeout(() => quitting || startServer(false).catch(() => {}), 2000);
     });
   });
+}
+
+// Une clé collée dans les Réglages : le serveur l'a essayée, c'est ici qu'elle est chiffrée.
+function saveKeys(m) {
+  let error = "";
+  try { cles.save(m.cles); } catch (e) { error = String(e && e.message); log("serveur", "[clé non enregistrée : " + error + "]\n"); }
+  try { server.postMessage({ clesFait: m.id, error }); } catch (e) {}
 }
 
 function startBridge() {
@@ -60,7 +71,7 @@ const portFree = () => new Promise(r => { const s = net.createServer(); s.once("
 
 // L'ancienne version (play.bat) occupe la même adresse : on l'arrête, avec l'accord du joueur.
 async function freePort() {
-  if (await portFree()) { if (!TEST) await ancienne.stop(true); return true; }
+  if (await portFree()) return true;
   const old = await fetch(URL_APP + "/api/status", { signal: AbortSignal.timeout(4000) }).then(r => r.json()).then(j => j.server === true).catch(() => false);
   if (!old) { dialog.showErrorBox("DTK Enterprise", "Un autre programme utilise déjà l'adresse dont DTK a besoin (port " + PORT + "). Ferme-le ou redémarre Windows, puis relance DTK."); return false; }
   const r = TEST ? 0 : dialog.showMessageBoxSync({ type: "question", title: "DTK Enterprise", message: "L'ancienne version de DTK tourne encore.", detail: "Il faut l'arrêter pour ouvrir l'application. Rien n'est perdu.", buttons: ["L'arrêter et continuer", "Annuler"], cancelId: 1, noLink: true });
@@ -112,9 +123,14 @@ async function main() {
   Menu.setApplicationMenu(null);
   // Le micro est réservé à notre page ; tout le reste est refusé.
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(["media", "clipboard-sanitized-write"].includes(perm) && isApp(d.requestingUrl || wc.getURL())));
+  session.defaultSession.setPermissionCheckHandler((wc, perm, origin) => ["media", "clipboard-sanitized-write"].includes(perm) && isApp(origin));
   const wait = splash();
   if (!await freePort()) return app.quit();
   const reprise = await firstRun();
+  if (process.platform === "win32" && safeStorage.isEncryptionAvailable()) {
+    cles = vault(DATA, safeStorage);
+    try { cles.migrate(); } catch (e) { log("serveur", "[clés laissées dans .env : " + (e && e.message) + "]\n"); }
+  }
   await startServer(reprise);
   startBridge();
   createWindow(wait);

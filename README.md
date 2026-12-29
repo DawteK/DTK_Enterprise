@@ -4,7 +4,7 @@ Ta carrière **Kerbal Space Program**, dirigée comme une vraie entreprise : une
 
 ## Installer (Windows, version d'essai)
 
-Télécharge `Installer-DTK-Enterprise.exe` dans la [dernière version d'essai](https://github.com/DawteK/DTK_Enterprise/releases), puis double-clique dessus. Rien d'autre à installer. Windows peut afficher une alerte, car l'application n'est pas signée : « Informations complémentaires », puis « Exécuter quand même ». Ensuite, DTK se met à jour en un clic. Détails : [`app/README.md`](app/README.md).
+Télécharge `Installer-DTK-Enterprise.exe` dans la [dernière version d'essai](https://github.com/DawteK/DTK_Enterprise/releases), puis double-clique dessus. Rien d'autre à installer. Windows affiche une alerte, car l'application n'a pas encore de signature payante ou du Microsoft Store : « Informations complémentaires », puis « Exécuter quand même ». [Pourquoi, comment vérifier le fichier, et ce que DTK garde et envoie](SECURITE.md). Ensuite, DTK se met à jour en un clic. Détails : [`app/README.md`](app/README.md).
 
 ## Commencer depuis le code (Windows)
 
@@ -15,7 +15,7 @@ Télécharge `Installer-DTK-Enterprise.exe` dans la [dernière version d'essai](
 Tout se règle ensuite sur l'écran d'accueil, sans fichier à modifier :
 
 - **Parties** : reprends une partie, crée-en une, et choisis la sauvegarde KSP qu'elle suit. Chaque partie a son équipe, ses conversations et ses quêtes.
-- **Clés** : colle ta clé Claude (conversation) et, si tu veux la voix, ta clé OpenAI. Chaque joueur utilise et paie **ses propres clés**. Elles restent dans `server/.env`, jamais dans le dépôt.
+- **Clés** : colle ta clé Claude (conversation) et, si tu veux la voix, ta clé OpenAI. Chaque joueur utilise et paie **ses propres clés**. Elles restent sur l'ordinateur, jamais dans le dépôt : chiffrées par Windows dans l'application, en clair dans `server/.env` avec `play.bat`.
 - **GitHub** (facultatif) : retrouve tes parties sur un autre ordinateur, dans un Gist non listé de ton compte. Les conversations restent sur l'ordinateur où elles ont eu lieu.
 - **KSP** : trouvé tout seul (Steam, GOG, Epic) ; sinon, indique son dossier dans **Réglages**.
 

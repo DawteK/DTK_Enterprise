@@ -47,9 +47,22 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     const page = await until("elle montre DTK", () => cdp.contexts()[0].pages().find(p => p.url().startsWith("http://localhost:8787")));
     page.on("pageerror", e => { console.log("ERREUR PAGE", e.message); process.exitCode = 1; });
     if (WIN) assert.notEqual(oldSrv.exitCode === null && oldSrv.signalCode === null, true, "l'ancien serveur devait s'arrêter");
+    page.on("console", m => { if (/Content.Security.Policy/i.test(m.text())) { console.log("BLOQUÉ PAR LA PAGE", m.text()); process.exitCode = 1; } });
     const st = await api("/api/status");
     assert.ok(st.app && st.anthropic, "clé reprise"); console.log("✓ clé reprise");
     assert.equal((await api("/api/rp/history?company=Ancienne%20SA&character=noemie")).messages.length, 1); console.log("✓ conversations reprises");
+    if (WIN) {   // la clé reprise en clair est passée dans le fichier chiffré par Windows
+      assert.ok(st.vault, "coffre des clés actif");
+      assert.ok(!fs.readFileSync(path.join(data, ".env"), "utf8").includes("fausse-cle"), "clé restée en clair");
+      assert.ok(fs.existsSync(path.join(data, "cles.bin")) && !fs.readFileSync(path.join(data, "cles.bin")).includes("fausse-cle"), "clé non chiffrée");
+      const vol = await fetch("http://127.0.0.1:8787/api/ksp/saves", { method: "POST", headers: { "content-type": "application/json" }, body: "{}" });
+      assert.equal(vol.status, 403, "un programme inconnu ne doit pas se faire passer pour le pont");
+      const cle = "nouvelle-cle-pour-essai-111111";   // collée dans les Réglages : essayée, puis chiffrée
+      const r = await page.evaluate(k => fetch("/api/setup/key", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ name: "anthropic", key: k }) }).then(x => x.json()), cle);
+      assert.deepEqual(r, { ok: true, checked: true });
+      assert.ok(!fs.readFileSync(path.join(data, ".env"), "utf8").includes(cle));
+      console.log("✓ clé chiffrée, envois inconnus refusés");
+    }
     await until("le pont embarqué lit les parties KSP", async () => { const s = await api("/api/ksp/saves"); return s.bridge && s.saves.length === 1 && s.saves[0].name === "Carrière été"; });
     await until("le mod se pose dans KSP", () => fs.existsSync(path.join(ksp, "GameData", "DTKEnterprise", "DTKEnterprise.dll")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTKEnterprise.cfg")));
     await page.screenshot({ path: path.join(shots, "1-avant-reprise.png") });
