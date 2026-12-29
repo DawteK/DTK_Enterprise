@@ -7,7 +7,7 @@ app.whenReady().then(async () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "maj-"));
   async function voit(version) {
     const u = new NsisUpdater({ provider: "github", owner: "DawteK", repo: "DTK_Enterprise" }, { version, name: "essai", isPackaged: true, appUpdateConfigPath: "", userDataPath: tmp, baseCachePath: tmp, whenReady: () => Promise.resolve(), relaunch() {}, quit() {}, onQuit() {} });
-    u.httpExecutor = new ElectronHttpExecutor(() => {}); u.logger = null; u.autoDownload = false; u.allowPrerelease = true;
+    u.httpExecutor = new ElectronHttpExecutor(() => {}); u.setFeedURL({ provider: "github", owner: "DawteK", repo: "DTK_Enterprise" }); u.logger = null; u.autoDownload = false; u.allowPrerelease = true;
     let r = ""; u.on("error", () => {}); u.on("update-available", i => { r = i.version; });
     await u.checkForUpdates(); return r;
   }

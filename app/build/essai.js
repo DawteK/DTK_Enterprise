@@ -73,6 +73,10 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
+    // Un vol en direct, avec les champs que ksp-bridge/live.py envoie vraiment.
+    await page.route("**/api/ksp", async r => { const j = await (await r.fetch()).json(); j.data.live = { available: true, vessel: "Kerbal X", situation: "orbiting", body: "Kerbin", altitude_m: 81234, apoapsis_m: 92000 }; await r.fulfill({ json: j }); });
+    await until("le vol en direct affiche altitude et apoapside", async () => /Kerbal X[\s\S]*81[^\n]*km d'altitude[\s\S]*Ap 92 km/.test(await page.evaluate(() => document.querySelector(".kspFlight").textContent)), 20000);
+    await page.unroute("**/api/ksp");
     // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
     const noms = fs.readdirSync(path.join(root, "css", "equipe"));
     const rates = await page.evaluate(l => Promise.all(l.map(async n => { const i = new Image(); i.src = "css/equipe/" + n; try { await i.decode(); return i.naturalWidth ? "" : n; } catch (e) { return n; } })).then(r => r.filter(Boolean)), noms);
@@ -97,6 +101,13 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await dire("Noémie, vous pouvez sortir.");
     await until("Dimitri, resté seul, prend la place de face", async () => { const p = await assis(["dimitri"]); return p && Math.abs(p[0].x - seule[0].x) < .01 && Math.abs(p[0].h - seule[0].h) < .02; }, 20000);
     await page.screenshot({ path: path.join(shots, "8-dimitri-seul.png") });
+    if (WIN) {   // fenêtre réduite, comme derrière KSP : les minuteurs du micro ne doivent pas ralentir
+      ps("Add-Type -Name W -Namespace N -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n);'; Get-Process | Where-Object { $_.ProcessName -eq 'DTK Enterprise' -and $_.MainWindowHandle -ne 0 } | ForEach-Object { [N.W]::ShowWindow($_.MainWindowHandle, 6) }");
+      await page.waitForTimeout(1000);
+      const tours = await page.evaluate(() => new Promise(r => { let n = 0; const i = setInterval(() => n++, 130); setTimeout(() => { clearInterval(i); r(n); }, 6000); }));
+      assert.ok(tours > 35, "minuteurs ralentis en arrière-plan : " + tours); console.log("✓ fenêtre réduite, rythme gardé (" + tours + " tours en 6 s)");
+      ps("Add-Type -Name W -Namespace N -MemberDefinition '[DllImport(\"user32.dll\")] public static extern bool ShowWindow(IntPtr h, int n);'; Get-Process | Where-Object { $_.ProcessName -eq 'DTK Enterprise' } | ForEach-Object { [N.W]::ShowWindow($_.MainWindowHandle, 9) }");
+    }
     const micro = await page.evaluate(() => navigator.permissions.query({ name: "microphone" }).then(p => p.state)); console.log("  micro :", micro);
     if (WIN) {
       const titles = ps("Get-Process | Where-Object { $_.MainWindowHandle -ne 0 } | ForEach-Object { $_.ProcessName + ' | ' + $_.MainWindowTitle }"); console.log("Fenêtres visibles :\n" + titles);

@@ -48,3 +48,14 @@ test("ancien dossier : le dernier utilisé d'abord, copié sans y toucher ni éc
   assert.equal(fs.readFileSync(path.join(to, "dtk.db"), "utf8"), "déjà là");
   assert.equal(fs.readFileSync(path.join(bon, "server/.env"), "utf8"), "CLE");
 });
+
+test("moments : l'équipe se souvient d'un événement après l'envoi suivant, puis l'oublie", () => {
+  const m = require("../moments");
+  m.clear();
+  m.add("DIRECTEUR DE VOL — Kerbal 1 a atteint l'orbite.  Programme : fonds 10.", 1000);
+  m.add("Programme : fonds 10.", 7000);
+  m.add("CONTRAT VALIDÉ DANS KSP : « Premier vol » est réussi.", 8000);
+  assert.match(m.inject(130000), /il y a 2 min, Kerbal 1 a atteint l'orbite\. il y a 2 min, CONTRAT VALIDÉ/);
+  assert.doesNotMatch(m.inject(130000), /fonds 10/);
+  assert.equal(m.inject(16 * 60000), "");
+});

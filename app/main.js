@@ -97,7 +97,7 @@ const external = u => { try { const p = new URL(u); if (p.protocol === "https:" 
 
 function createWindow(wait) {
   win = new BrowserWindow({ width: 1440, height: 860, minWidth: 960, minHeight: 600, show: false, backgroundColor: "#0d1417", title: "DTK Enterprise", icon: path.join(__dirname, "build", "icon.ico"),
-    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: "no-user-gesture-required" } });
+    webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: "no-user-gesture-required", backgroundThrottling: false } });
   win.once("ready-to-show", () => { win.maximize(); win.show(); if (!wait.isDestroyed()) wait.close(); });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!isApp(url)) { e.preventDefault(); external(url); } });
@@ -122,6 +122,9 @@ async function main() {
   const feed = /^http:\/\/127\.0\.0\.1:\d+\/$/.test(process.env.DTK_MAJ_URL || "") ? process.env.DTK_MAJ_URL : "";   // essais automatiques : une fausse page de versions, sur cet ordinateur
   if (app.isPackaged && (!TEST || feed)) maj = require("./maj").start({ version: app.getVersion(), feed, log: t => log("maj", t), tell: s => { try { server.postMessage({ maj: s }); } catch (e) {} } });
 }
+
+// KSP passe devant en plein écran : le micro et la conversation doivent garder leur rythme derrière lui.
+app.commandLine.appendSwitch("disable-features", "CalculateNativeWinOcclusion");
 
 if (!app.requestSingleInstanceLock()) app.quit();
 else {

@@ -1,5 +1,5 @@
+- Le micro mains libres garde son rythme quand KSP est devant
+- L'altitude et l'apoapside du vol en cours s'affichent
+- L'équipe se souvient des derniers événements : mise en orbite, atterrissage, contrat réussi
 - DTK se met à jour en un clic, sans perdre tes parties ni tes clés
-- Toute l'équipe et les astronautes ont un nouveau portrait illustré
-- On entre et on sort de ton bureau : « Appelle Dimitri », « Rafael, vous pouvez sortir »
-- Noémie tient un carnet : notes, comptes rendus et rappels
-- Les réponses se lisent en entier et les métiers suivent ta vraie partie
+- Nouveaux portraits, entrées et sorties, carnet de la secrétaire

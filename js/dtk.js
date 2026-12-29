@@ -434,14 +434,14 @@ function rpVadStart(stream){
     const an=rpVadAC.createAnalyser(); an.fftSize=512;
     rpVadAC.createMediaStreamSource(stream).connect(an);
     const buf=new Uint8Array(an.fftSize);
-    let spoke=false, silence=0; const t0=Date.now();
+    let spoke=false, quiet=0; const t0=Date.now();
     rpVad=setInterval(()=>{
       if(!rpListening){ rpVadStop(); return; }
       an.getByteTimeDomainData(buf);
       let dev=0; for(let i=0;i<buf.length;i++){ const dd=buf[i]-128; dev+=dd*dd; }
       const rms=Math.sqrt(dev/buf.length);
-      if(rms>6){ spoke=true; silence=0; } else if(spoke){ silence+=130; }
-      if(spoke && silence>=1100){ rpVadStop(); rpStopListen(false); return; }
+      if(rms>6){ spoke=true; quiet=0; } else if(spoke&&!quiet) quiet=Date.now();   // heure réelle : un minuteur ralenti ne rallonge pas l'attente
+      if(quiet && Date.now()-quiet>=1100){ rpVadStop(); rpStopListen(false); return; }
       if(!spoke && Date.now()-t0>9000){ rpVadStop(); rpStopListen(true); if(rpHands&&rpChar) rpStartListen(); }
     },130);
   }catch(e){}

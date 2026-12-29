@@ -58,11 +58,11 @@
     // Vol en cours (kRPC temps réel).
     let flight="";
     if(live.available && live.situation){
-      const name=save.active_vessel || live.name || "Vaisseau actif";
+      const name=live.vessel || save.active_vessel || "Vaisseau actif";
       const bits=[sitFr(live.situation)];
       if(live.body) bits.push("autour de "+live.body);
-      if(live.altitude!=null) bits.push(nfmt(live.altitude/1000)+" km d'altitude");
-      if(live.apoapsis!=null) bits.push("Ap "+nfmt(live.apoapsis/1000)+" km");
+      if(live.altitude_m!=null) bits.push(nfmt(live.altitude_m/1000)+" km d'altitude");
+      if(live.apoapsis_m!=null) bits.push("Ap "+nfmt(live.apoapsis_m/1000)+" km");
       flight=`<div class="kspFlight"><b>${esc(name)}</b> <span>${esc(bits.join(" · "))}</span></div>`;
     }
     box.innerHTML=`<div class="figs">${fig.join("")}<span class="age">${ageTxt()}</span></div>${flight}`;
@@ -95,7 +95,7 @@
     const vs=vl.map(v=>(v.name||"")+":"+(v.situation||"")+":"+(v.body||"")).join("|");
     const q=(Array.isArray(d.quests)?d.quests:[]).map(x=>x.id).join(",");
     const c=(Array.isArray(s.contracts)?s.contracts:[]).map(x=>x.id+":"+x.state).join(",");
-    const fl=l.available?[l.situation,Math.round(l.altitude||0),Math.round(l.apoapsis||0)].join(":"):"";
+    const fl=l.available?[l.situation,l.vessel,Math.round(l.altitude_m||0),Math.round(l.apoapsis_m||0)].join(":"):"";
     return [JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,c,fl].join("~");
   }
   let lastSig=null, lastConn=null;

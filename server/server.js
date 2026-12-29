@@ -39,6 +39,7 @@ const kspMod = require("./mod"); // écriture dans KSP via le mod natif (propose
 const fly = require("./fly"); // pilotage MechJeb (proposer -> valider -> le pont exécute -> compte-rendu)
 const voice = require("./voice"); // voix et micro OpenAI
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
+const moments = require("./moments"); // événements de vol et de contrat récents
 const modInstall = require("./modinstall"); // application Windows : le mod DTK se pose tout seul dans KSP
 fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance DTK)" : kspLink().open ? "KSP a ouvert une autre partie que celle de ce bureau" : kspLink().unlinked || kspLink().missing ? "ce bureau n'est relié à aucune sauvegarde KSP" : "");
 
@@ -91,7 +92,7 @@ app.post("/api/game/enter", (req, res) => {
   const b = req.body || {}, save = String(b.save || ""), prev = setup.choice();
   if (save && !setup.okName(save)) return res.status(400).json({ error: "partie KSP invalide" });
   const newSave = save !== prev.save;
-  if (newSave || !save) kspState = null;
+  if (newSave || !save) { kspState = null; moments.clear(); }
   if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); fly.reset(); }
   const old = rd(STAFF_LOCAL, {}), local = {};
   if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
@@ -154,6 +155,7 @@ app.post("/api/ksp", (req, res) => {
   if ((picked || setup.choice().game) && b.data && b.data.save && b.data.save_name !== picked) return res.json({ ok: false }); // envoi parti avant un changement de partie
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
+  moments.add(b.summary);
   store.addPoint(setup.choice().game, nd.save);
   res.json({ ok: true });
 });
@@ -174,7 +176,7 @@ app.post("/api/mod/cancel", (req, res) => modReply(res, kspMod.cancel((req.body 
 function kspInject() {
   if (!kspState || !kspState.summary) return "";
   if (Date.now() - kspState.at > 15 * 60 * 1000) return ""; // périmé (>15 min) : on ignore
-  return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]";
+  return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]" + moments.inject();
 }
 // Ce qui n'est pas dans la partie n'a pas eu lieu, même glissé en passant dans une anecdote.
 function factsInject() {
