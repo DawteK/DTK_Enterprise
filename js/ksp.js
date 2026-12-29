@@ -100,6 +100,18 @@
       <div class="kspFleetWrap"><div class="kspFleetTitle">Flotte réelle · ${c.vs.length}</div>${fleet}${trackedLine}</div>`;
   }
 
+  // Signature des données réelles : on ne reconstruit le DOM que quand elle change.
+  function dsig(d){
+    if(!d) return "none";
+    const s=d.save||{}, l=d.live||{};
+    const vl=(l.available && Array.isArray(l.vessels_all) && l.vessels_all.length)?l.vessels_all:(Array.isArray(s.vessels)?s.vessels:[]);
+    const vs=vl.map(v=>(v.name||"")+":"+(v.situation||"")+":"+(v.body||"")).join("|");
+    const q=(Array.isArray(d.quests)?d.quests:[]).map(x=>x.id).join(",");
+    const c=(Array.isArray(s.contracts)?s.contracts:[]).map(x=>x.id+":"+x.state).join(",");
+    const fl=l.available?[l.situation,Math.round(l.altitude||0),Math.round(l.apoapsis||0)].join(":"):"";
+    return [s.funds,s.science,s.reputation,(s.crew||[]).length,vs,q,c,fl].join("~");
+  }
+  let lastSig=null, lastConn=null;
   async function poll(){
     try{
       const r=await fetch("/api/ksp",{cache:"no-store"});
@@ -108,8 +120,15 @@
       KSP.data=j&&j.data||null; KSP.at=(j&&j.at)||0; KSP.connected=!!fresh;
       KSP.live=!!(fresh && KSP.data.live && KSP.data.live.available);
     }catch(e){ KSP.connected=false; }
-    render();
-    try{ window.DTK_onKsp&&window.DTK_onKsp(); }catch(e){}
+    const nsig = KSP.connected ? dsig(KSP.data) : "off";
+    if(nsig!==lastSig || KSP.connected!==lastConn){
+      lastSig=nsig; lastConn=KSP.connected;
+      render();
+      try{ window.DTK_onKsp&&window.DTK_onKsp(); }catch(e){}
+    } else {
+      // Rien n'a changé : on ne reconstruit pas le DOM, on rafraîchit juste l'horodatage.
+      const age=document.querySelector("#kspLive .age"); if(age) age.textContent=ageTxt();
+    }
     setTimeout(poll, 4000);
   }
 

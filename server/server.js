@@ -203,12 +203,14 @@ app.post("/api/rp", async (req, res) => {
   const ctx = { director, company, secretaryName, secretaryGender };
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
-  const msgs = (messages || []).slice(-24).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
+  const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
   const model = process.env.MODEL || "claude-3-5-haiku-latest";
-  const maxt = +(process.env.MAX_TOKENS || 400);
+  const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
   const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
-  const system = sysFor(p, ctx) + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
+  // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
+  const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
+  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
