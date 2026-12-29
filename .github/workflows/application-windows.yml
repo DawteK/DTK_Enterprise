@@ -25,6 +25,8 @@ jobs:
       - run: npm --prefix server ci
       - run: npm --prefix app ci
       - run: npm --prefix app run python
+      - run: app/build/ressources/python/python.exe -X utf8 -m unittest discover -s ksp-bridge/tests
+      - run: npm --prefix server test
       - run: npm --prefix app run dist
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
       - name: Retrouver un ancien dossier sur un autre disque

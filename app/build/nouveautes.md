@@ -1,5 +1,5 @@
-- Le micro mains libres garde son rythme quand KSP est devant
-- L'altitude et l'apoapside du vol en cours s'affichent
-- L'équipe se souvient des derniers événements : mise en orbite, atterrissage, contrat réussi
-- DTK se met à jour en un clic, sans perdre tes parties ni tes clés
-- Nouveaux portraits, entrées et sorties, carnet de la secrétaire
+- Les 55 missions DTK demandent enfin ce que leur texte annonce : la bonne orbite, l'équipage, l'amarrage, le retour au sol
+- Les missions s'adaptent à ton jeu : la Terre, la Lune et Mars avec Real Solar System, Kerbin, Mun et Minmus sinon
+- Ferme KSP pour que les missions s'installent, puis relance-le
+- Une mission déjà acceptée garde ses anciens objectifs. Si elle te demande Mun sans raison, annule-la dans KSP
+- Version d'essai : ces missions n'ont pas encore été jouées dans le vrai KSP, dis-moi si l'une d'elles coince
