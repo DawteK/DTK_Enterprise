@@ -7,7 +7,7 @@
    simulation interne du jeu reste intacte. */
 (function(){
   const KSP = { data:null, at:0, connected:false, live:false };
-  const FRESH_MS = 90*1000;   // au-delà, on considère KSP déconnecté
+  const FRESH_MS = 120*1000;   // au-delà, on considère KSP déconnecté (le pont rafraîchit ~toutes les 6 s)
 
   const TYPE_ICON = { satellite:"🛰️", probe:"📡", relay:"📡", ship:"🚀", lander:"🛬",
     rover:"🚙", station:"🛰️", base:"🏗️", plane:"✈️", spaceobject:"☄️", debris:"🗑️",

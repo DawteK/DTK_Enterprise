@@ -317,6 +317,10 @@ def mode_serve(cfg):
                 tag = ("⚑ " + " | ".join(events)) if events else summary[:120]
                 print(f"[{stamp}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {tag}")
                 last = summary
+            else:
+                # Aucun changement : on rafraîchit quand même l'état (horodatage + flotte)
+                # pour que le HUD du site reste « en direct », sans spammer le journal.
+                rpmod.push_state(server, summary, data)
             # Synchronise les Kerbals vers la base du personnel quand ils changent.
             crew = ((data.get("save") or {}).get("crew")) or []
             sig = json.dumps([(k["name"], k.get("state")) for k in crew], ensure_ascii=False)

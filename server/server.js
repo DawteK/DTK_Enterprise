@@ -57,7 +57,12 @@ app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round
 let kspState = null; // { summary, data, at }
 app.post("/api/ksp", (req, res) => {
   const b = req.body || {};
-  kspState = { summary: String(b.summary || "").slice(0, 4000), data: b.data || {}, at: Date.now() };
+  // Une notification d'événement (contrat validé, compte-rendu de vol…) arrive avec data={}.
+  // On ne doit PAS écraser la dernière flotte connue : on garde les données riches précédentes
+  // et on ne rafraîchit que le résumé + l'horodatage. Le HUD reste alimenté.
+  const prev = (kspState && kspState.data) || {};
+  const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
+  kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
   res.json({ ok: true });
 });
 app.get("/api/ksp", (req, res) => res.json(kspState || { summary: "", at: 0 }));
