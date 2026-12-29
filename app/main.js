@@ -85,13 +85,20 @@ async function firstRun() {
   return !!from;
 }
 
+// Petite fenêtre immédiate : le premier lancement cherche l'ancienne version, il ne doit pas paraître figé.
+function splash() {
+  const w = new BrowserWindow({ width: 420, height: 200, frame: false, resizable: false, backgroundColor: "#0d1417", title: "DTK Enterprise", icon: path.join(__dirname, "build", "icon.ico") });
+  w.loadURL("data:text/html;charset=utf-8," + encodeURIComponent('<body style="margin:0;height:100vh;display:grid;place-content:center;text-align:center;background:#0d1417;color:#f3efe6;font:16px Segoe UI,sans-serif"><b style="font-size:24px">DTK Enterprise</b><p style="color:#b9cacb;margin:8px 0 0">Ouverture de ton bureau…</p>'));
+  return w;
+}
+
 const isApp = u => { try { return new URL(u).origin === URL_APP; } catch (e) { return false; } };
 const external = u => { try { const p = new URL(u); if (p.protocol === "https:" || p.href === URL_APP + "/reprise") shell.openExternal(p.href); } catch (e) {} };
 
-function createWindow() {
+function createWindow(wait) {
   win = new BrowserWindow({ width: 1440, height: 860, minWidth: 960, minHeight: 600, show: false, backgroundColor: "#0d1417", title: "DTK Enterprise", icon: path.join(__dirname, "build", "icon.ico"),
     webPreferences: { sandbox: true, contextIsolation: true, nodeIntegration: false, autoplayPolicy: "no-user-gesture-required" } });
-  win.once("ready-to-show", () => { win.maximize(); win.show(); });
+  win.once("ready-to-show", () => { win.maximize(); win.show(); if (!wait.isDestroyed()) wait.close(); });
   win.webContents.setWindowOpenHandler(({ url }) => { external(url); return { action: "deny" }; });
   win.webContents.on("will-navigate", (e, url) => { if (!isApp(url)) { e.preventDefault(); external(url); } });
   win.webContents.on("before-input-event", (e, i) => { if (i.type === "keyDown" && i.key === "F11") win.setFullScreen(!win.isFullScreen()); });
@@ -105,11 +112,12 @@ async function main() {
   Menu.setApplicationMenu(null);
   // Le micro est réservé à notre page ; tout le reste est refusé.
   session.defaultSession.setPermissionRequestHandler((wc, perm, cb, d) => cb(["media", "clipboard-sanitized-write"].includes(perm) && isApp(d.requestingUrl || wc.getURL())));
+  const wait = splash();
   if (!await freePort()) return app.quit();
   const reprise = await firstRun();
   await startServer(reprise);
   startBridge();
-  createWindow();
+  createWindow(wait);
   if (reprise && !TEST) shell.openExternal(URL_APP + "/reprise");
   if (app.isPackaged && !TEST) {
     // Mises à jour depuis GitHub Releases, posées à la fermeture. Aucune version publiée : rien ne se passe.

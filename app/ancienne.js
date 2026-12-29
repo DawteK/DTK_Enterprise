@@ -19,18 +19,18 @@ const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0
 const used = d => Math.max(...SERVER.map(f => mtime(path.join(d, "server", f))));
 
 const SKIP = /^(windows|program files.*|programdata|\$.*|system volume information|recovery|perflogs|appdata|node_modules|steamapps|steam|\.git|\.cache|\.vscode)$/i;
-// Parcours en largeur, borné : dossiers de l'utilisateur puis disques, dix secondes au plus.
-async function find(roots, limit = 10000) {
+// Parcours en largeur, borné : dossiers de l'utilisateur puis disques, six secondes au plus.
+async function find(roots, limit = 6000) {
   if (!roots) {
     const home = require("os").homedir();
     roots = [path.join(home, "Desktop"), path.join(home, "Documents"), path.join(home, "Downloads"), home];
     for (const l of "CDEFGHIJKLMNOPQRSTUVWXYZ") if (fs.existsSync(l + ":\\")) roots.push(l + ":\\");
   }
-  const end = Date.now() + limit, seen = new Set(), out = [], queue = roots.map(r => [path.resolve(r), 0]);
+  let end = Date.now() + limit; const seen = new Set(), out = [], queue = roots.map(r => [path.resolve(r), 0]);
   while (queue.length && Date.now() < end) {
     const [d, depth] = queue.shift();
     if (seen.has(d)) continue; seen.add(d);
-    if (isOld(d)) out.push(d);
+    if (isOld(d)) { out.push(d); end = Math.min(end, Date.now() + 2000); }   // trouvé : encore un instant pour ses copies
     if (depth > 6) continue;
     let ents = []; try { ents = await fs.promises.readdir(d, { withFileTypes: true }); } catch (e) {}
     // Un dossier au nom de DTK passe devant : le temps limité doit servir à lui, sous-dossiers compris.
