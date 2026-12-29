@@ -87,6 +87,31 @@ function kspInject() {
   if (Date.now() - kspState.at > 15 * 60 * 1000) return ""; // périmé (>15 min) : on ignore
   return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]";
 }
+// Les Kerbals (astronautes) par leur nom + reconnaissance du directeur s'il s'est incarné
+// en renommant un Kerbal à son nom. Le directeur n'est PAS un astronaute : il dirige.
+function crewInject(director) {
+  try {
+    if (!kspState || !kspState.data) return "";
+    if (Date.now() - kspState.at > 15 * 60 * 1000) return "";
+    const crew = (kspState.data.save && kspState.data.save.crew) || [];
+    if (!crew.length) return "";
+    const TR = { Pilot: "pilote", Engineer: "ingénieur", Scientist: "scientifique", Tourist: "touriste" };
+    const ST = { Available: "disponible", Assigned: "en mission", Dead: "perdu en mission", Missing: "porté disparu" };
+    const names = crew.slice(0, 25).map(k => k.name + (k.trait ? " (" + (TR[k.trait] || k.trait) + ")" : "")).join(", ");
+    let note = "\n\n[Astronautes (Kerbals) de la partie, que tu connais par leur nom et peux évoquer : " + names + ". Rappel : le directeur n'est PAS un astronaute et ne part jamais en mission — il dirige l'entreprise.";
+    const dir = (director || "").trim().toLowerCase();
+    if (dir) {
+      const me = crew.find(k => (k.name || "").trim().toLowerCase() === dir);
+      if (me) {
+        const tr = TR[me.trait] || (me.trait || "astronaute");
+        const st = ST[me.state] || (me.state || "");
+        note += " IMPORTANT : un Kerbal porte EXACTEMENT le nom du directeur, « " + me.name + " » — c'est LUI qui s'est incarné dans le jeu en renommant un Kerbal à son nom. Reconnais-le comme le directeur en personne (un « ah, tiens, c'est vous »), tiens compte de sa spécialité (" + tr + ") et de son état (" + st + "), et traite-le en patron, pas en employé lambda.";
+      }
+    }
+    note += "]";
+    return note;
+  } catch (e) { return ""; }
+}
 
 // ---- Pilotage de vol (MechJeb) : garde-fou propose -> le directeur valide -> le pont exécute -> rapport ----
 let flyState = null; // { action, params, label, status: pending|confirmed|done|failed|cancelled, result, at }
@@ -183,7 +208,7 @@ app.post("/api/rp", async (req, res) => {
   const maxt = +(process.env.MAX_TOKENS || 400);
   const isFlight = FLIGHT_CREW.includes(character);
   const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
-  const system = sysFor(p, ctx) + kspInject() + flyInject() + (isFlight ? "" : officeInject());
+  const system = sysFor(p, ctx) + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;

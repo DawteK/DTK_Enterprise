@@ -1,0 +1,48 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Mod natif DTK Enterprise pour KSP 1 (1.8 à 1.12).
+    Se compile contre les DLL de TON install KSP. Indique le chemin de tes DLL managées :
+      dotnet build mod/DTKEnterprise.csproj -c Release -p:KSPManaged="C:\...\KSP_x64_Data\Managed"
+    (ou renseigne KSPManaged ci-dessous une fois pour toutes).
+    Sortie : mod/GameData/DTKEnterprise/DTKEnterprise.dll -> à copier dans <KSP>/GameData/.
+  -->
+  <PropertyGroup>
+    <TargetFramework>net472</TargetFramework>
+    <AssemblyName>DTKEnterprise</AssemblyName>
+    <LangVersion>8.0</LangVersion>
+    <AppendTargetFrameworkToOutputPath>false</AppendTargetFrameworkToOutputPath>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+    <AssemblySearchPaths>$(KSPManaged);$(AssemblySearchPaths)</AssemblySearchPaths>
+    <!-- Adapte ce chemin à ton install (ou passe -p:KSPManaged=... au build). -->
+    <KSPManaged Condition="'$(KSPManaged)'==''">C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\KSP_x64_Data\Managed</KSPManaged>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="src\DTKEnterprise.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Assembly-CSharp">
+      <HintPath>$(KSPManaged)\Assembly-CSharp.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine">
+      <HintPath>$(KSPManaged)\UnityEngine.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <Reference Include="UnityEngine.CoreModule">
+      <HintPath>$(KSPManaged)\UnityEngine.CoreModule.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
+    <!-- System.Net (HttpListener) et System.Text.RegularExpressions viennent du framework net472. -->
+  </ItemGroup>
+
+  <!-- Après compilation, copie la DLL dans GameData/DTKEnterprise pour l'install. -->
+  <Target Name="CopyToGameData" AfterTargets="Build">
+    <MakeDir Directories="$(MSBuildProjectDirectory)\GameData\DTKEnterprise" />
+    <Copy SourceFiles="$(OutputPath)DTKEnterprise.dll"
+          DestinationFolder="$(MSBuildProjectDirectory)\GameData\DTKEnterprise" />
+  </Target>
+
+</Project>

@@ -1,0 +1,25 @@
+{
+  "spec_version": "v1.4",
+  "identifier": "DTKEnterprise",
+  "name": "DTK Enterprise",
+  "abstract": "Relie ta carrière KSP à l'interface d'entreprise DTK : lecture ET écriture encadrée (fonds, science, réputation) via un petit serveur local, avec une secrétaire IA côté web.",
+  "author": "DawteK",
+  "$kref": "#/ckan/github/DawteK/DTK_Enterprise",
+  "$vref": "#/ckan/ksp-avc",
+  "license": "unknown",
+  "depends": [
+    { "name": "ModuleManager" }
+  ],
+  "suggests": [
+    { "name": "ContractConfigurator" }
+  ],
+  "install": [
+    {
+      "find": "DTKEnterprise",
+      "install_to": "GameData"
+    }
+  ],
+  "resources": {
+    "homepage": "https://github.com/DawteK/DTK_Enterprise"
+  }
+}

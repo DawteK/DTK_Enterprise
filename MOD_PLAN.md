@@ -1,5 +1,11 @@
 # DTK Enterprise — Plan du mod natif KSP (v2)
 
+> **État : le socle existe déjà** sous `mod/` — mod C# buildable (lecture + écriture encadrée
+> des fonds/science/réputation via un serveur local `127.0.0.1:8900`), `DTKEnterprise.csproj`,
+> fichier de version KSP-AVC, NetKAN, et le client Python `ksp-bridge/dtkmod.py`. Voir
+> `mod/README.md` pour compiler/installer. Les phases ci-dessous restent la feuille de route.
+
+
 Objectif : transformer le pont actuel (web + Python + kRPC, **lecture seule** de l'économie)
 en un **vrai mod KSP en C#**, distribuable **via CKAN**, avec **accès complet** au jeu
 (lecture *et* écriture), tout en gardant le site web « entreprise » tel qu'il est.
