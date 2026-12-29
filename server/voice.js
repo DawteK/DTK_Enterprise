@@ -6,6 +6,7 @@
  que par WebSocket, et gpt-transcribe. On utilise le WebSocket intégré à Node (22 et plus) : aucune
  dépendance à installer, donc une mise à jour du projet suffit.
 */
+const { prepare } = require("./speech");
 const BASE = process.env.OPENAI_BASE || "https://api.openai.com";
 const OLD_MODEL = "gpt-4o-mini-tts";
 const RT_MODEL = "gpt-realtime-2.1-mini";
@@ -52,7 +53,7 @@ const words = t => String(t || "").toLowerCase().normalize("NFD").replace(/[\u03
 // Ce modèle sait converser : on vérifie qu'il a LU le texte au lieu d'y répondre. Tolérant sur les
 // nombres et les sigles, que la transcription écrit autrement.
 function faithful(text, said) {
-  const want = words(text), got = words(said);
+  const want = words(text), got = words(prepare(said).text); // « 3400 m/s » transcrit vaut « 3400 mètres par seconde » dit
   if (!got.length || want.length < 3) return true; // pas de transcription, ou trop court pour juger
   const has = new Set(got), hit = want.filter(w => has.has(w)).length / want.length;
   return hit >= 0.6 && got.length <= want.length * 1.7 + 12;

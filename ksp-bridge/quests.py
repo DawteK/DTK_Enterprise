@@ -172,7 +172,6 @@ def briefing_fr(q, bank, short=False):
     if rw.get("rep"): parts.append(f"+{rw['rep']} réputation")
     if rw.get("science"): parts.append(f"+{rw['science']} science")
     if rw.get("moral"): parts.append(f"+{rw['moral']} moral")
-    if rw.get("menaceKane"): parts.append(f"{rw['menaceKane']} menace Kane")
     mstone = base_milestone_for(bank, q)
     mline = f"  S'inscrit dans (jeu de base) : {mstone['title']}\n" if mstone else ""
     return (f"« {q['title']} » [{d}] — proposée par {q['giver']}\n"

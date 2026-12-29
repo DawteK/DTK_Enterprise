@@ -5,7 +5,7 @@
  une ligne par réplique, « Prénom : … », que la page découpe pour l'affichage et les voix.
 */
 const MAX = 4;
-const first = p => p.name.split(/\s+/)[0];
+const { first } = require("./presence");
 
 function pick(people, ids, ctx) {
   const out = [];
@@ -18,16 +18,18 @@ function pick(people, ids, ctx) {
   return out;
 }
 
-function system(team, ctx) {
+function system(team, ctx, job) {
   const company = String(ctx.company || "DTK Enterprise").slice(0, 60), director = String(ctx.director || "le directeur").slice(0, 40);
   return `Tu écris une réunion dans le bureau de ${director}, directeur de ${company}, une entreprise spatiale qu'il dirige à travers sa vraie partie Kerbal Space Program.
 Personnes présentes, et elles seules :
-${team.map(p => `- ${first(p)} (${p.name}), ${p.role || "membre de l'équipe"}.${p.personality ? " Caractère : " + p.personality : ""}`).join("\n")}
+${team.map(p => `- ${first(p)} (${p.name}), ${p.role || "membre de l'équipe"}.${p.personality ? " Caractère : " + p.personality : ""}${job ? " Son métier : " + job(p) + "." : ""}`).join("\n")}
 Règles :
 - Réponds UNIQUEMENT par des répliques, une par ligne, au format exact « Prénom : texte ». Aucune ligne sans prénom, aucun titre, aucune liste.
 - De 2 à 4 répliques, une phrase chacune, deux au plus. Seuls ceux qui ont quelque chose d'utile à dire parlent.
 - Ils se répondent vraiment entre eux : un avis, un désaccord, une précision de leur métier, puis si besoin une question au directeur.
 - Si le directeur s'adresse à une personne précise, c'est elle qui répond d'abord.
+- Chacun parle depuis son métier et avec les données de son service ; hors de son domaine, il laisse répondre le collègue concerné.
+- Écris comme on parle : phrases courtes, émotion du moment, pas de symbole ni d'abréviation. Un geste éventuel se met entre *astérisques* juste après le prénom, trois mots au plus, et jamais pour appuyer un mot.
 - Tout le monde vouvoie le directeur. Entre collègues, ils se parlent comme ils veulent.
 - N'écris jamais à la place du directeur. Français naturel, réaliste, sans intrigue inventée.
 - N'invente AUCUN chiffre : utilise les données de la partie ci-dessous, ou dis qu'il faut vérifier dans le jeu.
@@ -36,18 +38,22 @@ Règles :
 }
 
 // Chaque ligne gardée commence par le prénom de quelqu'un de présent ; une ligne sans prénom prolonge la précédente.
-function clean(text, team) {
-  const names = team.map(first), out = [];
+// everyone : quelqu'un qui n'est pas dans la pièce ne parle pas ; sa ligne est jetée, pas prêtée à un autre.
+function clean(text, team, everyone) {
+  const names = team.map(first), away = (everyone || []).map(first).filter(n => !names.includes(n)), out = [];
+  let skip = false;
   for (const raw of String(text || "").split(/\n+/)) {
     const line = raw.replace(/\*\*/g, "").trim();
     if (!line) continue;
     const m = line.match(/^[-–•]?\s*([^:]{1,40}?)\s*:\s*(.+)$/);
     const who = m && names.find(n => m[1].trim().split(/\s+/)[0].toLowerCase() === n.toLowerCase());
+    if (m && !who && away.some(n => m[1].trim().split(/\s+/)[0].toLowerCase() === n.toLowerCase())) { skip = true; continue; }
+    if (who) skip = false; else if (skip) continue;
     if (who) out.push(who + " : " + m[2].trim());
     else if (out.length) out[out.length - 1] += " " + line;
     else out.push(names[0] + " : " + line);
   }
-  return out.join("\n");
+  return out.join("\n") || names[0] + " : Bien, monsieur le directeur.";
 }
 
 module.exports = { pick, system, clean, MAX };

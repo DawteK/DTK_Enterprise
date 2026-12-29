@@ -45,15 +45,34 @@
 <g class="obj" data-view="mission" role="button" tabindex="0" aria-label="Ouvrir le dossier de mission"><rect x="1400" y="670" width="180" height="76" fill="#000" fill-opacity="0"/><path d="M1408 744L1560 744L1572 734L1420 734Z" fill="#b8b1a3"/><path d="M1412 736L1556 736L1566 728L1424 728Z" fill="#8c867a"/>${tag(1492,684,"Mission",96)}</g></g></svg>`;
     box.querySelectorAll("[data-view]").forEach(g=>{ g.onclick=()=>open(g.dataset.view); g.onkeydown=e=>{ if(e.key==="Enter"||e.key===" "){ e.preventDefault(); open(g.dataset.view); } }; });
   }
-  // ids : qui est là, la première personne au centre. On ne redessine que si l'assemblée change.
-  let seated="", present=["noemie"];
+  // ids : qui est là. Chacun garde sa place : un départ se voit (la personne marche jusqu'à sortir à droite),
+  // une arrivée aussi, et celui qui reste seul revient face au directeur. Le dessin des personnages n'y joue aucun rôle.
+  let seated=null, present=["noemie"]; const placed={};
   const isMan=id=>id==="noemie"&&!!(S.secretary&&S.secretary.gender==="h");
+  const put3=(el,i)=>{ const [x,y,k]=SEAT[i], d=1600-x+260; el.style.setProperty("--go",d+"px"); el.style.setProperty("--t",(d/560).toFixed(2)+"s"); el.querySelector(".place").style.transform=`translate(${x}px,${y}px) scale(${k})`; };
+  function leave(id){
+    const p=placed[id]; if(!p) return; delete placed[id];
+    p.el.classList.remove("enter","rise","quiet"); p.el.classList.add("leaving"); setTimeout(()=>p.el.remove(),(parseFloat(p.el.style.getPropertyValue("--t"))||2)*1000+100);
+  }
   function seats(ids){
-    present=ids.length?ids:["noemie"];
-    drawScene(); const g=$("seats"); if(!g) return;
-    const key=present.map(id=>id+(isMan(id)?"h":"")).join(","); if(key===seated) return; seated=key;
-    const order=present.slice(0,SEAT.length).map((id,i)=>[id,i]).reverse();   // la personne au centre est dessinée devant
-    g.innerHTML=order.map(([id,i])=>{ const [x,y,k]=SEAT[i]; return `<g class="seat" data-id="${esc(id)}" style="animation-delay:${i*90}ms"><g transform="translate(${x} ${y}) scale(${k})">${DTK_ART.person(id,isMan(id))}</g></g>`; }).join("");
+    present=ids.slice(0,SEAT.length); drawScene(); const g=$("seats"); if(!g) return;
+    const key=present.map(id=>id+(isMan(id)?"h":"")).join(","); if(key===seated) return;
+    const opening=seated===null; seated=key;
+    Object.keys(placed).filter(id=>!present.includes(id)).forEach(leave);
+    const kept=present.filter(id=>placed[id]);
+    if(kept.length&&!kept.some(id=>placed[id].slot===0)){ const p=placed[kept[0]]; p.slot=0; put3(p.el,0); }
+    present.forEach(id=>{
+      const man=isMan(id), old=placed[id];
+      if(old){ if(old.man!==man){ old.man=man; old.el.querySelector(".place").innerHTML=DTK_ART.person(id,man); } return; }
+      const taken=Object.values(placed).map(p=>p.slot), slot=SEAT.findIndex((_,i)=>!taken.includes(i));
+      const el=document.createElementNS("http://www.w3.org/2000/svg","g");
+      el.setAttribute("class","seat "+(opening?"rise":"enter")); el.dataset.id=id;
+      el.innerHTML=`<g class="step"><g class="place">${DTK_ART.person(id,man)}</g></g>`;
+      put3(el,slot);
+      const front=Object.values(placed).filter(p=>p.slot<slot).sort((a,b)=>b.slot-a.slot)[0];   // la personne au centre est dessinée devant
+      g.insertBefore(el,front?front.el:null); placed[id]={el,slot,man};
+      setTimeout(()=>el.classList.remove("enter","rise"),opening?700:(parseFloat(el.style.getPropertyValue("--t"))||2)*1000+100);
+    });
   }
   function speaking(id){ document.querySelectorAll("#seats .seat").forEach(s=>s.classList.toggle("quiet",!!id&&s.dataset.id!==id)); }
 
@@ -221,6 +240,6 @@
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
-  window.DTK_BUREAU={open,close,refresh,seats,speaking};
+  window.DTK_BUREAU={open,close,refresh,seats,leave,speaking};
   wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
 })();

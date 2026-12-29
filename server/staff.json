@@ -33,7 +33,7 @@
       "id": "clara", "name": "Clara Nieminen", "age": 44, "role": "Cheffe structures & lanceurs", "dept": "Structures",
       "status": "active", "hired": "2026-01-08", "firedOn": null,
       "school": "KTH Stockholm", "diploma": "Master en génie mécanique", "skills": ["Réservoirs", "Étages", "Tenue aéro", "Séparation d'étages"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "Lien naissant avec Rafael Ortega" },
+      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
       "past": "18 ans en bureau d'études structures.",
       "personality": "Précise, allergique aux raccourcis. Dessine tout à la main avant l'ordinateur.",
       "relationToDirector": "Respectueuse, prudente ; alerte quand on pousse trop la performance."
@@ -41,10 +41,10 @@
     {
       "id": "lea", "name": "Léa Morel", "age": 43, "role": "Directrice financière", "dept": "Finances",
       "status": "active", "hired": "2026-11-20", "firedOn": null,
-      "school": "HEC Lausanne", "diploma": "Master en finance", "skills": ["Comptes", "Valorisation", "Montages", "Discrétion légale"],
+      "school": "HEC Lausanne", "diploma": "Master en finance", "skills": ["Comptes", "Budgets de mission", "Coût des lancements", "Contrats"],
       "family": { "situation": "En couple", "enfants": "Aucun", "autres": "" },
-      "past": "Analyste financière promue directrice financière avec une place à l'état-major et un demi pour cent de parts bloquées 5 ans.",
-      "personality": "Rigoureuse, aime les chiffres justes. Couvre la discrétion, jamais la fraude.",
+      "past": "Analyste financière, elle a appris le spatial en chiffrant des lancements.",
+      "personality": "Rigoureuse, aime les chiffres justes. Demande le prix avant le rêve.",
       "relationToDirector": "Franche ; respecte le directeur mais challenge un ordre risqué."
     },
     {
@@ -60,7 +60,7 @@
       "id": "yara", "name": "Yara Okonkwo", "age": 41, "role": "Responsable dynamique de vol", "dept": "Guidage",
       "status": "active", "hired": "2026-01-09", "firedOn": null,
       "school": "Imperial College London", "diploma": "PhD mécanique spatiale", "skills": ["Trajectoires", "Delta-V", "Orbites de résonance", "Fenêtres de tir"],
-      "family": { "situation": "Mariée (à Tomas Belkacem, discrètement)", "enfants": "Aucun", "autres": "" },
+      "family": { "situation": "Mariée", "enfants": "Aucun", "autres": "" },
       "past": "17 ans en mécanique spatiale. Une erreur de calcul passée, assumée et corrigée.",
       "personality": "Vive, calcule une orbite de tête plus vite que le logiciel.",
       "relationToDirector": "Loyauté discrète ; garantit que les trajectoires tiennent."
@@ -79,7 +79,7 @@
       "status": "active", "hired": "2026-01-10", "firedOn": null,
       "school": "IIT Bombay", "diploma": "Master télécommunications", "skills": ["Antennes", "Liens RF", "Couverture réseau", "Stations sol"],
       "family": { "situation": "Mariée", "enfants": "Un enfant", "autres": "" },
-      "past": "16 ans en télémétrie et comms. A recruté (et perdu) la taupe Julien Mercier.",
+      "past": "16 ans en télémétrie et comms.",
       "personality": "Imperturbable dans le bruit ; diagnostique une liaison à l'oreille.",
       "relationToDirector": "Solide, alignée sur la mission."
     },
@@ -87,10 +87,10 @@
       "id": "rafael", "name": "Rafael Ortega", "age": 40, "role": "Chef récupération", "dept": "Récupération",
       "status": "active", "hired": "2026-02-01", "firedOn": null,
       "school": "Universidad Politécnica de Madrid", "diploma": "Ingénieur, systèmes de descente", "skills": ["Retour propulsif d'étage", "Atterrissage dirigé", "Réutilisation"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "Lien naissant avec Clara Nieminen" },
-      "past": "15 ans ; a travaillé chez un concurrent par le passé. Vérifié et loyal.",
+      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "past": "15 ans de systèmes de descente et de récupération.",
       "personality": "Nerveux, ambitieux, quelque chose à prouver. Bricole tard dans le hangar.",
-      "relationToDirector": "Reconnaissant d'avoir été pris malgré son passé ; veut le prouver."
+      "relationToDirector": "Reconnaissant de la confiance reçue ; veut montrer qu'elle est méritée."
     },
     {
       "id": "ingrid", "name": "Ingrid Solberg", "age": 51, "role": "Responsable qualité & sécurité", "dept": "Sécurité",
@@ -113,18 +113,18 @@
     {
       "id": "noemie", "name": "Noémie Carron", "age": 26, "role": "Directrice du secrétariat, secrétaire personnelle", "dept": "Direction",
       "status": "active", "hired": "2026-12-05", "firedOn": null,
-      "school": "École de commerce de Neuchâtel", "diploma": "Diplôme d'assistante de direction", "skills": ["Agenda", "Classement", "Dossiers confidentiels", "Montages discrets"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "Détient 2% de DTK via une société écran" },
-      "past": "Dernière arrivée, promue directrice du secrétariat ; connaît chaque dossier par cœur.",
+      "school": "École de commerce de Neuchâtel", "diploma": "Diplôme d'assistante de direction", "skills": ["Agenda", "Classement", "Comptes rendus", "Organisation"],
+      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "past": "Arrivée au secrétariat, elle l'a vite dirigé ; connaît chaque dossier par cœur.",
       "personality": "Timide, méticuleuse, rougit pour un rien. Entreprenante quand on le lui demande.",
       "relationToDirector": "Secrétaire personnelle, loyauté totale et discrétion absolue."
     },
     {
       "id": "marco", "name": "Marco Ferri", "age": 31, "role": "Sécurité informatique", "dept": "Sécurité",
       "status": "active", "hired": "2026-12-10", "firedOn": null,
-      "school": "Université de Genève", "diploma": "Master cybersécurité", "skills": ["Forensique", "Durcissement système", "Récupération satellite"],
+      "school": "Université de Genève", "diploma": "Master cybersécurité", "skills": ["Sécurité des données", "Réseaux", "Liaisons avec les engins"],
       "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
-      "past": "A récupéré le satellite 4 saboté via la porte dérobée de Lindqvist.",
+      "past": "Spécialiste des liaisons sécurisées et de la protection des données.",
       "personality": "Jeune, sweat à capuche, écouteurs, direct. Parle peu, tape vite.",
       "relationToDirector": "Récente recrue, efficace et loyale."
     },
@@ -133,27 +133,27 @@
       "status": "fired", "hired": "2026-01-05", "firedOn": "2026-12-14",
       "school": "KTH Stockholm", "diploma": "Ingénieur, chef de pas de tir", "skills": ["Pas de tir", "Séquences de lancement"],
       "family": { "situation": "Marié", "enfants": "Deux enfants", "autres": "" },
-      "past": "23 ans comme chef de pas de tir. Espionnage industriel : a copié un contrat et laissé une porte dérobée. Viré.",
-      "personality": "Vieille école, costume impeccable, chaussures cirées. Calculateur.",
-      "relationToDirector": "Trahison ; écarté de DTK."
+      "past": "23 ans comme chef de pas de tir. A quitté l'entreprise.",
+      "personality": "Vieille école, costume impeccable, chaussures cirées. Méthodique.",
+      "relationToDirector": "Ancien collaborateur."
     },
     {
       "id": "tomas", "name": "Tomas Belkacem", "age": 43, "role": "Ex-chef guidage & pilotage", "dept": "Guidage",
       "status": "fired", "hired": "2026-01-09", "firedOn": "2026-12-20",
       "school": "ISAE-SUPAERO, Toulouse", "diploma": "Ingénieur guidage", "skills": ["Pilotage", "PVG", "Contrôle d'attitude"],
-      "family": { "situation": "Marié (à Yara Okonkwo, discrètement)", "enfants": "Aucun", "autres": "" },
-      "past": "19 ans en systèmes de guidage. Victime d'un chantage : a bloqué un satellite. Parti, puis a témoigné.",
+      "family": { "situation": "Marié", "enfants": "Aucun", "autres": "" },
+      "past": "19 ans en systèmes de guidage. A quitté l'entreprise.",
       "personality": "Silencieux, parle en équations. On le comprend mieux écrit que parlé.",
-      "relationToDirector": "Parti sous le chantage ; a témoigné, ce qui a fait éclater l'affaire."
+      "relationToDirector": "Ancien collaborateur, parti en bons termes."
     },
     {
       "id": "julien", "name": "Julien Mercier", "age": 29, "role": "Ex-technicien réseau", "dept": "Communications",
       "status": "fired", "hired": "2026-12-07", "firedOn": "2026-12-28",
       "school": "HEIG-VD Yverdon", "diploma": "Bachelor informatique", "skills": ["Réseau", "Transfert de données"],
       "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
-      "past": "Espion dans l'équipe de Priya : transférait des mails chiffrés. Démasqué et viré.",
+      "past": "Technicien réseau en début de carrière. A quitté l'entreprise.",
       "personality": "Discret, effacé.",
-      "relationToDirector": "Trahison ; écarté de DTK."
+      "relationToDirector": "Ancien collaborateur."
     }
   ]
 }
