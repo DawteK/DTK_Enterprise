@@ -46,6 +46,17 @@ jobs:
         run: node app/build/essai.js "$EXE"
         shell: bash
         env: { CAPTURES: captures, ESSAI_CKAN: "1" }
+      - name: Installer par-dessus, application ouverte
+        shell: pwsh
+        run: |
+          $env:DTK_TEST = "1"; $data = "$env:APPDATA\DTK Enterprise\donnees"
+          Start-Process $env:EXE
+          for ($i = 0; $i -lt 60; $i++) { try { if ((Invoke-RestMethod http://127.0.0.1:8787/api/status).app) { break } } catch {}; Start-Sleep 1 }
+          Set-Content "$data\.env" "MODEL=temoin"
+          Start-Process -Wait "app\dist\Installer-DTK-Enterprise.exe" -ArgumentList "/S"
+          if ((Get-Content "$data\.env") -ne "MODEL=temoin") { throw "données perdues" }
+          if (!(Test-Path $env:EXE) -or !(Test-Path (Join-Path (Split-Path $env:EXE) "resources\python\python.exe"))) { throw "installation incomplète" }
+          "Réinstallation : données gardées, version $((Get-Item $env:EXE).VersionInfo.ProductVersion)"
       - name: Empreinte
         if: always()
         shell: bash
