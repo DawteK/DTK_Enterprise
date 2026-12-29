@@ -562,7 +562,7 @@ function rpLoad(id){ try{ const r=localStorage.getItem(rpKey(id)); if(r){ const 
 function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
 // Départ propre : efface TOUT l'historique RP (local + serveur) pour repartir comme un nouveau joueur.
 function rpForgetAll(){
-  try{ const del=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf("dtk_rp:")===0)del.push(k); } del.forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  try{ const del=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&(k.indexOf("dtk_rp:")===0||k.indexOf("dtk_greeted:")===0))del.push(k); } del.forEach(k=>localStorage.removeItem(k)); }catch(e){}
   try{ const co=(S&&S.company)||""; rosterAll().forEach(p=>{ try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:co,character:p.id})}); }catch(e){} }); }catch(e){}
 }
 // Accueil : la secrétaire t'accueille, et rappelle que l'entreprise est calée sur ta carrière KSP.
@@ -579,6 +579,21 @@ function rpSeedWelcome(){
     localStorage.setItem(key, JSON.stringify([{role:"assistant",content:msg}]));
   }catch(e){}
 }
+// La secrétaire vient t'accueillir d'elle-même, UNE fois (le « starting » du jeu) : au démarrage,
+// si elle n'a que son message d'accueil (jamais parlé), on ouvre sa scène automatiquement.
+function rpMaybeGreet(){
+  try{
+    const co=(S&&S.company)||"DTK Enterprise";
+    if(localStorage.getItem("dtk_greeted:"+co)) return;
+    const ex=localStorage.getItem("dtk_rp:"+co+":noemie"); if(!ex) return;
+    const a=JSON.parse(ex);
+    if(!Array.isArray(a)||a.length!==1||a[0].role!=="assistant") return; // seulement l'accueil, seul
+    localStorage.setItem("dtk_greeted:"+co,"1");
+    rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
+    rpMsgs=a; rpView();
+  }catch(e){}
+}
+function rpGreetSoon(){ setTimeout(()=>{ try{ rpMaybeGreet(); }catch(e){} }, 700); }
 // Reprise de la mémoire côté serveur (self-hébergé) : si le serveur en a plus, on l'adopte.
 async function rpSyncFromServer(id){
   try{
@@ -794,7 +809,7 @@ function render(){
 
 /* ===== wire ===== */
 $("end").onclick=endMonth;
-$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ? Cela efface aussi l'historique des conversations.")){ rpForgetAll(); const after=(st)=>{ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); }; if(window.DTK_onboarding){ window.DTK_onboarding(after); } else { S=freshState(); rpSeedWelcome(); save(); render(); startTicker(); } } };
+$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ? Cela efface aussi l'historique des conversations.")){ rpForgetAll(); const after=(st)=>{ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); }; if(window.DTK_onboarding){ window.DTK_onboarding(after); } else { S=freshState(); rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); } } };
 $("savemenu").onclick=openSaveMenu;
 $("t-dossier").onclick=openDossier;
 $("t-succes").onclick=openSucces;
@@ -818,9 +833,9 @@ function start(data){
   const m=migrate(data);
   if(m){ S=m; CUR=S.currency||"CHF"; render(); startTicker(); return; }
   let local=null; try{ const r=localStorage.getItem('dtk_save_v3')||localStorage.getItem('dtk_save_v2'); if(r){ local=migrate(JSON.parse(r)); } }catch(e){}
-  if(local){ S=local; CUR=S.currency||"CHF"; rpSeedWelcome(); render(); startTicker(); return; }
-  if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); }); }
-  else { S=freshState(); rpSeedWelcome(); render(); startTicker(); }
+  if(local){ S=local; CUR=S.currency||"CHF"; rpSeedWelcome(); render(); startTicker(); rpGreetSoon(); return; }
+  if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon(); }); }
+  else { S=freshState(); rpSeedWelcome(); render(); startTicker(); rpGreetSoon(); }
 }
 window.DTK_newState=freshState;
 window.claude?.hot?.snapshot?.(()=>S);
