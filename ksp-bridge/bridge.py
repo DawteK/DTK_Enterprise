@@ -29,7 +29,7 @@ import quests as questsmod
 import mechjeb as mjmod
 import kspfind
 
-PENDING = os.path.join(os.path.dirname(__file__), "fly_pending.json")
+PENDING = os.path.join(os.environ.get("DTK_DATA_DIR") or os.path.dirname(__file__), "fly_pending.json")
 
 def _pending_read():
     try:
@@ -378,7 +378,19 @@ def wait(period, stamp):
         time.sleep(0.5)
 
 
+def _follow_parent():
+    """Lancé par l'application Windows : si elle s'arrête, même brutalement, le pont s'arrête aussi."""
+    try:
+        while sys.stdin.buffer.read(1):
+            pass
+    except Exception:
+        pass
+    os._exit(0)
+
+
 def mode_serve(cfg):
+    if os.environ.get("DTK_APP"):
+        threading.Thread(target=_follow_parent, daemon=True).start()
     server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
     period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
     print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")

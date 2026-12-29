@@ -28,3 +28,7 @@ server/ksp_choice.json
 ksp-bridge/dtk_progress*.json
 server/history.json
 __pycache__/
+
+# Application Windows : ressources téléchargées et résultat
+app/build/ressources/
+app/dist/

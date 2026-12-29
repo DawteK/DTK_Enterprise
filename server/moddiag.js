@@ -51,7 +51,7 @@ async function scan(file) {
 async function diagnose(root, running = kspRunning) {
   if (!root) return "Le dossier de KSP n'est pas encore connu.";
   if (!fs.existsSync(path.join(root, "GameData", "DTKEnterprise", "DTKEnterprise.dll")))
-    return "Le mod n'est pas installé : ferme KSP, puis relance play.bat.";
+    return "Le mod n'est pas installé : ferme KSP, puis relance " + (process.env.DTK_APP ? "DTK." : "play.bat.");
   if (await running() === false) { log = null; return "KSP n'est pas ouvert : lance-le et charge ta partie."; }
   const l = await scan(path.join(root, "KSP.log"));
   if (!l) return "Le mod est installé mais ne répond pas : redémarre KSP.";
@@ -68,4 +68,4 @@ function hint(root) {
     busy = diagnose(root).catch(() => "").then(text => { last = { at: Date.now(), root, text }; busy = null; });
   return busy && !last.text ? busy.then(() => last.text) : Promise.resolve(last.text);
 }
-module.exports = { diagnose, hint };
+module.exports = { diagnose, hint, kspRunning };

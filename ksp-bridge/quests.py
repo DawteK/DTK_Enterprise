@@ -14,7 +14,8 @@ import kspfind
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.join(HERE, "quests.json")
-PROGRESS = os.path.join(HERE, "dtk_progress.json")
+DATA = os.environ.get("DTK_DATA_DIR") or HERE   # l'application Windows range les données du joueur à part
+PROGRESS = os.path.join(DATA, "dtk_progress.json")
 
 
 def load_bank(path=BANK):
@@ -24,7 +25,7 @@ def load_bank(path=BANK):
 
 def _progress_file(name):
     name += str((kspfind.read_choice().get("fresh") or {}).get(name, ""))   # partie recréée sous le même nom : missions à zéro
-    return os.path.join(HERE, "dtk_progress_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", name)[:40], zlib.crc32(name.encode("utf-8"))))
+    return os.path.join(DATA, "dtk_progress_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", name)[:40], zlib.crc32(name.encode("utf-8"))))
 
 
 def progress_path(save_name):

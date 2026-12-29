@@ -70,7 +70,7 @@ function mismatch(s) {
   else { // mod d'avant la version 0.3 : il n'annonce que le titre interne
     if (!expected.title) return "je ne peux pas vérifier quelle sauvegarde est ouverte dans KSP";
     if (s.save !== expected.title) other = s.save || "une autre partie";
-    else if (expected.twin) return "deux sauvegardes portent le même nom interne : ferme KSP et relance play.bat pour mettre le mod à jour";
+    else if (expected.twin) return "deux sauvegardes portent le même nom interne : ferme KSP et relance DTK pour mettre le mod à jour";
   }
   return other ? "KSP a ouvert « " + other + " », ce n'est pas la partie choisie ici" : "";
 }

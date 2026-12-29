@@ -47,7 +47,33 @@
   async function refresh(){
     clearTimeout(timer);
     [st,ksp]=await Promise.all([api("/api/status"),api("/api/ksp/saves")]);
+    if(st&&st.app) await appStep();
     draw(); if(ov) timer=setTimeout(refresh,4000);
+  }
+
+  /* ---- Application Windows : reprise des parties du navigateur, mods de KSP ---- */
+  let rep=null, mods=null;
+  async function appStep(){
+    [rep,mods]=await Promise.all([api("/api/reprise"),st.kspMods&&st.kspMods.length?api("/api/ksp/mods"):null]);
+    if(!rep||!rep.ready) return;
+    const r=await api("/api/reprise/take",{}); rep=null;
+    if(!r||!r.data) return;
+    const n=window.DTK_GAMES.importAll(r.data);
+    notice=n<0?"Tes parties n'ont pas pu être enregistrées : il n'y a plus de place.":n?n+" partie"+(n>1?"s reprises":" reprise")+" de ton navigateur, avec leurs conversations.":"Ces parties étaient déjà ici.";
+  }
+  const repOn=()=>!!(st&&st.app&&rep);
+  function repNote(){
+    if(!repOn()) return "";
+    return rep.empty?'<p class="hm-note" role="status">Aucune partie DTK dans le navigateur qui s\'est ouvert. Tu jouais dans un autre ? Ouvre http://localhost:8787/reprise dedans.</p>'
+      :rep.waiting?'<p class="hm-note" role="status"><span class="spin"></span> Je reprends tes parties depuis ton navigateur…</p>':"";
+  }
+  function repHtml(){
+    return st&&st.app?`<section class="hm-field"><label>Parties de l'ancienne version</label><p>Si tu jouais dans ton navigateur, tes parties et tes conversations peuvent revenir ici. Rien n'y est effacé.</p>${repNote()}<div class="hm-actions"><button class="hm-btn" data-a="reprise">Reprendre mes parties</button></div></section>`:"";
+  }
+  function modsRow(){
+    if(!st||!st.app||!st.kspMods||!st.kspMods.length) return "";
+    const m=mods||{};
+    return row(false,"Mods KSP nécessaires",m.busy?'<span class="spin"></span> Installation en cours, KSP doit rester fermé. Cela peut prendre quelques minutes.':h(m.error||"Il manque "+st.kspMods.join(", ")+" dans KSP. Je peux les installer avec CKAN, le gestionnaire de mods de KSP."),m.busy?"":'<button class="hm-btn" data-a="mods">Installer</button>');
   }
 
   /* ---- Accueil ---- */
@@ -101,7 +127,7 @@
   function row(ok,title,text,btn){ return `<li class="hm-row"><span class="${ok?"su-ok":"su-no"}" aria-hidden="true">${ok?"✓":"○"}</span><div class="hm-main"><b>${title}</b><span>${text}</span></div>${btn||""}</li>`; }
   const setBtn=l=>`<button class="hm-btn" data-a="settings">${l}</button>`;
   function kspRow(){
-    if(!ksp||!ksp.bridge) return row(false,"Kerbal Space Program","Le lien avec KSP n'est pas démarré. Il lui faut Python : installe-le depuis <a href=\"https://www.python.org/downloads/\" target=\"_blank\" rel=\"noopener\">python.org</a>, puis relance play.bat.");
+    if(!ksp||!ksp.bridge) return row(false,"Kerbal Space Program",st.app?"Le lien avec KSP démarre…":"Le lien avec KSP n'est pas démarré. Il lui faut Python : installe-le depuis <a href=\"https://www.python.org/downloads/\" target=\"_blank\" rel=\"noopener\">python.org</a>, puis relance play.bat.");
     if(!ksp.root) return row(false,"Kerbal Space Program","KSP n'a pas été trouvé tout seul. Indique où il est installé.",setBtn("Indiquer"));
     const n=ksp.saves.length;
     return row(n>0,"Kerbal Space Program",n?n+" partie"+(n>1?"s":"")+" KSP trouvée"+(n>1?"s":"")+".":"KSP est trouvé, mais sans partie. Crée une Carrière dans le jeu, elle apparaîtra ici.");
@@ -120,14 +146,14 @@
   function homeHtml(){
     const none=!(now.rows.length+now.loose.length), first=!window.DTK_GAMES.list().length;
     const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Tes parties KSP, chacune avec son bureau. Choisis-en une pour entrer."}</p>`;
-    if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Double-clique sur play.bat, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
+    if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Relance DTK, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
     const ready=!!st.anthropic;
-    return head+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
+    return head+repNote()+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
       `<div class="${none?"":"hm-cols"}"><div>`+(none?'<div class="hm-actions"><button class="ob-next" data-a="new">Créer ma première partie</button></div>':gamesHtml())+`</div>
       <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
       ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
       ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
-      ${kspRow()}</ul>${ghHtml()}</div></div>`;
+      ${kspRow()}${modsRow()}</ul>${ghHtml()}</div></div>`;
   }
 
   /* ---- Réglages ---- */
@@ -144,6 +170,7 @@
       ${field("anthropic","Clé Claude","Elle fait réfléchir et répondre ton équipe.","https://console.anthropic.com/settings/keys",s.anthropic)}
       ${field("openai","Clé OpenAI (facultative)","Elle donne la voix et comprend ton micro.","https://platform.openai.com/api-keys",s.openai)}
       ${voiceHtml()}
+      ${repHtml()}
       <section class="hm-field"><label for="hm-root">Dossier de KSP</label><p>${ksp&&ksp.root?"Trouvé : "+h(ksp.root):"C'est le dossier qui contient GameData. Dans Steam : clic droit sur le jeu, Gérer, Parcourir les fichiers locaux."}</p>
         <div class="hm-in"><input id="hm-root" class="ob-in" spellcheck="false" placeholder="C:\\…\\Kerbal Space Program"><button class="hm-btn" data-a="root">Enregistrer</button></div>
         ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>
@@ -191,7 +218,7 @@
     await api("/api/ksp/root",{root});
     await new Promise(r=>setTimeout(r,2500));      // le pont relit le dossier et publie la liste
     ksp=await api("/api/ksp/saves")||ksp;
-    setMsg.root=!ksp||!ksp.bridge?{text:"Dossier noté. Le lien avec KSP n'est pas démarré : relance play.bat."}:ksp.error?{text:ksp.error}:{ok:true,text:ksp.saves.length+" partie(s) KSP trouvée(s). Relance play.bat, KSP fermé, pour y installer le mod."};
+    setMsg.root=!ksp||!ksp.bridge?{text:"Dossier noté. Le lien avec KSP n'est pas démarré : relance DTK."}:ksp.error?{text:ksp.error}:{ok:true,text:ksp.saves.length+" partie(s) KSP trouvée(s). "+(st&&st.app?"Le mod DTK s'y installe tout seul dès que KSP est fermé.":"Relance play.bat, KSP fermé, pour y installer le mod.")};
     draw(true);
   }
 
@@ -238,6 +265,8 @@
     if(a==="new") return begin(null);
     if(a==="start"){ const r=now.rows.find(x=>x.save.name===id); return r&&begin(r.save); }
     if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); }
+    else if(a==="reprise"){ await api("/api/reprise/start",{}); rep={waiting:true}; window.open("/reprise","_blank"); }
+    else if(a==="mods"){ await api("/api/ksp/mods",{}); mods={busy:true}; }
     else if(a==="vplay") return playVoice();
     else if(a==="vset") return setVoice();
     else if(a==="back"){ if(vaud) vaud.pause(); if(!onPlay) return close(); view="home"; }

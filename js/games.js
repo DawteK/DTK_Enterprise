@@ -119,5 +119,20 @@
     rows.sort((x,y)=>(y.game?1:0)-(x.game?1:0)||(x.game?(y.game.updated||0)-(x.game.updated||0):(y.save.at||0)-(x.save.at||0)));
     return {rows,loose};
   }
-  window.DTK_GAMES={link,pair,hidden,hide,list,put,create,remove,sync,merge};
+  // Données reprises d'un autre navigateur du même ordinateur (application Windows). Ce qui est déjà ici gagne.
+  function importAll(d){
+    const parse=k=>{ try{ return JSON.parse(d[k])||null; }catch(e){ return null; } };
+    let inc=parse("dtk_games");
+    if(!inc||!inc.games){
+      inc=blank();
+      const old=["dtk_save_v4","dtk_save_v3","dtk_save_v2"].map(parse).find(Boolean), s=old&&window.DTK_migrate&&window.DTK_migrate(old);
+      if(s){ adopt(s); inc.games[s.id]=s; }
+    }
+    const before=all(), n=Object.keys(inc.games).filter(id=>!before.games[id]).length;
+    if(!write(merge(before,inc))) return -1;
+    ["dtk_born","dtk_hidden"].forEach(k=>{ const v=parse(k); if(v) local(k,Object.assign(v,local(k))); });
+    Object.keys(d).forEach(k=>{ try{ if(k!=="dtk_games"&&localStorage.getItem(k)===null) localStorage.setItem(k,d[k]); }catch(e){} });
+    return n;
+  }
+  window.DTK_GAMES={importAll,link,pair,hidden,hide,list,put,create,remove,sync,merge};
 })();

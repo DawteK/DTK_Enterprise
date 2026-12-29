@@ -12,7 +12,7 @@
     if(!st){ // serveur injoignable = mauvaise adresse ou projet pas lancé
       box.hidden=false; box.className="dtkSetup warn";
       box.innerHTML=`<div class="su-head">⚠️ Mise en route</div>
-        <div class="su-item"><span class="su-no">○</span> <b>Serveur DTK injoignable.</b> — <span class="su-hint">Ouvre le jeu sur <b>http://localhost:8787</b> (pas le lien claude.ai), et lance <code>play.bat</code>.</span></div>`;
+        <div class="su-item"><span class="su-no">○</span> <b>Le programme DTK ne répond pas.</b> <span class="su-hint">Relance DTK Enterprise.</span></div>`;
       return;
     }
 
@@ -22,7 +22,7 @@
       [!!st.tts,      "Clé OpenAI pour la voix",       SET],
       [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
       [!!st.live,     "Connexion à KSP en direct",  (st.ksp?"Ta sauvegarde est lue, mais le jeu ne répond pas. ":"")+"Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
-      [!!st.mod,      "Mod DTK dans KSP", esc(st.modHint||"Ferme KSP, relance play.bat (il installe le mod), puis relance KSP.")]
+      [!!st.mod,      "Mod DTK dans KSP", esc(st.modHint||st.app?"Ferme KSP : DTK installe le mod tout seul. Puis relance KSP.":"Ferme KSP, relance play.bat (il installe le mod), puis relance KSP.")]
     ];
     const left=items.filter(i=>!i[0]).length;
 

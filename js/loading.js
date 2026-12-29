@@ -23,7 +23,7 @@
     const work=(async()=>{
       const ok=await ready;
       let st=null; try{ st=await (await fetch("/api/status",{cache:"no-store"})).json(); window.DTK_STATUS=st; window.DTK_LINK(st.link); }catch(e){}
-      set(0,ok&&st?"ok":"no",ok&&st?"prêt":"ne répond pas, relance play.bat");
+      set(0,ok&&st?"ok":"no",ok&&st?"prêt":"ne répond pas, relance DTK");
       set(2,st&&st.anthropic?"ok":"no",st&&st.anthropic?"à son poste":"clé Claude à ajouter");
       set(3,st&&st.openai&&st.tts?"ok":"no",st&&st.openai&&st.tts?"prêts":"clé OpenAI à ajouter, tu peux écrire");
       if(!st||!st.bridge){ until=0; return set(1,"no","lien avec KSP non démarré"); }

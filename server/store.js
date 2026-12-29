@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const DIR = __dirname;
+const DIR = require("./paths").DATA;
 const DB_PATH = path.join(DIR, "dtk.db");
 const JSON_PATH = path.join(DIR, "rpmem.json");
 

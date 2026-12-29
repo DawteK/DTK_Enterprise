@@ -1,7 +1,8 @@
 "use strict";
 // Serveur auto-hébergé DTK Enterprise : sert le jeu, sauvegarde locale, scènes RP via l'API Claude.
 // Chaque joueur lance CE serveur chez lui avec SA PROPRE clé API (dans .env, jamais dans le dépôt).
-try { require("dotenv").config(); } catch (e) {}
+const { DATA } = require("./paths"); // où écrire ce qui appartient au joueur
+try { require("dotenv").config({ path: process.env.DTK_ENV_FILE || require("path").join(DATA, ".env"), quiet: true }); } catch (e) {}
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -17,13 +18,14 @@ app.use("/api", (req, res, next) => {
   if (req.method === "GET" || !o || /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(o)) return next();
   res.status(403).json({ error: "origine refusée" });
 });
+app.use("/api/reprise", express.json({ limit: "50mb" })); // toutes les conversations d'un navigateur
 app.use(express.json({ limit: "2mb" }));
 
 const ROOT = path.join(__dirname, "..");
-const SAVES = path.join(__dirname, "saves.json");
-const USAGE = path.join(__dirname, "usage.json");
+const SAVES = path.join(DATA, "saves.json");
+const USAGE = path.join(DATA, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
-const STAFF_LOCAL = path.join(__dirname, "staff.local.json"); // changements de la partie en cours (hors dépôt)
+const STAFF_LOCAL = path.join(DATA, "staff.local.json"); // changements de la partie en cours (hors dépôt)
 const meeting = require("./meeting"); // réunion : plusieurs voix en un appel
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const STORE_BACKEND = store.init();
@@ -32,7 +34,9 @@ const modDiag = require("./moddiag"); // pourquoi le mod ne répond pas
 const kspMod = require("./mod"); // écriture dans KSP via le mod natif (proposer -> valider -> appliquer)
 const fly = require("./fly"); // pilotage MechJeb (proposer -> valider -> le pont exécute -> compte-rendu)
 const voice = require("./voice"); // voix et micro OpenAI
-fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance play.bat)" : kspLink().open ? "KSP a ouvert une autre partie que celle de ce bureau" : kspLink().unlinked || kspLink().missing ? "ce bureau n'est relié à aucune sauvegarde KSP" : "");
+const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
+const modInstall = require("./modinstall"); // application Windows : le mod DTK se pose tout seul dans KSP
+fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance DTK)" : kspLink().open ? "KSP a ouvert une autre partie que celle de ce bureau" : kspLink().unlinked || kspLink().missing ? "ce bureau n'est relié à aucune sauvegarde KSP" : "");
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
 const wr = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch (e) {} };
@@ -47,6 +51,9 @@ app.post("/api/save", (req, res) => {
   const { key, data } = req.body || {}; if (!key) return res.status(400).json({ error: "clé requise" });
   const db = rd(SAVES, {}); db[key] = data; wr(SAVES, db); res.json({ ok: true });
 });
+
+reprise.routes(app);
+modInstall.start(() => setup.saves().root);
 
 // ---- Personnel (base de données) ----
 // staff.json = fiches de départ (dépôt) ; staff.local.json = ce que la partie en cours y change.
@@ -70,6 +77,8 @@ app.post("/api/github/poll", async (req, res) => res.json(await setup.githubPoll
 app.get("/api/ksp/saves", (req, res) => res.json(setup.saves()));
 app.post("/api/ksp/saves", (req, res) => { setup.setBridge(req.body); kspMod.expect(setup.expected()); res.json({ ok: true }); });
 app.post("/api/ksp/root", (req, res) => { setup.setChoice({ root: String((req.body || {}).root || "").trim().replace(/^"|"$/g, "") }); res.json({ ok: true }); });
+app.post("/api/ksp/mods", (req, res) => { modInstall.installMods(setup.saves().root); res.json({ ok: true }); });
+app.get("/api/ksp/mods", (req, res) => res.json(Object.assign({ missing: modInstall.missing(setup.saves().root) }, modInstall.job())));
 app.post("/api/ksp/fresh", (req, res) => res.json({ ok: setup.fresh((req.body || {}).save) }));
 app.post("/api/ksp/renamed", (req, res) => { const b = req.body || {}; res.json({ ok: setup.renamed(b.from, b.to) }); });
 // Le joueur entre dans une partie : le serveur, le pont et l'équipe suivent celle-là.
@@ -120,7 +129,9 @@ app.get("/api/status", async (req, res) => {
     live: kspFresh && !!(kspState.data.live && kspState.data.live.available),
     mod: mod.connected,
     link: kspLink(),
-    modHint: mod.connected ? "" : await modDiag.hint(setup.saves().root),
+    app: !!process.env.DTK_APP,
+    modHint: mod.connected ? "" : modInstall.message() || await modDiag.hint(setup.saves().root),
+    kspMods: modInstall.missing(setup.saves().root),
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
   });
@@ -497,4 +508,5 @@ app.listen(PORT, "127.0.0.1", () => {
   console.log("  Voix (TTS)  : " + (tp === "none" ? "désactivée (règle TTS_PROVIDER dans server/.env)" : tp + ((tp === "openai" ? process.env.OPENAI_API_KEY : process.env.ELEVENLABS_API_KEY) ? " (clé détectée)" : " — clé manquante")));
   console.log("  Mémoire RP  : " + (STORE_BACKEND === "sqlite" ? "SQLite (dtk.db)" : "JSON (rpmem.json)"));
   console.log("  Budget  : " + (process.env.MONTHLY_BUDGET || 50) + " / mois\n");
+  if (process.parentPort) process.parentPort.postMessage("ready");   // lancé par l'application Windows
 });

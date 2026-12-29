@@ -6,8 +6,9 @@
 const fs = require("fs");
 const path = require("path");
 
-const ENV = process.env.DTK_ENV_FILE || path.join(__dirname, ".env");
-const CHOICE = process.env.DTK_CHOICE_FILE || path.join(__dirname, "ksp_choice.json"); // relu par ksp-bridge/bridge.py
+const { DATA } = require("./paths");
+const ENV = process.env.DTK_ENV_FILE || path.join(DATA, ".env");
+const CHOICE = process.env.DTK_CHOICE_FILE || path.join(DATA, "ksp_choice.json"); // relu par ksp-bridge/bridge.py
 const GH = process.env.GITHUB_BASE || "https://github.com";
 // Identifiant PUBLIC de l'application OAuth GitHub « DTK Enterprise » (ce n'est pas un secret).
 const GITHUB_CLIENT_ID = "";

@@ -223,7 +223,7 @@ function openAide(){
   const first=((S.secretary&&S.secretary.name)||"Noémie").split(/\s+/)[0];
   openModal(`<div class="tag" style="color:var(--accent)">Aide</div>
     <h2>Comment ça marche</h2>
-    <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP, ouvre kRPC (« Start server »), puis <code>play.bat</code> : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
+    <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP et ouvre kRPC (« Start server ») : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
     <div class="rows">
       <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
       <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>
@@ -505,7 +505,7 @@ async function rpDoSend(txt){
       return;
     }
     else { rpError="Pas de réponse : "+((j&&j.error)||"erreur inconnue")+"."; }
-  }catch(e){ rpThinking=false; rpError="Le programme DTK ne répond pas. Relance play.bat si ça dure."; }
+  }catch(e){ rpThinking=false; rpError="Le programme DTK ne répond pas. Relance DTK si ça dure."; }
   rpThinking=false; rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
 }

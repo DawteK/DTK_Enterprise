@@ -104,7 +104,7 @@ async function speak(opts, spend) {
       if (opts.use) throw new Error("OpenAI a retiré cette ancienne voix.");
     }
   }
-  if (typeof WebSocket === "undefined") throw httpError(400, "La nouvelle voix OpenAI demande Node.js 22 ou plus récent. Installe-le depuis nodejs.org, puis relance play.bat.");
+  if (typeof WebSocket === "undefined") throw httpError(400, "La nouvelle voix OpenAI demande Node.js 22 ou plus récent. Installe-le depuis nodejs.org, puis relance DTK.");
   const o = Object.assign({}, opts, { voice: newVoice(opts.voice) });
   for (let i = 0; i < 2; i++) {
     const r = await speakRealtime(o);
