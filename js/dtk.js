@@ -560,6 +560,22 @@ function secIni(){ return secName().split(/\s+/).filter(Boolean).slice(0,2).map(
 function rpKey(id){ return "dtk_rp:"+((S&&S.company)||"")+":"+id; }
 function rpLoad(id){ try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return a; } }catch(e){} return []; }
 function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
+// Départ propre : efface TOUT l'historique RP (local + serveur) pour repartir comme un nouveau joueur.
+function rpForgetAll(){
+  try{ const del=[]; for(let i=0;i<localStorage.length;i++){ const k=localStorage.key(i); if(k&&k.indexOf("dtk_rp:")===0)del.push(k); } del.forEach(k=>localStorage.removeItem(k)); }catch(e){}
+  try{ const co=(S&&S.company)||""; rosterAll().forEach(p=>{ try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:co,character:p.id})}); }catch(e){} }); }catch(e){}
+}
+// Accueil : la secrétaire t'accueille, et rappelle que l'entreprise est calée sur ta carrière KSP.
+function rpSeedWelcome(){
+  try{
+    const co=(S&&S.company)||"DTK Enterprise";
+    const sec=(S&&S.secretary&&S.secretary.name)||"Noémie Carron";
+    const first=sec.split(/\s+/)[0]||"Noémie";
+    const dir=(S&&S.director)||"Esteban";
+    const msg="*"+first+" vous accueille dans le hall de la direction, un dossier sous le bras.* Bienvenue à la tête de "+co+", "+dir+". Je suis "+sec+", votre secrétaire. Votre bureau est relié en direct à votre programme Kerbal Space Program : vos fonds, votre science, votre réputation et votre flotte sont ceux de votre vraie partie, je les suis en temps réel. Quand vous voulez préparer un lancement ou faire le point sur l'entreprise, je suis là.";
+    localStorage.setItem("dtk_rp:"+co+":noemie", JSON.stringify([{role:"assistant",content:msg}]));
+  }catch(e){}
+}
 // Reprise de la mémoire côté serveur (self-hébergé) : si le serveur en a plus, on l'adopte.
 async function rpSyncFromServer(id){
   try{
@@ -771,7 +787,7 @@ function render(){
 
 /* ===== wire ===== */
 $("end").onclick=endMonth;
-$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ?")){ if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; save(); render(); startTicker(); }); } else { S=freshState(); save(); render(); startTicker(); } } };
+$("reset").onclick=()=>{ if(confirm("Recommencer une nouvelle partie ? Cela efface aussi l'historique des conversations.")){ rpForgetAll(); const after=(st)=>{ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); }; if(window.DTK_onboarding){ window.DTK_onboarding(after); } else { S=freshState(); rpSeedWelcome(); save(); render(); startTicker(); } } };
 $("savemenu").onclick=openSaveMenu;
 $("t-dossier").onclick=openDossier;
 $("t-succes").onclick=openSucces;
@@ -796,8 +812,8 @@ function start(data){
   if(m){ S=m; CUR=S.currency||"CHF"; render(); startTicker(); return; }
   let local=null; try{ const r=localStorage.getItem('dtk_save_v3')||localStorage.getItem('dtk_save_v2'); if(r){ local=migrate(JSON.parse(r)); } }catch(e){}
   if(local){ S=local; CUR=S.currency||"CHF"; render(); startTicker(); return; }
-  if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; save(); render(); startTicker(); }); }
-  else { S=freshState(); render(); startTicker(); }
+  if(window.DTK_onboarding){ window.DTK_onboarding(function(st){ S=st; CUR=S.currency||"CHF"; rpSeedWelcome(); save(); render(); startTicker(); }); }
+  else { S=freshState(); rpSeedWelcome(); render(); startTicker(); }
 }
 window.DTK_newState=freshState;
 window.claude?.hot?.snapshot?.(()=>S);
