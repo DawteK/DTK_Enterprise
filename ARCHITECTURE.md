@@ -67,6 +67,9 @@ les modifier. C'est volontaire et sain — ta carrière reste réaliste, sans tr
 - **Pilotage (lancer, étager, manœuvrer)** → **pilotable** depuis le site via kRPC (+ MechJeb,
   optionnel). C'est la seule chose que le site peut faire *dans* le jeu, et toujours avec ta
   validation (l'ingénieur propose, tu confirmes).
+- **Micro (voix → texte)** → **universel** : le navigateur enregistre l'audio, le serveur le
+  transcrit via OpenAI Whisper. Marche dans Firefox, Chrome et Safari (la reconnaissance vocale
+  intégrée aux navigateurs, elle, n'existe que dans Chrome ; on ne dépend donc pas d'elle).
 
 ---
 

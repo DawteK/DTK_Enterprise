@@ -272,6 +272,34 @@ app.post("/api/tts", async (req, res) => {
   } catch (e) { res.status(502).json({ error: "TTS échoué : " + e.message }); }
 });
 
+// Micro universel : transcription audio -> texte (OpenAI Whisper). Marche dans TOUS les
+// navigateurs (Firefox, Safari, Chrome) car le navigateur n'enregistre que l'audio ;
+// la reconnaissance se fait ici, côté serveur.
+app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (req, res) => {
+  const key = process.env.OPENAI_API_KEY;
+  if (!key) return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env (nécessaire pour le micro)" });
+  const buf = req.body;
+  if (!buf || !buf.length) return res.status(400).json({ error: "audio vide" });
+  const budget = +(process.env.MONTHLY_BUDGET || 50);
+  if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
+  try {
+    const ctype = (req.headers["content-type"] || "audio/webm").split(";")[0];
+    const ext = ctype.includes("ogg") ? "audio.ogg" : ctype.includes("mp4") ? "audio.mp4" : ctype.includes("mpeg") ? "audio.mp3" : "audio.webm";
+    const form = new FormData();
+    form.append("file", new Blob([buf], { type: ctype }), ext);
+    form.append("model", process.env.STT_MODEL || "whisper-1");
+    form.append("language", "fr");
+    const r = await fetch("https://api.openai.com/v1/audio/transcriptions", {
+      method: "POST", headers: { authorization: "Bearer " + key }, body: form
+    });
+    if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI STT : " + t.slice(0, 300) }); }
+    const j = await r.json();
+    // Coût estimé : ~0,006 $/min ; on approxime la durée depuis la taille (opus ~16 ko/s).
+    addSpent((buf.length / (16000 * 60)) * +(process.env.STT_PRICE_PER_MIN || 0.006));
+    res.json({ text: String(j.text || "").trim() });
+  } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
+});
+
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
 app.use(express.static(ROOT));
 

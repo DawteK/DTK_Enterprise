@@ -549,7 +549,7 @@ function openStaff(skipFetch){
     }).catch(()=>{}); }
 }
 let rpChar=null, rpMsgs=[];
-let rpRec=null, rpListening=false, rpHands=false;
+let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false;
 function esc(s){ return (s||"").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
 // La secrétaire porte le nom/genre choisis par le joueur ; les autres gardent leur fiche.
 function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary.name) ? S.secretary.name : c.n; }
@@ -571,24 +571,45 @@ async function rpSyncFromServer(id){
     }
   }catch(e){ /* pas de serveur : on garde la mémoire locale */ }
 }
-function rpVoiceOk(){ return !!(window.SpeechRecognition||window.webkitSpeechRecognition); }
+// Micro UNIVERSEL : le navigateur enregistre l'audio (marche dans Firefox, Chrome, Safari),
+// et le serveur le transcrit (Whisper). Clique « Parler » pour démarrer, reclique pour envoyer.
+function rpVoiceOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
+function rpStopStream(){ try{ if(rpStream){ rpStream.getTracks().forEach(t=>t.stop()); rpStream=null; } }catch(e){} }
 function rpSyncMic(){
   const c=$("card"); if(!c)return;
-  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent=rpListening?"● Écoute…":"Parler"; mic.classList.toggle("rec",rpListening); }
+  const mic=c.querySelector('[data-a="mic"]'); if(mic){ mic.textContent=rpBusy?"… transcription":(rpListening?"● Écoute… (clique pour envoyer)":"Parler"); mic.classList.toggle("rec",rpListening); }
   const hf=c.querySelector('[data-a="hands"]'); if(hf){ hf.textContent="Mains libres : "+(rpHands?"on":"off"); hf.classList.toggle("on",rpHands); }
 }
-function rpStopListen(){ rpListening=false; try{ if(rpRec)rpRec.stop(); }catch(e){} rpSyncMic(); }
-function rpStartListen(){
-  if(!rpVoiceOk()||!rpChar)return;
-  const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  try{ if(rpRec)rpRec.abort(); }catch(e){}
-  rpRec=new SR(); rpRec.lang="fr-FR"; rpRec.interimResults=true; rpRec.continuous=false; rpRec.maxAlternatives=1;
-  let finalTxt="";
-  rpRec.onresult=(ev)=>{ let interim=""; finalTxt=""; for(let i=0;i<ev.results.length;i++){ const t=ev.results[i][0].transcript; if(ev.results[i].isFinal)finalTxt+=t; else interim+=t; } const ta=$("rpin"); if(ta)ta.value=(finalTxt||interim); };
-  rpRec.onerror=()=>{ rpListening=false; rpSyncMic(); };
-  rpRec.onend=()=>{ rpListening=false; rpSyncMic(); const ta=$("rpin"); const txt=((ta&&ta.value)||finalTxt||"").trim(); if(txt)rpDoSend(txt); };
+// cancel !== false  => on annule (fermeture, retour) ; rpStopListen(false) => on transcrit et on envoie.
+function rpStopListen(cancel){ rpCancel=(cancel!==false); rpListening=false; try{ if(rpMedia && rpMedia.state!=="inactive") rpMedia.stop(); }catch(e){} rpSyncMic(); }
+async function rpStartListen(){
+  if(!rpVoiceOk()||!rpChar||rpListening||rpBusy) return;
+  let stream;
+  try{ stream=await navigator.mediaDevices.getUserMedia({audio:true}); }
+  catch(e){ toast("Micro refusé — autorise le micro dans le navigateur pour parler.","bad"); rpListening=false; rpSyncMic(); return; }
+  rpStream=stream; rpChunks=[]; rpCancel=false;
+  let mime="";
+  try{ if(window.MediaRecorder && MediaRecorder.isTypeSupported){ mime=MediaRecorder.isTypeSupported("audio/webm")?"audio/webm":(MediaRecorder.isTypeSupported("audio/ogg")?"audio/ogg":""); } }catch(e){}
+  try{ rpMedia=mime?new MediaRecorder(stream,{mimeType:mime}):new MediaRecorder(stream); }
+  catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStopStream(); toast("Enregistrement non supporté ici.","bad"); return; } }
+  rpMedia.ondataavailable=(e)=>{ if(e.data && e.data.size) rpChunks.push(e.data); };
+  rpMedia.onstop=async ()=>{
+    rpStopStream();
+    if(rpCancel){ rpBusy=false; rpSyncMic(); return; }
+    const blob=new Blob(rpChunks,{type:(rpMedia&&rpMedia.mimeType)||"audio/webm"}); rpChunks=[];
+    if(!blob.size){ rpBusy=false; rpSyncMic(); if(rpHands&&rpChar)rpStartListen(); return; }
+    rpBusy=true; rpSyncMic();
+    try{
+      const r=await fetch("/api/stt",{method:"POST",headers:{"Content-Type":blob.type||"audio/webm"},body:blob});
+      const j=await r.json().catch(()=>({}));
+      rpBusy=false; rpSyncMic();
+      const txt=((j&&j.text)||"").trim();
+      if(r.ok && txt){ const ta=$("rpin"); if(ta)ta.value=txt; rpDoSend(txt); }
+      else { toast((j&&j.error)||"Transcription indisponible (clé OpenAI ?).","bad"); if(rpHands&&rpChar)rpStartListen(); }
+    }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }
+  };
   rpListening=true; rpSyncMic();
-  try{ rpRec.start(); }catch(e){ rpListening=false; rpSyncMic(); }
+  try{ rpMedia.start(); }catch(e){ rpListening=false; rpStopStream(); rpSyncMic(); }
 }
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
@@ -632,7 +653,7 @@ function rpView(){
     <textarea id="rpin" placeholder="Ce que tu dis ou fais…  (préfixe HRP: pour une remarque hors-RP)" style="width:100%;height:62px;resize:vertical;background:var(--panel2);border:1px solid var(--line);border-radius:9px;color:var(--ink);font:13px/1.4 inherit;padding:9px;margin-bottom:9px"></textarea>
     <div class="choices">
       <button class="choice" data-a="send">Envoyer</button>
-      ${rpVoiceOk()?'<button class="choice mic" data-a="mic">Parler</button><button class="choice" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:11px;align-self:center">🎤 vocal : ouvre le jeu dans Chrome</span>'}
+      ${rpVoiceOk()?'<button class="choice mic" data-a="mic">Parler</button><button class="choice" data-a="hands">Mains libres : off</button>':'<span class="faint" style="font-size:11px;align-self:center">🎤 micro non disponible sur ce navigateur</span>'}
       <button class="choice" data-a="back" style="color:var(--dim)">Changer de personnage</button>
       ${rpMsgs.length?'<button class="choice" data-a="forget" style="color:var(--dim)">Oublier la conversation</button>':''}
     </div>`);
@@ -641,7 +662,7 @@ function rpView(){
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
   const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
   C.querySelector('[data-a="send"]').onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
-  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(); else rpStartListen(); };
+  const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(false); else rpStartListen(); };
   const hfB=C.querySelector('[data-a="hands"]'); if(hfB) hfB.onclick=()=>{ rpHands=!rpHands; if(rpHands&&!rpListening)rpStartListen(); else if(!rpHands)rpStopListen(); rpSyncMic(); };
   rpSyncMic();
 }
