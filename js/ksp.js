@@ -46,40 +46,15 @@
   }
 
   function render(){
-    const box=document.getElementById("kspLive"); if(!box) return;
-    box.hidden=false;
-    if(!KSP.connected){
-      box.className="kspLive off";
-      box.innerHTML=`<div class="kspHead"><span class="dot"></span><b>KSP non connecté</b>
-— lance KSP et ouvre ta partie : tes fonds et ta flotte s'afficheront ici.</div>`;
-      return;
-    }
+    const box=document.getElementById("kspLive"), fleetBox=document.getElementById("kspFleet"); if(!box||!fleetBox) return;
+    box.hidden=fleetBox.hidden=!KSP.connected;   // hors ligne, la zone « mission » dit quoi faire
+    if(!KSP.connected) return;
     const d=KSP.data||{}, save=d.save||{}, live=d.live||{}, c=counts(d);
-    box.className="kspLive on";
-    // Programme réel (fonds/science/réputation) — seulement ce qui existe vraiment.
-    const prog=[];
-    if(save.funds!=null)      prog.push(`<div><span class="kl">Fonds</span><span class="kv">√ ${nfmt(save.funds)}</span></div>`);
-    if(save.science!=null)    prog.push(`<div><span class="kl">Science</span><span class="kv">${nfmt(save.science)}</span></div>`);
-    if(save.reputation!=null) prog.push(`<div><span class="kl">Réputation</span><span class="kv">${nfmt(save.reputation)}</span></div>`);
-    prog.push(`<div><span class="kl">Vaisseaux</span><span class="kv">${c.total}</span></div>`);
-    prog.push(`<div><span class="kl">En orbite</span><span class="kv">${c.orbit}</span></div>`);
-    prog.push(`<div><span class="kl">Satellites</span><span class="kv">${c.sats}${c.satsOrbit<c.sats?` <small>(${c.satsOrbit} en orbite)</small>`:""}</span></div>`);
-
-    // Flotte réelle : chaque vaisseau représenté (nom, type, situation, corps).
-    let fleet="";
-    if(c.vs.length){
-      fleet=`<div class="kspFleet">`+c.vs.map(v=>{
-        const body=v.body?` · ${v.body}`:"";
-        const sit=sitFr(v.situation);
-        return `<div class="kv-item" title="${(v.type||"")} ${sit}${body}">
-          <span class="ic">${icon(v.type)}</span>
-          <span class="nm">${esc(v.name||"sans nom")}</span>
-          <span class="meta">${sit}${body}</span></div>`;
-      }).join("")+`</div>`;
-    } else {
-      fleet=`<div class="kspEmpty">Aucun vaisseau enregistré pour l'instant — construis et lance depuis KSP.</div>`;
-    }
-    const trackedLine = c.tracked ? `<div class="kspTracked">+ ${c.tracked} objet(s) suivi(s) (astéroïdes, débris) — hors flotte</div>` : "";
+    // Programme réel : seulement ce qui existe vraiment. Les fonds d'abord, en grand.
+    const fig=[];
+    if(save.funds!=null)      fig.push(`<div class="fig main"><span class="kl">Fonds</span><span class="kv">√ ${nfmt(save.funds)}</span></div>`);
+    if(save.science!=null)    fig.push(`<div class="fig"><span class="kl">Science</span><span class="kv">${nfmt(save.science)}</span></div>`);
+    if(save.reputation!=null) fig.push(`<div class="fig"><span class="kl">Réputation</span><span class="kv">${nfmt(save.reputation)}</span></div>`);
 
     // Vol en cours (kRPC temps réel).
     let flight="";
@@ -89,14 +64,19 @@
       if(live.body) bits.push("autour de "+live.body);
       if(live.altitude!=null) bits.push(nfmt(live.altitude/1000)+" km d'altitude");
       if(live.apoapsis!=null) bits.push("Ap "+nfmt(live.apoapsis/1000)+" km");
-      flight=`<div class="kspFlight"><span class="dot live"></span><b>${esc(name)}</b> — ${bits.join(" · ")}</div>`;
+      flight=`<div class="kspFlight"><b>${esc(name)}</b> <span>${esc(bits.join(" · "))}</span></div>`;
     }
+    box.innerHTML=`<div class="figs">${fig.join("")}<span class="age">${ageTxt()}</span></div>${flight}`;
 
-    box.innerHTML=`<div class="kspHead"><span class="dot live"></span><b>KSP — EN DIRECT</b>
-        <span class="age">${ageTxt()}</span></div>
-      <div class="kspProg">${prog.join("")}</div>
-      ${flight}
-      <div class="kspFleetWrap"><div class="kspFleetTitle">Flotte réelle · ${c.vs.length}</div>${fleet}${trackedLine}</div>`;
+    // Flotte réelle : chaque vaisseau représenté (nom, type, situation, corps).
+    const n=(v,un,pl)=>v+" "+(v>1?pl:un);
+    const sum=[n(c.total,"vaisseau","vaisseaux"), c.orbit+" en orbite", n(c.sats,"satellite","satellites")].join(", ");
+    fleetBox.innerHTML=`<h3 class="secHead">Flotte <span>${c.total?sum:"aucun vaisseau pour l'instant"}</span></h3>
+      <div class="fleetList">${c.vs.map(v=>`<div class="kv-item">
+          <span class="ic" aria-hidden="true">${icon(v.type)}</span>
+          <span class="nm">${esc(v.name||"sans nom")}</span>
+          <span class="meta">${esc(sitFr(v.situation)+(v.body?" · "+v.body:""))}</span></div>`).join("")}</div>
+      ${c.tracked?`<div class="kspTracked">+ ${n(c.tracked,"objet suivi","objets suivis")} hors flotte (astéroïdes, débris)</div>`:""}`;
   }
 
   // Signature des données réelles : on ne reconstruit le DOM que quand elle change.
@@ -111,14 +91,17 @@
     return [s.funds,s.science,s.reputation,(s.crew||[]).length,vs,q,c,fl].join("~");
   }
   let lastSig=null, lastConn=null;
-  async function poll(){
+  let seq=0;
+  async function refresh(){
+    const mine=++seq;
     try{
       const r=await fetch("/api/ksp",{cache:"no-store"});
       const j=await r.json();
+      if(mine!==seq) return;   // une lecture plus récente est partie : celle-ci peut venir de la partie d'avant
       const fresh = j && j.at && (Date.now()-j.at < FRESH_MS) && j.data && Object.keys(j.data).length>0;
       KSP.data=j&&j.data||null; KSP.at=(j&&j.at)||0; KSP.connected=!!fresh;
       KSP.live=!!(fresh && KSP.data.live && KSP.data.live.available);
-    }catch(e){ KSP.connected=false; }
+    }catch(e){ if(mine!==seq) return; KSP.connected=false; }
     const nsig = KSP.connected ? dsig(KSP.data) : "off";
     if(nsig!==lastSig || KSP.connected!==lastConn){
       lastSig=nsig; lastConn=KSP.connected;
@@ -128,8 +111,9 @@
       // Rien n'a changé : on ne reconstruit pas le DOM, on rafraîchit juste l'horodatage.
       const age=document.querySelector("#kspLive .age"); if(age) age.textContent=ageTxt();
     }
-    setTimeout(poll, 4000);
   }
+  async function poll(){ await refresh(); setTimeout(poll, 4000); }
+  KSP.refresh=refresh;
 
   window.DTK_KSP=KSP;
   if(document.readyState==="loading") document.addEventListener("DOMContentLoaded", poll);

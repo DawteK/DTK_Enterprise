@@ -156,52 +156,34 @@ function questState(id, contracts){
   if(s==="active"||s==="offered") return {k:"active",t:"en cours dans KSP"};
   return {k:"active",t:c.state||"en cours"};
 }
+// La mission qui compte maintenant : celle acceptée dans KSP, sinon la première proposée.
 function renderQuests(){
-  const box=$("questBox"); if(!box) return;
+  const main=$("mission"), box=$("questBox"); if(!main||!box) return;
   const d=kspData();
-  const quests=(d&&Array.isArray(d.quests))?d.quests:[];
   const contracts=(d&&d.save&&Array.isArray(d.save.contracts))?d.save.contracts:[];
-  if(!kspConnected()||!quests.length){
-    box.innerHTML=`<h3 class="secHead">Quêtes DTK</h3>
-      <div class="questEmpty">${kspConnected()
-        ? "Aucune quête active pour l'instant — ta secrétaire t'en proposera selon ta progression."
-        : "Connecte KSP (lance le jeu, ouvre ta partie) pour voir tes quêtes — elles se calent sur ta vraie partie."}</div>`;
-    return;
+  const quests=((kspConnected()&&d&&Array.isArray(d.quests))?d.quests:[]).map(q=>({q,st:questState(q.id,contracts)}));
+  const top=quests.find(x=>x.st.k==="active")||quests.find(x=>x.st.k==="proposed");
+  if(!top){
+    main.className="mission none";
+    main.innerHTML=kspConnected()
+      ? `<h2>Aucune mission en cours</h2><p class="msDir">Ta secrétaire t'en proposera selon ta progression.</p>`
+      : window.DTK_LOADING.waiting() ? `<h2><span class="spin"></span> Lecture de ta partie KSP</h2><p class="msDir">Ta mission, tes fonds et ta flotte arrivent.</p>`
+      : `<h2>KSP n'est pas connecté</h2><p class="msDir">Lance le jeu et ouvre ta partie : ta mission, tes fonds et ta flotte s'afficheront ici.</p>`;
+  } else {
+    const q=top.q, st=top.st;
+    main.className="mission "+st.k;
+    main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":"Mission proposée, à accepter dans KSP"}</div>
+      <h2>${esc(q.title||"Mission")}</h2>
+      ${q.objective?`<p class="msObj">${esc(q.objective)}</p>`:""}
+      ${q.giver?`<p class="msGiver">Confiée par ${esc(q.giver)}</p>`:""}`;
   }
-  box.innerHTML=`<h3 class="secHead">Quêtes DTK · pilotées par ta partie KSP</h3>
-    <div class="quests">`+quests.map(q=>{
-      const st=questState(q.id, contracts);
-      return `<div class="quest ${st.k}">
+  const rest=quests.filter(x=>x!==top);
+  box.hidden=!rest.length;
+  box.innerHTML=rest.length?`<h3 class="secHead">Autres missions</h3>
+    <div class="quests">`+rest.map(({q,st})=>`<div class="quest ${st.k}">
         <div class="qtop"><span class="qtitle">${esc(q.title||"Mission")}</span><span class="qstate ${st.k}">${esc(st.t)}</span></div>
-        ${q.direction?`<div class="qdir">${esc(q.direction)}</div>`:""}
-        ${q.objective?`<div class="qobj"><span class="ql">Objectif KSP</span> ${esc(q.objective)}</div>`:""}
-        ${q.giver?`<div class="qgiver">confiée par ${esc(q.giver)}</div>`:""}
-      </div>`;
-    }).join("")+`</div>`;
-}
-
-/* ===== bandeau + pastille de phase (depuis le réel) ===== */
-function tickerText(){
-  const d=kspData();
-  if(kspConnected() && d){
-    const save=d.save||{}; const bits=[];
-    if(save.funds!=null) bits.push(nfmt(save.funds)+" de fonds");
-    if(save.science!=null) bits.push(nfmt(save.science)+" science");
-    const q=d.quests&&d.quests[0]; if(q) bits.push("mission : "+q.title);
-    return bits.length ? ("DTK Enterprise — "+bits.join(" · ")) : "DTK Enterprise — programme spatial en direct.";
-  }
-  return "DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.";
-}
-function phaseText(){
-  const d=kspData();
-  if(kspConnected() && d){ const q=d.quests&&d.quests[0]; return q?("Objectif : "+q.title):"Programme spatial · en direct"; }
-  return "KSP non connecté";
-}
-let tickerTimer=null;
-function startTicker(){
-  if(tickerTimer)clearInterval(tickerTimer);
-  const t=$("ticker"); if(t)t.textContent=tickerText();
-  tickerTimer=setInterval(()=>{ if(!$("modal").classList.contains("on")){ const el=$("ticker"); if(el)el.textContent=tickerText(); } },5200);
+        ${q.objective?`<div class="qobj">${esc(q.objective)}</div>`:""}
+      </div>`).join("")+`</div>`:"";
 }
 
 /* ===== mise à jour depuis KSP (appelée par ksp.js à chaque sondage) ===== */
@@ -223,8 +205,6 @@ function onKspUpdate(){
     });
   }
   renderQuests(); renderLog();
-  const el=$("ticker"); if(el && !$("modal").classList.contains("on")) el.textContent=tickerText();
-  const pp=$("phasePill"); if(pp) pp.textContent=phaseText();
   rpProactive(d);   // la secrétaire te prévient d'elle-même si quelque chose le mérite
 }
 window.DTK_onKsp=onKspUpdate;
@@ -233,9 +213,8 @@ window.DTK_onKsp=onKspUpdate;
 function render(){
   const cn=S.company||"DTK Enterprise";
   $("coName").textContent=cn;
-  $("coSub").textContent="Direction générale — "+(S.director||"Esteban");
+  $("coSub").textContent="Direction : "+(S.director||"Directeur");
   $("logo").textContent=(cn.replace(/[^A-Za-zÀ-ÿ ]/g,'').split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join('')||"DTK").slice(0,3);
-  const pp=$("phasePill"); if(pp) pp.textContent=phaseText();
   $("t-son").textContent="Son : "+(S.sfx?"on":"off");
   { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"on":"off"); }
   renderSec();
@@ -335,7 +314,18 @@ function rpDisplayName(c){ return (c.id==="noemie" && S.secretary && S.secretary
 function rpDisplayRole(c){ if(c.id==="noemie" && S.secretary){ return S.secretary.gender==="h"?"Secrétaire personnel du directeur":"Secrétaire personnelle du directeur"; } return c.r; }
 function secName(){ return (S.secretary&&S.secretary.name)||"Noémie Carron"; }
 function rpKey(id){ return "dtk_rp:"+((S&&S.mem)||"")+":"+id; }
-function rpLoad(id){ try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return a; } }catch(e){} return []; }
+// Les pannes d'anciennes versions étaient rangées dans la conversation, avec les phrases inventées par le micro.
+function rpClean(a){
+  const out=[];
+  a.forEach(m=>{
+    if(m.role==="assistant" && /^\((RP indisponible|La conversation fonctionne via)/.test(m.content||"")){ const p=out[out.length-1]; if(p&&p.role==="user"&&sttJunk(p.content)) out.pop(); }
+    else out.push(m);
+  });
+  return out;
+}
+let rpError="";   // panne en cours : affichée avec « Réessayer », jamais enregistrée
+function rpText(s){ return esc(s).replace(/\*([^*\n]+)\*/g,"<em>$1</em>"); }
+function rpLoad(id){ rpError=""; try{ const r=localStorage.getItem(rpKey(id)); if(r){ const a=JSON.parse(r); if(Array.isArray(a)) return rpClean(a); } }catch(e){} return []; }
 function rpSaveMsgs(id){ try{ localStorage.setItem(rpKey(id), JSON.stringify(rpMsgs.slice(-60))); }catch(e){} }
 // Accueil scripté (repli hors-ligne) : la secrétaire t'accueille et rappelle le lien KSP.
 function rpSeedWelcome(){
@@ -393,8 +383,9 @@ async function rpSyncFromServer(id){
     const r=await fetch('/api/rp/history?company='+encodeURIComponent(S.mem||'')+'&character='+encodeURIComponent(id));
     if(!r.ok) return;
     const j=await r.json();
-    if(j && Array.isArray(j.messages) && j.messages.length>rpMsgs.length && rpChar && rpChar.id===id){
-      rpMsgs=j.messages; rpSaveMsgs(id); rpView();
+    const msgs=rpClean((j&&j.messages)||[]);
+    if(msgs.length>rpMsgs.length && rpChar && rpChar.id===id){
+      rpMsgs=msgs; rpSaveMsgs(id); rpView();
     }
   }catch(e){}
 }
@@ -472,7 +463,7 @@ async function rpStartListen(manual){
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
   rpStopListen();
-  rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
+  rpError=""; rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
   let spoke=false;
   try{
@@ -490,8 +481,8 @@ async function rpDoSend(txt){
       if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
       return;
     }
-    else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer la conversation.)"}); }
-  }catch(e){ rpThinking=false; rpMsgs.push({role:"assistant",content:"(La conversation fonctionne via le serveur auto-hébergé, avec ta clé API Claude.)"}); }
+    else { rpError="Pas de réponse : "+((j&&j.error)||"erreur inconnue")+"."; }
+  }catch(e){ rpThinking=false; rpError="Le programme DTK ne répond pas. Relance play.bat si ça dure."; }
   rpThinking=false; rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
 }
@@ -577,7 +568,7 @@ function rpDoActions(actions){
       else if(p==="sauvegarde") openSaveMenu();
     }
     else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
-    else if(a.name==="montrer_quetes"){ const el=$("questBox"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
+    else if(a.name==="montrer_quetes"){ const el=$("mission"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
     else if(a.name==="lire_tableau_de_bord"){ const el=$("kspLive"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
     else if(a.name==="set_son"){ S.sfx=!!inp.on; save(); render(); toast("Son "+(S.sfx?"activé":"coupé"),"ok"); }
@@ -598,29 +589,31 @@ function rpView(){
   rpOpen=true;
   const C=rpHost(); if(!C) return;
   C.className="secBox talking";
+  const voiceKey=!!(window.DTK_STATUS && window.DTK_STATUS.openai);   // sans clé OpenAI, on écrit : le champ passe devant le micro
   const dispName=rpDisplayName(rpChar);
   const ini=dispName.split(/\s+/).filter(Boolean).slice(0,2).map(w=>(w[0]||'').toUpperCase()).join('')||'?';
   const dirIni=(((S&&S.director)||'V')[0]||'V').toUpperCase();
   C.innerHTML=`<div class="rphead"><div class="rpava them">${ini}</div><div style="flex:1"><div class="rpname">${esc(dispName)}</div><div class="rprole">${esc(rpDisplayRole(rpChar))}${rpMsgs.length?' · vous vous connaissez déjà':''}</div></div><button class="rpmin" data-a="min" title="Réduire">▾</button></div>
     <div id="rplog" class="rplog">${
-      (rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):(rpThinking?'':'<div class="rpempty">La conversation commence… clique sur « Démarrer la conversation » et parle.</div>'))
+      (rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${rpText(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):(rpThinking?'':'<div class="rpempty">La conversation commence… clique sur « Démarrer la conversation » et parle.</div>'))
       + (rpThinking?`<div class="rpbub them"><div class="rpava them sm">${ini}</div><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
+      + (rpError?`<div class="rperr" role="alert">${esc(rpError)} <button class="hm-text" data-a="retry">Réessayer</button></div>`:'')
     }</div>
     <div class="rpvoice">
-      ${rpVoiceOk()?'<button class="rpmic" data-a="mic">🎤 Démarrer la conversation</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
+      ${rpVoiceOk()?'<button class="rpmic'+(voiceKey?'':' quiet')+'" data-a="mic">🎤 Démarrer la conversation</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
     </div>
-    <div class="rpwrite" id="rpwrite" hidden><textarea id="rpin" placeholder="Ou écris… (HRP: pour une remarque hors-RP)"></textarea><button class="choice" data-a="send">Envoyer</button></div>
+    <div class="rpwrite" id="rpwrite"${voiceKey?" hidden":""}><textarea id="rpin" placeholder="Ou écris… (HRP: pour une remarque hors-RP)"></textarea><button class="choice" data-a="send">Envoyer</button></div>
     <div class="rpfoot">
       <button class="rplink" data-a="writetoggle">⌨ écrire</button>
       <button class="rplink" data-a="back">Changer de personne</button>
       ${rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
-      <button class="rplink" data-a="min">▾ réduire</button>
     </div>`;
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
   const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.mem||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
   const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
+  const rt=C.querySelector('[data-a="retry"]'); if(rt) rt.onclick=()=>{ const last=rpMsgs[rpMsgs.length-1]; if(last&&last.role==='user'){ rpMsgs.pop(); rpDoSend(last.content); } };
   const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
   const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(true); };
   rpSyncMic();
@@ -685,12 +678,14 @@ $("logo").onclick=()=>{ toast(EGG[eggI%EGG.length],"ok"); eggI++; beep(720,.1,"s
 function enter(game){
   S=game; hrInit();
   const people=Object.keys(S.hr.status).map(id=>{ const p=seedById(id)||{id}; return {id,name:p.name,role:p.role,dept:p.dept,status:S.hr.status[id],firedOn:S.hr.firedOn[id]}; });
-  fetch("/api/game/enter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.id,save:S.ksp||"",people})}).catch(()=>{});
-  rpSeedWelcome(); save(); render(); startTicker(); rpGreetSoon();
+  if(window.DTK_KSP) window.DTK_KSP.connected=false;   // les chiffres affichés doivent être ceux de cette partie
+  const ready=fetch("/api/game/enter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.id,save:S.ksp||"",people})}).then(r=>r.ok,()=>false);
+  rpSeedWelcome(); save(); render();
+  window.DTK_LOADING.run(S,ready).then(()=>{ render(); rpGreetSoon(); });
 }
 function start(data){
   const m=migrate(data);
-  if(m){ S=m; render(); startTicker(); return; }
+  if(m){ S=m; render(); return; }
   window.DTK_HOME.open(enter);
 }
 window.DTK_newState=freshState;

@@ -17,12 +17,12 @@
     }
 
     const items=[
-      [true,          "Serveur DTK démarré",       ""],
-      [!!st.anthropic,"Clé IA (Claude) détectée",  SET],
-      [!!st.tts,      "Voix (OpenAI) prête",       SET],
+      [true,          "Programme démarré",       ""],
+      [!!st.anthropic,"Clé Claude",  SET],
+      [!!st.tts,      "Clé OpenAI pour la voix",       SET],
       [micOk(),       "Micro du navigateur",       "Ouvre le jeu dans un Firefox ou Chrome à jour."],
-      [!!st.ksp,      "KSP connecté (en direct)",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
-      [!!st.mod,      "Mod DTK dans KSP (écriture)", "Relance <code>play.bat</code> avec KSP fermé (il installe le mod), puis lance KSP."]
+      [!!st.ksp,      "Connexion à KSP en direct",  "Lance KSP, charge ta partie, puis ouvre kRPC et clique « Start server »."],
+      [!!st.mod,      "Mod DTK dans KSP", "Relance <code>play.bat</code> avec KSP fermé (il installe le mod), puis lance KSP."]
     ];
     const left=items.filter(i=>!i[0]).length;
 
@@ -34,8 +34,11 @@
     }
     clearTimeout(window.__suHide);
     box.hidden=false; box.className="dtkSetup warn";
-    box.innerHTML=`<div class="su-head">Mise en route — il reste ${left} étape${left>1?"s":""}</div>`+
-      items.map(([ok,label,hint])=>`<div class="su-item ${ok?"done":""}">${ico(ok)} <b>${label}</b>${(!ok&&hint)?` — <span class="su-hint">${hint}</span>`:""}</div>`).join("");
+    const html=`<summary><span class="su-no">○</span> <span>Il reste ${left} étape${left>1?"s":""} : <b>${items.find(i=>!i[0])[1]}</b></span></summary>`+
+      items.map(([ok,label,hint])=>`<div class="su-item ${ok?"done":""}">${ico(ok)} <b>${label}</b>${(!ok&&hint)?` <span class="su-hint">${hint}</span>`:""}</div>`).join("");
+    if(box.__html===html && box.querySelector("details")) return;   // rien de neuf : on ne referme pas ce qu'il lit
+    const was=box.querySelector("details"), open=!!(was&&was.open);
+    box.__html=html; box.innerHTML=`<details${open?" open":""}>${html}</details>`;
     box.querySelectorAll("[data-set]").forEach(b=>b.onclick=()=>window.DTK_HOME.settings());
   }
 

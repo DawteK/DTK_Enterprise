@@ -37,6 +37,7 @@
     const typing=card().contains(document.activeElement)&&/^(INPUT|SELECT)$/.test(document.activeElement.tagName);
     if(typing&&!force) return;
     const html=view==="settings"?settingsHtml():homeHtml();
+    card().classList.toggle("wide",view==="home"&&!!st&&window.DTK_GAMES.list().length>0);
     if(html===last&&!force) return;
     const act=card().contains(document.activeElement)&&document.activeElement.dataset.a, id=act&&document.activeElement.dataset.id;
     last=html; card().innerHTML=html;
@@ -86,15 +87,15 @@
   function homeHtml(){
     const games=window.DTK_GAMES.list(), first=!games.length;
     const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Choisis une partie pour entrer dans ton bureau."}</p>`;
-    if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Double-clique sur play.bat, puis reviens ici : la page se mettra à jour toute seule.</p>`:"");
+    if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Double-clique sur play.bat, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
     const ready=!!st.anthropic;
     return head+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
-      (first?"":`<ul class="hm-games">${games.map(gameHtml).join("")}</ul>`)+
-      `<div class="hm-actions"><button class="${first?"ob-next":"hm-btn"}" data-a="new">${first?"Créer ma première partie":"Nouvelle partie"}</button></div>
-      <h2 class="hm-h">Préparation</h2><ul class="hm-rows">
+      `<div class="${first?"":"hm-cols"}"><div>`+(first?"":`<ul class="hm-games">${games.map(gameHtml).join("")}</ul>`)+
+      `<div class="hm-actions"><button class="${first?"ob-next":"hm-btn"}" data-a="new">${first?"Créer ma première partie":"Nouvelle partie"}</button></div></div>
+      <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
       ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
       ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
-      ${kspRow()}</ul>${ghHtml()}`;
+      ${kspRow()}</ul>${ghHtml()}</div></div>`;
   }
 
   /* ---- Réglages ---- */
@@ -103,7 +104,7 @@
     const m=setMsg[name];
     return `<section class="hm-field"><label for="hm-${name}">${label}</label><p>${help} <a href="${url}" target="_blank" rel="noopener">Obtenir une clé</a></p>
       <div class="hm-in"><input id="hm-${name}" class="ob-in" type="password" autocomplete="off" spellcheck="false" placeholder="${has?"Clé enregistrée. Colle-en une autre pour la remplacer.":"Colle ta clé ici"}"><button class="hm-btn" data-a="key" data-id="${name}">Enregistrer</button></div>
-      ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${h(m.text)}</p>`:""}</section>`;
+      ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>`;
   }
   function settingsHtml(){
     const s=st||{}, m=setMsg.root;
@@ -112,20 +113,20 @@
       ${field("openai","Clé OpenAI (facultative)","Elle donne la voix et comprend ton micro.","https://platform.openai.com/api-keys",s.openai)}
       <section class="hm-field"><label for="hm-root">Dossier de KSP</label><p>${ksp&&ksp.root?"Trouvé : "+h(ksp.root):"C'est le dossier qui contient GameData. Dans Steam : clic droit sur le jeu, Gérer, Parcourir les fichiers locaux."}</p>
         <div class="hm-in"><input id="hm-root" class="ob-in" spellcheck="false" placeholder="C:\\…\\Kerbal Space Program"><button class="hm-btn" data-a="root">Enregistrer</button></div>
-        ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${h(m.text)}</p>`:""}</section>
+        ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>
       <div class="hm-actions"><button class="ob-next" data-a="back">Terminé</button></div>`;
   }
   async function saveKey(name){
     const v=document.getElementById("hm-"+name).value.trim();
     if(!v){ setMsg[name]={text:"Colle d'abord ta clé."}; return draw(true); }
-    setMsg[name]={ok:true,text:"Vérification de la clé…"}; draw(true);
+    setMsg[name]={ok:true,busy:true,text:"Vérification de la clé…"}; draw(true);
     const r=await api("/api/setup/key",{name,key:v});
     setMsg[name]=r&&r.ok?{ok:true,text:r.checked?"Clé valide et enregistrée.":"Clé enregistrée, mais je n'ai pas pu la vérifier."}:{text:(r&&r.error)||"Le programme DTK ne répond pas."};
     st=await api("/api/status")||st; draw(true);
   }
   async function saveRoot(){
     const root=document.getElementById("hm-root").value.trim();
-    setMsg.root={ok:true,text:"Recherche de tes parties…"}; draw(true);
+    setMsg.root={ok:true,busy:true,text:"Recherche de tes parties…"}; draw(true);
     await api("/api/ksp/root",{root});
     await new Promise(r=>setTimeout(r,2500));      // le pont relit le dossier et publie la liste
     ksp=await api("/api/ksp/saves")||ksp;

@@ -12,49 +12,52 @@
 <div id="stars"></div>
 <div class="wrap" id="app">
 
+<!-- Ordre voulu : la mission et l'argent d'abord, la secrétaire ensuite, le reste en retrait -->
 <div class="topbar">
   <div class="logo" id="logo" title="DTK">DTK</div>
-  <div style="flex:1">
+  <div class="topId">
     <h1 id="coName">DTK Enterprise</h1>
     <div class="sub muted" id="coSub"></div>
-    <div class="phasePill" id="phasePill">Programme spatial</div>
+  </div>
+  <div class="tools">
+    <button class="tool" id="t-staff">Personnel</button>
+    <button class="tool" id="t-rp">Équipe</button>
+    <button class="tool" id="t-aide">Aide</button>
+    <button class="tool" id="t-voix">Voix : off</button>
+    <button class="tool" id="t-son">Son : on</button>
+    <span class="toolSep" aria-hidden="true"></span>
+    <button class="tool" id="savemenu">Sauvegarde</button>
+    <button class="tool" id="settings">Réglages</button>
+    <button class="tool" id="switch">Changer de partie</button>
   </div>
 </div>
 
-<div class="tools">
-  <button class="tool" id="t-staff">Personnel</button>
-  <button class="tool" id="t-rp">Équipe</button>
-  <button class="tool" id="t-aide">Aide</button>
-  <button class="tool" id="t-voix">Voix : off</button>
-  <button class="tool" id="t-son">Son : on</button>
-</div>
-
-<div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.</span></div>
-
+<div class="desk">
+<div class="deskMain">
 <div class="dtkSetup" id="dtkSetup" hidden></div>
 
-<!-- Action proposée dans KSP : rien ne part sans validation -->
-<section class="kspAction" id="kspAction" aria-live="polite" hidden></section>
-
-<!-- Secrétaire : interface vocale, à égalité avec le tableau de bord -->
-<section class="secBox" id="secBox"></section>
-
-<!-- Tableau de bord RÉEL (alimenté par KSP via le pont) -->
+<!-- L'essentiel, lu dans KSP : mission en cours, puis fonds, science, réputation -->
+<section class="mission" id="mission"></section>
 <section class="kspLive" id="kspLive" hidden></section>
 
-<!-- Quêtes DTK : pilotées par l'état réel des contrats KSP -->
-<section class="questBox" id="questBox"></section>
+<!-- Le secondaire : défile dans son coin si la liste est longue -->
+<div class="more">
+<section class="questBox" id="questBox" hidden></section>
+<section class="fleetBox" id="kspFleet" hidden></section>
 
 <div class="board">
   <h3>Journal de bord</h3>
   <div class="log" id="log"></div>
 </div>
+</div>
+</div>
 
-<div class="footer">
-  <span class="faint" style="font-size:11px;flex:1">Sauvegarde auto · tout vient de ta vraie partie KSP</span>
-  <button class="ghost" id="savemenu">Sauvegarde</button>
-  <button class="ghost" id="settings">Réglages</button>
-  <button class="ghost" id="switch">Changer de partie</button>
+<div class="deskSide">
+<!-- Action proposée dans KSP : rien ne part sans validation -->
+<section class="kspAction" id="kspAction" aria-live="polite" hidden></section>
+<!-- Secrétaire : interface vocale -->
+<section class="secBox" id="secBox"></section>
+</div>
 </div>
 
 <div class="modal" id="modal"><div class="card" id="card"></div></div>
@@ -69,6 +72,7 @@
 <script src="js/games.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/home.js"></script>
+<script src="js/loading.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/ksp.js"></script>
 <script src="js/dtk.js"></script>
