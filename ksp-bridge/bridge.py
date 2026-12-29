@@ -160,6 +160,32 @@ def _derive_save_path(cfg, ships):
     return None
 
 
+def auto_detect_save(cfg):
+    """Avec seulement ksp_root (config minimale), trouve la partie ACTIVE : la sauvegarde
+    <ksp_root>/saves/<NOM>/persistent.sfs la plus récemment modifiée (hors entraînement et
+    scénarios). Renvoie (save_path, ships_dir) — pour que tout marche sans configurer
+    manuellement le dossier Ships ni le chemin de sauvegarde."""
+    root = cfg_get(cfg, "ksp", "ksp_root", "KSP_ROOT")
+    if not root:
+        return (None, None)
+    saves = os.path.join(root, "saves")
+    if not os.path.isdir(saves):
+        return (None, None)
+    best = None
+    for name in os.listdir(saves):
+        if name.lower() in ("training", "scenarios", "missions"):
+            continue
+        sf = os.path.join(saves, name, "persistent.sfs")
+        if os.path.isfile(sf):
+            m = os.path.getmtime(sf)
+            if best is None or m > best[0]:
+                best = (m, sf, os.path.join(saves, name, "Ships"))
+    if not best:
+        return (None, None)
+    ships = best[2] if os.path.isdir(best[2]) else None
+    return (best[1], ships)
+
+
 def build_state(cfg):
     """Assemble l'état courant, le plus complet possible, en ne relisant que les fichiers
     qui ont changé (cache par mtime) :
@@ -168,12 +194,16 @@ def build_state(cfg):
       - la flotte : tous les plans .craft (VAB/SPH) ;
       - kRPC : vol en direct (toujours relu, c'est le temps réel)."""
     ships = cfg_get(cfg, "ksp", "ships_dir", "KSP_SHIPS_DIR")
+    # Config minimale (juste ksp_root) : on retrouve seul la partie active.
+    auto_save, auto_ships = auto_detect_save(cfg)
+    if not ships:
+        ships = auto_ships
     index = partsindex.load_index(cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json"))
     data = {}
     texts = []
 
     # 1) Sauvegarde (programme complet)
-    save_path = _derive_save_path(cfg, ships)
+    save_path = _derive_save_path(cfg, ships) or auto_save
     if save_path:
         s = _read_cached(save_path, savemod.read_save)
         if s:
