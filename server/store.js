@@ -233,4 +233,4 @@ function getMemoryStats(company, character) {
   return { messages: getMemory(company, character).length, facts: facts.length, backend: mode };
 }
 
-module.exports = { init, getMemory, setMemory, mergeMessages, rememberFacts, getFacts, buildMemoryContext, clearMemory, getMemoryStats, backend: () => mode };
+module.exports = { init, getMemory, setMemory, mergeMessages, rememberFacts, getFacts, buildMemoryContext, deleteFact, clearMemory, getMemoryStats, backend: () => mode };
