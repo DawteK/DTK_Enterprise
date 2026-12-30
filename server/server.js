@@ -362,6 +362,9 @@ app.post("/api/tts", async (req, res) => {
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const voice = ttsVoice(role);
+  const ttsEstimate = (text.length / 1000) * +(process.env.TTS_PRICE_PER_1K_CHARS || 0.015);
+  const ttsHold = budgetLedger.reserve(ttsEstimate, budget, "tts-" + prov);
+  if (!ttsHold.ok) return res.status(402).json({ error: "budget insuffisant : synthèse vocale bloquée avant envoi" });
   try {
     let audio;
     if (prov === "openai") {
@@ -389,10 +392,10 @@ app.post("/api/tts", async (req, res) => {
       if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "ElevenLabs : " + t.slice(0, 300) }); }
       audio = Buffer.from(await r.arrayBuffer());
     }
-    addSpent((text.length / 1000) * +(process.env.TTS_PRICE_PER_1K_CHARS || 0.015));
+    budgetLedger.settle(ttsHold.id, ttsEstimate);
     res.set("Content-Type", "audio/mpeg");
     res.send(audio);
-  } catch (e) { res.status(502).json({ error: "TTS échoué : " + e.message }); }
+  } catch (e) { budgetLedger.release(ttsHold.id); res.status(502).json({ error: "TTS échoué : " + e.message }); }
 });
 
 // Micro universel : transcription audio -> texte (OpenAI Whisper). Marche dans TOUS les
@@ -404,7 +407,9 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
   const buf = req.body;
   if (!buf || !buf.length) return res.status(400).json({ error: "audio vide" });
   const budget = +(process.env.MONTHLY_BUDGET || 50);
-  if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
+  const sttEstimate = (buf.length / (16000 * 60)) * +(process.env.STT_PRICE_PER_MIN || 0.006);
+  const sttHold = budgetLedger.reserve(sttEstimate, budget, "stt-openai");
+  if (!sttHold.ok) return res.status(402).json({ error: "budget insuffisant : transcription bloquée avant envoi" });
   try {
     const ctype = (req.headers["content-type"] || "audio/webm").split(";")[0];
     const ext = ctype.includes("ogg") ? "audio.ogg" : ctype.includes("mp4") ? "audio.mp4" : ctype.includes("mpeg") ? "audio.mp3" : "audio.webm";
@@ -418,9 +423,9 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI STT : " + t.slice(0, 300) }); }
     const j = await r.json();
     // Coût estimé : ~0,006 $/min ; on approxime la durée depuis la taille (opus ~16 ko/s).
-    addSpent((buf.length / (16000 * 60)) * +(process.env.STT_PRICE_PER_MIN || 0.006));
+    budgetLedger.settle(sttHold.id, sttEstimate);
     res.json({ text: String(j.text || "").trim() });
-  } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
+  } catch (e) { budgetLedger.release(sttHold.id); res.status(502).json({ error: "STT échoué : " + e.message }); }
 });
 
 // ---- Vie interne de l'entreprise : simulation et décisions du directeur ----
