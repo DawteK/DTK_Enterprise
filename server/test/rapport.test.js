@@ -80,3 +80,40 @@ test("les messages d'erreur des fournisseurs ne sont jamais recopiés dans le ra
   assert.match(report, /API Claude : HTTP 500/);
   assert.doesNotMatch(report, /PROMPT_PRIVÉ_NE_PAS_EXPORTER/);
 });
+
+test("les routes HTTP du rapport répondent sans exposer les données KSP", async (t) => {
+  const express = require("express");
+  const app = express();
+  app.use(express.json());
+  rapport.routes(app, () => ({
+    version: "test-http",
+    kspState: {
+      at: Date.now(),
+      summary: "PARTIE_HTTP_PRIVEE",
+      data: {
+        save: { crew: [{ name: "KERBAL_HTTP_PRIVE" }] },
+        craft: { ship: "VAISSEAU_HTTP_PRIVE" },
+        fleet: [{ ship: "FLOTTE_HTTP_PRIVEE" }],
+        live: { available: true, vessel: "LIVE_HTTP_PRIVE" }
+      }
+    }
+  }));
+  const server = app.listen(0, "127.0.0.1");
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  await new Promise(resolve => server.once("listening", resolve));
+  const base = "http://127.0.0.1:" + server.address().port;
+
+  const response = await fetch(base + "/api/rapport");
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get("cache-control"), "no-store");
+  const payload = await response.json();
+  assert.match(payload.text, /Version : test-http/);
+  assert.doesNotMatch(payload.text, /PARTIE_HTTP_PRIVEE|KERBAL_HTTP_PRIVE|VAISSEAU_HTTP_PRIVE|FLOTTE_HTTP_PRIVEE|LIVE_HTTP_PRIVE/);
+
+  const invalid = await fetch(base + "/api/rapport/envoi", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ enabled: "yes" })
+  });
+  assert.equal(invalid.status, 400);
+});
