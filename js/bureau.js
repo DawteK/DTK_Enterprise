@@ -140,7 +140,7 @@
     put($("missionHead"),head(esc(m.title),esc(m.objective||"")));
     put($("missionPlan"),(g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
       (todo.length?`<ul class="steps">${todo.map(x=>`<li class="${x.done?"done":""}">${x.done?"Fait : ":""}${esc(x.title)}</li>`).join("")}</ul>`:"")+
-      `<dl class="facts">${gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${m.state==="active"?"Le réussir dans KSP":"L'accepter dans KSP"}</dd></div>${m.optional?`<div><dt>Mission DTK</dt><dd>Facultative</dd></div>`:""}</dl>`);
+      `<dl class="facts">${gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${m.state==="active"?"Le réussir dans KSP":"L'accepter dans KSP"}</dd></div>${m.optional?`<div><dt>Demandé par</dt><dd>${esc(m.client||"DTK")}, facultatif</dd></div>`:""}</dl>`);
   }
 
   /* ----- l'atelier : des fusées faites avec les pièces débloquées ----- */

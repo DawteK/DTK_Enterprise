@@ -98,7 +98,7 @@ def all_installed(gamedata):
 
 
 def install_contracts(gamedata):
-    """Écrit les 55 contrats DTK dans <GameData>/DTKContracts/ (Contract Configurator requis)."""
+    """Écrit les contrats DTK dans <GameData>/DTKContracts/ (Contract Configurator requis)."""
     try:
         subprocess.run([sys.executable, "-I", os.path.join(HERE, "contracts.py"), gamedata], check=False)
     except Exception as e:

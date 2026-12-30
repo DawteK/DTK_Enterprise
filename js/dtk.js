@@ -148,9 +148,9 @@ function noContract(d){
   return mode!=="CAREER"?["Pas de contrats ici","KSP n'en propose qu'en mode Carrière."]
     : ["Tes contrats attendent dans KSP","Lance le jeu et ouvre ta partie : ceux du Centre de contrôle s'afficheront ici."];
 }
-function contractLabel(q){ return q.state==="active"?(q.optional?"Mission DTK en cours, facultative":"Contrat en cours"):(q.optional?"Mission DTK facultative, à accepter dans KSP":"Contrat proposé, à accepter dans KSP"); }
+function contractLabel(q){ return q.state==="active"?(q.optional?"Demande d'investisseur en cours, facultative":"Contrat en cours"):(q.optional?"Demande d'investisseur, facultative, à accepter dans KSP":"Contrat proposé, à accepter dans KSP"); }
 // Au-delà, la liste sortirait de l'écran : le reste se lit au Centre de contrôle.
-const ROWS=6;
+const ROWS=5;
 function renderQuests(){
   const main=$("mission"), box=$("questBox"); if(!main||!box) return;
   const d=kspData(), list=kspContracts(d), q=list[0];
@@ -173,7 +173,7 @@ function renderQuests(){
   const side=list.slice(1).filter(x=>x.optional), career=list.slice(1).filter(x=>!x.optional), shown=career.slice(0,ROWS-side.length).concat(side), more=list.length-1-shown.length;
   box.hidden=!shown.length;
   box.innerHTML=shown.length?`<div class="quests">`+shown.map(x=>`<div class="quest ${x.state}">
-        <div class="qtop"><span class="qtitle">${esc(x.title)}${x.optional?` <i>DTK, facultative</i>`:""}</span><span class="qstate ${x.state}">${x.state==="active"?"en cours":"à accepter"}</span></div>
+        <div class="qtop"><span class="qtitle">${esc(x.title)}${x.optional?` <i>${esc(x.client||"DTK")}, facultatif</i>`:""}</span><span class="qstate ${x.state}">${x.state==="active"?"en cours":"à accepter"}</span></div>
       </div>`).join("")+`</div>${more?`<p class="note">Et ${more} de plus au Centre de contrôle de KSP.</p>`:""}`:"";
 }
 
@@ -219,7 +219,7 @@ function openAide(){
     <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP et charge ta partie : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
     <div class="rows helpRows">
       <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
-      <div class="row"><span class="l">Contrats</span><span class="r">ceux de ta carrière KSP ; les missions DTK s'y ajoutent, toujours facultatives</span></div>
+      <div class="row"><span class="l">Contrats</span><span class="r">ceux de ta carrière KSP ; des investisseurs peuvent t'en confier d'autres, toujours facultatifs</span></div>
       <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} t'accompagne à la voix, et peut réunir l'équipe autour de toi</span></div>
       <div class="row"><span class="l">Agir dans KSP</span><span class="r">demande-lui des fonds, de la science ou de la réputation : elle propose, tu valides (mod DTK requis)</span></div>
       <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code ou GitHub</span></div>
@@ -653,7 +653,7 @@ function rpProactive(d){
     }
     // 2) Nouvelle étape de la carrière, ou mission DTK. Les autres contrats du jeu changent sans cesse : pas d'annonce.
     const fresh=(d.quests||[]).filter(q=>q.state==="offered"&&(q.main||q.optional)&&!_proQuest[q.id]); fresh.forEach(q=>_proQuest[q.id]=true);
-    if(fresh.length) news.push((fresh.length>1?fresh.length+" nouveaux contrats vous attendent":"Un nouveau contrat vous attend")+" au Centre de contrôle : "+fresh.slice(0,3).map(q=>"« "+q.title+" »"+(q.optional?", facultatif":"")).join(", ")+(fresh.length>3?" et "+(fresh.length-3)+" autre"+(fresh.length>4?"s":""):"")+". Je vous détaille tout quand vous voulez.");
+    if(fresh.length) news.push((fresh.length>1?fresh.length+" nouveaux contrats vous attendent":"Un nouveau contrat vous attend")+" au Centre de contrôle : "+fresh.slice(0,3).map(q=>"« "+q.title+" »"+(q.optional?", pour "+q.client.replace(/^(Une?|Des|Les?|L')/,m=>m.toLowerCase())+", facultatif":"")).join(", ")+(fresh.length>3?" et "+(fresh.length-3)+" autre"+(fresh.length>4?"s":""):"")+". Je vous détaille tout quand vous voulez.");
     // 3) Palier de science franchi
     if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; news.push("Vous dépassez "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."); } }
     // 4) Réputation : palier de 50

@@ -108,7 +108,7 @@ class Career:
             s = states.get(q["id"], {}).get("state")
             if q["id"] in active or (s == "Active" and not live) or (s == "Offered" and not q.get("retired")):
                 out.append({"id": q["id"], "title": q["title"], "objective": q["ksp_objective"], "state": "active" if q["id"] in active or s == "Active" else "offered",
-                            "optional": True, "main": False, "steps": [], "giver": q["giver"], "rewards": {k: q["rewards"].get(k) for k in ("funds", "rep")}})
+                            "optional": True, "main": False, "steps": [], "client": q.get("client", ""), "rewards": {k: q["rewards"].get(k) for k in ("funds", "rep")}})
         out.sort(key=lambda c: (c["state"] != "active", c["optional"], not c["main"]))
 
         recent = {f["title"] for f in self.finished if time.time() - f["at"] / 1000 < 600}    # kRPC puis la sauvegarde : une seule annonce
@@ -122,11 +122,11 @@ def summary_fr(contracts, live=True):
     funds = lambda c: f" ({c['rewards']['funds']:.0f} fonds)" if c["rewards"].get("funds") else ""
     def line(c):
         todo = [s["title"] for s in c["steps"] if not s["done"]]
-        return f"« {c['title']} »{funds(c)}" + (" : reste à faire " + ", ".join(todo[:5]) if todo else " : " + c["objective"] if c["objective"] else "")
+        return f"« {c['title']} »{funds(c)}" + (f", de : {c['client']}" if c.get("client") else "") + (" : reste à faire " + ", ".join(todo[:5]) if todo else " : " + c["objective"] if c["objective"] else "")
     pick = lambda state, optional: [c for c in contracts if c["state"] == state and c["optional"] == optional]
     parts = []
     for label, group in (("Contrats de la carrière KSP acceptés", pick("active", False)), ("Contrats proposés au Centre de contrôle", pick("offered", False)),
-                         ("Missions DTK acceptées, facultatives", pick("active", True)), ("Missions DTK proposées, facultatives et jamais nécessaires pour avancer", pick("offered", True))):
+                         ("Demandes d'investisseurs acceptées, facultatives", pick("active", True)), ("Demandes d'investisseurs proposées à DTK, facultatives et jamais nécessaires pour avancer", pick("offered", True))):
         if group:
             parts.append(f"{label} : " + " | ".join(line(c) for c in group[:6]) + (f" | et {len(group) - 6} de plus" if len(group) > 6 else ""))
     return ("" if live else "Contrats lus la dernière fois que KSP était ouvert. ") + ". ".join(parts) + "." if parts else ""

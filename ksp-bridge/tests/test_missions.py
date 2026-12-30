@@ -1,4 +1,4 @@
-"""Les 55 missions, telles que KSP les lira, dans le jeu de base et avec Real Solar System."""
+"""Les missions, telles que KSP les lira, dans le jeu de base et avec Real Solar System."""
 import json, os, re, sys, tempfile, unittest
 from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
@@ -10,12 +10,13 @@ CFG = os.path.join(HERE, "..", "DTKContracts", "DTKEnterprise.cfg")
 IDS = ("sub1 orb1 kane1 sat1 client1 etat1 sci1 ring3 kane2 esp1 client2 ring20 human1 etat2 kane3 ring40 human2 kane4 sci2 orb2 promo1 atmo1 debauche1 carto1 "
        "live1 ringp3 geo1 scope1 esp2 nav1 rescue1 ringp10 mine1 sabotage1 eva1 labo1 classif1 munflyby munland megaconst ipo1 cheap1 reentry1 comsat_gov "
        "weather_agri kane_pr debris1 border1 relay_deep ringmaint1 counter_esp tourist1 sample1 minmus1 resupply1").split()
+IDS += "invest1 plouf1 demo10 son1 demo25 vite1".split()      # ajoutés après la 0.7.1
 # Champs acceptés par Contract Configurator (lus dans son code) : un champ inconnu rend la mission invalide.
 BASE = {"name", "type", "title", "disableOnStateChange", "completeInSequence", "hidden", "hideChildren"}
 FIELDS = {"VesselParameterGroup": {"define", "duration"}, "NewVessel": set(), "IsNotVessel": {"vessel"}, "HasCrew": {"minCrew", "maxCrew"}, "HasPassengers": set(),
           "HasCrewCapacity": {"minCapacity"}, "PartValidation": {"partModuleType"}, "VesselMass": {"minMass", "maxMass"},
           "Orbit": {"targetBody", "minPeA", "minApA", "maxApA", "maxEccentricity", "minInclination", "maxInclination", "minPeriod", "maxPeriod"},
-          "ReachState": {"targetBody", "situation", "minAltitude", "maxAltitude"}, "CollectScience": {"targetBody", "situation", "location", "experiment", "recoveryMethod"},
+          "ReachState": {"targetBody", "situation", "minAltitude", "maxAltitude", "minSpeed", "speedMode"}, "CollectScience": {"targetBody", "situation", "location", "experiment", "recoveryMethod"},
           "Rendezvous": {"distance"}, "Docking": set(), "ReturnHome": set(), "RecoverKerbal": {"index", "count"}}
 
 
@@ -81,7 +82,7 @@ class Missions(unittest.TestCase):
             self.assertEqual(f.read(), contracts.generate(quests.load_bank(), quests.load_bank(rss=True)))
 
     def test_identifiants_conserves(self):
-        self.assertEqual(len(IDS), 55)
+        self.assertEqual(len(set(IDS)), 61)
         for types in self.w.values():
             self.assertEqual(set(types), set(IDS))
 
@@ -155,7 +156,7 @@ class Missions(unittest.TestCase):
             self.assertTrue(os.path.exists(os.path.join(os.path.dirname(CFG), "..", agent[k] + ".png")), k)
         groups = [dict(n[1]) for n in root[2] if n[0] == "CONTRACT_GROUP"]
         self.assertEqual([(g["name"], g["maxSimultaneous"]) for g in groups], [("DTKEnterprise", "3")])
-        steps = {"space": "ReachSpace", "orbit": "Orbit", "dock": "Docking", "moon": "FlyBy"}
+        steps = {"launch": "FirstLaunch", "space": "ReachSpace", "orbit": "Orbit", "dock": "Docking", "moon": "FlyBy"}
         for rss, i, n, ps in self.each():
             v, q = dict(n[1]), self.bank[rss][i]
             self.assertEqual((v["group"], v["agent"]), ("DTKEnterprise", agent["name"]))
@@ -167,8 +168,33 @@ class Missions(unittest.TestCase):
                 self.assertEqual([x["type"] for x in req], ["Any"]); continue
             self.assertTrue(req)                                                           # jamais offerte dès le premier jour
             self.assertEqual([x["contractType"][4:] for x in req if x["type"] == "CompleteContract"], q["requires"])
-            self.assertEqual([x["type"] for x in req if x["type"] != "CompleteContract"], [steps[q["after"]]] if "after" in q else [])
+            self.assertEqual([x["type"] for x in req if x["type"] in steps.values()], [steps[q["after"]]] if "after" in q else [])
+            if i != "invest1": self.assertTrue(q["requires"]); self.assertTrue(q["client"])      # une seule porte d'entrée, et toujours un demandeur
             self.assertFalse([r for r in q["requires"] if self.bank[rss][r].get("retired")])
+
+    def test_faisable_avec_le_materiel(self):
+        """Une demande n'arrive qu'avec les pièces, le pas de tir et les vols qui la rendent possible."""
+        def before(rss, i):
+            q = self.bank[rss][i]
+            return {i}.union(*(before(rss, r) for r in q["requires"]))
+        for rss, i, n, ps in self.each():
+            q = self.bank[rss][i]
+            if q.get("retired"): continue
+            req = [dict(c[1]) for c in n[2] if c[0] == "REQUIREMENT"]
+            parts = {p["partModuleType"] for p in (dict(p[1]) for p in ps) if p["type"] == "PartValidation"}
+            self.assertEqual({x["partModuleType"] for x in req if x["type"] == "PartModuleTypeUnlocked"}, parts)
+            chain = [self.bank[rss][x] for x in before(rss, i)]
+            orbital = any({"orbit", "dock", "moon"} & {x.get("after")} for x in chain)
+            for p in (dict(p[1]) for p in ps):
+                if p["type"] in ("Orbit", "Docking"): self.assertTrue(orbital)                         # déjà allé en orbite
+                if p["type"] == "HasCrew" and p.get("maxCrew") == "0": self.assertIn("sat1", before(rss, i))
+            if not orbital and q.get("after") != "space":                                              # début de carrière : déjà monté presque aussi haut
+                top = max([float(dict(p[1]).get("minAltitude", 0)) for p in ps])
+                speed = max([float(dict(p[1]).get("minSpeed", 0)) for p in ps])
+                self.assertLessEqual(top, 1250 * q.get("record", 2)); self.assertLessEqual(speed ** 2 / 2 / 9.81, 1000 * q.get("record", 0) or 0)
+        pads = lambda rss: {i: contracts.pad_level(q, rss) for i, q in self.bank[rss].items() if contracts.pad_level(q, rss) > 1 and not q.get("retired")}
+        self.assertEqual(pads(True), {"debauche1": 2, "classif1": 2, "sabotage1": 2, "kane3": 3, "ipo1": 3})
+        self.assertEqual(pads(False), {"debauche1": 2, "classif1": 2, "sabotage1": 2, "kane3": 2, "ipo1": 3})
 
     def test_tout_finit_par_se_debloquer(self):
         q, done = {x["id"]: x for x in quests.load_bank()["quests"] if not x.get("retired")}, set()

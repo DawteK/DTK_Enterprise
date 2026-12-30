@@ -77,9 +77,14 @@ personnages intègrent ces données naturellement, sans les réciter.
 Les contrats de KSP sont la carrière. `live.py` les lit dans le jeu par kRPC, `quests.py` les range
 (acceptés, puis proposés, la carrière avant DTK) et dit ce qui vient de réussir ou d'échouer.
 
-`quests.json` contient les missions DTK, facultatives :
+`quests.json` contient les missions DTK : des demandes d'investisseurs et de clients, facultatives.
+Une seule est proposée d'abord (`invest1`) : tant que le joueur ne la réussit pas, aucune autre n'arrive.
+Ensuite, chaque demande attend les vols, les pièces et le pas de tir qui la rendent faisable.
 
-- `after` : ce qu'il faut avoir accompli avant (`space`, `orbit`, `dock`, `moon`). `requires` : les missions DTK à réussir avant.
+- `client` : qui demande. `record` : l'altitude (km) déjà atteinte. `crewed` : un Kerbal déjà ramené en vie.
+- Pièces (antenne, électricité) et niveau du pas de tir : déduits de `check` par `contracts.py`.
+
+- `after` : ce qu'il faut avoir accompli avant (`launch`, `space`, `orbit`, `dock`, `moon`). `requires` : les missions DTK à réussir avant.
 - `check` : l'objectif vérifié dans KSP. `{base|RSS}` donne la variante d'un texte pour Real Solar System.
 - `retired` : double emploi avec un contrat du jeu. Elle n'est plus proposée, mais son type reste pour qui l'a acceptée.
 - Un identifiant de mission ne se renomme et ne se retire jamais.
@@ -185,7 +190,7 @@ Deux façons, au choix :
 
 - **Automatique (recommandé)** : lance `play.sh` / `play.bat`. Si `ksp_root` est
   renseigné dans `ksp-bridge/config.ini`, il installe via CKAN le pack complet
-  (kRPC, MechJeb2, Contract Configurator) **et** copie les 55 contrats
+  (kRPC, MechJeb2, Contract Configurator) **et** copie les contrats
   DTK dans `GameData/DTKContracts/`. Déjà en place → il saute l'étape (rapide).
 - **En un fichier** : ouvre CKAN → *File ▸ Install from .ckan…* et choisis
   `ksp-bridge/DTK-Enterprise.ckan`. Ce métapaquet tire tous les mods utiles, et rien

@@ -79,9 +79,9 @@ La carrière du jeu est la seule progression. DTK montre les contrats que le Cen
 ou suit en ce moment, avec leurs étapes, lus en direct par kRPC (`ksp-bridge/live.py`). Il n'annonce
 jamais la suite. KSP fermé, il garde la dernière liste vue.
 
-Les missions DTK sont **à côté et facultatives** : des contrats Contract Configurator
+Les missions DTK sont **à côté et facultatives**, comme des demandes d'investisseurs et de clients : des contrats Contract Configurator
 (`ksp-bridge/contracts.py` → `GameData/DTKContracts/DTKEnterprise.cfg`), trois au plus à la fois,
-proposés selon ce que le joueur a accompli, sans avance ni pénalité. Aucun contrat d'origine n'est modifié.
+proposés selon ses vols, ses pièces et son pas de tir, sans avance ni pénalité. Aucun contrat d'origine n'est modifié.
 
 Le mod (`mod/`) cache au Centre de contrôle les missions DTK pas encore débloquées, et remplace
 « Kerbin » et « Mun » par « la Terre » et « la Lune » dans les textes du jeu avec Real Solar System.

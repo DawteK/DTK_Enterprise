@@ -27,6 +27,7 @@ using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using Contracts;
 using KSP.Localization;
 using KSP.UI.Screens;
 using UnityEngine;
@@ -38,7 +39,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.4.0";
+        const string VERSION = "0.4.1";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -128,6 +129,31 @@ namespace DTKEnterprise
             catch (Exception e) { hideFailed = true; Log("missions à venir laissées visibles : " + e.Message); }
         }
         bool hideFailed, hideSaid;
+
+        // Au début, le Centre de contrôle n'accepte que deux contrats à la fois. Une demande DTK acceptée ne doit pas
+        // prendre la place d'un contrat de la carrière : on la range parmi ceux que le jeu ne compte pas.
+        void FreeSlots()
+        {
+            ContractSystem cs = ContractSystem.Instance;
+            if (cs == null || cs.Contracts == null || slotsFailed) return;
+            try
+            {
+                foreach (Contract c in cs.Contracts)
+                {
+                    if (c == null || c.ContractState != Contract.State.Active || c.AutoAccept) continue;
+                    System.Reflection.PropertyInfo p = c.GetType().GetProperty("subType");
+                    if (p == null || !((p.GetValue(c, null) as string) ?? "").StartsWith("DTK_")) continue;
+                    int before = cs.GetActiveContractCount();
+                    c.AutoAccept = true;
+                    if (cs.GetActiveContractCount() < before) { Log("demande DTK acceptée : elle ne prend pas de place parmi les contrats"); continue; }
+                    c.AutoAccept = false;      // ce KSP compte autrement : on n'y touche plus
+                    slotsFailed = true; Log("places de contrats laissées telles quelles"); return;
+                }
+            }
+            catch (Exception e) { slotsFailed = true; Log("places de contrats laissées telles quelles : " + e.Message); }
+        }
+        bool slotsFailed;
+        float nextSlots;
 
         static object Field(object o, string name)
         {
@@ -232,6 +258,7 @@ namespace DTKEnterprise
         void Update()
         {
             sleeps = !Application.runInBackground;
+            if (Time.unscaledTime >= nextSlots) { nextSlots = Time.unscaledTime + 1f; FreeSlots(); }
             while (true)
             {
                 Job j = null;

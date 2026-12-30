@@ -27,9 +27,10 @@ Garde-fous intégrés : écoute **127.0.0.1 uniquement**, écritures faites sur 
 principal Unity**, **plafonds** par action (`MAX_FUNDS`/`MAX_SCIENCE`/`MAX_REP` dans
 `src/DTKEnterprise.cs`), et **journal** de chaque action (log KSP).
 
-Deux retouches d'affichage, sans modifier de fichier du jeu : les missions DTK pas encore
+Trois retouches, sans modifier de fichier du jeu : les missions DTK pas encore
 débloquées sont cachées au Centre de contrôle, et avec Real Solar System « Kerbin » et « Mun » deviennent
-« la Terre » et « la Lune » dans les textes (français et anglais). Chacune laisse une ligne dans `KSP.log`.
+« la Terre » et « la Lune » dans les textes (français et anglais). Une demande
+DTK acceptée ne compte pas parmi les contrats actifs, limités à deux en début de carrière. Chacune laisse une ligne dans `KSP.log`.
 
 ---
 

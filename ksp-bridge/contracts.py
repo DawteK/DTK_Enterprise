@@ -95,9 +95,10 @@ def group(g, rss, title, define="", others=()):
                          keep if back or o.get("lock") else None))
     r = pick(g.get("reach"))
     if r:
-        t = "Se poser" if r.get("landed") else f"Passer à moins de {num(pick(r['alt_max']))} km" if "alt_max" in r else f"Dépasser {num(pick(r['alt']))} km d'altitude" if "alt" in r else "Rejoindre l'astre visé"
+        t = "Se poser" if r.get("landed") else f"Dépasser {r['speed']} m/s par rapport au sol" if "speed" in r else f"Passer à moins de {num(pick(r['alt_max']))} km" if "alt_max" in r else f"Dépasser {num(pick(r['alt']))} km d'altitude" if "alt" in r else "Rejoindre l'astre visé"
         out.append(param("Destination", "ReachState", bodies(r), "title = " + t, "situation = LANDED" if r.get("landed") else None,
-                         f"minAltitude = {m(r['alt'])}" if "alt" in r else None, f"maxAltitude = {m(r['alt_max'])}" if "alt_max" in r else None, keep))
+                         f"minAltitude = {m(r['alt'])}" if "alt" in r else None, f"maxAltitude = {m(r['alt_max'])}" if "alt_max" in r else None,
+                         [f"minSpeed = {r['speed']}", "speedMode = Surface"] if "speed" in r else None, keep))
     sci = g.get("science") or []
     for i, c in enumerate(sci[w] if sci and isinstance(sci[0], list) else sci):
         t = "Compte rendu de sortie dans le vide" if c.get("experiment") else {"FlyingHigh": "Données de la haute atmosphère", "InSpaceLow": "Données de l'orbite basse", "SrfLanded": "Données prises au sol"}.get(c.get("situation"), "Données prises dans l'espace")
@@ -109,6 +110,8 @@ def group(g, rss, title, define="", others=()):
         out.append(param("Amarrage", "Docking", "title = " + g["dock"]))
     if g.get("deorbit"):
         out.append(param("Desorbitation", "ReachState", bodies({}), "situation = SUB_ORBITAL", "title = Quitter l'orbite", keep, "completeInSequence = true"))
+    if g.get("splash"):
+        out.append(param("Amerrissage", "ReachState", bodies({}), "situation = SPLASHED", "title = Se poser dans l'eau", "completeInSequence = true"))
     if g.get("home"):
         out.append(param("Retour", "ReturnHome", "title = Revenir se poser", "completeInSequence = true"))
     return param("Vaisseau" + (define.rsplit(" ", 1)[1] if define else ""), "VesselParameterGroup", "title = " + title, f"define = {define}" if define else None,
@@ -141,17 +144,27 @@ def goals(q, rss):
 PRESTIGE = {1: "Trivial", 2: "Significant", 3: "Exceptional"}
 MAX_AT_ONCE = 3      # proposées et acceptées ensemble
 # Ce que le joueur doit avoir accompli dans sa carrière (« after » dans quests.json), suivi par KSP lui-même.
-MILESTONES = {"space": ("Être déjà allé dans l'espace", "type = ReachSpace"),
+MILESTONES = {"launch": ("Avoir déjà lancé une fusée", "type = FirstLaunch"),
+              "space": ("Être déjà allé dans l'espace", "type = ReachSpace"),
               "orbit": ("Avoir déjà placé un vaisseau en orbite", "type = Orbit", "targetBody = HomeWorld()"),
               "dock": ("Avoir déjà amarré deux vaisseaux en orbite", "type = Docking", "targetBody = HomeWorld()"),
               "moon": ("Avoir déjà survolé {}", "type = FlyBy", "targetBody = {}")}
 
 
 def texts(q):
-    free = "Mission facultative, à côté de ta carrière : la rater ou l'abandonner ne coûte rien."
-    return {"title": esc(title_in_ksp(q)), "description": f"{esc(q['rp'])} {free}",
-            "genericDescription": f"{esc(q['rp'])} Objectif : {esc(q['ksp_objective'])} {free}", "synopsis": esc(q["ksp_objective"]),
+    free = "Demande facultative, à côté de ta carrière : la rater ou l'abandonner ne coûte rien."
+    who = f"Demandé par : {q['client']}. " if q.get("client") else ""
+    return {"title": esc(title_in_ksp(q)), "description": f"{who}{esc(q['rp'])} {free}",
+            "genericDescription": f"{who}{esc(q['rp'])} Objectif : {esc(q['ksp_objective'])} {free}", "synopsis": esc(q["ksp_objective"]),
             "completedMessage": f"Mission accomplie pour DTK Enterprise : {esc(q['title'])}."}
+
+
+def pad_level(q, rss):
+    """Le niveau du pas de tir (18 t, 140 t, puis sans limite) pour la charge demandée. Une fusée vers l'orbite
+    pèse environ 10 fois sa charge autour de Kerbin, 25 fois autour de la Terre : ordre de grandeur, volontairement prudent."""
+    lo = [g["mass_min"][rss] if isinstance(g["mass_min"], list) else g["mass_min"] for g in q["check"] if "mass_min" in g]
+    rocket = max(lo, default=0) * (25 if rss else 10)
+    return 1 + (rocket > 18) + (rocket > 140)
 
 
 def needs(q, bank, rss):
@@ -161,9 +174,22 @@ def needs(q, bank, rss):
     if q.get("retired"):        # « Any » sans condition n'est jamais vrai
         return node("REQUIREMENT", "name = Retiree", "type = Any", "title = Remplacée par un contrat de ta carrière", never)
     titles, L = {x["id"]: esc(x["title"]) for x in bank["quests"]}, []
+    def need(name, title, *lines):
+        L.extend(node("REQUIREMENT", f"name = {name}", f"title = {title}", *lines, never))
     if q.get("after"):
         title, *lines = MILESTONES[q["after"]]
-        L += node("REQUIREMENT", "name = Etape", f"title = {title.format('la Lune' if rss else 'Mun')}", *[x.format(BODIES["moon"][rss]) for x in lines], never)
+        need("Etape", title.format("la Lune" if rss else "Mun"), *[x.format(BODIES["moon"][rss]) for x in lines])
+    if q.get("record"):
+        need("Record", f"Être déjà monté à {q['record']} km", "type = AltitudeRecord", f"minAltitude = {q['record'] * 1000}")
+    if q.get("crewed"):
+        need("PiloteRevenu", "Avoir déjà ramené un Kerbal en vie", "type = FirstCrewToSurvive")
+    # Le matériel : les pièces demandées sont débloquées, et le pas de tir supporte la fusée qu'il faut.
+    for k, kind, t in (("antenna", "Antenna", "une antenne"), ("power", "Generator", "de quoi produire de l'électricité")):
+        if any(g.get(k) for g in q["check"]):
+            need(kind, f"Avoir débloqué {t}", "type = PartModuleTypeUnlocked", f"partModuleType = {kind}")
+    pad = pad_level(q, rss)
+    if pad > 1:
+        need("PasDeTir", f"Pas de tir de niveau {pad}", "type = Facility", "facility = LaunchPad", f"minLevel = {pad}")
     for i, req in enumerate(q["requires"]):
         L += node("REQUIREMENT", f"name = Prereq{i}", "type = CompleteContract", f"contractType = DTK_{req}", f"title = Réussir « {titles[req]} »", never)
     return L
@@ -194,10 +220,10 @@ def generate(bank, rss_bank):
     out.append("")
     # Sans logo, l'agence n'était pas reconnue par le vrai KSP, qui en prenait une autre : mêmes champs que celles de Contract Configurator.
     out += node("AGENT", "name = DTK Enterprise", "title = DTK Enterprise",
-                "description = Entreprise spatiale privée. Ses missions sont facultatives : elles s'ajoutent à ta carrière sans jamais la remplacer.",
+                "description = Entreprise spatiale privée. Des investisseurs et des clients lui confient des demandes, toujours facultatives : elles s'ajoutent à ta carrière sans jamais la remplacer.",
                 "logoURL = DTKContracts/DTK", "logoScaledURL = DTKContracts/DTK_scaled", "mentality = NoRandomContractMentality")
     out.append("")
-    out += node("CONTRACT_GROUP", "name = DTKEnterprise", "displayName = DTK Enterprise : missions facultatives", "agent = DTK Enterprise", f"maxSimultaneous = {MAX_AT_ONCE}")
+    out += node("CONTRACT_GROUP", "name = DTKEnterprise", "displayName = DTK Enterprise : demandes d'investisseurs (facultatif)", "agent = DTK Enterprise", f"maxSimultaneous = {MAX_AT_ONCE}")
     out.append("")
     for q, r in zip(bank["quests"], rss_bank["quests"]):
         out.append(contract_type(q, bank))
