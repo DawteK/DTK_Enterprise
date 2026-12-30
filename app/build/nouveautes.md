@@ -1,5 +1,7 @@
-- Conversations plus naturelles : l'équipe suit mieux le fil, se répète moins et s'arrête quand elle a répondu
-- Elle se souvient d'échanges plus anciens et de la dernière réunion
-- Noémie peut proposer un changement de fonds pendant une réunion, toujours avec ton accord
-- La mise en scène est plus rare
-- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore avec la vraie Noémie
+- Les missions DTK sont des demandes d'investisseurs et de clients, toujours facultatives
+- Une première demande, modeste, ouvre les autres : laisse-la de côté et rien d'autre n'arrive
+- Chaque demande attend les vols, les pièces et le pas de tir qui la rendent possible
+- Six petites demandes pour le début de carrière
+- Une demande DTK acceptée ne doit plus prendre la place d'un contrat de ta carrière
+- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
+- Version d'essai : essayé avec un faux KSP, pas encore dans le vrai jeu
