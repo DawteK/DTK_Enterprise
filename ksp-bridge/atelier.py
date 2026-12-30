@@ -54,7 +54,7 @@ def workshop(unlocked, index, rss=False):
         cats.setdefault("Parachutes" if p.get("chute") else CATS.get(p.get("category"), "Autres"), []).append(p["title"])
     out = {"total": len(have), "cats": sorted(((c, len(l)) for c, l in cats.items()), key=lambda x: -x[1]), "names": {c: sorted(l) for c, l in cats.items()}, "rockets": []}
     pods = [p for p in have if p.get("category") == "Pods" and p.get("crew", 0) >= 1 and p.get("mass")]
-    chutes = [p for p in have if p.get("chute") and p.get("mass")]
+    chutes = [p for p in have if p.get("chute") and not p.get("drogue") and p.get("mass")]
     if not pods or not chutes:
         return out
     world = {"w": sim.WORLDS[bool(rss)], "dens": index.get("_dens") or {}}

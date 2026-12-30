@@ -21,6 +21,13 @@ class Attaches(unittest.TestCase):
         near("fuelTank", "bottom", -.9125); near("fuelTank", "top", .981725)      # valeur × 0,1 × 1,25
         near("mk1pod.v2", "bottom", -.405)                                         # rescaleFactor = 1
 
+    def test_l_aspect_d_origine_deplace_le_point(self):
+        self.assertEqual(INDEX["liquidEngine3.v2"]["nodes"]["bottom"][1], -.8178)      # écrit -0,83, enregistré -0,81781 par KSP
+
+    def test_le_petit_bouclier_ne_va_pas_sous_la_grosse_capsule(self):
+        self.assertIn("0,625 m", plans.fits(INDEX["mk1pod.v2"], INDEX["HeatShield0"]))
+        self.assertNotIn("dec", INDEX["HeatShield1"])
+
     def test_chaque_piece_touche_la_suivante(self):
         v = ask({"objectif_km": 5})["plan"]
         body = [i for i in v["draw"] if i["shape"] != "aileron"]
@@ -57,8 +64,18 @@ class Plan(unittest.TestCase):
         self.assertEqual(sum("allume" in a for _, a in v["stages"]), 2)
         self.assertEqual(sum("libère" in a for _, a in v["stages"]), 2)
 
+    def test_une_orbite_ne_finit_pas_a_la_poudre(self):
+        v = ask({"orbite": True}, None)["plan"]
+        self.assertIn("Terrier", next(x["title"] for x in v["parts"] if x["role"] in ("Moteur", "Propulseur à poudre")))
+        self.assertIn("Heat Shield (1.25m)", [x["title"] for x in v["parts"]])
+        self.assertFalse(any("Heat" in a for _, a in v["stages"]))
+
+    def test_un_parachute_de_freinage_ne_ramene_personne(self):
+        self.assertEqual(ask({"objectif_km": 5}, None)["plan"]["parts"][0]["name"], "parachuteSingle")
+        self.assertNotIn("plan", ask({"objectif_km": 5}, START - {"parachuteSingle"} | {"parachuteDrogue"}))
+
     def test_refus_plutot_qu_un_mauvais_plan(self):
-        for req, free, why in (({"orbite": True}, START, "delta-v"), ({"objectif_km": 5}, START - {"parachuteSingle"}, "parachute"),
+        for req, free, why in (({"orbite": True}, START, "se rallume"), ({"objectif_km": 5}, START - {"parachuteSingle"}, "parachute"),
                                ({}, START, "objectif"), ({"objectif_km": 5, "equipage": 0}, START, "sonde"), ({"objectif_km": 5}, set(), "capsule")):
             r = ask(req, free); self.assertNotIn("plan", r); self.assertTrue(r["text"].startswith("AUCUN PLAN")); self.assertIn(why, r["text"])
         self.assertNotIn("plan", ask({"objectif_km": 5}, index=None))
