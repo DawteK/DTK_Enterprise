@@ -12,7 +12,7 @@ async function stop() {
 }
 
 const isOld = d => fs.existsSync(path.join(d, "server", "server.js")) && fs.existsSync(path.join(d, "ksp-bridge", "bridge.py"));
-const SERVER = [".env", "dtk.db", "dtk.db-journal", "dtk.db-wal", "rpmem.json", "saves.json", "usage.json", "history.json", "carnet.json", "registre.json", "staff.local.json", "ksp_choice.json"];
+const SERVER = [".env", "dtk.db", "dtk.db-journal", "dtk.db-wal", "rpmem.json", "saves.json", "usage.json", "history.json", "carnet.json", "registre.json", "dossiers.json", "staff.local.json", "ksp_choice.json"];
 const mtime = f => { try { return fs.statSync(f).mtimeMs; } catch (e) { return 0; } };
 // Dernière utilisation : les copies jamais lancées n'ont aucun de ces fichiers.
 const used = d => Math.max(...SERVER.map(f => mtime(path.join(d, "server", f))));

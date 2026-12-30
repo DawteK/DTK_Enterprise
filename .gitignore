@@ -17,6 +17,7 @@ ksp-bridge/dtk_contrats_*.json
 server/dtk.db*
 server/carnet.json
 server/registre.json
+server/dossiers.json
 server/rpmem.json
 server/rpmem.json.migrated
 ksp-bridge/fly_pending.json

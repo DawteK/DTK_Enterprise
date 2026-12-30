@@ -1,5 +1,6 @@
-- Cite des pièces à n'importe quel employé (« capsule Mk1 et RT-5 ») : il donne masse, delta-v, poussée et altitude estimée
-- Nouvel onglet Simulation dans Fusées
-- L'altitude est une estimation. Tuyaux de carburant, réservoirs reliés et réacteurs sont mal calculés, ou pas du tout
-- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
-- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
+- Chaque employé réfléchit par lui-même : en réunion, chacun répond après avoir écouté les autres, garde ses avis et ses tâches
+- Noémie répartit le travail, dit qui s'en occupe déjà et qui est surchargé
+- Elle peut proposer une embauche, un adjoint ou un départ : rien ne change sans ton accord
+- Menu, Personnel : les tâches de chacun et le nombre maximum d'employés (8 au départ)
+- Une réunion coûte un peu plus cher : un appel à Claude par personne qui parle
+- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni avec les vraies voix
