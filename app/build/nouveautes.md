@@ -1,5 +1,5 @@
-- Corrigé : l'équipe pouvait dire que tu n'avais pas ton parachute Mk16 alors qu'il était débloqué. Chaque employé reçoit maintenant la liste de tes pièces
-- Si tu affirmes avoir une pièce, la liste est relue avant de répondre
-- Le rapport indique les pièces disponibles vues par DTK
-- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
-- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
+- Tes employés parlent comme de vrais professionnels de l'espace, sans parler de jeu ni de partie
+- Si une liaison tombe, ils te le disent avec leurs mots, et la vraie cause s'affiche à l'écran
+- Commence une phrase par « HRP » pour parler de l'application elle-même
+- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie
+- Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour, le mod DTK change aussi
