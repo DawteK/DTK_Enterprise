@@ -130,7 +130,7 @@ namespace DTKEnterprise
                 if (!stateJob.done.WaitOne(3000))
                 {
                     stateJob.cancelled = true;
-                    Reply(ctx, 504, "{\"error\":\"timeout\"});
+                    Reply(ctx, 504, "{\"error\":\"timeout\"}");
                     return;
                 }
                 Reply(ctx, 200, stateJob.result ?? "{\"error\":\"réponse vide\"}");
