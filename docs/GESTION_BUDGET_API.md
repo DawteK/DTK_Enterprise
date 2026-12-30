@@ -44,3 +44,8 @@ L'onglet Finances présente séparément les fonds KSP et la consommation des se
 
 La durée d'enregistrement STT est mesurée dans le navigateur puis transmise avec l'audio via `X-DTK-Audio-Duration-Ms`. Le serveur applique `STT_MAX_AUDIO_MINUTES` (10 minutes par défaut, maximum configurable limité à 30) et réserve le coût estimé avant d'envoyer l'audio au fournisseur. Un ancien client sans durée fournit un fallback approximatif à partir de la taille compressée.
 
+
+
+## Requêtes RP et connexions interrompues
+
+Les appels RP utilisent `API_TIMEOUT_MS` (60 secondes par défaut, valeur configurable de 5 à 120 secondes). Une transaction RP n'est jamais automatiquement renvoyée après un échec réseau ou un délai dépassé : le fournisseur peut avoir accepté la première requête avant la coupure. Dans ce cas, DTK conserve une estimation de coût au lieu de risquer une deuxième facturation. Le directeur peut choisir de renvoyer son message manuellement.
