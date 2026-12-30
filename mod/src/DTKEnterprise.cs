@@ -247,9 +247,14 @@ namespace DTKEnterprise
                 else
                 {
                     string body;
-                    using (var reader = new StreamReader(req.InputStream, req.ContentEncoding)) body = reader.ReadToEnd();
-                    Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
-                    resp = Wait(j);
+                    try { body = ReadBody(req); }
+                    catch (InvalidDataException e) { status = 413; resp = "{\"error\":\"" + Esc(e.Message) + "\"}"; body = null; }
+                    if (body != null)
+                    {
+                        double delta;
+                        if (!TryParseNumber(body, "delta", out delta)) { status = 400; resp = "{\"error\":\"delta numérique valide requis\"}"; }
+                        else resp = Wait(Enqueue(path.Substring(1), delta, ParseString(body, "reason"), ParseString(body, "save")));
+                    }
                 }
             }
             else
@@ -265,6 +270,23 @@ namespace DTKEnterprise
             ctx.Response.ContentLength64 = buf.Length;
             try { ctx.Response.OutputStream.Write(buf, 0, buf.Length); }
             finally { ctx.Response.OutputStream.Close(); }
+        }
+
+        static string ReadBody(HttpListenerRequest req)
+        {
+            if (req.ContentLength64 > MAX_BODY_BYTES) throw new InvalidDataException("corps trop volumineux");
+            using (MemoryStream stream = new MemoryStream())
+            {
+                byte[] buffer = new byte[1024];
+                int total = 0, read;
+                while ((read = req.InputStream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > MAX_BODY_BYTES) throw new InvalidDataException("corps trop volumineux");
+                    stream.Write(buffer, 0, read);
+                }
+                return req.ContentEncoding.GetString(stream.ToArray());
+            }
         }
 
         string LoadOrCreateToken()
@@ -479,12 +501,12 @@ namespace DTKEnterprise
             return Regex.Replace(s, "[\u0000-\u001f]", " ");
         }
 
-        static double ParseNumber(string body, string key)
+        static bool TryParseNumber(string body, string key, out double value)
         {
-            Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)");
-            double d;
-            if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out d)) return d;
-            return 0;
+            value = 0;
+            Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*(-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)");
+            return m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                && !double.IsNaN(value) && !double.IsInfinity(value);
         }
         static string ParseString(string body, string key)
         {
