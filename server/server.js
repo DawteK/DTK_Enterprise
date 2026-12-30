@@ -17,6 +17,7 @@ const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const events = require("./events"); // journal événementiel persistant
+const life = require("./life"); // simulation persistante de la vie interne
 const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -387,6 +388,32 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     res.json({ text: String(j.text || "").trim() });
   } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
 });
+
+// ---- Vie interne de l'entreprise : simulation et décisions du directeur ----
+function advanceCompanyLife(){
+  const result = life.tick(rd(STAFF, { people: [] }));
+  return result;
+}
+app.get("/api/life", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json(advanceCompanyLife());
+});
+app.post("/api/life/read", (req, res) => {
+  const b = req.body || {};
+  res.json(life.markRead(b.ids));
+});
+app.post("/api/life/initiative/:id/decision", (req, res) => {
+  const decision = String((req.body || {}).decision || "");
+  const result = life.decideInitiative(req.params.id, decision);
+  if (!result) return res.status(400).json({ error: "initiative ou décision invalide" });
+  res.json({ ok: true, initiative: result });
+});
+
+// Le moteur avance même si le bureau n'est pas ouvert. Au redémarrage,
+// /api/life rattrape au maximum 24 heures par appel, sans boucle non bornée.
+setInterval(() => {
+  try { advanceCompanyLife(); } catch (e) { console.error("[DTK life]", e.message); }
+}, 15 * 60 * 1000);
 
 // ---- Journal d’entreprise : lecture seule côté interface ----
 app.get("/api/events", (req, res) => {
