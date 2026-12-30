@@ -59,6 +59,9 @@ function build(state = {}) {
   const now = Date.now();
   const ksp = state.kspState || null;
   const fresh = !!(ksp && ksp.at && now - ksp.at < 120000);
+  const kspData = fresh && ksp.data && typeof ksp.data === "object" ? ksp.data : {};
+  const live = kspData.live && typeof kspData.live === "object" ? kspData.live : {};
+  const fleetCount = Array.isArray(kspData.fleet) ? kspData.fleet.length : 0;
   const lines = [
     "# Rapport de diagnostic DTK Enterprise",
     "",
@@ -72,6 +75,10 @@ function build(state = {}) {
     "## Services",
     "- Serveur local : actif",
     "- Connexion KSP : " + (fresh ? "données reçues récemment" : "aucune donnée récente"),
+    "- Télémétrie kRPC : " + (live.available ? "disponible" : "indisponible ou non configurée"),
+    "- Sauvegarde KSP détectée : " + (kspData.save ? "oui" : "non"),
+    "- Vaisseau en conception détecté : " + (kspData.craft ? "oui" : "non"),
+    "- Plans de flotte détectés : " + fleetCount,
     "- Clé Claude configurée : " + (process.env.ANTHROPIC_API_KEY ? "oui" : "non"),
     "- Clé OpenAI configurée : " + (process.env.OPENAI_API_KEY ? "oui" : "non"),
     "- Fournisseur vocal : " + clean(process.env.TTS_PROVIDER || "désactivé"),
