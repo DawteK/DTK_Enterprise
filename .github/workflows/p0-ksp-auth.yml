@@ -1,0 +1,24 @@
+name: P0 KSP bridge authentication
+on:
+  push:
+    branches: [fix/p0-ksp-auth-bridge]
+  pull_request:
+    branches: [claude/application-windows]
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  bridge:
+    runs-on: windows-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+        with: { persist-credentials: false }
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with: { python-version: "3.12" }
+      - name: Tests du jeton et des appels HTTP
+        run: python -m unittest discover -s ksp-bridge/tests -p "test_dtkmod_auth.py"
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with: { node-version: 24 }
+      - name: Vérification syntaxique du lanceur Electron
+        run: node --check app/main.js
