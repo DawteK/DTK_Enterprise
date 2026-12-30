@@ -1,6 +1,6 @@
 {
   "name": "dtk-enterprise-server",
-  "version": "1.0.0",
+  "version": "0.10.0",
   "private": true,
   "description": "Serveur auto-hébergé de DTK Enterprise : sauvegarde locale + scènes RP via l'API Claude.",
   "type": "commonjs",
