@@ -21,6 +21,9 @@ app.use((req, res, next) => {
 });
 app.use(express.json({ limit: "2mb" }));
 
+const rapport = require("./rapport");
+app.use(rapport.watch);
+
 const ROOT = path.join(__dirname, "..");
 const APP_VERSION = (() => {
   try { return fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim() || "0.10.0"; }
@@ -527,6 +530,9 @@ app.get("/api/events", (req, res) => {
   res.set("Cache-Control", "no-store");
   res.json({ events: events.list(req.query.limit) });
 });
+
+// ---- Rapport de diagnostic : génération locale, envoi distant uniquement sur activation ----
+rapport.routes(app, () => ({ version: APP_VERSION, kspState }));
 
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
 app.use(express.static(ROOT));
