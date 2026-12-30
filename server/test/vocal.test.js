@@ -8,12 +8,22 @@ const speech = require("../speech"), voice = require("../voice");
 const flat = t => t.replace(/\s+/g, " ").trim();
 
 test("voix : la première phrase part seule, et rien ne se perd", () => {
-  const P = win.DTK_TTS.pieces;
+  const P = t => win.DTK_TTS.pieces(t, false).map(o => o.text);
   for (const t of ["Bonjour.", "Oui ! Il vous reste 3.5 millions, M. Dupont. Le contrat finit demain. Je m'en occupe ?", "*sourit* Très bien. « On y va », disait-il. Et après… on verra", "mot ".repeat(700), "a".repeat(2500), "Une phrase assez longue pour partir seule. " + "Encore une phrase utile. ".repeat(60)]) {
     const l = P(flat(t)); assert.equal([...l].join("").replace(/\s/g, ""), t.replace(/\s/g, "")); assert.ok(l.every(p => p.length <= 1000));
   }
-  assert.deepEqual([...P("Il vous reste vingt-cinq mille en fonds. C'est assez. On y va ?")], ["Il vous reste vingt-cinq mille en fonds.", "C'est assez. On y va ?"]);
-  assert.equal(P("Je vous présente demain matin M. Dupont. Il est ingénieur.")[0], "Je vous présente demain matin M. Dupont.");
+  assert.deepEqual([...P("Il vous reste encore vingt-cinq mille en fonds ce matin. C'est assez. On y va ?")], ["Il vous reste encore vingt-cinq mille en fonds ce matin.", "C'est assez. On y va ?"]);
+  assert.equal(P("Je vous présente demain matin, si vous voulez bien, M. Dupont. Il est ingénieur.")[0], "Je vous présente demain matin, si vous voulez bien, M. Dupont.");
+});
+test("voix : la mise en scène est racontée, puis jouée dans la phrase qui suit", () => {
+  const P = (t, on = true) => JSON.parse(JSON.stringify(win.DTK_TTS.pieces(t, on)));
+  assert.deepEqual(P("*Sourit, un peu surprise.* Bonjour monsieur, je vais très bien, merci. Je m'appelle Noémie. *baisse la voix* Et vous ?"), [
+    { text: "Sourit, un peu surprise.", recit: true }, { text: "*Sourit, un peu surprise.* Bonjour monsieur, je vais très bien, merci. Je m'appelle Noémie." },
+    { text: "baisse la voix", recit: true }, { text: "*baisse la voix* Et vous ?", suite: true }]);
+  assert.ok(P("*sourit* Oui.", false).every(o => !o.recit)); assert.ok(P("Ce n'est *pas* prêt.").every(o => !o.recit));
+  assert.equal(speech.stage("Sourit, un peu surprise, les joues qui chauffent", true), "Elle sourit, un peu surprise, les joues qui chauffent.");
+  assert.equal(speech.stage("se redresse", false), "Il se redresse.");
+  for (const t of ["Un sourire discret.", "Noémie vient à votre rencontre.", "En riant.", "Elle rit."]) assert.equal(speech.stage(t, true), t);
 });
 test("voix : les symboles se disent, une lecture qui saute des mots se voit", () => {
   assert.equal(speech.prepare("Il faut un TWR > 1.2 et ≤ 80 % → on valide").text, "Il faut un rapport poussée-poids supérieur à 1,2 et au plus 80 pour cent, puis on valide");

@@ -451,12 +451,14 @@ function ttsVoice(role) {
   }
   return null;
 }
+// La secrétaire a le genre choisi par le joueur ; pour les autres, la voix d'origine le dit.
+const isWoman = (role, genre) => genre ? genre !== "h" : ["nova", "coral", "shimmer"].includes(VOICE_OPENAI[role] || recruitVoice(role));
 const ttsStyle = (role, said) => process.env.TTS_INSTRUCTIONS || speech.style(role, said);
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
   if (prov === "none") return res.status(400).json({ error: "voix désactivée (ajoute ta clé OpenAI dans les réglages)" });
-  const raw = String((req.body && req.body.text) || "").trim().slice(0, 1200), said = speech.prepare(raw), text = said.text;
-  const role = (req.body && req.body.role) || "secretary";
+  const raw = String((req.body && req.body.text) || "").trim().slice(0, 1200), role = (req.body && req.body.role) || "secretary", recit = !!(req.body && req.body.recit);
+  const said = speech.prepare(raw), text = recit ? speech.stage(raw, isWoman(role, req.body.genre)) : said.text;
   if (!raw) return res.status(400).json({ error: "texte vide" });
   if (!/[\p{L}\d]/u.test(text)) return res.status(204).end(); // rien qu'un geste : il se voit, il ne se lit pas
   const budget = +(process.env.MONTHLY_BUDGET || 50);
@@ -466,7 +468,7 @@ app.post("/api/tts", async (req, res) => {
     if (prov === "openai") {
       const key = process.env.OPENAI_API_KEY;
       if (!key) return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" });
-      const r = await voice.speak({ key, text, voice: ttsVoice(role), style: ttsStyle(role, said) }, addSpent);
+      const r = await voice.speak({ key, text, voice: ttsVoice(role), style: recit ? speech.TELL : ttsStyle(role, said) + (req.body.suite ? speech.FOLLOW : "") }, addSpent);
       return res.set("Content-Type", r.type).send(r.audio);
     } else {
       const key = process.env.ELEVENLABS_API_KEY;

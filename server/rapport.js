@@ -37,6 +37,7 @@ function clean(text, hide = {}) {
 
 // ---- Ce que le serveur et la page signalent pendant la session ----
 let notes = [], page = {}, wakeup = null;
+let holes = []; // plus long silence entre deux phrases de chaque réplique, en millisecondes
 let turns = []; // délais des derniers échanges à la voix, en millisecondes
 const STEPS = [["ecoute", "fin de phrase reconnue"], ["texte", "transcription"], ["reponse", "réponse"], ["voix", "premier son"], ["total", "attente totale"]];
 const median = l => l.slice().sort((a, b) => a - b)[Math.floor(l.length / 2)];
@@ -121,6 +122,7 @@ async function build(s, now = Date.now()) {
   li("Micro", page.micro || "pas encore vérifié");
   for (const n of Object.values(WATCH)) if (calls[n]) li(n, (calls[n].ok ? "a répondu" : "en erreur (" + calls[n].code + ")") + " à " + hour(calls[n].at) + ", en " + (calls[n].ms / 1000).toFixed(1) + " s");
   if (turns.length) li("Délais à la voix (médiane de " + turns.length + ")", STEPS.map(([k, n]) => n + " " + (median(turns.map(t => t[k])) / 1000).toFixed(1) + " s").join(", "));
+  if (holes.length) li("Silence entre les phrases", "médiane " + (median(holes) / 1000).toFixed(2) + " s, au pire " + (Math.max(...holes) / 1000).toFixed(2) + " s");
   h("Dernières erreurs");
   const errs = notes.map(n => hour(n.at) + " " + n.from + " : " + n.text + (n.n > 1 ? " (" + n.n + " fois)" : "")).concat(logs(), ((klog && klog.errors) || []).map(x => "KSP.log : " + x));
   L.push(...(errs.length ? errs.map(e => "- " + m(e)) : ["Aucune erreur notée."]));
@@ -139,6 +141,7 @@ function routes(app, info, envoi) {
     if (b.micro) page.micro = short(b.micro);
     if (b.fenetre) page.fenetre = short(b.fenetre);
     if (b.erreur) note("Page", b.erreur);
+    if (Number.isFinite(b.silence) && b.silence >= 0) holes = holes.concat(b.silence).slice(-20);
     if (b.delais && STEPS.every(([k]) => Number.isFinite(b.delais[k]) && b.delais[k] >= 0)) turns = turns.concat(b.delais).slice(-20);
     res.json({ ok: true });
   });
