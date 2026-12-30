@@ -203,7 +203,7 @@ namespace DTKEnterprise
             try
             {
                 using (FileStream fs = new FileStream(tokenPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
-                using (StreamWriter writer = new StreamWriter(fs, Encoding.UTF8))
+                using (StreamWriter writer = new StreamWriter(fs, new UTF8Encoding(false)))
                     writer.Write(generated);
                 return generated;
             }
