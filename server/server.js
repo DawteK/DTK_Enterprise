@@ -12,6 +12,10 @@ app.use(cors());
 app.use(express.json({ limit: "2mb" }));
 
 const ROOT = path.join(__dirname, "..");
+const APP_VERSION = (() => {
+  try { return fs.readFileSync(path.join(ROOT, "VERSION"), "utf8").trim() || "0.10.0"; }
+  catch (_) { return "0.10.0"; }
+})();
 const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
@@ -54,7 +58,7 @@ const priceFor = u => {
   const pin = +(process.env.PRICE_IN || 0.8), pout = +(process.env.PRICE_OUT || 4);
   return ((u.input_tokens || 0) / 1e6) * pin + ((u.output_tokens || 0) / 1e6) * pout;
 };
-app.get("/api/usage", (req, res) => { const state = budgetLedger.state(+(process.env.MONTHLY_BUDGET || 50)); res.set("Cache-Control", "no-store"); res.json(Object.assign({}, state, { spent: Math.round(state.spent * 100) / 100, reserved: Math.round(state.reserved * 100) / 100, available: Math.round(state.available * 100) / 100 })); });
+app.get("/api/usage", (req, res) => { const state = budgetLedger.state(+(process.env.MONTHLY_BUDGET || 50)); res.set("Cache-Control", "no-store"); res.json(Object.assign({}, state, { spent: Math.round(state.spent * 100) / 100, reserved: Math.round(state.reserved * 100) / 100, available: Math.round(state.available * 100) / 100, currency: process.env.BILLING_CURRENCY || null })); });
 // État de mise en route : chaque condition que le site affiche en checklist (passe au vert seule).
 app.get("/api/status", (req, res) => {
   const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
@@ -62,6 +66,8 @@ app.get("/api/status", (req, res) => {
   const kspFresh = !!(kspState && kspState.at && (Date.now() - kspState.at < 120000) && kspState.data && Object.keys(kspState.data).length);
   res.json({
     server: true,
+    version: APP_VERSION,
+    billingCurrency: process.env.BILLING_CURRENCY || null,
     anthropic: !!process.env.ANTHROPIC_API_KEY,
     model: process.env.MODEL || "",
     openai: !!process.env.OPENAI_API_KEY,
