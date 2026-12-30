@@ -2,7 +2,7 @@
 /* ===== DTK Enterprise — validation des actions dans KSP =====
    L'équipe propose, une carte montre exactement ce qui va se passer, et rien ne part
    dans la partie sans « Valider » (ou un oui à la voix). Trois cartes : l'écriture dans
-   la sauvegarde (fonds, science, réputation), le pilotage MechJeb et l'équipe. */
+   la sauvegarde (fonds, science, réputation), les réglages et le pilotage MechJeb, et l'équipe. */
 (function(){
   const n=v=>(typeof v==="number")?v.toLocaleString("fr-CH",{maximumFractionDigits:2}):"—";
   const NOM={funds:"Fonds",science:"Science",reputation:"Réputation"};
@@ -57,8 +57,8 @@
     card({ box:"kspAction", url:"/api/mod", tag:"Action dans KSP · ton accord est requis", busyText:"Application…", open:["pending","applying"],
       detail:a=>`<div class="ka-calc">${NOM[a.kind]||""} : ${n(a.before)} → ${a.kind==="reputation"?"environ ":""}<b>${n(a.after)}</b></div>${a.reason?`<div class="ka-reason">${esc(a.reason)}</div>`:""}`,
       end:a=>a.result+(a.status==="done"&&a.reason?" Motif : "+a.reason+".":"") }),
-    card({ box:"flyAction", late:true, url:"/api/fly", tag:"Pilotage MechJeb · ton accord est requis", busyText:"Lancement…", open:["pending","confirmed","running"],
-      detail:a=>`<div class="ka-reason">${a.action==="abort"?"Tu reprends les commandes du vaisseau actif.":"MechJeb prendra les commandes du vaisseau actif."}</div>`,
+    card({ box:"flyAction", late:true, url:"/api/fly", tag:"MechJeb · ton accord est requis", busyText:"Un instant…", open:["pending","confirmed","running"],
+      detail:a=>`${a.rows?`<dl class="ka-rows">${a.rows.map(r=>`<div><dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd></div>`).join("")}</dl>`:""}${(a.notes||[]).map(t=>`<div class="ka-warn">${esc(t)}</div>`).join("")}<div class="ka-reason">${{abort:"Tu reprends les commandes du vaisseau actif.",regler:"Rien ne sera lancé : seuls ces réglages changent dans MechJeb."}[a.action]||"MechJeb prendra les commandes du vaisseau actif."}</div>`,
       end:a=>a.result }),
     card({ box:"teamAction", url:"/api/equipe", tag:"Équipe · ton accord est requis", busyText:"Un instant…", open:["pending"], done:a=>{ if(a.status==="done"&&a.by==="bouton") hrDecided(a); },
       detail:a=>`<div class="ka-reason">${esc([a.detail,a.reason&&"Motif : "+a.reason].filter(Boolean).join(". "))}</div>`,

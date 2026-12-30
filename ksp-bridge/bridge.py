@@ -50,20 +50,19 @@ def _pending_write(obj):
         pass
 
 def _parse_fly(spec):
-    """'ascent 200 0' -> ('ascent', {altitude_m:200000, inclination:0}). 'land'/'exec_node'/'abort' -> (.,{})"""
+    """'ascent 200 0' -> {action, altitude_km, inclinaison} ; 'regler atterrissage' -> {action, pour}"""
     toks = (spec or "").split()
-    if not toks:
-        return (None, {})
-    action = toks[0]
-    params = {}
-    if action == "ascent":
-        if len(toks) > 1:
-            try: params["altitude_m"] = float(toks[1]) * 1000.0
-            except ValueError: pass
-        if len(toks) > 2:
-            try: params["inclination"] = float(toks[2])
-            except ValueError: pass
-    return (action, params)
+    req = {"action": toks[0] if toks else None}
+    if req["action"] == "ascent": req.update(zip(("altitude_km", "inclinaison"), toks[1:]))
+    elif len(toks) > 1: req["pour"] = toks[1]
+    return req
+
+def prepare_fly(cfg, req):
+    """Les réglages MechJeb pour la fusée ouverte, ou pourquoi c'est impossible."""
+    save_name, save_path, _ = current_save(cfg)
+    s = (save_path and _read_cached(save_path, savemod.read_save)) or {}
+    parts = s.get("parts") if s.get("mode") != "SANDBOX" else None
+    return mjmod.prepare(req, cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1"), root=ksp_root(cfg), index=parts_index(cfg), unlocked=None if parts is None else set(parts))
 
 def mode_fly(cfg, args):
     addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
@@ -78,11 +77,14 @@ def mode_fly(cfg, args):
             print("En attente de validation :", pend.get("label"))
         return
     if args.propose:
-        action, params = _parse_fly(args.propose)
-        if action not in mjmod.ACTIONS:
+        req = _parse_fly(args.propose)
+        if req["action"] not in mjmod.ACTIONS:
             print("Action inconnue. Choix :", ", ".join(mjmod.ACTIONS)); return
-        label = mjmod.ACTIONS[action] + (f" — {round(params.get('altitude_m',0)/1000)} km, inc {params.get('inclination',0)}°" if action == "ascent" else "")
-        _pending_write({"action": action, "params": params, "label": label, "status": "pending", "at": time.time()})
+        plan = prepare_fly(cfg, req) if req["action"] != "abort" else {"ok": True, "text": "", "label": mjmod.ACTIONS["abort"]}
+        print(plan["text"])
+        if not plan["ok"]: return
+        label = plan["label"]
+        _pending_write({"action": req["action"], "params": plan.get("params") or {}, "label": label, "status": "pending", "at": time.time()})
         print("Proposition enregistrée :", label)
         print("Rien n'est lancé. Valide avec :  python bridge.py fly --confirm   (ou --cancel)")
         # L'ingénieur annonce sa proposition en RP (en attente de ton feu vert).
@@ -293,7 +295,8 @@ def serve_calc(cfg):
                 return self.send_error(403)
             try:
                 size = int(self.headers.get("Content-Length") or 0)
-                out = study(cfg, json.loads(self.rfile.read(min(size, 65536)) or b"{}"))
+                req = json.loads(self.rfile.read(min(size, 65536)) or b"{}")
+                out = prepare_fly(cfg, req) if self.path == "/reglages" else study(cfg, req)
             except Exception as e:
                 print("calcul:", repr(e)[:200])
                 out = {"text": "Le calcul a échoué. Aucun chiffre à donner de mémoire : le dire simplement."}

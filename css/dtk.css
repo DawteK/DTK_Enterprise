@@ -297,6 +297,9 @@ h1,h2,h3{ font-weight:650; }
 .ka-label{ font-size:18px; font-weight:600; margin:2px 0; }
 .ka-calc,.ka-reason{ font-size:13px; color:var(--dim); overflow-wrap:anywhere; }
 .ka-calc b{ color:var(--ink); }
+.ka-rows{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:6px 18px; margin:8px 0; }
+.ka-rows dt{ font-size:13px; color:var(--dim); } .ka-rows dd{ margin:0; font-size:15px; font-weight:600; }
+.ka-warn{ font-size:14px; color:var(--warn); margin-bottom:6px; }
 .ka-btns{ display:flex; gap:8px; }
 .ka-btns button{ padding:9px 16px; font-weight:600; border:1px solid var(--line2); background:var(--panel2); color:var(--ink); }
 .ka-btns .ka-yes{ background:var(--accent); border-color:var(--accent); color:#0c0e11; }

@@ -120,7 +120,7 @@ async function build(s, now = Date.now()) {
   li("Répond", yes(s.mod.connected) + (s.mod.state && s.mod.state.version ? ", version " + s.mod.state.version : "") + (s.mod.connected && s.mod.note ? " (" + m(s.mod.note) + ")" : !s.mod.connected && s.hint ? " (" + m(s.hint) + ")" : ""));
   li("Peut écrire dans la partie", yes(s.mod.ready));
   li("Dernière écriture", act ? act.label + ", état « " + act.status + " »" + (act.result ? " : " + m(act.result) : "") : "aucune depuis le démarrage");
-  if (fly) li("Dernier pilotage", fly.label + ", état « " + fly.status + " »" + (fly.result ? " : " + m(fly.result) : ""));
+  if (fly) li("Dernier pilotage", fly.label.replace(/ : « .* »/, "") + ", état « " + fly.status + " »" + (fly.result ? " : " + m(fly.result) : ""));
   h("Voix, micro et IA");
   li("Clés enregistrées", "Claude " + yes(process.env.ANTHROPIC_API_KEY) + ", OpenAI " + yes(process.env.OPENAI_API_KEY));
   li("Modèle", s.model + ", voix " + (process.env.TTS_PROVIDER || "aucune"));

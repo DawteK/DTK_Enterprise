@@ -111,26 +111,32 @@ Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre
 
 ## Piloter MechJeb (l'ingénieur fait le vol — tu valides)
 
+MechJeb est d'abord **réglé** pour la fusée et la planète ouvertes : orbite, inclinaison possible depuis le pas de tir,
+virage, pression de l'air, accélération, étages automatiques, puis atterrissage ou manœuvres (`reglages.py`). Chaque réglage est
+relu dans MechJeb ; si un seul ne prend pas, les anciens sont remis et rien ne part. Une orbite hors de portée est refusée, chiffres à l'appui.
+Pas réglés par DTK : l'ordre des étages, la poussée des propulseurs à poudre, le mode PVG, Real Fuels, l'amarrage, les avions, la création de manœuvres.
+
 Avec **MechJeb2** et **kRPC 0.8 ou plus** (qui contient déjà le lien entre les deux),
 l'ingénieur peut piloter le vol pour toi : ascension guidée, exécution des manœuvres,
 atterrissage. Règle de sécurité : **l'ingénieur propose, tu valides, puis ça s'exécute,
 et il te rend compte** — rien ne touche ta fusée sans ton feu vert.
 
 ```
-python bridge.py fly --propose "ascent 200 0"   # proposition : mise en orbite à 200 km, inclinaison 0° (rien n'est lancé)
+python bridge.py fly --propose "regler ascension" # proposition : les bons réglages seulement (aussi : manoeuvres, atterrissage)
+python bridge.py fly --propose "ascent 200"      # proposition : régler puis décoller vers 200 km (rien n'est lancé)
 python bridge.py fly --confirm                   # TON feu vert -> MechJeb exécute, puis compte-rendu
 python bridge.py fly --cancel                    # annuler la proposition
 python bridge.py fly --status                    # état du vol + proposition en attente
 ```
 
-Actions : `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `land`, `abort`.
+Actions : `regler <pour>`, `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `land`, `abort`.
 À la proposition, l'ingénieur l'annonce en RP (« en attente de validation ») ; après ton
 feu vert, il confirme et demande la prochaine étape. Sans MechJeb, la commande le dit
 et ne lance rien.
 
 ### Piloter en RP (à la voix)
 
-Plus besoin des commandes : parle à ton **ingénieur** (ou à l'équipe de vol — Rafael,
+Plus besoin des commandes : parle à ta **secrétaire** ou à l'équipe de vol (Rafael,
 Sofia, Yara, Dimitri) dans une scène RP. Si tu dis « préparez la mise en orbite à 180 km »,
 il **propose** la manœuvre (outil `propose_flight`) et attend ; il ne lance rien. Quand tu
 donnes ton feu vert (« go », « validez », « lancez »), il **confirme** (`confirm_flight`),

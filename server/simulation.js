@@ -17,19 +17,24 @@ const tools = () => [{
     fusee: { type: "string", description: "Sans « pieces » : nom d'un plan enregistré, ou vide pour la fusée ouverte en ce moment dans KSP." },
     objectif_km: { type: "number", description: "Altitude visée, s'il en a donné une." } }, required: [] }
 }];
+// Une question au pont : il lit et calcule, sans rien changer dans le jeu. null : il n'est pas démarré.
+async function ask(route, body) {
+  const p = port(); if (!p) return null;
+  const r = await fetch("http://127.0.0.1:" + p + route, { method: "POST", headers: { "content-type": "application/json", "x-dtk-pont": PONT }, body: JSON.stringify(body), signal: AbortSignal.timeout(12000) });
+  if (!r.ok) throw new Error("réponse " + r.status);
+  return r.json();
+}
 // contexte : { game }. Rend { text, view } : le texte pour l'IA, la vue pour l'écran (action « montrer_simulation »).
 async function run(name, input, { game } = {}) {
   if (!NAMES.includes(name)) return { text: "Outil inconnu." };
-  const p = port(), i = input || {};
-  if (!p) return { text: "Calcul impossible : le lien avec KSP n'est pas démarré. Aucun chiffre à donner de mémoire." };
+  const i = input || {};
   try {
-    const r = await fetch("http://127.0.0.1:" + p + "/etude", { method: "POST", headers: { "content-type": "application/json", "x-dtk-pont": PONT }, body: JSON.stringify({ pieces: i.pieces, fusee: i.fusee, objectif_km: i.objectif_km }), signal: AbortSignal.timeout(12000) });
-    if (!r.ok) throw new Error("réponse " + r.status);
-    const j = await r.json();
+    const j = await ask("/etude", { pieces: i.pieces, fusee: i.fusee, objectif_km: i.objectif_km });
+    if (!j) return { text: "Calcul impossible : le lien avec KSP n'est pas démarré. Aucun chiffre à donner de mémoire." };
     if (j.view) last = { game: String(game || ""), text: j.text, at: Date.now() };
     return { text: String(j.text || ""), view: j.view };
   } catch (e) { console.error("erreur de calcul de fusée : " + e.message); return { text: "Le calcul n'a pas abouti. Aucun chiffre à donner de mémoire : le dire simplement." }; }
 }
 const RULE = "\n\n[FUSÉES : toute l'équipe a le même outil, " + NAME + ". Dès qu'il parle d'une pièce ou d'une fusée à construire, à comparer ou à lancer, utilise-le, puis explique ses résultats selon ton métier : d'abord si ça marche ou non, ensuite les chiffres qui comptent, arrondis, et quoi changer. Une altitude est une estimation, dis-le. Aucun chiffre de pièce ou de fusée ne vient de ta mémoire.";
 const inject = game => RULE + (last && last.game === String(game || "") && Date.now() - last.at < KEEP ? " Dernière étude faite, à reprendre telle quelle si on parle de la même fusée, à refaire sinon : " + last.text.replace(/[\[\]]/g, " ").replace(/\s+/g, " ").slice(0, 2500) : "") + "]";
-module.exports = { NAMES, tools, run, inject, connect: f => { port = f; } };
+module.exports = { ask, NAMES, tools, run, inject, connect: f => { port = f; } };

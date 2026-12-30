@@ -60,6 +60,10 @@ before(async () => {
       b = Buffer.concat(b).toString("latin1");
       const send = (c, o) => { r.statusCode = c; r.end(JSON.stringify(o)); };
       if (q.url === "/v1/messages") { (calls.ai = calls.ai || []).push(JSON.parse(Buffer.from(b, "latin1").toString())); return send(200, ai.shift() || say("Bien.")); }
+      if (q.url === "/reglages") {   // le pont : il calcule d'après la fusée, ou dit pourquoi c'est impossible
+        const i = JSON.parse(Buffer.from(b, "latin1").toString()); (calls.plan = calls.plan || []).push(i);
+        return send(200, i.altitude_km === 9999 ? { ok: false, text: "OBJECTIF HORS DE PORTÉE : il manque 500 m/s." } : { ok: true, text: "Réglages : Orbite : 120 km.", label: "Régler MechJeb, " + i.action, rows: [["Orbite", "120 km"]], notes: [], params: { vessel: "V", settings: { altitude: 120000 } } });
+      }
       if (q.url === "/v1/audio/speech") { calls.speech = JSON.parse(b); return rt.noLegacy ? send(404, { error: { code: "model_not_found" } }) : r.end("mp3"); }
       if (q.url === "/v1/audio/transcriptions") { (calls.stt = calls.stt || []).push(b); return rt.sttRefuse && b.includes("gpt-transcribe") ? send(404, {}) : send(200, { text: " bonjour " }); }
       send(404, {});
@@ -75,7 +79,7 @@ before(async () => {
   await start({ DTK_TTS_LEGACY_END: "2999-01-01" });
 });
 after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
-beforeEach(async () => { ai = []; calls = {}; rt = {}; await post("/api/ksp/saves", { root: "/k", saves: [] }); });
+beforeEach(async () => { ai = []; calls = {}; rt = {}; await post("/api/ksp/saves", { root: "/k", saves: [], calc: fake.address().port }); });
 
 test("vol : l'IA ne peut pas proposer et lancer dans la même réponse", async () => {
   ai = [use("propose_flight", "confirm_flight"), say("ok")];
@@ -93,7 +97,7 @@ test("vol : un oui explicite lance une seule fois, et le pont doit réserver", a
   ai = [use("confirm_flight"), say("ok")];
   await rp("rafael", "oui, vas-y");
   const a = await get("/api/fly");
-  assert.equal(a.status, "confirmed"); assert.equal(a.params.altitude_m, 120000);
+  assert.equal(a.status, "confirmed"); assert.equal(a.params.settings.altitude, 120000);
   assert.equal((await post("/api/fly/start", { id: "autre" })).ok, false);
   assert.equal((await post("/api/fly/start", { id: a.id })).ok, true);
   assert.equal((await post("/api/fly/start", { id: a.id })).ok, false);
@@ -109,8 +113,31 @@ test("vol : le bouton exige l'identifiant affiché, et une annulation est défin
   assert.equal((await post("/api/fly/cancel", { id: b.id })).ok, true);
   assert.equal((await post("/api/fly/confirm", { id: b.id })).ok, false);
   assert.equal((await post("/api/fly/start", { id: b.id })).ok, false);
-  assert.equal((await post("/api/fly/propose", { action: "ascent", altitude_km: "x" })).ok, false);
+  assert.equal((await post("/api/fly/propose", { action: "ascent", altitude_km: 9999 })).ok, false);
   assert.equal((await post("/api/fly/propose", { action: "constructor" })).ok, false);
+});
+test("vol : la secrétaire règle MechJeb, avec les valeurs du pont et l'accord du directeur", async () => {
+  ai = [{ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name: "propose_flight", input: { action: "regler", altitude_km: 120, q_max: 1 } }] }, say("Les réglages sont à l'écran.")];
+  await rp("noemie", "Configurez MechJeb pour 120 kilomètres");
+  assert.deepEqual(calls.plan, [{ action: "regler", altitude_km: 120 }]);   // rien d'autre que ce qu'il a demandé
+  assert.match(calls.ai[0].system, /\[MECHJEB/); assert.doesNotMatch(calls.ai[0].system, /entre ses mains : lancer/);
+  assert.match(JSON.stringify(calls.ai[1].messages), /RIEN n'est encore réglé/);
+  const a = await get("/api/fly"); assert.equal(a.status, "pending"); assert.deepEqual(a.rows, [["Orbite", "120 km"]]);
+  ai = [use("confirm_flight"), say("C'est transmis.")]; await rp("noemie", "oui, validez");
+  assert.equal((await get("/api/fly")).status, "confirmed");
+  await post("/api/fly/start", { id: a.id }); await post("/api/fly/report", { id: a.id, ok: true, msg: "21 réglages appliqués et relus dans MechJeb." });
+  calls = {}; await rp("noemie", "Alors ?"); assert.match(calls.ai[0].system, /RÉUSSI\. 21 réglages appliqués et relus/);
+});
+test("vol : objectif hors de portée, rien n'est proposé et le registre le sait", async () => {
+  const j = await post("/api/fly/propose", { action: "ascent", altitude_km: 9999 });
+  assert.equal(j.ok, false); assert.match(j.msg, /il manque 500/);
+  await rp("noemie", "Alors ?"); assert.match(calls.ai[0].system, /ÉCHOUÉ\. Pas même proposé : OBJECTIF HORS DE PORTÉE/);
+});
+test("vol : sans le pont, rien n'est proposé ; couper reste possible", async () => {
+  await post("/api/ksp/saves", { root: "/k", saves: [] });
+  assert.match((await post("/api/fly/propose", { action: "regler" })).msg, /pas démarré/);
+  const a = (await post("/api/fly/propose", { action: "abort" })).action;
+  assert.equal(a.status, "pending"); await post("/api/fly/cancel", { id: a.id });
 });
 test("vol : changer de partie annule la proposition", async () => {
   await post("/api/fly/propose", { action: "land" });

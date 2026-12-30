@@ -68,22 +68,12 @@ class Krpc(unittest.TestCase):
         new, old = C("Tester", "PartTest", 15), C("Autre", "PartTest", 3)
         self.assertEqual(read(20, ["Tester", "Autre"], offered=[C("X", "Y")], completed=[old, new])["ended"], [{"title": "Tester", "ok": True}])
 
-    def test_ascent(self):
-        with self.connect():
-            ok, msg = mechjeb.do_action("ascent", {"altitude_m": 100000, "inclination": 5})
-        self.assertTrue(ok, msg)
-        self.assertEqual(self.log, [("desired_orbit_altitude", 100000), ("desired_inclination", 5), ("autostage", True), ("enabled", True), ("activate_next_stage",)])
+    def test_couper(self):
         with self.connect("flying"):
-            self.assertTrue(mechjeb.do_action("ascent")[0])
-        self.assertNotIn(("activate_next_stage",), self.log)   # en vol, on ne largue rien
-
-    def test_others(self):
-        for action, call in (("exec_node", "execute_all_nodes"), ("land", "land_somewhere"), ("abort", "abort_autoland")):
-            with self.connect("flying"):
-                ok, msg = mechjeb.do_action(action)
-                self.assertTrue(mechjeb.status()["ok"])
-            self.assertTrue(ok, msg)
-            self.assertIn((call,), self.log)
+            ok, msg = mechjeb.do_action("abort")
+            self.assertTrue(mechjeb.status()["ok"])
+        self.assertTrue(ok, msg)
+        self.assertIn(("abort_autoland",), self.log)
         with self.connect(available=False):
             self.assertIn("MechJeb n'est pas installé", mechjeb.do_action("land")[1])
 

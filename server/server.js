@@ -128,7 +128,7 @@ app.post("/api/game/enter", (req, res) => {
 });
 // Une autre partie est-elle ouverte dans le jeu que celle de ce bureau ?
 const kspLink = () => setup.link(kspMod.wrongSave(), !!(kspState && Date.now() - kspState.at < 120000 && kspState.data && kspState.data.live && kspState.data.live.available), kspMod.status().connected);
-kspMod.watch(a => registre.put(Object.assign({}, a, { kind: "ksp" }))); fly.watch(a => registre.put(Object.assign({}, a, { kind: "vol" })));
+kspMod.watch(a => registre.put(Object.assign({}, a, { kind: "ksp" }))); fly.watch(a => { registre.put(Object.assign({}, a, { kind: "vol" })); if (a.status === "failed") rapport.note("MechJeb", a.result); });
 kspMod.expect(setup.expected()); // dès le démarrage : aucune écriture sans savoir dans quelle partie
 
 // ---- Budget ----
@@ -236,7 +236,7 @@ function crewInject(director) {
 // ---- Pilotage de vol (MechJeb) : garde-fou propose -> le directeur valide -> le pont exécute -> rapport ----
 const FLIGHT_CREW = ["rafael", "sofia", "yara", "dimitri"], flies = p => FLIGHT_CREW.includes(p.id) || FLIGHT_CREW.includes(p.base); // qui peut piloter en RP
 app.get("/api/fly", (req, res) => res.json(fly.status()));
-app.post("/api/fly/propose", (req, res) => res.json(Object.assign(fly.propose(req.body), { action: fly.status() })));
+app.post("/api/fly/propose", async (req, res) => res.json(Object.assign(await fly.propose(req.body), { action: fly.status() })));
 app.post("/api/fly/confirm", (req, res) => res.json(Object.assign(fly.confirm((req.body || {}).id), { action: fly.status() })));
 app.post("/api/fly/cancel", (req, res) => res.json(Object.assign(fly.cancel((req.body || {}).id), { action: fly.status() })));
 app.post("/api/fly/start", (req, res) => res.json(fly.start((req.body || {}).id)));   // pont Python : réserve la manœuvre
@@ -274,9 +274,9 @@ function lastMeeting(game, p) {
   return "\n\n[DERNIÈRE RÉUNION, où tu étais, il y a " + dialogue.age(Date.now() - at) + " : " + l.map(m => (m.role === "user" ? "Directeur : " : "") + String(m.content).replace(/\*[^*]+\*\s*/g, "").replace(/\s+/g, " ").slice(0, 350)).join(" / ") + "]";
 }
 const SECRETARY = "\n\n[SECRÉTARIAT : tes outils te servent à noter, rédiger un compte rendu, programmer un rappel, rayer une ligne, porter un message à un collègue et rapporter toute sa réponse. Tu sais aussi résumer la situation et préparer un briefing. S'il te confie plusieurs choses, utilise tous les outils nécessaires dans la même réponse, puis confirme chacune.]";
-const PILOT = "\n\n[CE QUE TU PEUX FAIRE : proposer une manœuvre à MechJeb avec tes outils, que le directeur valide, et interroger un collègue. L'argent, les notes et les rappels passent par la secrétaire. Ne dis JAMAIS qu'une chose est faite si l'outil ne l'a pas confirmé.]";
+const PILOT = "\n\n[CE QUE TU PEUX FAIRE : régler MechJeb et lui proposer une manœuvre avec tes outils, que le directeur valide, et interroger un collègue. L'argent, les notes et les rappels passent par la secrétaire. Ne dis JAMAIS qu'une chose est faite si l'outil ne l'a pas confirmé.]";
 function officeInject(canWrite) {
-  return "\n\n[CE QUE TU PEUX FAIRE : tes outils agissent pour de vrai. Quand il demande une chose qu'ils permettent, utilise-les, puis confirme en une phrase. Ne dis JAMAIS que c'est fait, noté ou transmis si l'outil ne l'a pas confirmé. Le reste se passe dans KSP, entre ses mains : lancer une fusée, accepter un contrat" + (canWrite ? "" : ", changer les fonds, la science ou la réputation") + ". Guide-le, sans prétendre le faire.]" + (canWrite ? kspMod.inject() : "");
+  return "\n\n[CE QUE TU PEUX FAIRE : tes outils agissent pour de vrai. Quand il demande une chose qu'ils permettent, utilise-les, puis confirme en une phrase. Ne dis JAMAIS que c'est fait, noté ou transmis si l'outil ne l'a pas confirmé. Le reste se passe dans KSP, entre ses mains : " + (canWrite ? "construire" : "lancer") + " une fusée, accepter un contrat" + (canWrite ? "" : ", changer les fonds, la science ou la réputation") + ". Guide-le, sans prétendre le faire.]" + (canWrite ? kspMod.inject() : "");
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
@@ -352,7 +352,7 @@ app.post("/api/rp", async (req, res) => {
   const userText = (recent.filter(m => m.role === "user").pop() || {}).content || "", auto = /^\s*\[/.test(userText);
   const hard = !auto && dialogue.deep(recent), wish = auto ? { out: [], in: [], full: [] } : presence.intent(userText, here, people);
   // Un oui (ou un non) juste après la proposition de la secrétaire : le serveur l'applique, elle l'annonce.
-  const mem = game || company, plan = !auto && here.includes("noemie") && !kspMod.pending() && equipe.pending(mem), actions = [];
+  const mem = game || company, plan = !auto && here.includes("noemie") && !kspMod.pending() && !fly.pending() && equipe.pending(mem), actions = [];
   registre.open(mem);
   let decided = "", gone = [];
   if (plan && kspMod.isGo(userText)) {
@@ -366,7 +366,7 @@ app.post("/api/rp", async (req, res) => {
   // En réunion, un seul parle par appel. « suite » : ceux qui restent à entendre, que la page redemande tels quels.
   const suite = team && Array.isArray(req.body.suite) ? team.filter(x => req.body.suite.includes(x.id)).sort((a, b) => req.body.suite.indexOf(a.id) - req.body.suite.indexOf(b.id)) : [];
   const after = suite.length > 0 && (recent[recent.length - 1] || {}).role === "assistant";
-  const flyer = team && fly.pending() && team.find(flies), waiting = kspMod.isGo(userText) ? (kspMod.pending() || decided ? "noemie" : flyer ? flyer.id : "") : "";
+  const flyer = team && fly.pending() && team.find(flies), waiting = kspMod.isGo(userText) ? (kspMod.pending() || decided ? "noemie" : flyer ? flyer.id : fly.pending() && here.includes("noemie") ? "noemie" : "") : "";
   const past1 = team && recent.filter(m => m.role === "assistant").pop(), lastId = past1 ? (team.find(x => presence.first(x) === meeting.speaker(past1)) || {}).id : "";
   const order = !team ? [staff().people.find(x => x.id === character)] : suite.length ? suite : meeting.choose(userText, team, Object.assign({ deep: hard, last: lastId, waiting }, wish)).map(id => team.find(x => x.id === id));
   const p = order[0], next = order.slice(1);
@@ -379,7 +379,7 @@ app.post("/api/rp", async (req, res) => {
   // Une limite, pas un objectif : la concision vient des consignes, et une réplique courte n'en est pas ralentie.
   const maxt = Math.max(+process.env.MAX_TOKENS || 0, deep ? 1400 : 700);
   const secretary = !auto && p.id === "noemie"; // seule elle touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »)
-  const canWrite = secretary, canFly = isFlight && !auto;
+  const canWrite = secretary, canFly = (isFlight || secretary) && !auto;
   if (canWrite) await kspMod.refresh();
   const asked = after ? { out: wish.out.filter(id => id === p.id), in: [], full: [] } : wish; // un seul annonce les arrivées
   const others = people.filter(x => !here.includes(x.id) && !gone.includes(x.id)), page = carnet.shown(mem);
@@ -387,12 +387,12 @@ app.post("/api/rp", async (req, res) => {
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   // Chacun ses outils. Équipe de vol : pilotage ; secrétaire : carnet et partie KSP ; tous : calcul de fusée, et question à un collègue absent.
-  const tools = (isFlight ? (canFly ? fly.tools() : []) : officeTools()).concat(auto || after ? [] : askTool(others, secretary), secretary ? carnet.tools().concat(kspMod.tools(), equipe.tools(crew)) : [], auto ? [] : simulation.tools());
+  const tools = (isFlight ? (canFly ? fly.tools() : []) : officeTools()).concat(auto || after ? [] : askTool(others, secretary), secretary ? carnet.tools().concat(kspMod.tools(), fly.tools(), equipe.tools(crew)) : [], auto ? [] : simulation.tools());
   const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto || secretary || p.id === "noemie" ? "" : dossier.inject(mem, p.id)) + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, p.id === "noemie");
   const world = kspInject() + factsInject() + (auto ? "" : simulation.inject(mem)) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
-  const system = sysFor(p, ctx, deep) + roles.inject(p, now, people, info) + scene + world + (isFlight ? PILOT + fly.inject(canFly) : officeInject(canWrite)) + last;
+  const system = sysFor(p, ctx, deep) + roles.inject(p, now, people, info) + scene + world + (isFlight ? PILOT : officeInject(canWrite)) + (isFlight || secretary ? fly.inject(canFly) : "") + last;
   const callAPI = async (mm, alone) => {
     const q = modele.request(model, alone ? 600 : maxt), t0 = Date.now();
     Object.assign(q.body, { system: alone || system, messages: mm }, alone ? { tools: simulation.tools() } : tools.length ? { tools } : {});
@@ -434,7 +434,7 @@ app.post("/api/rp", async (req, res) => {
           const r = await simulation.run(t.name, i, { game: mem }); content = r.text;
           if (r.view) show.push(r.view);
         } else if (turn) content = "Pas fait : les autres outils s'utilisent au premier tour. Réponds-lui maintenant.";
-        else if (canWrite && kspMod.TOOL_NAMES.has(t.name)) content = modMsg = await kspMod.toolRun(t.name, i, modCtx);
+        else if (canWrite && kspMod.TOOL_NAMES.has(t.name)) content = modMsg = t.name === "confirm_ksp" && modCtx.flyId ? fly.DOUBLE : await kspMod.toolRun(t.name, i, modCtx);
         else if (secretary && carnet.NAMES.has(t.name)) {
           const r = carnet.run(mem, t.name, i, page); content = modMsg = r.msg;
           if (r.ok) act("carnet", r.msg, true); else act("carnet", "Carnet, demande « " + t.name + " »", false, r.msg);
@@ -447,7 +447,7 @@ app.post("/api/rp", async (req, res) => {
         } else if (OFFICE_TOOL_NAMES.has(t.name)) {
           actions.push({ id: registre.put({ kind: "écran", label: OFFICE_LABEL[t.name](i), status: "running" }), name: t.name, input: i });
           content = "Transmis à l'écran du directeur, qui l'exécute en même temps que ta réponse.";
-        } else content = canFly ? (modMsg = fly.toolRun(t.name, i, modCtx)) : "Impossible : ce n'est pas une demande du directeur.";
+        } else content = canFly && fly.TOOL_NAMES.has(t.name) ? (modMsg = await fly.toolRun(t.name, i, modCtx)) : "Impossible : ce n'est pas une demande du directeur.";
         toolResults.push({ type: "tool_result", tool_use_id: t.id, content });
       }
       mm = mm.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before), deep) }) : toolResults }]);

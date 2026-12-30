@@ -7,6 +7,7 @@ s'exécute sans validation du directeur (toi). Le flux est toujours :
 Ce module ne fait qu'exécuter une action déjà validée, et lire l'état pour le rapport.
 Il échoue proprement si kRPC ou MechJeb n'est pas là (aucune action lancée).
 """
+import reglages
 
 def _connect(address="127.0.0.1"):
     import krpc
@@ -58,6 +59,23 @@ def status(address="127.0.0.1"):
     return out
 
 
+def prepare(req, address="127.0.0.1", **ctx):
+    """Calcule les réglages d'une action sans rien écrire. Rend toujours {ok, text, ...}."""
+    ok, reason = available(address)
+    if not ok:
+        return {"ok": False, "text": reason[:1].upper() + reason[1:] + "."}
+    conn = None
+    try:
+        conn = _connect(address)
+        return reglages.prepare(conn, req, **ctx)
+    except Exception as e:
+        return {"ok": False, "text": "Le jeu n'a pas répondu à la lecture du vaisseau (" + str(e)[:100] + "). Aucun réglage à donner de mémoire."}
+    finally:
+        if conn:
+            try: conn.close()
+            except Exception: pass
+
+
 def do_action(action, params=None, address="127.0.0.1"):
     """Exécute UNE action déjà validée. Renvoie (ok, message_fr)."""
     params = params or {}
@@ -74,24 +92,23 @@ def do_action(action, params=None, address="127.0.0.1"):
         v = sc.active_vessel
         if not mj.ready:
             raise RuntimeError("MechJeb ne pilote pas ce vaisseau")
-        if action == "ascent":
-            alt = float(params.get("altitude_m", 100000))
-            inc = float(params.get("inclination", 0))
-            ap = mj.ascent_guidance
-            # Un réglage refusé arrête tout : on ne décolle pas vers une autre orbite que celle validée.
-            ap.desired_orbit_altitude = alt
-            ap.desired_inclination = inc
-            ap.settings.autostage = True
-            ap.enabled = True
-            if str(v.situation).endswith("pre_launch"):
+        done = ""
+        if action != "abort":
+            # Un réglage refusé arrête tout : on ne part pas vers autre chose que ce qui a été validé.
+            done = f"{reglages.apply(conn, params)} réglages appliqués et relus dans MechJeb. "
+        if action == "regler":
+            msg = done + "Rien n'est lancé."
+        elif action == "ascent":
+            mj.ascent_guidance.enabled = True
+            if reglages.situation(v) == "pre_launch":
                 v.control.activate_next_stage()  # allumage
-            msg = f"Ascension MechJeb lancée vers {round(alt/1000)} km, inclinaison {inc}°."
+            msg = done + f"Ascension lancée vers {round(params['settings']['altitude'] / 1000)} km."
         elif action == "exec_node":
             mj.maneuver_planner.execute_all_nodes()
-            msg = "Exécution des manœuvres planifiées lancée."
+            msg = done + "Exécution des manœuvres planifiées lancée."
         elif action == "land":
             mj.landing_guidance.land_somewhere()
-            msg = "Descente et atterrissage automatiques enclenchés."
+            msg = done + "Descente et atterrissage automatiques enclenchés."
         elif action == "abort":
             failed = []
             for stop in (lambda: setattr(mj.ascent_guidance, "enabled", False),
@@ -113,11 +130,12 @@ def do_action(action, params=None, address="127.0.0.1"):
     except Exception as e:
         try: conn.close()
         except Exception: pass
-        return (False, "échec de l'action : " + str(e)[:100])
+        return (False, "échec de l'action : " + str(e)[:250])
 
 
 # Actions reconnues + libellé lisible (pour les propositions et le garde-fou).
 ACTIONS = {
+    "regler": "Régler MechJeb sans rien lancer",
     "ascent": "Mise en orbite (ascension guidée)",
     "exec_node": "Exécuter les manœuvres planifiées",
     "land": "Atterrissage automatique",
