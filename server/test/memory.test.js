@@ -195,3 +195,32 @@ test("SQLite migration imports missing JSON entries without overwriting existing
     assert.equal(run.status, 0, run.stderr || "SQLite legacy migration test failed");
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+
+test("incoming RP messages are durable before an API failure and retries do not duplicate them", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-preflight-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const store = require("./store");
+      store.init();
+      const company = "DTK", character = "noemie";
+      const before = [
+        {role:"user",content:"Bonjour"},
+        {role:"assistant",content:"Bonjour, directeur."}
+      ];
+      store.setMemory(company, character, before);
+      const incoming = before.concat([{role:"user",content:"Prépare le rapport de mission."}]);
+      const persisted = store.persistIncoming(company, character, incoming);
+      assert.equal(persisted.length, 3);
+      // Simule une panne réseau après la persistance, avant toute réponse du modèle.
+      assert.deepEqual(store.getMemory(company, character), persisted);
+      const retry = store.persistIncoming(company, character, incoming);
+      assert.deepEqual(retry, persisted);
+      assert.equal(retry.filter(m => m.content === "Prépare le rapport de mission.").length, 1);
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "pre-API persistence or retry deduplication failed");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
