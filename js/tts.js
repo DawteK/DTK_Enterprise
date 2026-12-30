@@ -50,12 +50,16 @@
         body: JSON.stringify({ text: t, role: role || "secretary" })
       });
       if (!r.ok) {
-        // 400 = voix désactivée / clé manquante, 404 = pas de serveur : on se tait proprement
+        // Seules les erreurs de configuration (400) ou l'absence de route (404)
+        // désactivent la voix pour la session. Une erreur 402/502/5xx peut être
+        // temporaire : ne pas condamner les prochaines prises de parole.
         if (r.status === 400 || r.status === 404) unavailable = true;
         done(); return;
       }
       var ct = r.headers.get("content-type") || "";
-      if (ct.indexOf("audio") === -1) { unavailable = true; done(); return; }
+      // Une réponse inattendue peut être une panne temporaire du serveur.
+      // On signale la fin de cette lecture sans désactiver définitivement le TTS.
+      if (ct.indexOf("audio") === -1) { done(); return; }
       var blob = await r.blob();
       stop();
       curUrl = URL.createObjectURL(blob);
@@ -64,7 +68,8 @@
       cur.onended = fire; cur.onerror = fire;
       cur.play().then(function () {}).catch(function () { fire(); }); // autoplay bloqué hors geste
     } catch (e) {
-      unavailable = true; // pas de serveur (GitHub Pages) : silencieux
+      // Une panne réseau peut être passagère. Réessayer à la prochaine réplique
+      // évite de laisser la voix désactivée jusqu'au prochain rechargement.
       done();
     }
   }
