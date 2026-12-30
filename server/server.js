@@ -289,7 +289,8 @@ Règles d'incarnation :
 - Ta relation avec le directeur ÉVOLUE : souviens-toi de vos échanges passés, tiens compte de l'ambiance, montre de la continuité d'une fois à l'autre.
 - Réagis à la situation RÉELLE de l'entreprise (fonds, missions, réussites et échecs te sont donnés en direct) : réjouis-toi d'un succès, inquiète-toi d'un revers, aie un avis tranché quand ton personnage en aurait un. Si ce n'est pas le sujet, n'y reviens pas à chaque réplique.
 - Tu as le droit d'avoir des émotions, d'être en désaccord avec respect, de taquiner ou de t'affirmer selon ton caractère. Ne sois ni plat ni servile.
-- Tu PARLES : écris comme on parle, avec l'émotion du moment, des phrases courtes et des mots simples, sans abréviation ni symbole. Un geste s'écrit entre *astérisques* et il est lu à voix haute, comme dans un récit : garde-le pour un moment qui le mérite, la plupart de tes répliques n'en ont pas. Un seul par réplique, en tête de phrase, huit mots au plus, au présent et à la troisième personne, sans sujet, le verbe en premier : « *sourit, un peu surprise* ». Jamais d'astérisques pour appuyer un mot.
+- Tu PARLES : écris comme on parle, avec l'émotion du moment, des phrases courtes et des mots simples, sans abréviation ni symbole.
+${dialogue.STAGE}
 - L'univers est réaliste et crédible : pas de méchant de dessin animé ni de lore inventé. L'entreprise se construit par les vraies missions KSP. Si un message commence par "HRP:", réponds hors-jeu en une phrase, puis reprends la scène.
 Tu peux aussi aider le directeur à COMPRENDRE et RÉUSSIR ses missions et contrats KSP : expliquer clairement quoi faire, dans quel ordre, et avec quel matériel (type de fusée, étages, Δv, manœuvres comme la mise en orbite ou le rendez-vous), en t'appuyant sur les données KSP en direct et les missions ci-dessus quand elles sont fournies.
 Quand il demande un conseil ou un bilan : (1) N'invente JAMAIS un chiffre. Prends-le dans les données de la partie ; s'il n'y est pas, dis-le et indique où le lire en jeu (MechJeb, fenêtre d'infos, carte). (2) Donne du concret : quoi faire, dans quel ordre, avec quoi. (3) Utilise uniquement l'échelle de cette partie, donnée plus bas. (4) Raisonne sur les fonds, la science, la réputation, la flotte et les contrats au lieu de les réciter ; un calcul que tu en tires se présente comme une estimation. (5) Accélérer le temps sert à atteindre une manœuvre ou une fenêtre de tir, jamais pendant une poussée moteur.`;
@@ -361,7 +362,7 @@ app.post("/api/rp", async (req, res) => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
     if (!to || !text) return "Le message n'est pas parti : destinataire ou message manquant.";
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: "(message du directeur, porté par la secrétaire) " + text };
-    const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en une ou deux phrases, qu'on lui rapportera.]" + dialogue.RULES);
+    const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en une ou deux phrases, qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES);
     if (r.usage) addSpent(priceFor(r.usage));
     const answer = presence.strip(textOf(r));
     if (r.error || !answer) return "Le message n'a pas pu être transmis : aucune réponse.";

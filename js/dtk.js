@@ -570,7 +570,7 @@ async function rpArrive(ids,said){
   const rearm=()=>{ if(rpOpen&&rpHands&&rpChar===here) rpStartListen(); };
   rpThinking=true; rpView();
   try{
-    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent":" parle")+". Si le directeur a dit pourquoi, réponds directement à ce sujet ; sinon, une phrase courte pour saluer et demander ce qu'il attend."})))});
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent":" parle")+". Raconte d'abord l'entrée dans la mise en scène. Si le directeur a dit pourquoi, réponds directement à ce sujet ; sinon, une phrase courte pour saluer et demander ce qu'il attend."})))});
     const j=await r.json().catch(()=>null);
     if(rpChar!==here||rpMsgs!==msgs) return;
     rpThinking=false;
