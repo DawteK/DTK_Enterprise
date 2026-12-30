@@ -1,6 +1,6 @@
-- Noémie tient un registre des actions : ce qui a été proposé, validé, refusé, réussi ou échoué, même après un redémarrage
-- Quand tu cliques sur « Valider », elle t'annonce d'elle-même le résultat donné par KSP
-- Si KSP n'a pas confirmé, elle le dit. Les actions faites avant cette version n'y figurent pas
-- Elle attend moins longtemps les services en ligne : les connexions sont prêtes avant la fin de ta phrase
-- Le rapport montre où une connexion coince
-- Version d'essai : essayé avec un faux KSP et de fausses IA, pas encore dans le vrai jeu
+- Les contrats de ta carrière KSP passent en premier dans DTK, avec leurs étapes
+- Les missions DTK sont facultatives : trois au plus à la fois, sans pénalité, et sans double emploi avec le jeu
+- Au Centre de contrôle, les missions DTK pas encore débloquées ne s'affichent plus
+- Avec Real Solar System, les textes du jeu disent « la Terre » et « la Lune »
+- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
+- Version d'essai : essayé avec un faux KSP, pas encore dans le vrai jeu
