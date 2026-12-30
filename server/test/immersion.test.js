@@ -29,7 +29,7 @@ test("traduction : les mots changent, pas le sens, et le français ordinaire res
 });
 test("tout ce que le pont et le mod peuvent écrire ressort sans un mot du jeu", () => {
   const root = path.join(__dirname, "../..");
-  for (const f of ["ksp-bridge/etude.py", "ksp-bridge/quests.py", "ksp-bridge/save.py", "ksp-bridge/live.py", "ksp-bridge/craft.py", "ksp-bridge/reglages.py", "ksp-bridge/mechjeb.py", "server/mod.js", "server/fly.js", "server/registre.js", "mod/src/DTKEnterprise.cs"])
+  for (const f of ["ksp-bridge/etude.py", "ksp-bridge/plans.py", "ksp-bridge/quests.py", "ksp-bridge/save.py", "ksp-bridge/live.py", "ksp-bridge/craft.py", "ksp-bridge/reglages.py", "ksp-bridge/mechjeb.py", "server/mod.js", "server/plans.js", "server/fly.js", "server/registre.js", "mod/src/DTKEnterprise.cs"])
     for (const m of fs.readFileSync(path.join(root, f), "utf8").replace(/"""[\s\S]*?"""/g, "").matchAll(/"((?:[^"\\\n]|\\.)*)"/g)) if (/\p{L}+ /u.test(m[1])) clean(im.rp(m[1]), f);
 });
 test("chacun, à chaque échelle, lit des consignes sans jeu, écrites ainsi dès la source", async () => {

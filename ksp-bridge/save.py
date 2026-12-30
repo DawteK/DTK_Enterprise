@@ -60,6 +60,8 @@ def read_save(path, max_vessels=40):
             # Selon la difficulté, une technologie recherchée donne ses pièces sans achat, même non listées ici.
             if re.search(r"(?mi)^\s*BypassEntryPurchaseAfterResearch\s*=\s*True", text):
                 out["techs"] = sorted({_first(t, "id") for t in _blocks(block, "Tech") if _first(t, "id")})
+        elif nm == "ScenarioUpgradeableFacilities":      # niveau des bâtiments : 0, 0.5 ou 1
+            out["sites"] = {k: _num(b, "lvl") for k in ("LaunchPad", "VehicleAssemblyBuilding") for b in _blocks(block, "SpaceCenter/" + k)}
         elif nm == "Reputation" and out.get("reputation") is None:
             rep = _num(block, "rep")   # le nom réel dans persistent.sfs
             out["reputation"] = rep if rep is not None else _num(block, "reputation")

@@ -9,7 +9,7 @@ Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
 import json, os, re
 
-VERSION = 3   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
+VERSION = 4   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
 CACHE = "ModuleManager.ConfigCache"
 _WANT = ("PART", "RESOURCE_DEFINITION", "Localization")
 _BRACE = re.compile(r"([{}])")
@@ -112,12 +112,32 @@ def _entry(p, words):
     if any(n in _VARY for n in names): out["vary"] = True
     if p.get("TechRequired"): out["tech"] = p.get("TechRequired")
     if p.get("TechHidden", "").lower() == "true": out["hidden"] = True
-    if p.get("bulkheadProfiles"): out["size"] = p.get("bulkheadProfiles").split(",")[0].strip()
-    try:
-        top, bottom = (float(p.get(k).split(",")[1]) for k in ("node_stack_top", "node_stack_bottom"))
-        out["h"] = round(abs(top - bottom) * p.num("rescaleFactor", 1.25), 2)
-    except (AttributeError, IndexError, ValueError): pass
+    prof = [x.strip() for x in p.get("bulkheadProfiles", "").split(",") if x.strip()]
+    if prof: out["size"], out["prof"] = prof[0], [x for x in prof if x != "srf"]
+    _geometry(p, out)
+    for m in mods:
+        if m.get("name") in ("ModuleLiftingSurface", "ModuleControlSurface"): out["lift"] = m.num("deflectionLiftCoeff", 0)
+    for key, name in (("shield", "ModuleAblator"), ("gimbal", "ModuleGimbal"), ("wheel", "ModuleReactionWheel")):
+        if name in names: out[key] = True
     return out
+
+
+def _geometry(p, out):
+    """Les points d'attache, en mètres depuis l'origine de la pièce : position écrite × scale × rescaleFactor (1,25 par défaut).
+    Règle vérifiée au millimètre sur des vaisseaux enregistrés par KSP (tests/test_plans.py)."""
+    k, nodes = p.num("scale", 1.0) * p.num("rescaleFactor", 1.25), {}
+    for key, v in p.v.items():
+        if not key.startswith("node_stack_") and key != "node_attach": continue
+        try: x = [float(n) for n in v.split(",")]
+        except ValueError: continue
+        if len(x) < 3: continue
+        at = [round(n * k, 4) for n in x[:3]]
+        if key == "node_attach": out["srf"] = at
+        else: nodes[key[11:]] = at + [int(x[6]) if len(x) > 6 else None]
+    if nodes: out["nodes"] = nodes
+    if "top" in nodes and "bottom" in nodes: out["h"] = round(abs(nodes["top"][1] - nodes["bottom"][1]), 2)
+    rules = [x.strip() for x in p.get("attachRules", "").split(",")]
+    if len(rules) >= 4: out["rules"] = [x == "1" for x in rules[:4]]      # empilable, posable sur un flanc, accepte une pile, accepte un flanc
 
 
 def _curves(text):
@@ -134,16 +154,17 @@ def _curves(text):
 
 def _cubes(text):
     """PartDatabase.cfg : pour chaque pièce, surface et traînée de ses six faces (X, X-, haut, bas, Z, Z-)."""
-    out = {}
+    out, boxes = {}, {}
     for url, body in re.findall(r"(?m)^\s*url\s*=\s*(\S+)\s*\n\s*DRAG_CUBE\s*\{([^{}]*)\}", text):
         cubes = {}
         for name, nums in re.findall(r"cube\s*=\s*([^,\n]*),([^\n]*)", body):
             try: v = [float(x) for x in nums.split(",")]
             except ValueError: continue
             if len(v) >= 18: cubes.setdefault(name.strip(), [round(v[i], 3) for f in range(6) for i in (f * 3, f * 3 + 1)])
+            if len(v) >= 24: boxes.setdefault(url.rsplit("/", 1)[-1].replace("_", "."), [round(x, 3) for x in v[18:24]])      # centre et taille réelle
         best = next((cubes[n] for n in ("Default", "Clean", "0", "PACKED") if n in cubes), next(iter(cubes.values()), None))
         if best: out[url.rsplit("/", 1)[-1].replace("_", ".")] = best
-    return out
+    return out, boxes
 
 
 def signature(gamedata):
@@ -201,10 +222,11 @@ def build_index(gamedata_path, out="parts_index.json"):
     def text(t):
         return next((w[t] for w in order if t in w), "") if t.startswith("#") else t
     root = os.path.dirname(os.path.abspath(gamedata_path))
-    index, cubes = {}, _cubes(_read(os.path.join(root, "PartDatabase.cfg")))
+    index, (cubes, boxes) = {}, _cubes(_read(os.path.join(root, "PartDatabase.cfg")))
     for name, p in parts.items():
         e = _entry(p, text)
         if name.replace("_", ".") in cubes: e["cube"] = cubes[name.replace("_", ".")]
+        if name.replace("_", ".") in boxes: e["box"] = boxes[name.replace("_", ".")]
         # KSP remplace les '_' par '.' dans le nom interne du .craft ; on garde les deux
         index[name] = index[name.replace("_", ".")] = e
     index.update(_v=VERSION, _sig=signature(gamedata_path), _dens=dens, _aero=_curves(_read(os.path.join(root, "Physics.cfg"))), _src="jeu" if sig.startswith("cache:") and not sig.endswith(":vide") else "fichiers")

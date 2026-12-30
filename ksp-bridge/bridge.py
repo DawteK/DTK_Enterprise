@@ -23,6 +23,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import craft as craftmod
 import atelier as ateliermod
 import etude as etudemod
+import plans as plansmod
 import simulateur
 import partsindex
 import live as livemod
@@ -283,16 +284,30 @@ def open_plan(cfg, which, index):
     if not text and not game: return None
     root = craftmod.parse_confignode(text) if text else {}
     items, unknown = simulateur.craft_items(craftmod.part_nodes(root), index) if text else ([], [])
-    return {"name": craftmod.ship_name(root) if text else name, "where": where, "items": items, "unknown": unknown, "game": game}
+    return {"root": craftmod.part_nodes(root), "name": craftmod.ship_name(root) if text else name, "where": where, "items": items, "unknown": unknown, "game": game}
 
 
 def study(cfg, req):
+    return etudemod.study(req, _context(cfg))
+
+
+def make_plan(cfg, req):
+    """Un plan de fusée, ou sa comparaison avec la fusée ouverte dans KSP."""
+    ctx = _context(cfg)
+    if not req.get("comparer"): return plansmod.plan(req, ctx)
+    return plansmod.compare(req["comparer"], ctx["plan"](""), ctx["index"] or {})
+
+
+def _context(cfg):
+    """Ce que l'entreprise possède au moment de la question."""
     save_name, save_path, _ = current_save(cfg)
     s, index, root = (save_path and _read_cached(save_path, savemod.read_save)) or {}, parts_index(cfg), ksp_root(cfg)
     parts, source = owned(s, index, save_name)      # relu à chaque question : il vient peut-être de débloquer la pièce
     shop = _workshop(s, index, root, parts, source) or {}
-    return etudemod.study(req, {"index": index if (index or {}).get("_v") == partsindex.VERSION else None, "rss": questsmod.has_rss(root), "funds": s.get("funds"),
-                                "unlocked": parts, "sure": source == "jeu", "names": shop.get("names"), "rockets": shop.get("rockets"), "plan": lambda which: open_plan(cfg, which, index)})
+    level = lambda k: {0: 0, .5: 1}.get((s.get("sites") or {}).get(k))       # troisième niveau : sans limite
+    return {"index": index if (index or {}).get("_v") == partsindex.VERSION else None, "rss": questsmod.has_rss(root), "funds": s.get("funds"),
+            "unlocked": parts, "sure": source == "jeu", "names": shop.get("names"), "rockets": shop.get("rockets"), "plan": lambda which: open_plan(cfg, which, index),
+            "pad": level("LaunchPad"), "vab": level("VehicleAssemblyBuilding")}
 
 
 def serve_calc(cfg):
@@ -305,7 +320,7 @@ def serve_calc(cfg):
             try:
                 size = int(self.headers.get("Content-Length") or 0)
                 req = json.loads(self.rfile.read(min(size, 65536)) or b"{}")
-                out = prepare_fly(cfg, req) if self.path == "/reglages" else study(cfg, req)
+                out = {"/reglages": prepare_fly, "/plan": make_plan}.get(self.path, study)(cfg, req)
             except Exception as e:
                 print("calcul:", repr(e)[:200])
                 out = {"text": "Le calcul a échoué. Aucun chiffre à donner de mémoire : le dire simplement."}

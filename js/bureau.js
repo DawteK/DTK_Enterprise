@@ -148,7 +148,7 @@
   const short=n=>String(n).replace(/\s+(Solid Fuel Booster|Liquid Fuel (Engine|Booster)|Liquid Engine)$/i,"");
   function drawWorkshop(d,on){
     const box=$("workshop"), top=$("shopHead"), w=on&&d.atelier;
-    $("shopTabs").hidden=!on; if(!on&&!studies.length) tab($("v-fusees"),"atelier");
+    $("shopTabs").hidden=!on&&!plans.length; if(!on&&!studies.length&&!plans.length) tab($("v-fusees"),"atelier");
     if(!w){ put(top,head("Fusées",on?"Tes plans et tes vaisseaux, lus dans KSP.":off())); return put(box,on?`<p class="note big">La liste de tes pièces se prépare à partir de ton jeu. La première lecture peut prendre une minute.</p>`:""); }
     const cats=(w.cats||[]).map(([c,k])=>`${esc(c)} ${k}`).join(", ");
     const sub=`${nf(w.total)} pièces disponibles dans ta partie${cats?" : "+cats:""}.`;
@@ -202,6 +202,38 @@
     if(redraw) box.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{ pickStudy=+b.dataset.s; drawStudy(); });
   }
   function simulation(l){ if(!Array.isArray(l)||!l.length) return; studies=l; pickStudy=l.length-1; open("fusees"); tab($("v-fusees"),"etude"); }
+
+  /* ----- les plans : dessinés par un ingénieur (server/plans.js), construits par le directeur dans KSP ----- */
+  let plans=[], plansOf=null, pickPlan=null, side="pieces", checked=null;   // checked : la dernière comparaison avec KSP
+  const api=(p,b)=>fetch("/api/plans"+p,b?{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({game:S.mem||""},b))}:{cache:"no-store"}).then(r=>r.json());
+  async function loadPlans(){ plansOf=S.id; try{ plans=(await api("?game="+encodeURIComponent(S.mem||""))).items||[]; }catch(e){ plansOf=null; } drawPlans(); }
+  const SIDES={
+    pieces:v=>`<ol class="planList${v.parts.length>8?" dense":""}">${v.parts.map((p,i)=>`<li><i>${i+1}</i><span>${esc(short(p.title))}</span><b>${p.n>1?"× "+p.n:""}</b></li>`).join("")}</ol>${v.notes.map(x=>`<p class="note hot">${esc(x)}</p>`).join("")}`,
+    montage:v=>`<ol class="planList dense">${v.steps.map((x,i)=>`<li><i>${i+1}</i><span>${esc(x)}</span></li>`).join("")}</ol>`,
+    vol:v=>`<ol class="planList">${v.stages.map(([k,x])=>`<li><i>${k}</i><span>${esc(x.charAt(0).toUpperCase()+x.slice(1))}</span></li>`).join("")}</ol><p class="note">Numéros d'étage de KSP : le plus grand part en premier.</p><ul class="planTips">${v.flight.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`,
+    controles:v=>`<ul class="planTips">${v.checks.map(([g,x])=>`<li class="${g==="oui"?"good":"hot"}">${esc(x)}</li>`).join("")}</ul><p class="note">${v.exact?"Pièces lues telles que KSP les charge.":"Pièces lues dans leurs fichiers : lance KSP une fois pour des mesures exactes."} L'altitude est estimée, pour un vol droit.</p>`
+  };
+  const SIDE_NAMES={pieces:"Pièces",montage:"Montage",vol:"Étages et vol",controles:"Contrôles"};
+  function drawPlans(){
+    const box=$("plans"); if(plansOf!==S.id){ plans=[]; checked=null; loadPlans(); }
+    const it=plans.find(x=>x.id===pickPlan)||plans[0];
+    if(!it) return put(box,`<p class="note big">Dis à voix haute la fusée que tu veux, par exemple « il me faut un plan pour monter à 10 km ». Un ingénieur la dessine ici, et tu la construis dans KSP.</p>`);
+    const v=it.plan, res=checked&&checked.id===it.id?checked:null;
+    const top=v.orbit?nf(v.dv)+" m/s de delta-v":v.alt?"sommet estimé "+(v.alt[1]==null?"au moins "+kmt(v.alt[0]):kmt(v.alt[0])+" à "+kmt(v.alt[1])):"", state=!res?"":!res.diff?res.text:res.diff.length?`« ${res.name} » diffère du plan.`:`« ${res.name} » correspond au plan.`;
+    const check=`<div class="planBtns"><button class="rpbtn" id="planCheck">Comparer avec ma fusée</button><button class="rplink" id="planDel">Supprimer ce plan</button></div>${res?`<p class="planDiff ${res.diff&&!res.diff.length?"good":"hot"}" role="status">${esc(state)}</p>${(res.diff||[]).length?`<ul class="planTips">${res.diff.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`:""}`;
+    const redraw=put(box,`<div class="studyHead"><h3 class="secHead">${esc(v.title)} <span>par ${esc(it.by)}, ${when(it.at)}</span></h3>${plans.length>1?`<select id="planPick" aria-label="Choisir un plan">${plans.map(x=>`<option value="${esc(x.id)}"${x===it?" selected":""}>${esc(x.plan.title)}, ${when(x.at)}</option>`).join("")}</select>`:""}</div>
+      <p class="planFacts">${[nd(v.mass,2)+" t",nf(v.cost)+" fonds",top].filter(Boolean).join(", ")}</p>
+      <div class="planBox">${DTK_ART.blueprint(v)}<div class="planInfo">
+        <div class="tabs">${Object.keys(SIDE_NAMES).map(k=>`<button data-side="${k}" aria-pressed="${k===side}">${SIDE_NAMES[k]}</button>`).join("")}</div>
+        <div class="planSide" tabindex="0">${side==="controles"?check:""}${SIDES[side](v)}</div>
+      </div></div>`);
+    if(!redraw) return;
+    box.querySelectorAll("[data-side]").forEach(b=>b.onclick=()=>{ side=b.dataset.side; drawPlans(); box.querySelector(`[data-side="${side}"]`).focus(); });
+    if($("planPick")) $("planPick").onchange=e=>{ pickPlan=e.target.value; drawPlans(); };
+    if($("planCheck")) $("planCheck").onclick=async e=>{ e.target.disabled=true; let r=null; try{ r=await api("/compare",{id:it.id}); }catch(x){} checked=Object.assign({diff:null},r||{text:"La comparaison n'a pas abouti."},{id:it.id}); box.__html=""; drawPlans(); };
+    if($("planDel")) $("planDel").onclick=async()=>{ try{ await api("/remove",{id:it.id}); }catch(x){} loadPlans(); };
+  }
+  function showPlan(id){ pickPlan=id; side="pieces"; checked=null; loadPlans(); open("fusees"); tab($("v-fusees"),"plans"); }
 
   /* ----- les finances : la courbe se remplit au fil de la partie ----- */
   async function loadHist(d){
@@ -264,10 +296,10 @@
     seats(present);
     drawStrip(d,on);
     if(view==="mission") drawMission(d,on);
-    else if(view==="fusees"){ drawWorkshop(d,on); drawStudy(); }
+    else if(view==="fusees"){ drawPlans(); drawWorkshop(d,on); drawStudy(); }
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
-  window.DTK_BUREAU={simulation,open,close,refresh,seats,leave,speaking};
+  window.DTK_BUREAU={simulation,showPlan,open,close,refresh,seats,leave,speaking};
   wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
 })();

@@ -207,7 +207,7 @@ def area(items):
 def climb(items, world, dens, drag):
     """Tir à la verticale, plein gaz, étages enchaînés. Rend l'altitude maximale (None : la fusée ne retombe pas)."""
     f, R, mu = Flight(items, dens), world["R"], world["mu"]
-    h = v = t = vmax = gmax = 0.0
+    h = v = t = vmax = gmax = gain = 0.0
     burnout, track, shape, lift = None, [(0, 0)], None, None
     while t < 7200:
         while f.spent(): f.next()
@@ -225,13 +225,13 @@ def climb(items, world, dens, drag):
             t += dt; continue             # posée sur le pas de tir, trop lourde pour l'instant
         if lift is None: lift = t
         gmax = max(gmax, push / G0)
-        v += a * dt; h += v * dt; t += dt
+        v += a * dt; h += v * dt; t += dt; gain += T / m * dt
         vmax = max(vmax, v)
         if t - track[-1][0] >= 1: track.append((round(t, 1), round(h)))
         if h < 0: break
     e = v * v / 2 - mu / (R + h)
     top = max(0.0, h) if v <= 0 else None if e >= 0 else -mu / e - R
-    return {"alt": top, "vmax": vmax, "gmax": gmax, "burnout": burnout or (t, h, v), "track": track, "lift": lift}
+    return {"alt": top, "vmax": vmax, "gmax": gmax, "burnout": burnout or (t, h, v), "track": track, "lift": lift, "gain": gain}
 
 
 def study(items, rss, dens=None, aero=None):
@@ -242,7 +242,7 @@ def study(items, rss, dens=None, aero=None):
            "stages": st, "dv": sum(s["dv"] for s in st), "world": world["name"], "rss": bool(rss), "aero": bool(aero and faces(items))}
     if st:
         lo, hi = (climb(items, world, dens, Drag(aero, k, c)) for k, c in zip(MARGIN, CD))
-        out.update(alt=[None if r["alt"] is None else round(r["alt"]) for r in (lo, hi)], vmax=[lo["vmax"], hi["vmax"]], gmax=hi["gmax"], burnout=lo["burnout"], track=lo["track"], track_hi=hi["track"], lifts=lo["lift"] is not None,
+        out.update(alt=[None if r["alt"] is None else round(r["alt"]) for r in (lo, hi)], vmax=[lo["vmax"], hi["vmax"]], gmax=hi["gmax"], gain=lo["gain"], burnout=lo["burnout"], track=lo["track"], track_hi=hi["track"], lifts=lo["lift"] is not None,
                    space=reach(lo["alt"], hi["alt"], world["top"]), orbit=out["dv"] >= world["orbit"])
     return out
 

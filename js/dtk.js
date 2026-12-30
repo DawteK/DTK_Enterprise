@@ -747,6 +747,7 @@ function rpDoActions(actions){
     else if(a.name==="embauche"||a.name==="depart") hrApply(a.name==="depart"?"départ":"embauche",inp.fiche);
     else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
     else if(a.name==="montrer_simulation") window.DTK_BUREAU.simulation(inp.etudes);
+    else if(a.name==="montrer_plan") window.DTK_BUREAU.showPlan(inp.id);
     else if(a.name==="souci"){ logAdd("warn",String(inp.texte)); save(); renderLog(); toast(inp.texte,"bad",9000); }   // la cause technique que l'employé dit autrement
     else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");
     else if(a.name==="lire_tableau_de_bord")window.DTK_BUREAU.open("bureau");
