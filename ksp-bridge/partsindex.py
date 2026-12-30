@@ -9,7 +9,7 @@ Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
 import json, os, re
 
-VERSION = 5   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
+VERSION = 6   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
 CACHE = "ModuleManager.ConfigCache"
 _WANT = ("PART", "RESOURCE_DEFINITION", "Localization")
 _BRACE = re.compile(r"([{}])")
@@ -113,6 +113,8 @@ def _entry(p, words):
     if cut: out["dec" if cut.get("stagingEnabled", "").lower() != "false" else "dec_off"] = "pile"
     if "ModuleAnchoredDecoupler" in names: out["dec"] = "cote"
     if "LaunchClamp" in names: out["clamp"] = True
+    radio = [[m.num("antennaPower", 0), m.get("antennaType", "DIRECT").upper()] for m in mods if m.get("name", "").startswith("ModuleDataTransmitter")]
+    if radio: out["antenna"] = max(radio, key=lambda r: (r[1] == "RELAY", r[0]))
     if any(n in _VARY for n in names): out["vary"] = True
     if p.get("TechRequired"): out["tech"] = p.get("TechRequired")
     if p.get("TechHidden", "").lower() == "true": out["hidden"] = True

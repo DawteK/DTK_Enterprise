@@ -3,7 +3,7 @@
  Le métier de chacun dans l'entreprise, et ce que SA partie KSP en dit en ce moment.
  Aucun chiffre n'est écrit ici, sauf les ordres de grandeur d'échelle, choisis d'après la partie (réelle ou de base).
 */
-const { first, plain } = require("./presence");
+const { first, plain } = require("./presence"), telecom = require("./telecom");
 const nf = n => Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
 const nd = n => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const SIT = v => String(v.situation || "").toUpperCase().replace("PRE_LAUNCH", "PRELAUNCH");
@@ -30,7 +30,7 @@ const money = (d, c) => { const s = d.save || {}, h = c.history || []; if (s.fun
 
 // Pour chacun : son domaine, ce que la partie en dit, sa façon de raisonner et les mots qui l'appellent en réunion.
 const JOBS = {
-  noemie: ["l'agenda, le carnet, les convocations, les messages et la vue d'ensemble", d => [missions(d)],
+  noemie: ["l'agenda, le carnet, les convocations, les messages et la vue d'ensemble", d => [missions(d), telecom.line(d)],
     "tu fais le point comme un bras droit : où on en est, ce qui presse, ce qui attend sa décision, et quel spécialiste consulter",
     /\b(agenda|rendez vous|rappel\w*|note\w*|convoqu\w*|carnet|message|resume\w*|compte rendu|planning)\b/g],
   helene: ["l'architecture des fusées et les arbitrages techniques", d => [plan(d), engines(d)],
@@ -54,9 +54,9 @@ const JOBS = {
   soren: ["les satellites, leur énergie et la charge utile", d => { const s = vessels(d).filter(v => /satellite|probe|relay/i.test(v.type || "")); return [s.length ? s.length + " satellite(s) ou sonde(s) : " + names(s) : "aucun satellite ni sonde"]; },
     "tu équilibres ce que le satellite produit et consomme, les batteries pour la nuit, l'antenne, le module de contrôle et la masse, puis tu vérifies l'orbite que demande le contrat",
     /\b(satellites?|sondes?|panneaux?|batteries?|charge utile|electri\w+|energie)\b/g],
-  priya: ["les antennes, les liaisons et la couverture radio", d => { const a = ((d.atelier || {}).cats || []).find(x => x[0] === "Antennes"), r = vessels(d).filter(v => /relay/i.test(v.type || "")); return [d.atelier && (a ? a[1] + " antenne(s) en stock" : "aucune antenne en stock"), r.length ? "relais : " + names(r) : "aucun relais"]; },
+  priya: ["les antennes, les liaisons et la couverture radio", d => { const a = ((d.atelier || {}).cats || []).find(x => x[0] === "Antennes"); return [d.atelier && (a ? a[1] + " antenne(s) en stock" : "aucune antenne en stock"), telecom.line(d)]; },
     "tu vérifies la portée de l'antenne, la vue dégagée vers le sol ou un relais, et l'énergie ; une sonde sans liaison risque de ne plus obéir",
-    /\b(antennes?|relais|radio|signal|liaison|communications?)\b/g],
+    /\b(antennes?|relais|radio|signal|liaison|communications?|reseau|couverture|abonnes?|telecom|telephone|internet)\b/g],
   rafael: ["la descente, les parachutes, la rentrée et la récupération", d => { const l = vessels(d).filter(v => /LANDED|SPLASHED/.test(SIT(v))); return [chutes(d), l.length ? "au sol ou en mer : " + names(l) : "rien à récupérer"]; },
     "tu regardes l'angle et la vitesse de rentrée, le bouclier, la masse à poser et la vitesse à laquelle le parachute s'ouvre sans se déchirer ; se poser près du centre spatial rend plus d'argent",
     /\b(parachutes?|rentree|atterri\w+|amerri\w+|recuper\w+|descente|bouclier|retour|poser)\b/g],

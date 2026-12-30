@@ -1,4 +1,6 @@
-- Le monde de départ change : un hangar loué, Astrokerb Industries le géant, Munbound Ventures la petite agence, et un cap, The Main Station
-- Recharger un univers depuis un fichier remplace sa version d'avant ; ce que tu as inventé en parlant reste
+- Nouveau panneau Réseau : tes relais, les engins reliés ou coupés et la couverture de la planète, calculés sur ta partie
+- DTK Télécom : des villes se connectent et des abonnés arrivent quand la couverture grandit, sans jamais toucher à ta caisse
+- La couverture ne tient compte ni du relief, ni de la portée des antennes
+- Au premier lancement, la relecture des pièces peut prendre une minute
 - Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
-- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni dans le vrai jeu
+- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu

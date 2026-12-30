@@ -78,6 +78,16 @@ def _num(text, key):
         return None
 
 
+def _radio(vessel):
+    """Position, orbite (angles en degrés, anomalie moyenne en radians) et antennes d'un engin : [pièce, peut émettre]."""
+    orbit = next(_blocks(vessel, "ORBIT"), "")
+    out = {k: _num(vessel, k) for k in ("lat", "lon", "alt")}
+    out.update({k.lower(): _num(orbit, k) for k in ("SMA", "ECC", "INC", "LPE", "MNA", "EPH", "REF")})
+    out["comm"] = [[_first(p, "name"), (_first(m, "canComm") or "True").lower() != "false"] for p in _blocks(vessel, "PART")
+                   for m in _blocks(p, "MODULE") if (_first(m, "name") or "").startswith("ModuleDataTransmitter")]
+    return out
+
+
 def read_save(path, max_vessels=40):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
@@ -108,9 +118,11 @@ def read_save(path, max_vessels=40):
 
     active_idx = None
     vessels = []
+    # Le réseau : où est chaque engin, quelles antennes il porte et si elles sont déployées (commnet.py). Coupé dans la difficulté ?
+    net = out["net"] = {"ut": None, "on": (_first(text, "EnableCommNet") or "True").lower() != "false", "craft": []}
     for fs in _blocks(text, "FLIGHTSTATE"):
-        out["ut"] = _num(fs, "UT")
         ai = _first(fs, "activeVessel")
+        out["ut"] = net["ut"] = _num(fs, "UT")
         if ai is not None:
             try: active_idx = int(ai)
             except ValueError: pass
@@ -122,6 +134,7 @@ def read_save(path, max_vessels=40):
                 "type": _first(vb, "type") or "",
                 "situation": (_first(vb, "sit") or "").upper(),
             })
+            net["craft"].append(dict(vessels[-1], **_radio(vb)))
         break  # un seul FLIGHTSTATE
     out["vessels"] = vessels
     if active_idx is not None and 0 <= active_idx < len(vessels):

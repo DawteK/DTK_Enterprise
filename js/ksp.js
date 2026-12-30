@@ -95,7 +95,7 @@
     const vs=vl.map(v=>(v.name||"")+":"+(v.situation||"")+":"+(v.body||"")).join("|");
     const q=JSON.stringify(d.quests||0)+(d.finished||[]).map(x=>x.at).join(",");
     const fl=l.available?[l.situation,l.vessel,Math.round(l.altitude_m||0),Math.round(l.apoapsis_m||0)].join(":"):"";
-    return [JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,fl].join("~");
+    return [JSON.stringify([d.network,d.telecom]),JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,fl].join("~");
   }
   let lastSig=null, lastConn=null;
   let seq=0;

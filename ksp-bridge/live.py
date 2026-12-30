@@ -5,7 +5,9 @@ le pont fonctionne alors avec le seul fichier .craft.
 
 Mod kRPC : à installer dans KSP (GameData/kRPC). Son serveur démarre avec la partie (kRPC 0.9). Côté Python : pip install krpc.
 """
-import re
+import math, re, time
+
+import commnet
 
 
 def connect(krpc, address, rpc_port, stream_port):
@@ -48,6 +50,36 @@ def read_contracts(sc, watch=()):
     return out
 
 
+_net = {"at": 0.0, "val": None}      # chaque engin coûte une dizaine de questions au jeu : relu toutes les 30 secondes
+
+def read_network(sc):
+    """Qui est relié au sol, et par quel chemin, d'après le jeu ; où sont les satellites de la planète de départ (commnet.py)."""
+    if _net["val"] and time.time() - _net["at"] < 30: return _net["val"]
+    out, world = [], None
+    for v in sc.vessels:
+        kind = str(v.type).split(".")[-1]
+        if commnet.junk(kind): continue
+        o, situation = v.orbit, str(v.situation).split(".")[-1]
+        body = o.body
+        c = {"name": v.name, "type": kind, "situation": situation, "body": body.name, "home": body.name in commnet.HOME}
+        try:
+            path = v.comms.control_path
+            nodes = [n for link in path for n in (link.start, link.end)]
+            c["link"] = any(n.is_home for n in nodes)
+            c["via"] = [n for n in dict.fromkeys(n.vessel.name for n in nodes if n.is_vessel) if n != c["name"]]
+        except Exception: pass                 # réseau coupé dans la difficulté, ou remplacé par un mod : liaison inconnue
+        if c["home"] and situation == "orbiting":
+            world = world or (float(body.equatorial_radius), float(body.gravitational_parameter), float(body.rotational_period))
+            x, y, z = v.position(body.reference_frame)      # axes de kRPC : x vers 0° de longitude, y vers le nord, z vers 90° est
+            r = math.sqrt(x * x + y * y + z * z)
+            c.update(r=r, lat=math.degrees(math.asin(y / r)), lon=math.degrees(math.atan2(z, x)), sma=float(o.semi_major_axis), ecc=float(o.eccentricity),
+                     inc=math.degrees(o.inclination), lpe=math.degrees(o.argument_of_periapsis), mean=math.degrees(o.mean_anomaly))
+        out.append(c)
+        if len(out) >= 40: break
+    _net.update(at=time.time(), val={"craft": out, "world": world})
+    return _net["val"]
+
+
 def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001, watch=None):
     try:
         import krpc
@@ -76,6 +108,8 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001, watch=None
     if watch is not None:
         try: out["contracts"] = read_contracts(sc, watch)
         except Exception as e: out["contracts_note"] = str(e)[:100]
+        try: out["network"] = read_network(sc)
+        except Exception as e: out["network_note"] = str(e)[:100]
     try:
         v = sc.active_vessel
     except Exception:

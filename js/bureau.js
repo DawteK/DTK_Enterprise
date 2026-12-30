@@ -1,11 +1,11 @@
 "use strict";
 /* ===== DTK Enterprise : le bureau vivant =====
    Le décor avec l'équipe autour du directeur, les objets à ouvrir, et les panneaux Mission,
-   Fusées, Finances et Équipage. Tous les chiffres viennent de la partie KSP ; ce qui est
+   Fusées, Réseau, Finances et Équipage. Tous les chiffres viennent de la partie KSP ; ce qui est
    calculé ici (vitesse gagnée, minimum à atteindre) est annoncé comme un calcul. */
 (function(){
   const $=id=>document.getElementById(id);
-  const VIEWS=["bureau","mission","fusees","finances","equipage"];
+  const VIEWS=["bureau","mission","fusees","reseau","finances","equipage"];
   const nf=n=>n==null||isNaN(n)?"—":Math.round(n).toLocaleString("fr-CH");
   const nd=(n,d)=>Number(n).toLocaleString("fr-CH",{maximumFractionDigits:d==null?1:d});
   const LOST={Dead:1,Missing:1};
@@ -270,6 +270,38 @@
   }
   function showPlan(id){ pickPlan=id; side="pieces"; checked=null; loadPlans(); open("fusees"); tab($("v-fusees"),"plans"); }
 
+  /* ----- le réseau : calculé par le pont (ksp-bridge/commnet.py), habillé par server/telecom.js ----- */
+  const PLANETS={Earth:"la Terre",Moon:"la Lune",Mun:"Mun",Mars:"Mars",Venus:"Vénus",Mercury:"Mercure",Jupiter:"Jupiter",Saturn:"Saturne",Sun:"le Soleil"};
+  const pct=n=>n==null?"—":n>0&&n<1?"<\u00a01\u00a0%":nd(n,0)+"\u00a0%";
+  // Planisphère : longitude en abscisse, latitude en ordonnée. En clair, ce que les relais voient en ce moment.
+  function netMap(n,t,home){
+    const W=720,H=360, x=l=>(l+180)*2, y=l=>(90-l)*2, rad=Math.PI/180, sats=n.craft.filter(c=>c.lat!=null), S2=sats.filter(c=>c.serves).map(c=>[c.lat*rad,c.lon*rad,Math.cos(c.angle*rad)]);
+    let zone=""; if(S2.length) for(let i=0;i<90;i++){ const la=(89-2*i)*rad; let from=-1; for(let j=0;j<=180;j++){ const lo=(2*j-179)*rad, on=j<180&&S2.some(s=>Math.sin(la)*Math.sin(s[0])+Math.cos(la)*Math.cos(s[0])*Math.cos(lo-s[1])>=s[2]); if(on&&from<0) from=j; if(!on&&from>=0){ zone+=`M${from*4} ${i*4}H${j*4}V${i*4+4}H${from*4}Z`; from=-1; } } }
+    const lines=[30,60,90,120,150].map(v=>`M0 ${v*2}H${W}`).concat([60,120,180,240,300].map(v=>`M${v*2} 0V${H}`)).join("");
+    // Liaisons entre engins placés sur la carte, telles que le jeu les donne.
+    const at=Object.fromEntries(sats.map(c=>[c.name,c])), seen={}; let links="";
+    sats.forEach(c=>[c.name].concat(c.via).forEach((a,i,l)=>{ const p=at[a], q=at[l[i+1]], k=[a,l[i+1]].sort().join("~"); if(p&&q&&!seen[k]&&Math.abs(p.lon-q.lon)<180){ seen[k]=1; links+=`M${x(p.lon)} ${y(p.lat)}L${x(q.lon)} ${y(q.lat)}`; } }));
+    const side=l=>l>120?`x="-11" text-anchor="end"`:`x="11"`, mark=c=>`<g transform="translate(${x(c.lon)} ${y(c.lat)})"><circle r="6" fill="${c.serves?"#e8b27c":"#10191d"}" stroke="${c.link===false?"#e39a90":"#e8b27c"}" stroke-width="2.5"/>${sats.length<9?`<text ${side(c.lon)} y="-8" font-size="15" font-weight="600" fill="#f3efe6">${esc(c.name)}</text>`:""}</g>`;
+    return `<svg class="netMap" role="img" aria-label="Carte de ${home} : ${pct(n.cover)} de la surface couverte en ce moment" viewBox="0 0 ${W} ${H}" preserveAspectRatio="xMinYMin"><rect width="${W}" height="${H}" fill="#17242a"/><path d="${zone}" fill="#7fa3b0" fill-opacity=".42" shape-rendering="crispEdges"/><path d="${lines}" stroke="#2c3e46"/><path d="M0 180H${W}" stroke="#3d535d"/>
+      ${t.towns.map(v=>`<g transform="translate(${x(v.lon)} ${y(v.lat)})"><rect x="-3.5" y="-3.5" width="7" height="7" fill="${v.time>0?"#a9cbb8":"#62767c"}"/><title>${esc(v.name)}</title></g>`).join("")}
+      ${sats.length?"":t.towns.map(v=>`<text transform="translate(${x(v.lon)} ${y(v.lat)})" ${side(v.lon)} y="5" font-size="13" fill="#8fa3a6">${esc(v.name)}</text>`).join("")}
+      <path d="${links}" stroke="#f3efe6" stroke-width="1.5" stroke-dasharray="4 5" fill="none"/>${sats.map(mark).join("")}</svg>`;
+  }
+  function drawNet(d,on){
+    const n=on&&d.network, t=on&&d.telecom, top=$("netHead"), map=$("netMap"), towns=$("netTowns"); $("netTabs").hidden=!n||!t;
+    if(!n||!t){ put(top,head("Réseau",on?"Le réseau se lit dans ta partie. La première lecture peut prendre une minute.":off())); put(map,""); return put(towns,""); }
+    const home=n.earth?"la Terre":"Kerbin", live=n.source==="jeu", up=n.craft.filter(c=>c.link), far=[...new Set(up.filter(c=>!c.home&&c.body).map(c=>PLANETS[c.body]||c.body))], f=(k,v)=>`<div><dt>${k}</dt><dd>${v}</dd></div>`;
+    put(top,head("Réseau",(live?"Positions et liaisons lues dans KSP.":"D'après ta dernière sauvegarde. Les liaisons s'afficheront quand KSP sera ouvert.")+(far.length?` Contact établi jusqu'à ${esc(far.join(", "))}.`:""))+
+      `<dl class="facts netFacts">${f("Couverture en ce moment",pct(n.cover))}${f("En moyenne sur un jour",pct(t.day))}${f("Relais en service",nf(t.relays))}${f("Abonnés",nf(t.clients))}</dl>${t.next?`<p class="verdict">${esc(t.next)}</p>`:""}`);
+    // Un problème d'abord, puis les relais, puis le reste.
+    const rank=c=>c.link===false?0:c.serves?1:2, list=n.craft.slice().sort((a,b)=>rank(a)-rank(b)), state=c=>c.link===false?["hot","Coupé"]:c.link?["good","Relié"]:["","À lire"],
+      role=c=>[c.relay?"relais"+(c.folded?", antenne repliée":""):c.read?"":"antennes pas encore lues",c.home?"":PLANETS[c.body]||c.body||"loin de "+home,c.via.length?"via "+c.via.join(", "):""].filter(Boolean).join(", ");
+    put(map,`<div class="net"><div>${netMap(n,t,home)}<p class="note">En clair, la zone qui voit un relais. Carrés : les villes. ${n.craft.some(c=>c.lat!=null)?"Rond plein : relais en service.":""}</p></div>
+      <div class="netList" tabindex="0"><h3 class="secHead">Engins</h3>${list.length?`<ul class="partList">${list.map(c=>{ const [k,s]=state(c), r=role(c); return `<li><span>${esc(c.name)}${r?` <span>${esc(r)}</span>`:""}</span><b class="${k}">${s}</b></li>`; }).join("")}</ul>`:`<p class="note">Aucun engin pour l'instant. Le premier satellite apparaîtra ici.</p>`}</div></div>`);
+    put(towns,`<h3 class="secHead">Abonnés par ville</h3><ul class="partList towns">${t.towns.map(v=>`<li><span>${esc(v.name)} <span>${v.service?v.service+", "+pct(v.time)+" du temps":"pas encore reliée"}</span></span><b class="${v.clients?"good":""}">${v.clients?nf(v.clients):""}</b></li>`).join("")}</ul>
+      <p class="note">Téléphone dès qu'un relais passe, internet dès 90 % du temps. Les abonnés ne touchent jamais à tes fonds.</p>`);
+  }
+
   /* ----- les finances : la courbe se remplit au fil de la partie ----- */
   async function loadHist(d){
     const s=(d&&d.save)||{}, key=[S.id,s.funds,s.science].join("~"); if(!S.id||key===histKey) return;
@@ -333,6 +365,7 @@
     drawStrip(d,on);
     if(view==="mission"){ drawMission(d,on); loadFlights(); }
     else if(view==="fusees"){ drawPlans(); drawWorkshop(d,on); drawStudy(); }
+    else if(view==="reseau") drawNet(d,on);
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
