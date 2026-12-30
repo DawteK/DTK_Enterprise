@@ -48,50 +48,60 @@ const clean = value => String(value || "").replace(/\s+/g, " ").trim();
 const messageKey = m => String(m && m.role || "") + "\u0000" + clean(m && m.content);
 
 function init() {
+  // SQLite est choisi uniquement si son ouverture et son schéma fonctionnent.
+  // Une erreur de migration ne doit jamais faire basculer vers un JSON vide.
   try {
     const { DatabaseSync } = require("node:sqlite");
     db = new DatabaseSync(DB_PATH);
     db.exec("CREATE TABLE IF NOT EXISTS rpmem (company TEXT, character TEXT, messages TEXT, updated INTEGER, PRIMARY KEY(company, character))");
     db.exec("CREATE TABLE IF NOT EXISTS rp_facts (company TEXT NOT NULL, character TEXT NOT NULL, id TEXT NOT NULL, category TEXT NOT NULL, content TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(company, character, id))");
     mode = "sqlite";
-
-    // Migration historique du fichier de conversations : aucune suppression si la copie échoue.
-    if (fs.existsSync(JSON_PATH)) {
-      const old = _loadJson();
-      const has = db.prepare("SELECT COUNT(*) n FROM rpmem").get().n;
-      if (!has) {
-        const ins = db.prepare("INSERT OR REPLACE INTO rpmem(company,character,messages,updated) VALUES(?,?,?,?)");
-        for (const key of Object.keys(old)) {
-          const [company, character] = key.split("\u0000");
-          const item = old[key] || {};
-          ins.run(company || "", character || "", JSON.stringify(item.messages || []), item.updated || Date.now());
-        }
-      }
-      try { fs.renameSync(JSON_PATH, JSON_PATH + ".migrated"); } catch (_) {}
-      jsonCache = null;
-    }
-
-    // Migration idempotente d'un éventuel fichier de souvenirs JSON.
-    if (fs.existsSync(FACTS_PATH)) {
-      const oldFacts = _loadFacts();
-      const count = db.prepare("SELECT COUNT(*) n FROM rp_facts").get().n;
-      if (!count) {
-        const ins = db.prepare("INSERT OR IGNORE INTO rp_facts(company,character,id,category,content,created) VALUES(?,?,?,?,?,?)");
-        for (const key of Object.keys(oldFacts)) {
-          const [company, character] = key.split("\u0000");
-          for (const item of oldFacts[key] || []) {
-            if (item && item.id && item.content) ins.run(company || "", character || "", item.id, item.category || "fait", item.content, item.created || Date.now());
-          }
-        }
-      }
-      try { fs.renameSync(FACTS_PATH, FACTS_PATH + ".migrated"); } catch (_) {}
-      factsCache = null;
-    }
-  } catch (_) {
+  } catch (error) {
     mode = "json";
     db = null;
     _loadJson();
     _loadFacts();
+    return mode;
+  }
+
+  // Migration idempotente : chaque entrée manquante est importée, sans écraser
+  // les versions SQLite existantes. Les fichiers source ne sont archivés qu'après
+  // une importation complète ; ils restent donc récupérables en cas d'erreur.
+  if (fs.existsSync(JSON_PATH)) {
+    try {
+      const old = _loadJson();
+      const insert = db.prepare("INSERT OR IGNORE INTO rpmem(company,character,messages,updated) VALUES(?,?,?,?)");
+      for (const key of Object.keys(old)) {
+        const [company, character] = key.split("\u0000");
+        const item = old[key] || {};
+        insert.run(company || "", character || "", JSON.stringify(Array.isArray(item.messages) ? item.messages : []), Number(item.updated) || Date.now());
+      }
+      const archive = JSON_PATH + ".migrated";
+      fs.renameSync(JSON_PATH, fs.existsSync(archive) ? archive + "." + Date.now() : archive);
+      jsonCache = null;
+    } catch (error) {
+      console.error("[DTK memory] Conversation migration deferred:", error.message);
+    }
+  }
+
+  if (fs.existsSync(FACTS_PATH)) {
+    try {
+      const oldFacts = _loadFacts();
+      const insert = db.prepare("INSERT OR IGNORE INTO rp_facts(company,character,id,category,content,created) VALUES(?,?,?,?,?,?)");
+      for (const key of Object.keys(oldFacts)) {
+        const [company, character] = key.split("\u0000");
+        for (const item of Array.isArray(oldFacts[key]) ? oldFacts[key] : []) {
+          if (item && item.id && item.content) {
+            insert.run(company || "", character || "", String(item.id), String(item.category || "fait"), String(item.content), Number(item.created) || Date.now());
+          }
+        }
+      }
+      const archive = FACTS_PATH + ".migrated";
+      fs.renameSync(FACTS_PATH, fs.existsSync(archive) ? archive + "." + Date.now() : archive);
+      factsCache = null;
+    } catch (error) {
+      console.error("[DTK memory] Facts migration deferred:", error.message);
+    }
   }
   return mode;
 }
