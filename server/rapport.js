@@ -143,12 +143,13 @@ function schedule(delay = INTERVAL) {
 }
 
 async function send(interactive) {
+  // Un appel concurrent attend le résultat réel de l'envoi déjà engagé.
   if (busy) return busy;
   busy = (async () => {
     try {
       const report = make();
       const comparable = report.replace(/^Généré le .*$/m, "");
-      if (!interactive && !status.error && comparable === lastText) return;
+      if (!interactive && !status.error && comparable === lastText) return true;
       fs.mkdirSync(DIR, { recursive: true });
       if (!fs.existsSync(path.join(DIR, ".git"))) await git(["init", "-q"]);
       fs.writeFileSync(path.join(DIR, "rapport.md"), report, "utf8");
@@ -158,8 +159,10 @@ async function send(interactive) {
       await git(["push", "-q", DEST(), "HEAD:refs/heads/pc-" + config.id], interactive);
       lastText = comparable;
       status = { at: Date.now(), error: "" };
+      return true;
     } catch (error) {
       status.error = explain(error);
+      return false;
     }
   })().finally(() => { busy = null; });
   return busy;
@@ -167,8 +170,8 @@ async function send(interactive) {
 
 async function enable() {
   if (!config.id) config.id = crypto.randomBytes(6).toString("hex");
-  await send(true);
-  if (!status.error) {
+  const sent = await send(true);
+  if (sent && !status.error) {
     config.enabled = true;
     saveConfig();
     schedule();
