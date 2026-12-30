@@ -534,7 +534,18 @@ async function rpDoSend(txt){
     rpThinking=false;
     if(r.ok && j && j.reply){
       rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
-      if(j.actions && j.actions.length) rpDoActions(j.actions);
+      if(j.actions && j.actions.length){
+        const outcomes = rpDoActions(j.actions);
+        const done = outcomes.filter(item => item.ok);
+        const failed = outcomes.filter(item => !item.ok);
+        if(failed.length) {
+          rpNotice = failed.slice(0,2).map(item => "Action non exécutée (" + item.label + ") : " + item.error).join(" · ");
+          if(done.length) rpNotice = done.length + " action(s) exécutée(s). " + rpNotice;
+        } else if(done.length) {
+          rpNotice = done.map(item => item.label).join(" · ") + ".";
+        }
+        rpView();
+      }
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
       if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
@@ -618,20 +629,52 @@ async function rpProDeliver(condition){
 
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
 function rpDoActions(actions){
-  (actions||[]).forEach(a=>{ try{
-    const inp=a.input||{};
-    if(a.name==="open_panel"){
-      const p=inp.panel;
-      if(p==="personnel") openStaff();
-      else if(p==="aide") openAide();
-      else if(p==="sauvegarde") openSaveMenu();
+  const results = [];
+  (actions || []).forEach(action => {
+    const input = action && action.input || {};
+    try {
+      let label = "";
+      if(action.name === "open_panel"){
+        const panel = input.panel;
+        if(panel === "personnel") { openStaff(); label = "Panneau du personnel ouvert"; }
+        else if(panel === "aide") { openAide(); label = "Aide ouverte"; }
+        else if(panel === "sauvegarde") { openSaveMenu(); label = "Sauvegarde ouverte"; }
+        else throw new Error("Panneau non reconnu.");
+      } else if(action.name === "recruter"){
+        const person = hrRecruit();
+        if(!person || !person.name) throw new Error("Le recrutement n'a pas retourné de recrue.");
+        label = person.name + " ajouté(e) au personnel";
+        render();
+      } else if(action.name === "montrer_quetes"){
+        const element = $("questBox");
+        if(!element) throw new Error("Le panneau des missions est introuvable.");
+        element.scrollIntoView({behavior:"smooth",block:"nearest"});
+        label = "Missions affichées";
+      } else if(action.name === "lire_tableau_de_bord"){
+        const element = $("kspLive");
+        if(!element) throw new Error("Le tableau de bord KSP est introuvable.");
+        element.scrollIntoView({behavior:"smooth",block:"nearest"});
+        label = "Tableau de bord KSP affiché";
+      } else if(action.name === "set_voix"){
+        const on = !!input.on;
+        if(!window.DTK_TTS || typeof window.DTK_TTS.setEnabled !== "function") throw new Error("Le module vocal n'est pas chargé.");
+        window.DTK_TTS.setEnabled(on);
+        render();
+        label = "Voix " + (on ? "activée" : "coupée");
+      } else if(action.name === "set_son"){
+        S.sfx = !!input.on;
+        save();
+        render();
+        label = "Son " + (S.sfx ? "activé" : "coupé");
+      } else {
+        throw new Error("Action inconnue : " + String(action.name || "sans nom"));
+      }
+      results.push({ok:true,label});
+    } catch(error) {
+      results.push({ok:false,label:String(action && action.name || "action"),error:error.message || "échec inconnu"});
     }
-    else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
-    else if(a.name==="montrer_quetes"){ const el=$("questBox"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
-    else if(a.name==="lire_tableau_de_bord"){ const el=$("kspLive"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
-    else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
-    else if(a.name==="set_son"){ S.sfx=!!inp.on; save(); render(); toast("Son "+(S.sfx?"activé":"coupé"),"ok"); }
-  }catch(e){} });
+  });
+  return results;
 }
 function rpPicker(){
   rpOpen=true;
