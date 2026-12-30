@@ -271,6 +271,15 @@ app.post("/api/rp", async (req, res) => {
         return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
       });
       const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
+      // Évite un second appel payant lorsque le premier vient d'épuiser le budget.
+      if (spent() >= budget) {
+        const reply = actions.length
+          ? "J’ai préparé l’action demandée. Le budget API vient toutefois d’être atteint ; je m’arrête ici pour éviter une transaction supplémentaire."
+          : "Le budget API vient d’être atteint. Je m’arrête ici pour éviter une transaction supplémentaire.";
+        try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+        try { events.record({ type: "rp", source: "employee", title: "Échange interrompu par le budget", detail: "Second appel API évité pour préserver le budget mensuel." }); } catch (e) {}
+        return res.json({ reply, actions });
+      }
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
       if (j.usage) addSpent(priceFor(j.usage));
