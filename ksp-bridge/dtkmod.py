@@ -12,11 +12,61 @@ Actions (encadrées et plafonnées côté mod) :
     dtkmod.apply("reputation", 3)
     dtkmod.state()        # état réel {funds, science, reputation, vessels, ...}
 """
+import configparser
 import json
+import os
+import re
 import urllib.request
 
 BASE = "http://127.0.0.1:8900"
 KINDS = ("funds", "science", "reputation")
+CONFIG_PATH = os.environ.get("DTK_CONFIG_FILE") or os.path.join(os.path.dirname(__file__), "config.ini")
+
+
+def _valid_token(token):
+    return bool(re.fullmatch(r"[0-9a-fA-F]{64}", (token or "").strip()))
+
+
+def _load_token():
+    """Lit le jeton du mod natif dans le dossier GameData de l'installation KSP active."""
+    token = os.environ.get("DTK_KSP_TOKEN")
+    if token:
+        token = token.strip()
+        if not _valid_token(token):
+            raise RuntimeError("jeton KSP invalide")
+        return token
+
+    cfg = configparser.ConfigParser()
+    cfg.read(CONFIG_PATH, encoding="utf-8")
+    token_path = os.environ.get("DTK_KSP_TOKEN_FILE") or cfg.get("ksp", "token_file", fallback="").strip()
+    root = os.environ.get("KSP_ROOT") or cfg.get("ksp", "ksp_root", fallback="").strip()
+
+    # L'écran d'accueil DTK mémorise l'installation choisie, même si config.ini est vide.
+    if not root:
+        choice_path = os.environ.get("DTK_CHOICE_FILE")
+        if choice_path:
+            try:
+                with open(choice_path, "r", encoding="utf-8") as stream:
+                    root = str(json.load(stream).get("root") or "").strip()
+            except (OSError, ValueError, AttributeError):
+                root = ""
+
+    # Même détection Steam/CKAN/GOG/Epic que le reste du pont, sans imposer une config manuelle.
+    if not token_path and not root:
+        try:
+            import kspfind
+            root = kspfind.resolve_root()
+        except Exception:
+            root = ""
+    if not token_path and root:
+        token_path = os.path.join(root, "GameData", "DTKEnterprise", "bridge.token")
+    if not token_path or not os.path.isfile(token_path):
+        raise RuntimeError("jeton KSP absent : installation KSP introuvable ou mod non initialisé")
+    with open(token_path, "r", encoding="utf-8") as stream:
+        token = stream.read().strip()
+    if not _valid_token(token):
+        raise RuntimeError("jeton KSP invalide")
+    return token
 
 
 def _call(path, payload=None, timeout=3):
@@ -40,8 +90,14 @@ def ping(timeout=1.5):
 
 
 def connected():
-    """True si le mod natif tourne (KSP lancé + DLL chargée)."""
-    return ping() is not None
+    """True si le mod natif répond à une route protégée, pas seulement au ping public."""
+    if ping() is None:
+        return False
+    try:
+        _call("/state", None, 3.5)
+        return True
+    except Exception:
+        return False
 
 
 def state(timeout=3):
