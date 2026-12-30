@@ -114,8 +114,14 @@ namespace DTKEnterprise
             }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
-                Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"));
-                resp = j.done.WaitOne(3000) ? (j.result ?? "{\"error\":\"vide\"}") : "{\"error\":\"timeout\"}";
+                double delta;
+                if (!TryParseNumber(body, "delta", out delta))
+                    resp = "{\"error\":\"delta numérique valide requis\"}";
+                else
+                {
+                    Job j = Enqueue(path.Substring(1), delta, ParseString(body, "reason"));
+                    resp = j.done.WaitOne(3000) ? (j.result ?? "{\"error\":\"vide\"}") : "{\"error\":\"timeout\"}";
+                }
             }
             else
             {
@@ -213,13 +219,15 @@ namespace DTKEnterprise
         static void Log(string s) { Debug.Log("[DTKEnterprise] " + s); }
         static string Esc(string s) { return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\""); }
 
-        static double ParseNumber(string body, string key)
+        static bool TryParseNumber(string body, string key, out double value)
         {
-            Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)");
-            double d;
-            if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out d)) return d;
-            return 0;
+            value = 0;
+            Match m = Regex.Match(body ?? "", "\\"" + key + "\\"\\s*:\\s*(-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)");
+            return m.Success &&
+                double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
+                !double.IsNaN(value) && !double.IsInfinity(value);
         }
+
         static string ParseString(string body, string key)
         {
             Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*\"([^\"]*)\"");
