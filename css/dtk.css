@@ -643,32 +643,32 @@ body.dtk-office{min-height:100vh;overflow-x:hidden;background:#0c0e11}
 .module-list-row{display:flex;align-items:center;gap:10px;padding:10px;border:1px solid var(--line);border-radius:9px;background:var(--panel2)}
 .module-list-icon{width:30px;height:30px;display:grid;place-items:center;border-radius:8px;background:rgba(188,162,104,.12);color:var(--gold)}
 .module-list-row span:last-child{display:flex;flex-direction:column;min-width:0}.module-list-row b{font-size:11px;overflow:hidden;text-overflow:ellipsis}.module-list-row small{margin-top:3px;color:var(--dim);font-size:9px}
-.office-secretary.secBox{
+#secBox.secBox{
   position:fixed;z-index:40;left:clamp(14px,2.4vw,42px);right:clamp(14px,2.4vw,42px);bottom:14px;
   display:flex;align-items:center;gap:14px;margin:0;padding:14px 18px;
   min-height:76px;border:1px solid rgba(152,161,171,.17);border-radius:14px;
   background:rgba(7,13,15,.96);box-shadow:0 18px 60px rgba(0,0,0,.45);backdrop-filter:blur(18px)
 }
-.office-secretary .secAva,.office-secretary .rpava{background:linear-gradient(145deg,#8d7656,#4a3c30);color:#fff;border:1px solid rgba(188,162,104,.35);box-shadow:none}
-.office-secretary .secName,.office-secretary .rpname{color:var(--gold)}
-.office-secretary .secRole,.office-secretary .rprole{color:#b7c1c2}
-.office-secretary .secTalk,.office-secretary .rpmic{background:var(--gold);color:#111515;border-radius:9px;font-weight:750}
-.office-secretary.talking{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(70px,1fr) auto auto;gap:8px;max-height:min(330px,42vh);padding:13px 17px}
-.office-secretary .rphead{display:flex;align-items:center;gap:10px}
-.office-secretary .rphead .rpava{width:34px;height:34px}
-.office-secretary .rpmin{background:var(--panel);color:var(--dim);border:1px solid var(--line);padding:6px 10px}
-.office-secretary .rplog{overflow:auto;min-height:40px;max-height:155px;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
-.office-secretary .rpbub{display:flex;align-items:flex-start;gap:8px;max-width:88%}
-.office-secretary .rpbub.me{align-self:flex-end}
-.office-secretary .rpbub-txt{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.45}
-.office-secretary .rpbub.me .rpbub-txt{background:rgba(188,162,104,.12);border-color:rgba(188,162,104,.25)}
-.office-secretary .rpvoice{display:flex;justify-content:flex-end}
-.office-secretary .rpmic{padding:9px 17px}
-.office-secretary .rpwrite{display:flex;gap:8px}
-.office-secretary .rpwrite textarea{flex:1;min-height:40px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px}
-.office-secretary .rpfoot{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
-.office-secretary .rplink{background:transparent;color:var(--dim);font-size:11px;padding:4px}
-.office-secretary .rplink:hover{color:var(--gold)}
+#secBox .secAva,#secBox .rpava{background:linear-gradient(145deg,#8d7656,#4a3c30);color:#fff;border:1px solid rgba(188,162,104,.35);box-shadow:none}
+#secBox .secName,#secBox .rpname{color:var(--gold)}
+#secBox .secRole,#secBox .rprole{color:#b7c1c2}
+#secBox .secTalk,#secBox .rpmic{background:var(--gold);color:#111515;border-radius:9px;font-weight:750}
+#secBox.talking{display:grid;grid-template-columns:minmax(0,1fr);grid-template-rows:auto minmax(70px,1fr) auto auto;gap:8px;max-height:min(330px,42vh);padding:13px 17px}
+#secBox .rphead{display:flex;align-items:center;gap:10px}
+#secBox .rphead .rpava{width:34px;height:34px}
+#secBox .rpmin{background:var(--panel);color:var(--dim);border:1px solid var(--line);padding:6px 10px}
+#secBox .rplog{overflow:auto;min-height:40px;max-height:155px;display:flex;flex-direction:column;gap:8px;padding:4px 2px}
+#secBox .rpbub{display:flex;align-items:flex-start;gap:8px;max-width:88%}
+#secBox .rpbub.me{align-self:flex-end}
+#secBox .rpbub-txt{padding:8px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2);font-size:12px;line-height:1.45}
+#secBox .rpbub.me .rpbub-txt{background:rgba(188,162,104,.12);border-color:rgba(188,162,104,.25)}
+#secBox .rpvoice{display:flex;justify-content:flex-end}
+#secBox .rpmic{padding:9px 17px}
+#secBox .rpwrite{display:flex;gap:8px}
+#secBox .rpwrite textarea{flex:1;min-height:40px;background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--ink);padding:9px}
+#secBox .rpfoot{display:flex;align-items:center;gap:13px;flex-wrap:wrap}
+#secBox .rplink{background:transparent;color:var(--dim);font-size:11px;padding:4px}
+#secBox .rplink:hover{color:var(--gold)}
 #toasts{z-index:80}
 @media(max-width:1100px){
  .office-header{gap:12px;padding-left:18px;padding-right:18px}
@@ -691,8 +691,8 @@ body.dtk-office{min-height:100vh;overflow-x:hidden;background:#0c0e11}
  .bureau-shortcuts{grid-template-columns:repeat(2,minmax(0,1fr))}
  .metric-grid{grid-template-columns:1fr}
  .module-list{grid-template-columns:1fr}
- .office-secretary.secBox{left:8px;right:8px;bottom:8px;padding:10px 12px}
- .office-secretary.talking{max-height:45vh}
+ #secBox.secBox{left:8px;right:8px;bottom:8px;padding:10px 12px}
+ #secBox.talking{max-height:45vh}
  .office-utility{flex-wrap:wrap}
 }
 @media(max-width:430px){
@@ -701,8 +701,8 @@ body.dtk-office{min-height:100vh;overflow-x:hidden;background:#0c0e11}
  .brand-mark{width:35px;height:35px}
  .header-menu .menu-tab{padding-left:10px;padding-right:10px}
  .bureau-shortcuts button{padding:10px 9px}
- .office-secretary .secTalk{padding:9px 11px;font-size:11px}
- .office-secretary .rpfoot{gap:7px}
+ #secBox .secTalk{padding:9px 11px;font-size:11px}
+ #secBox .rpfoot{gap:7px}
 }
 @media(prefers-reduced-motion:reduce){
  .office-view,.office-tab,.bureau-shortcuts button{animation:none;transition:none}
