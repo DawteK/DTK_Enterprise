@@ -18,6 +18,7 @@ const STAFF = path.join(__dirname, "staff.json");
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
 const events = require("./events"); // journal événementiel persistant
 const life = require("./life"); // simulation persistante de la vie interne
+const budgetLedger = require("./budget"); // réservations et comptabilité des transactions externes
 const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -47,13 +48,13 @@ app.post("/api/staff/:id", (req, res) => {
 });
 
 // ---- Budget ----
-const spent = () => (rd(USAGE, {})[month()]) || 0;
-const addSpent = c => { const u = rd(USAGE, {}); u[month()] = (u[month()] || 0) + c; wr(USAGE, u); };
+const spent = () => budgetLedger.spent();
+const addSpent = c => budgetLedger.add(c);
 const priceFor = u => {
   const pin = +(process.env.PRICE_IN || 0.8), pout = +(process.env.PRICE_OUT || 4);
   return ((u.input_tokens || 0) / 1e6) * pin + ((u.output_tokens || 0) / 1e6) * pout;
 };
-app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
+app.get("/api/usage", (req, res) => { const state = budgetLedger.state(+(process.env.MONTHLY_BUDGET || 50)); res.set("Cache-Control", "no-store"); res.json(Object.assign({}, state, { spent: Math.round(state.spent * 100) / 100, reserved: Math.round(state.reserved * 100) / 100, available: Math.round(state.available * 100) / 100 })); });
 // État de mise en route : chaque condition que le site affiche en checklist (passe au vert seule).
 app.get("/api/status", (req, res) => {
   const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
@@ -241,26 +242,38 @@ app.post("/api/rp", async (req, res) => {
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
+    const inputChars = system.length + mm.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : JSON.stringify(m.content || "").length), 0);
+    const estimate = ((inputChars / 4) / 1e6) * +(process.env.PRICE_IN || 0.8) + (maxt / 1e6) * +(process.env.PRICE_OUT || 4);
+    const hold = budgetLedger.reserve(estimate, budget, "anthropic-rp");
+    if (!hold.ok) { const e = new Error("Budget insuffisant : transaction API bloquée avant envoi."); e.budgetBlocked = true; throw e; }
     let lastErr;
-    for (let i = 0; i < 3; i++) {   // jusqu'a 3 tentatives sur echec reseau passager (fetch failed)
-      try {
-        const r = await fetch("https://api.anthropic.com/v1/messages", {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-          body: JSON.stringify(body)
-        });
-        return r.json();
-      } catch (e) {
-        lastErr = e;
-        if (i < 2) await new Promise(res => setTimeout(res, 400 * (i + 1)));
+    try {
+      for (let i = 0; i < 3; i++) {
+        try {
+          const r = await fetch("https://api.anthropic.com/v1/messages", {
+            method: "POST",
+            headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+            body: JSON.stringify(body)
+          });
+          const result = await r.json();
+          if (result && result.usage) budgetLedger.settle(hold.id, priceFor(result.usage));
+          else budgetLedger.release(hold.id);
+          return result;
+        } catch (e) {
+          lastErr = e;
+          if (i < 2) await new Promise(resolve => setTimeout(resolve, 400 * (i + 1)));
+        }
       }
+      throw lastErr;
+    } catch (e) {
+      budgetLedger.release(hold.id);
+      throw e;
     }
-    throw lastErr;
   };
   try {
     let j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
-    if (j.usage) addSpent(priceFor(j.usage));
+    // Le coût de cette transaction est déjà réconcilié par callAPI.
     // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
     // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
     const actions = [];
@@ -282,7 +295,6 @@ app.post("/api/rp", async (req, res) => {
       }
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
-      if (j.usage) addSpent(priceFor(j.usage));
     }
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     if (!reply.trim()) reply = actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
@@ -290,7 +302,7 @@ app.post("/api/rp", async (req, res) => {
     try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     try { events.record({ type: "rp", source: "employee", title: "Échange avec " + p.name, detail: "Conversation avec " + (director || "le directeur") + " — " + (p.dept || "Équipe") + "." }); } catch (e) {}
     res.json({ reply, actions });
-  } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
+  } catch (e) { res.status(e.budgetBlocked ? 402 : 502).json({ error: e.message || "appel API échoué" }); }
 });
 
 // Historique mémorisé d'un personnage (reprise multi-appareils via le serveur).
