@@ -1,7 +1,9 @@
 import os
+import sys
 import unittest
 from unittest.mock import patch
 
+sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 import dtkmod
 
 
@@ -26,6 +28,11 @@ class KspTokenTests(unittest.TestCase):
     def test_environment_token_is_used(self):
         os.environ["DTK_KSP_TOKEN"] = "a" * 64
         self.assertEqual(dtkmod._load_token(), "a" * 64)
+
+    def test_invalid_environment_token_is_rejected(self):
+        os.environ["DTK_KSP_TOKEN"] = "short"
+        with self.assertRaisesRegex(RuntimeError, "jeton KSP invalide"):
+            dtkmod._load_token()
 
     def test_token_file_is_read(self):
         import tempfile
