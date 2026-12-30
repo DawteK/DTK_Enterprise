@@ -6,7 +6,7 @@
 */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { DATA } = require("./paths"), { first, plain } = require("./presence"), { isGo } = require("./mod"), registre = require("./registre");
-const FILE = path.join(DATA, "entreprise.json"), WAIT = 10 * 60 * 1000, MAX = 60, NAME = "preparer_contrat", BOSS = "directeur";
+const FILE = path.join(DATA, "entreprise.json"), WAIT = 10 * 60 * 1000, MAX = 400, NAME = "preparer_contrat", BOSS = "directeur";
 let db = null, p = null;   // p : le seul contrat en attente de signature
 const all = () => { if (!db) { try { db = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) { db = {}; } } return db; };
 const read = game => { const a = all(), k = String(game || ""); return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : { parts: [{ id: BOSS, pct: 100 }], actes: [] }; };   // au départ, le fondateur a tout
@@ -89,13 +89,19 @@ function told(game, id) {
   const x = read(game), l = x.actes.filter(a => a.known && !a.known.includes(id)); if (!l.length) return;
   l.forEach(a => a.known.push(id)); try { write(game, x); } catch (e) { console.error("registre de l'entreprise non enregistré : " + e.message); }
 }
-// c.me : celui qui parle. canWrite : il peut rédiger dans cette réponse.
+// Tout est gardé, mais l'IA ne lit que l'utile : les dernières décisions, et les plus anciennes dont il est question.
+const words = t => plain(t).split(" ").filter(w => w.length > 4).map(w => w.slice(0, 6));
+function useful(l, text) {
+  const said = new Set(words(text)), old = l.slice(0, -5).map((a, i) => ({ i, n: new Set(words(a.label + " " + a.clauses.join(" ")).filter(w => said.has(w))).size })).filter(x => x.n).sort((a, b) => b.n - a.n || b.i - a.i).slice(0, 5).sort((a, b) => a.i - b.i);
+  return old.map(x => l[x.i]).concat(l.slice(-5));
+}
+// c.me : celui qui parle, c.said : ce qui vient de se dire. canWrite : il peut rédiger dans cette réponse.
 function inject(game, c, canWrite) {
   const x = read(game), l = x.actes, mine = share(x.parts, c.me), fresh = l.filter(a => a.known && !a.known.includes(c.me)).slice(-2);
-  return "\n\n[REGISTRE DE L'ENTREPRISE, le même pour toute l'équipe. Parts : " + owners(game, c) + "." + (l.length ? " Signé par le directeur : " + l.slice(-10).map(x => day(x.at) + ", « " + x.label + " » : " + x.clauses.join(" ").slice(0, 300)).join(" | ") + "." : " Aucune part cédée, aucun contrat signé à ce jour.") +
+  return "\n\n[REGISTRE DE L'ENTREPRISE, le même pour toute l'équipe. Parts : " + owners(game, c) + "." + (l.length ? " Signé par le directeur, " + l.length + " en tout, voici ce qui sert ici : " + useful(l, c.said).map(x => day(x.at) + ", « " + x.label + " » : " + x.clauses.join(" ").slice(0, 300)).join(" | ") + "." : " Aucune part cédée, aucun contrat signé à ce jour.") +
     (mine ? " Tu possèdes " + nb(mine) + " de l'entreprise : tu parles en associé, tu te soucies de la caisse et de l'avenir, et tu donnes ton avis sur les grandes décisions." : "") +
     (fresh.length ? " TU VIENS DE L'APPRENDRE : " + fresh.map(a => "« " + a.label + " »").join(" et ") + ". Si le moment s'y prête, réagis selon ton caractère et ce que cela change pour toi : fierté, inquiétude, jalousie, question franche." : "") +
     " Si on te demande qui possède quoi, réponds directement d'après ce registre." + (canWrite ? " Quand il veut donner des parts, promettre ou décider quelque chose de durable, c'est toi qui rédiges, avec " + NAME + "." : "") +
     (pending(game) ? " EN ATTENTE DE SA SIGNATURE, rien n'est fait : « " + p.label + " ». S'il veut changer un point, rédige à nouveau. Si une autre proposition attend aussi son accord, demande-lui de cliquer sur la bonne carte." : "") + "]";
 }
-module.exports = { NAME, tools, told, propose, confirm, cancel, pending, status, signs, view, inject, forget };
+module.exports = { NAME, tools, told, propose, confirm, cancel, pending, status, signs, useful, view, inject, forget };

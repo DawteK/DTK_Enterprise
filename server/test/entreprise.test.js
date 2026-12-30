@@ -35,6 +35,10 @@ test("offrir des parts : un contrat, rien sans signature, puis tout le monde est
   await rp("dimitri", "Bonjour"); assert.match(text(calls[0]), /VIENS DE L'APPRENDRE : « Cession/); await rp("dimitri", "Et sinon ?"); assert.doesNotMatch(text(calls[0]), /VIENS DE L'APPRENDRE/);
   assert.equal((await firm("b")).parts[0].pct, 100);
 });
+test("cent décisions gardées : seules les récentes et celles dont on parle sont relues", () => {
+  const l = Array.from({ length: 100 }, (_, i) => ({ label: i === 7 ? "Création du musée des fusées" : "Règle " + i, clauses: ["Point " + i + "."] }));
+  assert.deepEqual(entreprise.useful(l, "Où en est notre musée ?").map(a => a.label), ["Création du musée des fusées", "Règle 95", "Règle 96", "Règle 97", "Règle 98", "Règle 99"]); assert.equal(entreprise.useful(l, "Bonjour").length, 5);
+});
 test("un refus, un excès, une perte de majorité, un clic", async () => {
   const deal = async (a, pourcentage, de) => { ai = [use("preparer_contrat", { objet: "Parts", clauses: ["Il cède ses parts."], parts: { de, a, pourcentage } }), say("Voilà.")]; await rp("noemie", "Prépare des parts"); return told(); };
   assert.match(await deal("Hélène", 95), /possède 90 %.*pas assez/); assert.match(await deal("Hélène", 45), /plus la majorité/);

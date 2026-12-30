@@ -392,7 +392,7 @@ app.post("/api/rp", async (req, res) => {
   const asked = after ? { out: wish.out.filter(id => id === p.id), in: [], full: [] } : wish; // un seul annonce les arrivées
   const others = people.filter(x => !here.includes(x.id) && !gone.includes(x.id)), page = carnet.shown(mem);
   const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff };
-  const firm = { game: mem, me: p.id, director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
+  const firm = { game: mem, me: p.id, said: recent.slice(-3).map(m => m.content).join(" "), director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   // Chacun ses outils. Équipe de vol : pilotage ; secrétaire : carnet et partie KSP ; tous : calcul de fusée, et question à un collègue absent.
