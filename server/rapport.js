@@ -55,12 +55,19 @@ function watch(req, res, next) {
 for (const [route, name] of [["/api/rp", "API Claude"], ["/api/tts", "Synthèse vocale"], ["/api/stt", "Transcription audio"]]) watched.set(route, name);
 watched.set("errors", []);
 
+function isRecord(value) {
+  return !!value && typeof value === "object" && !Array.isArray(value);
+}
+function hasData(value) {
+  return isRecord(value) && Object.keys(value).length > 0;
+}
 function build(state = {}) {
   const now = Date.now();
-  const ksp = state.kspState || null;
-  const fresh = !!(ksp && ksp.at && now - ksp.at < 120000);
-  const kspData = fresh && ksp.data && typeof ksp.data === "object" ? ksp.data : {};
-  const live = kspData.live && typeof kspData.live === "object" ? kspData.live : {};
+  const ksp = isRecord(state.kspState) ? state.kspState : null;
+  const age = ksp && Number.isFinite(ksp.at) ? now - ksp.at : Infinity;
+  const fresh = age >= 0 && age < 120000;
+  const kspData = fresh && isRecord(ksp.data) ? ksp.data : {};
+  const live = isRecord(kspData.live) ? kspData.live : {};
   const fleetCount = Array.isArray(kspData.fleet) ? kspData.fleet.length : 0;
   const lines = [
     "# Rapport de diagnostic DTK Enterprise",
@@ -75,9 +82,9 @@ function build(state = {}) {
     "## Services",
     "- Serveur local : actif",
     "- Connexion KSP : " + (fresh ? "données reçues récemment" : "aucune donnée récente"),
-    "- Télémétrie kRPC : " + (live.available ? "disponible" : "indisponible ou non configurée"),
-    "- Sauvegarde KSP détectée : " + (kspData.save ? "oui" : "non"),
-    "- Vaisseau en conception détecté : " + (kspData.craft ? "oui" : "non"),
+    "- Télémétrie kRPC : " + (live.available === true ? "disponible" : "indisponible ou non configurée"),
+    "- Sauvegarde KSP détectée : " + (hasData(kspData.save) ? "oui" : "non"),
+    "- Vaisseau en conception détecté : " + (hasData(kspData.craft) ? "oui" : "non"),
     "- Plans de flotte détectés : " + fleetCount,
     "- Clé Claude configurée : " + (process.env.ANTHROPIC_API_KEY ? "oui" : "non"),
     "- Clé OpenAI configurée : " + (process.env.OPENAI_API_KEY ? "oui" : "non"),
@@ -98,7 +105,13 @@ function build(state = {}) {
 }
 
 let config = { enabled: false, id: "" };
-try { config = Object.assign(config, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (_) {}
+try {
+  const loaded = JSON.parse(fs.readFileSync(FILE, "utf8"));
+  if (loaded && typeof loaded === "object" && !Array.isArray(loaded)) {
+    config.enabled = loaded.enabled === true;
+    config.id = typeof loaded.id === "string" && /^[a-f0-9]{12}$/.test(loaded.id) ? loaded.id : "";
+  }
+} catch (_) {}
 let make = () => build();
 let timer = null;
 let busy = null;
@@ -136,9 +149,22 @@ function explain(error) {
   return "Échec de l'envoi. Vérifie Git, la connexion et les droits GitHub.";
 }
 
+function destination() {
+  const raw = DEST();
+  let url;
+  try { url = new URL(raw); } catch (_) { throw new Error("URL du dépôt de rapports invalide."); }
+  if (url.protocol !== "https:" || url.hostname !== "github.com" ||
+      url.username || url.password || url.search || url.hash ||
+      url.pathname.replace(/\\/$/, "") !== "/DawteK/dtk-rapports.git") {
+    throw new Error("La destination doit être le dépôt privé DawteK/dtk-rapports sur GitHub.");
+  }
+  return url.toString();
+}
 function saveConfig() {
   fs.mkdirSync(DATA, { recursive: true });
-  fs.writeFileSync(FILE, JSON.stringify(config, null, 2));
+  const temporary = FILE + ".tmp";
+  fs.writeFileSync(temporary, JSON.stringify(config, null, 2), { encoding: "utf8", mode: 0o600 });
+  fs.renameSync(temporary, FILE);
 }
 function schedule(delay = INTERVAL) {
   clearTimeout(timer);
@@ -164,7 +190,7 @@ async function send(interactive) {
       await git(["add", "rapport.md"]);
       await git(["commit", "-q", "--allow-empty", "-m", "Rapport de diagnostic DTK"]);
       // Push non forcé : un historique distant divergent est refusé, jamais écrasé.
-      await git(["push", "-q", DEST(), "HEAD:refs/heads/pc-" + config.id], interactive);
+      await git(["push", "-q", destination(), "HEAD:refs/heads/pc-" + config.id], interactive);
       lastText = comparable;
       status = { at: Date.now(), error: "" };
       return true;
