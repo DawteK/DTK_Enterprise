@@ -70,3 +70,61 @@ test("forget removes conversation history and durable facts", () => {
     assert.equal(run.status, 0, run.stderr || "forget failed");
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test("JSON fallback keeps history and explicit facts when SQLite is unavailable", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-json-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const Module = require("node:module");
+      const originalLoad = Module._load;
+      Module._load = function(request) {
+        if (request === "node:sqlite") throw new Error("forced JSON fallback");
+        return originalLoad.apply(this, arguments);
+      };
+      const store = require("./store");
+      assert.equal(store.init(), "json");
+      store.setMemory("DTK", "noemie", [{role:"user",content:"Bonjour"}]);
+      store.rememberFacts("DTK", "noemie", [{role:"user",content:"Souviens-toi que les rapports doivent être courts."}]);
+      assert.equal(store.getMemory("DTK", "noemie").length, 1);
+      assert.equal(store.getFacts("DTK", "noemie", 50).length, 1);
+      assert.equal(store.deleteFact("DTK", "noemie", store.getFacts("DTK", "noemie", 50)[0].id), true);
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "JSON fallback test failed");
+    assert.ok(fs.existsSync(path.join(tmp, "rpmem.json")));
+    assert.ok(fs.existsSync(path.join(tmp, "rpmem-facts.json")));
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("SQLite migration imports missing JSON entries without overwriting existing rows", t => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-migrate-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const fs = require("node:fs");
+      let DatabaseSync;
+      try { ({DatabaseSync} = require("node:sqlite")); } catch (_) { process.exit(77); }
+      const db = new DatabaseSync("./dtk.db");
+      db.exec("CREATE TABLE rpmem (company TEXT, character TEXT, messages TEXT, updated INTEGER, PRIMARY KEY(company, character))");
+      db.exec("CREATE TABLE rp_facts (company TEXT NOT NULL, character TEXT NOT NULL, id TEXT NOT NULL, category TEXT NOT NULL, content TEXT NOT NULL, created INTEGER NOT NULL, PRIMARY KEY(company, character, id))");
+      db.prepare("INSERT INTO rpmem(company,character,messages,updated) VALUES(?,?,?,?)").run("DTK","existing",JSON.stringify([{role:"assistant",content:"SQLite garde cette version"}]),1);
+      fs.writeFileSync("rpmem.json", JSON.stringify({
+        ["DTK\\u0000existing"]:{messages:[{role:"assistant",content:"Ancienne copie"}],updated:2},
+        ["DTK\\u0000legacy"]:{messages:[{role:"user",content:"Ancienne conversation"}],updated:3}
+      }));
+      const store = require("./store");
+      assert.equal(store.init(), "sqlite");
+      assert.match(store.getMemory("DTK","existing")[0].content, /SQLite garde/);
+      assert.match(store.getMemory("DTK","legacy")[0].content, /Ancienne conversation/);
+      assert.equal(fs.existsSync("rpmem.json"), false);
+      assert.ok(fs.existsSync("rpmem.json.migrated"));
+      db.close();
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    if(run.status === 77) { t.skip("node:sqlite indisponible dans cette version de Node"); return; }
+    assert.equal(run.status, 0, run.stderr || "SQLite legacy migration test failed");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
