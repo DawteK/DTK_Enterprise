@@ -240,26 +240,26 @@ Tu peux aussi aider le directeur à COMPRENDRE et RÉUSSIR ses missions et contr
 ${secretaryRules}\nRègles d'or de conseil : (1) NE JAMAIS inventer de chiffres — utilise d'abord les données KSP en direct ; si une valeur n'est pas fournie, dis-le franchement et indique où la lire en jeu (lecture MechJeb, carte de Δv, fenêtre d'infos) plutôt que de deviner. (2) Donne des données CONCRÈTES et vérifiables, pas du vent. (3) Attention à l'échelle : en stock, ~3400 m/s de Δv suffisent pour l'orbite basse, mais en RealismOverhaul/RP-1 (échelle réelle) il en faut ~9000+ — ne mélange pas les deux, et base-toi sur la partie réelle. (4) Tiens compte du temps : l'accélération du temps (time warp) et le temps universel te sont donnés dans les données en direct — rappelle au directeur de NE PAS accélérer le temps pendant une poussée moteur, et d'utiliser le warp pour atteindre un nœud de manœuvre ou une fenêtre de lancement. (5) Ton objectif constant : que les fusées volent et que ${company} devienne une entreprise spatiale solide et crédible ; donne des conseils pratiques qui mènent au succès, pas des promesses. (6) ANALYSE et EXPLOITE les vraies données, ne te contente pas de les décrire : les fonds (√), la science, la réputation, la flotte et les contrats te sont donnés en direct — raisonne dessus. Estime l'autonomie budgétaire (combien de lancements les fonds permettent), ce que la réputation débloque, où investir la science en priorité, et projette une tendance d'entreprise (les revenus découlent des satellites réellement en orbite et des contrats réussis). Présente toujours ces chiffres comme des ESTIMATIONS calculées à partir du réel, jamais comme des certitudes, et ne fabrique jamais une donnée absente.`;
 }
 app.post("/api/rp", async (req, res) => {
-  const key = process.env.ANTHROPIC_API_KEY;
-  if (!key) return res.status(400).json({ error: "clé API absente (copie .env.example en .env et renseigne ANTHROPIC_API_KEY)" });
   const { character, messages, director, company, secretaryName, secretaryGender } = req.body || {};
   const p = rd(STAFF, { people: [] }).people.find(x => x.id === character);
   if (!p) return res.status(400).json({ error: "personnage inconnu" });
   const ctx = { director, company, secretaryName, secretaryGender };
-  const budget = +(process.env.MONTHLY_BUDGET || 50);
-  if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) }));
-  // L'historique serveur n'est plus remplacé par la seule fenêtre du navigateur.
-  // Les souvenirs sont extraits localement, sans transaction IA supplémentaire.
+  // Persiste le snapshot entrant AVANT les contrôles de clé/budget et l'appel réseau.
+  // Une erreur API, un timeout ou un budget épuisé ne doit pas perdre le message reçu.
   let mergedHistory = msgs.slice();
   let memoryContext = "";
   try {
-    mergedHistory = store.mergeMessages(store.getMemory(company, character), msgs);
+    mergedHistory = store.persistIncoming(company, character, msgs);
     store.rememberFacts(company, character, msgs);
     memoryContext = store.buildMemoryContext(company, character);
   } catch (e) {
     console.warn("[DTK memory] persistence unavailable:", e.message);
   }
+  const key = process.env.ANTHROPIC_API_KEY;
+  if (!key) return res.status(400).json({ error: "clé API absente (copie .env.example en .env et renseigne ANTHROPIC_API_KEY)" });
+  const budget = +(process.env.MONTHLY_BUDGET || 50);
+  if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   // L'historique complet reste durable ; seule la fenêtre envoyée au modèle est bornée.
   // 60 messages par défaut correspondent à la fenêtre locale du navigateur.
   const configuredContext = Number(process.env.RP_CONTEXT_MESSAGES);
