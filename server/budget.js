@@ -8,9 +8,23 @@ const usagePath = path.join(dir, "usage.json");
 const pendingPath = path.join(dir, "usage-pending.json");
 const ledgerPath = path.join(dir, "usage-ledger.json");
 const month = () => new Date().toISOString().slice(0, 7);
-const read = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return fallback; } };
+const read = (file, fallback) => {
+  let raw;
+  try { raw = fs.readFileSync(file, "utf8"); }
+  catch (error) {
+    if (error && error.code === "ENOENT") return fallback;
+    throw error;
+  }
+  let value;
+  try { value = JSON.parse(raw); }
+  catch (error) { throw new Error("Fichier JSON invalide (" + path.basename(file) + ") : " + error.message); }
+  if (!value || typeof value !== "object" || Array.isArray(value) !== Array.isArray(fallback)) {
+    throw new Error("Structure JSON invalide (" + path.basename(file) + ")");
+  }
+  return value;
+};
 const write = (file, value) => {
-  const tmp = file + ".tmp";
+  const tmp = file + "." + process.pid + "." + Math.random().toString(36).slice(2) + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(value, null, 2), "utf8");
   fs.renameSync(tmp, file);
 };
