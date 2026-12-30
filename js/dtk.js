@@ -324,7 +324,7 @@ function openStaff(skipFetch){
 }
 
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
-let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false, rpNotice="";
+let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false, rpNotice="", rpRecordingStartedAt=0;
 let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
 // Secrétaire proactive : elle te prévient d'elle-même à partir de tes VRAIES données KSP.
 let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0;
@@ -499,13 +499,15 @@ async function rpStartListen(){
   catch(e){ try{ rpMedia=new MediaRecorder(stream); }catch(e2){ rpStarting=false; rpStopStream(); toast("Enregistrement non supporté ici.","bad"); return; } }
   rpMedia.ondataavailable=(e)=>{ if(e.data && e.data.size) rpChunks.push(e.data); };
   rpMedia.onstop=async ()=>{
+    const durationMs = rpRecordingStartedAt ? Math.max(1000, Date.now() - rpRecordingStartedAt) : 0;
+    rpRecordingStartedAt = 0;
     rpStopStream();
     if(rpCancel){ rpBusy=false; rpSyncMic(); return; }
     const blob=new Blob(rpChunks,{type:(rpMedia&&rpMedia.mimeType)||"audio/webm"}); rpChunks=[];
     if(!blob.size){ rpBusy=false; rpSyncMic(); if(rpHands&&rpChar)rpStartListen(); return; }
     rpBusy=true; rpSyncMic();
     try{
-      const r=await fetch("/api/stt",{method:"POST",headers:{"Content-Type":blob.type||"audio/webm"},body:blob});
+      const r=await fetch("/api/stt",{method:"POST",headers:{"Content-Type":blob.type||"audio/webm","X-DTK-Audio-Duration-Ms":String(durationMs)},body:blob});
       const j=await r.json().catch(()=>({}));
       rpBusy=false; rpSyncMic();
       const txt=((j&&j.text)||"").trim();
@@ -515,7 +517,7 @@ async function rpStartListen(){
     }catch(e){ rpBusy=false; rpSyncMic(); toast("Micro : serveur injoignable.","bad"); }
   };
   rpStarting=false; rpListening=true; rpSyncMic();
-  try{ rpMedia.start(); if(rpHands) rpVadStart(rpStream); }catch(e){ rpListening=false; rpStopStream(); rpSyncMic(); }
+  try{ rpRecordingStartedAt=Date.now(); rpMedia.start(); if(rpHands) rpVadStart(rpStream); }catch(e){ rpRecordingStartedAt=0; rpListening=false; rpStopStream(); rpSyncMic(); }
 }
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
