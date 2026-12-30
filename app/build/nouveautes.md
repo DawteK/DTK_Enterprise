@@ -1,4 +1,5 @@
-- L'équipe répond d'abord à ta question, suit le fil de la conversation et n'oublie plus une partie de ta demande
-- Noémie et ses collègues tiennent leur avis et disent pourquoi, au lieu de s'excuser
-- Une réponse longue n'est plus coupée au milieu d'une phrase
-- Version d'essai : ces dialogues n'ont été essayés qu'avec une fausse IA. Si une réponse te semble illogique, envoie-la-moi
+- Le micro tient mieux quand KSP tourne, et ta phrase est gardée si la connexion tombe
+- Noémie répond plus vite : sa voix part dès sa première phrase
+- Tu peux lui couper la parole en parlant (réglable dans le Menu)
+- Réglages : écoute toutes les voix féminines avec la même phrase, puis choisis
+- Version d'essai : essayé avec de faux services, pas encore avec un vrai micro ni dans le vrai KSP
