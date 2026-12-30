@@ -29,3 +29,5 @@ ksp-bridge/fly_pending.json
 server/rapport.json
 server/rapports-git/
 server/rapport.json.tmp
+
+mod/GameData/DTKEnterprise/bridge.token
