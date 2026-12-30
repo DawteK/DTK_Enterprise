@@ -3,6 +3,8 @@
 // Chaque joueur lance CE serveur chez lui avec SA PROPRE clé API (dans .env, jamais dans le dépôt).
 const { DATA } = require("./paths"); // où écrire ce qui appartient au joueur
 try { require("dotenv").config({ path: process.env.DTK_ENV_FILE || require("path").join(DATA, ".env"), quiet: true }); } catch (e) {}
+// KSP prend tout le processeur : ce petit serveur passe devant, sinon ses réponses attendent.
+if (process.env.DTK_APP) try { const os = require("os"); os.setPriority(os.constants.priority.PRIORITY_ABOVE_NORMAL); } catch (e) {}
 const express = require("express");
 const fs = require("fs");
 const path = require("path");
@@ -543,8 +545,8 @@ app.post("/api/voice/choose", (req, res) => {
 
 // Le joueur commence à parler : on ouvre les connexions pour qu'elles soient prêtes à la fin de sa phrase.
 app.post("/api/voice/warm", (req, res) => {
-  if (process.env.OPENAI_API_KEY) reseau.warm(voice.BASE);
-  if (process.env.ANTHROPIC_API_KEY) reseau.warm(CLAUDE);
+  // OpenAI : le micro, puis jusqu'à trois morceaux de voix à la fois.
+  reseau.keep([].concat(process.env.OPENAI_API_KEY ? { url: voice.BASE, n: 3 } : [], process.env.ANTHROPIC_API_KEY ? { url: CLAUDE, n: 1 } : []));
   res.json({ ok: true });
 });
 

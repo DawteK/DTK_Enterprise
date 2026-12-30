@@ -4,7 +4,7 @@
    que si la phrase n'a pas l'air finie. L'enregistrement est gardé tant qu'il n'est pas transcrit. */
 (function(){
   const TICK=40, FFT=2048;
-  const PAUSE=400;      // silence avant de transcrire, tout en continuant d'écouter
+  const PAUSE=250;      // silence avant de transcrire, tout en continuant d'écouter
   const END=850;        // silence qui termine une phrase complète
   const LONG=1900;      // silence qui termine une phrase restée en suspens
   const MAXREC=60000, IDLE=9000;
@@ -36,6 +36,7 @@
     return /(,|:|;|…|\.\.\.|-)$/.test(t) || (!/[?!]$/.test(t) && OPEN.test(t.replace(/\.$/,"")));
   }
 
+  const warm=()=>{ fetch("/api/voice/warm",{method:"POST"}).catch(()=>{}); };   // connexions prêtes avant la fin de la phrase
   let stream=null, ac=null, an=null, buf=null, opening=null, loop=null, job=null;
 
   function close(){
@@ -51,7 +52,7 @@
         const s=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}});
         const c=new (window.AudioContext||window.webkitAudioContext)(); if(c.state==="suspended") c.resume().catch(()=>{});
         an=c.createAnalyser(); an.fftSize=FFT; c.createMediaStreamSource(s).connect(an); buf=new Float32Array(FFT);
-        ac=c; stream=s;
+        ac=c; stream=s; warm();
         s.getTracks().forEach(t=>t.onended=()=>{ const h=job&&job.h; close(); if(h) h.lost(); });   // micro débranché
       } finally { opening=null; }
     })();
@@ -91,7 +92,7 @@
         else if(!d.maybe&&t-j.rec.at>IDLE) from();   // pas de silence interminable à transcrire
         return;
       }
-      if(!told){ told=true; fetch("/api/voice/warm",{method:"POST"}).catch(()=>{}); h.speech(); if(j.over) return; }
+      if(!told){ told=true; warm(); h.speech(); if(j.over) return; }
       if(!d.quiet){ draft=null; asked=false; }        // il a repris : ce brouillon ne compte plus
       else if(!asked&&d.quiet>=PAUSE){
         asked=true; const mine=draft={at:t-d.quiet,done:null};

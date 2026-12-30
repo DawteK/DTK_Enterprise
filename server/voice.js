@@ -75,30 +75,38 @@ const netError = code => Object.assign(new Error("connexion à la voix OpenAI re
 function speakRealtime({ key, text, voice, style }) {
   return new Promise((resolve, reject) => {
     const url = BASE.replace(/^http/, "ws") + "/v1/realtime?model=" + encodeURIComponent(rtModel());
-    const ws = new WebSocket(url, { headers: { authorization: "Bearer " + key } });
-    const chunks = []; let said = "", over = false, open = false;
-    const finish = (err, v) => { if (over) return; over = true; clearTimeout(timer); clearTimeout(slow); try { ws.close(); } catch (e) {} err ? reject(err) : resolve(v); };
-    const timer = setTimeout(() => finish(new Error("OpenAI n'a pas répondu à temps")), 60000);
-    const slow = setTimeout(() => { if (!open) finish(netError("CONNEXION_TROP_LONGUE")); }, 5000);
-    const send = o => ws.send(JSON.stringify(o));
-    ws.onopen = () => { open = true; };
-    ws.onerror = () => finish(open ? new Error("connexion à la voix OpenAI interrompue") : netError("CONNEXION_REFUSEE"));
-    ws.onclose = () => finish(new Error("connexion à la voix OpenAI interrompue"));
-    ws.onmessage = ev => {
-      let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
-      if (m.type === "session.created") {
-        send({ type: "session.update", session: { type: "realtime", instructions: READ + style, output_modalities: ["audio"], reasoning: { effort: "minimal" }, audio: { input: { turn_detection: null }, output: { format: { type: "audio/pcm", rate: 24000 }, voice } } } });
-      } else if (m.type === "session.updated") {
-        send({ type: "response.create", response: { conversation: "none", input: [{ type: "message", role: "user", content: [{ type: "input_text", text: JSON.stringify({ texte: text }) }] }] } });
-      } else if (m.type === "response.output_audio.delta") chunks.push(Buffer.from(m.delta || "", "base64"));
-      else if (m.type === "response.output_audio_transcript.done") said += " " + (m.transcript || "");
-      else if (m.type === "error") finish(new Error((m.error && m.error.message) || "erreur OpenAI"));
-      else if (m.type === "response.done") {
-        const r = m.response || {}, pcm = Buffer.concat(chunks);
-        if (r.status !== "completed" || !pcm.length) return finish(new Error("lecture incomplète (" + (r.status || "sans son") + ")"));
-        finish(null, { audio: wav(pcm), type: "audio/wav", said, cost: rtCost(r.usage, pcm.length) });
-      }
+    // Si la connexion tarde, une autre part en parallèle : la première ouverte sert, les autres se ferment.
+    let ws = null, refused = 0; const lines = [], starts = [];
+    const dial = () => {
+      const w = new WebSocket(url, { headers: { authorization: "Bearer " + key } }); lines.push(w);
+      w.onopen = () => { if (ws || over) return w.close(); ws = w; open = true; starts.forEach(clearTimeout); lines.forEach(x => { if (x !== w) try { x.close(); } catch (e) {} }); listen(); };
+      w.onerror = () => { if (!ws && ++refused === lines.length) finish(netError("CONNEXION_REFUSEE")); };
     };
+    const chunks = []; let said = "", over = false, open = false;
+    const finish = (err, v) => { if (over) return; over = true; clearTimeout(timer); clearTimeout(slow); starts.forEach(clearTimeout); lines.forEach(w => { try { w.close(); } catch (e) {} }); err ? reject(err) : resolve(v); };
+    const timer = setTimeout(() => finish(new Error("OpenAI n'a pas répondu à temps")), 60000);
+    const slow = setTimeout(() => { if (!open) finish(netError("CONNEXION_TROP_LONGUE")); }, 9000);
+    const send = o => ws.send(JSON.stringify(o));
+    const listen = () => {
+      ws.onerror = () => finish(new Error("connexion à la voix OpenAI interrompue"));
+      ws.onclose = () => finish(new Error("connexion à la voix OpenAI interrompue"));
+      ws.onmessage = ev => {
+        let m; try { m = JSON.parse(ev.data); } catch (e) { return; }
+        if (m.type === "session.created") {
+          send({ type: "session.update", session: { type: "realtime", instructions: READ + style, output_modalities: ["audio"], reasoning: { effort: "minimal" }, audio: { input: { turn_detection: null }, output: { format: { type: "audio/pcm", rate: 24000 }, voice } } } });
+        } else if (m.type === "session.updated") {
+          send({ type: "response.create", response: { conversation: "none", input: [{ type: "message", role: "user", content: [{ type: "input_text", text: JSON.stringify({ texte: text }) }] }] } });
+        } else if (m.type === "response.output_audio.delta") chunks.push(Buffer.from(m.delta || "", "base64"));
+        else if (m.type === "response.output_audio_transcript.done") said += " " + (m.transcript || "");
+        else if (m.type === "error") finish(new Error((m.error && m.error.message) || "erreur OpenAI"));
+        else if (m.type === "response.done") {
+          const r = m.response || {}, pcm = Buffer.concat(chunks);
+          if (r.status !== "completed" || !pcm.length) return finish(new Error("lecture incomplète (" + (r.status || "sans son") + ")"));
+          finish(null, { audio: wav(pcm), type: "audio/wav", said, cost: rtCost(r.usage, pcm.length) });
+        }
+      };
+    };
+    dial(); starts.push(setTimeout(dial, 1500), setTimeout(dial, 4000));
   });
 }
 
