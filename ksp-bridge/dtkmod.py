@@ -12,19 +12,47 @@ Actions (encadrées et plafonnées côté mod) :
     dtkmod.apply("reputation", 3)
     dtkmod.state()        # état réel {funds, science, reputation, vessels, ...}
 """
+import configparser
 import json
+import os
 import urllib.request
 
 BASE = "http://127.0.0.1:8900"
 KINDS = ("funds", "science", "reputation")
+CONFIG_PATH = os.path.join(os.path.dirname(__file__), "config.ini")
+
+
+def _load_token():
+    """Lit le jeton créé par le mod dans GameData/DTKEnterprise/bridge.token."""
+    token = os.environ.get("DTK_KSP_TOKEN")
+    if token:
+        return token.strip()
+
+    token_path = os.environ.get("DTK_KSP_TOKEN_FILE")
+    if not token_path:
+        cfg = configparser.ConfigParser()
+        cfg.read(CONFIG_PATH, encoding="utf-8")
+        root = os.environ.get("KSP_ROOT") or cfg.get("ksp", "ksp_root", fallback="")
+        if root:
+            token_path = os.path.join(root, "GameData", "DTKEnterprise", "bridge.token")
+    if not token_path or not os.path.isfile(token_path):
+        raise RuntimeError("jeton KSP absent : configure ksp_root ou DTK_KSP_TOKEN_FILE")
+    with open(token_path, "r", encoding="utf-8") as stream:
+        token = stream.read().strip()
+    if len(token) != 64:
+        raise RuntimeError("jeton KSP invalide")
+    return token
 
 
 def _call(path, payload=None, timeout=3):
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json"}
+    if path != "/ping":
+        headers["Authorization"] = "Bearer " + _load_token()
     req = urllib.request.Request(
         BASE + path,
         data=data,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST" if data is not None else "GET",
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
