@@ -280,7 +280,7 @@ app.post("/api/rp", async (req, res) => {
     if (j.stop_reason === "tool_use") {
       const tus = (j.content || []).filter(c => c.type === "tool_use");
       const toolResults = tus.map(t => {
-        if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
+        if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Action transmise au client ; exécution non encore confirmée par l'interface." }; }
         return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
       });
       const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
