@@ -12,14 +12,14 @@ const REPORT_MS = 60 * 1000;      // prise par le pont, mais sans compte-rendu
 const LABELS = { ascent: "Mise en orbite (ascension)", exec_node: "Exécuter les manœuvres planifiées", land: "Atterrissage automatique", abort: "Couper le pilote automatique" };
 
 let action = null; // { id, action, params, label, status: pending|confirmed|running|done|failed|unknown|cancelled|expired, result, at }
-let told = true;   // le dernier résultat a-t-il été transmis à l'équipe ?
+let heard = () => {}; // prévenu à chaque changement d'état d'une manœuvre (registre.js)
 let blocked = () => ""; // raison qui empêche de piloter maintenant (fournie par server.js)
 
-function end(status, result) { action.status = status; action.result = result; told = false; }
+function end(status, result) { action.status = status; if (result) action.result = result; heard(action); }
 function expire() {
   if (!action) return;
   const now = Date.now();
-  if (action.status === "pending" && now - action.at > TTL_MS) action.status = "expired";
+  if (action.status === "pending" && now - action.at > TTL_MS) end("expired");
   else if (action.status === "confirmed" && now - action.okAt > PICKUP_MS) end("failed", "Rien n'a été lancé : le lien avec KSP n'a pas pris la manœuvre à temps.");
   else if (action.status === "running" && now - action.runAt > REPORT_MS) end("unknown", "KSP n'a pas confirmé la manœuvre. Vérifie dans le jeu avant de recommencer.");
 }
@@ -39,8 +39,9 @@ function propose(input) {
     params.altitude_m = Math.round(km * 1000); params.inclination = inc;
     label += " à " + km.toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + " km, inclinaison " + inc.toLocaleString("fr-CH", { maximumFractionDigits: 1 }) + "°";
   }
+  if (action && action.status === "pending") end("replaced");
   action = { id: crypto.randomUUID(), action: a, params, label, status: "pending", result: "", at: Date.now() };
-  told = true;
+  heard(action);
   return { ok: true, msg: "Proposition affichée au directeur, RIEN n'est lancé : " + label + ". Attends son accord." };
 }
 function confirm(id) {
@@ -49,20 +50,20 @@ function confirm(id) {
   if (id !== a.id) return { ok: false, msg: "Cette proposition a été remplacée par une autre." };
   const why = blocked();
   if (why) return { ok: false, msg: "Rien n'est lancé : " + why + "." };
-  a.status = "confirmed"; a.okAt = Date.now();
+  a.okAt = Date.now(); end("confirmed");
   return { ok: true, msg: "Accord reçu, manœuvre transmise au pilotage : " + a.label + "." };
 }
 function cancel(id) {
   expire();
   if (!action || !["pending", "confirmed"].includes(action.status) || (id && id !== action.id)) return { ok: false, msg: "Aucune manœuvre à annuler." };
-  action.status = "cancelled";
+  end("cancelled");
   return { ok: true, msg: "Manœuvre annulée, rien n'a été lancé." };
 }
 // Le pont réserve la manœuvre juste avant de l'exécuter : elle ne peut partir qu'une fois.
 function start(id) {
   expire();
   if (!action || action.id !== id || action.status !== "confirmed" || blocked()) return { ok: false };
-  action.status = "running"; action.runAt = Date.now();
+  action.runAt = Date.now(); end("running");
   return { ok: true };
 }
 function report(b) {
@@ -71,7 +72,7 @@ function report(b) {
   end(b.ok ? "done" : "failed", String(b.msg || "").slice(0, 300) || (b.ok ? "Manœuvre lancée." : "La manœuvre a échoué."));
   return { ok: true };
 }
-function reset() { action = null; told = true; }
+function reset() { expire(); if (action && ["pending", "confirmed"].includes(action.status)) end("cancelled"); else if (action && action.status === "running") end("unknown"); action = null; }
 
 function tools() {
   return [
@@ -98,9 +99,8 @@ function inject(canFly) {
   const l = "« " + action.label + " »";
   if (action.status === "pending") return "\n\n[VOL : la manœuvre " + l + " est affichée et ATTEND l'accord du directeur. Rien n'est lancé." + (canFly ? " S'il accepte clairement, utilise confirm_flight ; s'il refuse, cancel_flight." : "") + "]";
   if (["confirmed", "running"].includes(action.status)) return "\n\n[VOL : le directeur a validé " + l + " ; le pilotage la lance.]";
-  if (!told && canFly) { told = true; return "\n\n[VOL : " + l + ". Résultat : " + action.result + " Fais-en le compte-rendu au directeur.]"; }
   return "";
 }
 function status() { expire(); return action || { status: "idle" }; }
 
-module.exports = { propose, confirm, cancel, start, report, reset, pending, tools, toolRun, inject, status, setBlocked: f => { blocked = f; } };
+module.exports = { watch: f => { heard = f; }, propose, confirm, cancel, start, report, reset, pending, tools, toolRun, inject, status, setBlocked: f => { blocked = f; } };

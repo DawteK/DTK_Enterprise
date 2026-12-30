@@ -52,6 +52,7 @@ GitHub Actions (`application-windows.yml`) refait tout sur un vrai Windows, inst
 - Appels vers Claude et OpenAI : passer par `server/reseau.js`, pas par `fetch`, qui abandonne une adresse au bout de 250 ms et finit en « fetch failed » quand KSP charge l'ordinateur.
 - Micro : `js/micro.js` écoute, `server/test/vocal.test.js` en vérifie les seuils. Toute réplique à voix haute passe par `rpSay` (`js/dtk.js`), qui permet de lui couper la parole. `js/tts.js` pose les phrases bout à bout, sans les blancs de la synthèse, et fait raconter à mi-voix le texte entre *astérisques* (`stage` dans `server/speech.js`). Le rapport donne les délais réels, étape par étape : les lire avant de changer la vitesse.
 - La voix utilise le WebSocket intégré à Node 22 : pas de dépendance npm nouvelle dans `server/`, car un `git pull` puis `play.bat` ne les réinstalle pas.
+- Toute action de l'équipe s'inscrit dans `server/registre.js`, avec le résultat reçu du jeu ou de l'outil, jamais une phrase de l'IA. Une nouvelle action doit y passer, sinon les personnages ne savent pas qu'elle a eu lieu.
 - Aucune fenêtre de console visible : `windowsHide` pour tout programme lancé.
 
 ## Ce que l'auteur attend

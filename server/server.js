@@ -38,6 +38,7 @@ const STAFF_LOCAL = path.join(DATA, "staff.local.json"); // changements de la pa
 const meeting = require("./meeting"); // réunion : plusieurs voix en un appel
 const presence = require("./presence"); // qui entre et qui sort du bureau
 const dialogue = require("./dialogue"); // la logique des répliques, commune à tous
+const registre = require("./registre"); // ce que l'équipe a vraiment fait, par partie
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
 const speech = require("./speech"); // du texte écrit au texte dit
 const carnet = require("./carnet"); // notes, comptes rendus et rappels de la secrétaire
@@ -109,6 +110,7 @@ app.post("/api/game/enter", (req, res) => {
   const newSave = save !== prev.save;
   if (newSave || !save) { kspState = null; moments.clear(); }
   if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); fly.reset(); }
+  registre.open(b.mem || b.game);
   const old = rd(STAFF_LOCAL, {}), local = {};
   if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
   for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
@@ -119,6 +121,7 @@ app.post("/api/game/enter", (req, res) => {
 });
 // Une autre partie est-elle ouverte dans le jeu que celle de ce bureau ?
 const kspLink = () => setup.link(kspMod.wrongSave(), !!(kspState && Date.now() - kspState.at < 120000 && kspState.data && kspState.data.live && kspState.data.live.available), kspMod.status().connected);
+kspMod.watch(a => registre.put(Object.assign({}, a, { kind: "ksp" }))); fly.watch(a => registre.put(Object.assign({}, a, { kind: "vol" })));
 kspMod.expect(setup.expected()); // dès le démarrage : aucune écriture sans savoir dans quelle partie
 
 // ---- Budget ----
@@ -186,7 +189,7 @@ app.get("/api/ksp/history", (req, res) => res.json({ points: store.getHistory(St
 const modReply = (res, r) => res.json(Object.assign({}, kspMod.status(), r));
 app.get("/api/mod", async (req, res) => { await kspMod.refresh(); res.json(kspMod.status()); });
 app.post("/api/mod/propose", async (req, res) => modReply(res, await kspMod.propose(req.body)));
-app.post("/api/mod/confirm", async (req, res) => modReply(res, await kspMod.confirm((req.body || {}).id)));
+app.post("/api/mod/confirm", async (req, res) => modReply(res, await kspMod.confirm((req.body || {}).id, "bouton")));
 app.post("/api/mod/cancel", (req, res) => modReply(res, kspMod.cancel((req.body || {}).id)));
 
 function kspInject() {
@@ -240,6 +243,10 @@ app.post("/api/fly/report", (req, res) => res.json(fly.report(req.body || {})));
 
 // ---- Outils « bureau » : actions RÉELLES sur l'interface du directeur (exécutées côté client) ----
 const OFFICE_TOOL_NAMES = new Set(["open_panel", "recruter", "montrer_quetes", "lire_tableau_de_bord", "set_voix", "set_son", "journal"]);
+const OFFICE_LABEL = {
+  open_panel: i => "Ouvrir à l'écran : " + i.panel, recruter: () => "Embaucher une recrue", montrer_quetes: () => "Montrer les missions", lire_tableau_de_bord: () => "Montrer le tableau de bord",
+  set_voix: i => (i.on ? "Activer" : "Couper") + " la voix", set_son: i => (i.on ? "Activer" : "Couper") + " le son", journal: i => "Écrire au journal de bord : " + i.texte
+};
 function officeTools() {
   return [
     { name: "open_panel", description: "Ouvrir un panneau de l'interface pour le directeur : mission (profil du vol, journal), fusees (atelier selon les pièces débloquées, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble), carnet (tes notes et rappels), personnel (embaucher, renvoyer).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "carnet", "aide", "sauvegarde"] } }, required: ["panel"] } },
@@ -342,13 +349,16 @@ app.post("/api/rp", async (req, res) => {
   if (canWrite) await kspMod.refresh();
   const asked = auto ? { out: [], in: [], full: [] } : presence.intent(userText, here, people);
   const others = people.filter(x => !here.includes(x.id)), mem = game || company, page = carnet.shown(mem);
+  registre.open(mem);
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   const tools = team && !secretary ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(secretary ? carnet.tools().concat(transmitTool(others)) : [], canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles : 1 à 3 phrases, droit au but, pas de listes. Va au-delà seulement s'il a demandé plusieurs choses ou une explication. Court ne veut pas dire incomplet : n'omets jamais un chiffre demandé, un risque, une échéance ou la prochaine étape utile. Ta première phrase est brève.]";
   const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + (team ? "" : lastMeeting(mem)) : "") + roles.scale(now);
-  const system = team ? meeting.system(team, ctx, x => roles.domain(x) + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + kspInject() + factsInject() + crewInject(director) + scene + dialogue.RULES : sysFor(p, ctx) + roles.inject(p, now, people, info) + scene + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite)) + dialogue.RULES;
+  kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
+  const past = registre.inject(mem, here.includes("noemie"));
+  const system = team ? meeting.system(team, ctx, x => roles.domain(x) + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + kspInject() + factsInject() + crewInject(director) + scene + past + dialogue.RULES : sysFor(p, ctx) + roles.inject(p, now, people, info) + scene + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite)) + past + dialogue.RULES;
   const callAPI = async (mm, alone) => {
     const body = { model, max_tokens: alone ? 240 : maxt, system: alone || system, messages: mm };
     if (tools && !alone) body.tools = tools;
@@ -360,14 +370,14 @@ app.post("/api/rp", async (req, res) => {
   // Le message part vraiment chez le collègue, qui répond avec son métier et garde l'échange en mémoire.
   const transmit = async i => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
-    if (!to || !text) return "Le message n'est pas parti : destinataire ou message manquant.";
+    if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: "(message du directeur, porté par la secrétaire) " + text };
     const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en une ou deux phrases, qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES);
     if (r.usage) addSpent(priceFor(r.usage));
     const answer = presence.strip(textOf(r));
-    if (r.error || !answer) return "Le message n'a pas pu être transmis : aucune réponse.";
+    if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
-    return presence.first(to) + " a répondu : « " + answer + " »";
+    return { ok: true, msg: presence.first(to) + " a répondu : « " + answer + " »" };
   };
   try {
     let before = "", j = await callAPI(msgs);
@@ -375,20 +385,28 @@ app.post("/api/rp", async (req, res) => {
     if (j.usage) addSpent(priceFor(j.usage));
     // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
     // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
-    const actions = [];
+    const actions = [], act = (kind, label, ok, result) => registre.put({ kind, label, status: ok ? "done" : "failed", result });
     let modMsg = "";
     if (j.stop_reason === "max_tokens" && (j.content || []).some(c => c.type === "tool_use")) return res.status(502).json({ error: "réponse coupée avant la fin, rien n'a été fait : redemande" });
     if (j.stop_reason === "tool_use") {
       before = textOf(j); // dit avant d'agir : souvent la réponse à une partie de sa demande, à ne pas perdre
       const tus = (j.content || []).filter(c => c.type === "tool_use");
       const toolResults = [];
-      for (const t of tus) toolResults.push(await (async () => {
-        if (canWrite && kspMod.TOOL_NAMES.has(t.name)) { modMsg = await kspMod.toolRun(t.name, t.input, modCtx); return { type: "tool_result", tool_use_id: t.id, content: modMsg }; }
-        if (secretary && carnet.NAMES.has(t.name)) return { type: "tool_result", tool_use_id: t.id, content: (modMsg = carnet.run(mem, t.name, t.input, page)) };
-        if (secretary && t.name === "transmettre") return { type: "tool_result", tool_use_id: t.id, content: (modMsg = await transmit(t.input)) };
-        if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
-        return { type: "tool_result", tool_use_id: t.id, content: canFly ? (modMsg = fly.toolRun(t.name, t.input, modCtx)) : "Impossible : ce n'est pas une demande du directeur." };
-      })());
+      for (const t of tus) {
+        const i = t.input || {}; let content;
+        if (canWrite && kspMod.TOOL_NAMES.has(t.name)) content = modMsg = await kspMod.toolRun(t.name, i, modCtx);
+        else if (secretary && carnet.NAMES.has(t.name)) {
+          const r = carnet.run(mem, t.name, i, page); content = modMsg = r.msg;
+          if (r.ok) act("carnet", r.msg, true); else act("carnet", "Carnet, demande « " + t.name + " »", false, r.msg);
+        } else if (secretary && t.name === "transmettre") {
+          const r = await transmit(i); content = modMsg = r.msg;
+          act("message", "Message porté à " + (i.prenom || "quelqu'un") + " : « " + (i.message || "") + " »", r.ok, r.msg);
+        } else if (OFFICE_TOOL_NAMES.has(t.name)) {
+          actions.push({ id: registre.put({ kind: "écran", label: OFFICE_LABEL[t.name](i), status: "running" }), name: t.name, input: i });
+          content = "Transmis à l'écran du directeur, qui l'exécute en même temps que ta réponse.";
+        } else content = canFly ? (modMsg = fly.toolRun(t.name, i, modCtx)) : "Impossible : ce n'est pas une demande du directeur.";
+        toolResults.push({ type: "tool_result", tool_use_id: t.id, content });
+      }
       const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before)) }) : toolResults }]);
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
@@ -397,7 +415,9 @@ app.post("/api/rp", async (req, res) => {
     let reply = j.stop_reason === "max_tokens" ? dialogue.whole(textOf(j)) : textOf(j);
     if (!reply.trim() && (modMsg || !before.trim())) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     const mark = auto ? null : presence.tags(before + "\n" + reply, team ? "" : character, people);
-    const moves = mark ? presence.merge(asked, mark, here) : { out: [], in: [] };
+    const moves = mark ? presence.merge(asked, mark, here) : { out: [], in: [] }, who = ids => ids.map(id => presence.first(people.find(x => x.id === id))).join(", ");
+    if (moves.in.length) act("présence", who(moves.in) + " : appelé pour venir dans le bureau", true);
+    if (moves.out.length) act("présence", who(moves.out) + " : sorti du bureau à la demande du directeur", true);
     reply = dialogue.join(presence.strip(before), presence.strip(reply), !!team) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
     if (team) reply = meeting.clean(reply, team, people);
     if (mark && mark.unknown.length && !moves.in.length) reply += (team ? "\n" + presence.first(team[0]) + " : " : " ") + "Ah, pardon : je ne trouve personne de ce nom en poste.";
@@ -409,8 +429,11 @@ app.post("/api/rp", async (req, res) => {
 
 // Le carnet de la secrétaire, à l'écran ; un rappel échu n'est rendu qu'une fois.
 app.get("/api/carnet", (req, res) => res.json({ items: carnet.items(req.query.game) }));
-app.post("/api/carnet/due", (req, res) => { try { res.json({ item: carnet.due((req.body || {}).game) }); } catch (e) { res.json({ item: null }); } });
+app.post("/api/carnet/due", (req, res) => { try { const it = carnet.due((req.body || {}).game); if (it) registre.put({ kind: "carnet", label: "Rappel donné au directeur : " + it.text, status: "done" }); res.json({ item: it }); } catch (e) { res.json({ item: null }); } });
 app.post("/api/carnet/remove", (req, res) => { const b = req.body || {}; try { res.json({ ok: carnet.remove(b.game, b.id) }); } catch (e) { res.json({ ok: false }); } });
+
+// La page rend compte d'une action d'écran : faite, ou pas.
+app.post("/api/actions/result", (req, res) => { const b = req.body || {}; res.json({ ok: registre.screen(b.id, !!b.ok, b.result) }); });
 
 // Historique mémorisé d'un personnage (reprise multi-appareils via le serveur).
 app.get("/api/rp/history", (req, res) => {
@@ -419,6 +442,7 @@ app.get("/api/rp/history", (req, res) => {
 app.post("/api/rp/forget", (req, res) => {
   const b = req.body || {};
   store.clearMemory(b.company || "", b.character || "");
+  if (!b.character) registre.forget(b.company); // la partie entière est supprimée
   res.json({ ok: true });
 });
 

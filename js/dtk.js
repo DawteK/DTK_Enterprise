@@ -676,10 +676,12 @@ function rpProactive(d){
     const all=_proNews; _proNews=[]; rpProDeliver(all.join(" "));
   }catch(e){}
 }
-async function rpProDeliver(condition,aloud){
-  const wasListening = rpListening;
-  try{ if(wasListening) rpStopListen(); }catch(e){}
-  let line=condition;
+// plain : ce qui se dit tel quel si l'IA ne répond pas.
+async function rpProDeliver(condition,aloud,plain){
+  const wasListening = rpListening||window.DTK_TTS.speaking();
+  window.DTK_TTS.stop();
+  try{ if(rpListening) rpStopListen(); }catch(e){}
+  let line=plain||condition;
   try{
     const payload=rpPayload([{role:"user",content:"[ALERTE PROACTIVE] Le directeur ne t'a rien demandé : préviens-le de vive voix, une phrase courte et naturelle par nouvelle, sans en oublier, avec les faits et les chiffres donnés, sans rien y ajouter : "+condition}],"noemie");
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -695,9 +697,17 @@ async function rpProDeliver(condition,aloud){
   if(!out && window.DTK_TTS.enabled()) rpSay(line, "secretary", resume); else resume();
 }
 
+// KSP vient de répondre à une action validée : elle le dit tout de suite. Si le directeur parle, elle attend ;
+// au-delà, elle se tait : le résultat est à l'écran et dans son registre.
+async function rpActed(a){
+  if(!S.id) return;
+  for(let i=0;rpBusy||rpStarting||rpThinking||rpMoves;i++){ if(i>40) return; await new Promise(r=>setTimeout(r,300)); }
+  rpProDeliver("le directeur vient de valider « "+a.label+" ». Résultat : "+a.result,false,a.result);
+}
+
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
 function rpDoActions(actions){
-  (actions||[]).forEach(a=>{ try{
+  (actions||[]).forEach(a=>{ let ok=true, result=""; try{
     const inp=a.input||{};
     if(a.name==="open_panel"){
       const p=inp.panel;
@@ -707,13 +717,14 @@ function rpDoActions(actions){
       else if(p==="aide") openAide();
       else if(p==="sauvegarde") openSaveMenu();
     }
-    else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
+    else if(a.name==="recruter"){ const p=hrRecruit(); result=p.name+", "+p.role+", a rejoint l'équipe."; toast(p.name+" embauché(e) ✓","ok"); render(); }
     else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
     else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");
     else if(a.name==="lire_tableau_de_bord")window.DTK_BUREAU.open("bureau");
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
     else if(a.name==="set_son"){ S.sfx=!!inp.on; save(); render(); toast("Son "+(S.sfx?"activé":"coupé"),"ok"); }
-  }catch(e){} });
+  }catch(e){ ok=false; result="L'écran n'a pas pu le faire."; }
+  fetch("/api/actions/result",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({id:a.id,ok,result})}).catch(()=>{}); });
 }
 function rpPicker(){
   rpOpen=true; rpFull=false;
@@ -840,7 +851,7 @@ function enter(game){
   S=game; hrInit();
   const people=Object.keys(S.hr.status).map(id=>{ const p=seedById(id)||{id}; return {id,name:p.name,role:p.role,dept:p.dept,status:S.hr.status[id],firedOn:S.hr.firedOn[id]}; });
   if(window.DTK_KSP) window.DTK_KSP.reset();   // les chiffres affichés doivent être ceux de cette partie
-  const ready=fetch("/api/game/enter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.id,save:S.ksp||"",people})}).then(r=>r.ok,()=>false);
+  const ready=fetch("/api/game/enter",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.id,mem:S.mem,save:S.ksp||"",people})}).then(r=>r.ok,()=>false);
   rpSeedWelcome(); save(); render();
   window.DTK_LOADING.run(S,ready).then(()=>{ render(); rpGreetSoon(); });
 }

@@ -16,6 +16,7 @@ ksp-bridge/dtk_progress.json
 # Mémoire RP du serveur (données de jeu locales)
 server/dtk.db*
 server/carnet.json
+server/registre.json
 server/rpmem.json
 server/rpmem.json.migrated
 ksp-bridge/fly_pending.json

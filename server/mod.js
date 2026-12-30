@@ -24,7 +24,8 @@ let expected = null;  // sauvegarde de ce bureau : { folder, title, twin } (null
 let other = "";       // partie ouverte dans KSP si ce n'est pas la bonne
 let inflight = null;
 let action = null;    // proposition courante ou dernier résultat
-let told = true;      // le dernier résultat a-t-il été transmis à la secrétaire ?
+let heard = () => {}; // prévenu à chaque changement d'état d'une action (registre.js)
+const set = (a, status, result) => { a.status = status; if (result) a.result = result; heard(a); };
 
 const fmt = n => Math.round(n * 100 % 100) ? n.toLocaleString("fr-CH", { maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("fr-CH");
 const signed = n => (n > 0 ? "+" : "−") + fmt(Math.abs(n));
@@ -81,12 +82,18 @@ const frozen = s => s.sleeps ? "KSP est en pause parce que sa fenêtre n'est pas
 const freshLive = () => (live && Date.now() - liveAt < FRESH_MS ? live : null);
 
 function expire() {
-  if (action && action.status === "pending" && Date.now() - action.at > TTL_MS) action.status = "expired";
+  if (action && action.status === "pending" && Date.now() - action.at > TTL_MS) set(action, "expired");
 }
 function pending() { expire(); return action && action.status === "pending" ? action : null; }
 
 async function propose(input) {
   input = input || {};
+  const r = await prepare(input), k = Object.prototype.hasOwnProperty.call(KINDS, input.kind) && KINDS[input.kind];
+  if (r.ok) heard(action);
+  else if (k && Number.isFinite(input.delta)) heard({ id: crypto.randomUUID(), label: (input.delta ? signed(input.delta) : "0") + " en " + k.nom, reason: input.reason, status: "failed", result: "Pas même proposé : " + r.msg });
+  return r;
+}
+async function prepare(input) {
   const k = Object.prototype.hasOwnProperty.call(KINDS, input.kind) ? KINDS[input.kind] : null;
   if (!k) return { ok: false, msg: "Type inconnu : funds, science ou reputation." };
   const asked = typeof input.delta === "number" ? input.delta : NaN;
@@ -101,21 +108,22 @@ async function propose(input) {
   delta = Math.round(delta * 100) / 100;
   if (!delta) return { ok: false, msg: "Rien à modifier : le montant est nul." };
   const reason = String(input.reason || "").replace(/["\\\u0000-\u001f]/g, " ").replace(/\s+/g, " ").trim().slice(0, 160);
+  if (pending()) set(action, "replaced");
   action = {
     id: crypto.randomUUID(), kind: input.kind, delta, reason, before, after: before + delta,
     label: signed(delta) + " en " + k.nom, save: openId(live), status: "pending", result: "", at: Date.now()
   };
-  told = true;
   const capped = delta !== asked ? " Montant ramené à la limite autorisée." : "";
   return { ok: true, msg: "Proposition affichée au directeur, RIEN n'est encore appliqué : " + action.label + "." + capped };
 }
 
-async function confirm(id) {
+// by : « bouton » quand le directeur a cliqué, sinon il a parlé et la réplique en cours donne déjà le résultat.
+async function confirm(id, by) {
   const a = pending();
   if (!a) return { ok: false, msg: action && action.status === "expired" ? "La proposition a expiré." : "Aucune proposition en attente." };
   if (id !== a.id) return { ok: false, msg: "Cette proposition a été remplacée par une autre." };
-  a.status = "applying"; // posé AVANT tout await : un double clic ne peut pas créditer deux fois
-  const end = (status, result) => { a.status = status; a.result = result; a.endedAt = Date.now(); told = false; return { ok: status === "done", msg: result }; };
+  a.by = by || "voix"; set(a, "applying"); // posé AVANT tout await : un double clic ne peut pas créditer deux fois
+  const end = (status, result) => { a.endedAt = Date.now(); set(a, status, result); return { ok: status === "done", msg: result }; };
   await refresh(true);
   if (!live) return end("failed", "Rien n'a été appliqué : " + note + ".");
   if (openId(live) !== a.save) return end("failed", "Rien n'a été appliqué : tu as changé de partie depuis la proposition.");
@@ -131,14 +139,14 @@ async function confirm(id) {
     return end("failed", "Rien n'a été appliqué : " + (r && r.error === "timeout" ? frozen(r) : (r && r.error) || "réponse illisible du mod") + ".");
   } catch (e) {
     // La demande est partie mais la réponse manque : ne jamais réessayer tout seul.
-    return end("unknown", "KSP n'a pas confirmé. Vérifie tes " + k.nom + " dans le jeu avant de recommencer.");
+    return end("unknown", "KSP n'a pas confirmé. À vérifier dans le jeu (" + k.nom + ") avant de recommencer.");
   }
 }
 
 function cancel(id) {
   const a = pending();
   if (!a || (id && id !== a.id)) return { ok: false, msg: "Aucune proposition en attente." };
-  a.status = "cancelled";
+  set(a, "cancelled");
   return { ok: true, msg: "Proposition annulée, rien n'a changé dans KSP." };
 }
 
@@ -168,9 +176,7 @@ async function toolRun(name, input, ctx) {
   if (name === "confirm_ksp") {
     if (!ctx.pendingId) return "Rien n'est appliqué : le directeur doit d'abord voir la proposition, puis donner son accord.";
     if (!isGo(ctx.userText)) return "Rien n'est appliqué : l'accord du directeur n'est pas explicite. Demande-lui un oui clair, ou de cliquer sur « Valider ».";
-    const r = await confirm(ctx.pendingId);
-    if (action && action.id === ctx.pendingId) told = true; // elle l'apprend par ce retour d'outil
-    return r.msg;
+    return (await confirm(ctx.pendingId)).msg;
   }
   return "Outil inconnu.";
 }
@@ -184,7 +190,6 @@ function inject() {
   if (other) t += "\n\n[ATTENTION : KSP a ouvert une AUTRE partie (« " + other + " ») que celle de ce bureau. Le vol en direct ne concerne pas cette entreprise : préviens le directeur.]";
   const p = pending();
   if (p) t += "\n\n[KSP : proposition affichée, EN ATTENTE de l'accord du directeur : « " + p.label + " »" + (p.reason ? " (" + p.reason + ")" : "") + ". Rien n'est appliqué. S'il accepte clairement, utilise confirm_ksp ; s'il refuse, cancel_ksp.]";
-  else if (action && !told) { t += "\n\n[KSP : le directeur a validé « " + action.label + " ». Résultat : " + action.result + " Tiens-en compte.]"; told = true; }
   t += "\n\n[ÉCRITURE DANS KSP : " + (s ? "disponible pour les fonds, la science et la réputation, uniquement via tes outils et avec l'accord du directeur. Ne dis JAMAIS qu'un changement est fait avant que l'outil l'ait confirmé." : "indisponible pour l'instant (" + (note || "mod KSP non détecté") + "). Si on te le demande, dis-le franchement.") + "]";
   return t;
 }
@@ -204,4 +209,4 @@ function status() {
   return { connected, ready: !!freshLive(), note, state: freshLive(), action };
 }
 
-module.exports = { wrongSave: () => other, refresh, expect, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };
+module.exports = { watch: f => { heard = f; }, wrongSave: () => other, refresh, expect, propose, confirm, cancel, pending, isGo, tools, toolRun, TOOL_NAMES, inject, overlay, status };

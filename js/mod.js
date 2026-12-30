@@ -15,6 +15,7 @@
         seen=null;
         logAdd(a.status==="done"?"good":"warn", o.end(a)); renderLog(); save();
         toast(a.result, a.status==="done"?"ok":"bad");
+        if(o.late||a.by==="bouton") rpActed(a);   // validé à la voix, le résultat est déjà dans sa réponse
       }
       const open=a&&o.open.includes(a.status);
       if(open) seen=a.id;
@@ -56,7 +57,7 @@
     card({ box:"kspAction", url:"/api/mod", tag:"Action dans KSP · ton accord est requis", busyText:"Application…", open:["pending","applying"],
       detail:a=>`<div class="ka-calc">${NOM[a.kind]||""} : ${n(a.before)} → ${a.kind==="reputation"?"environ ":""}<b>${n(a.after)}</b></div>${a.reason?`<div class="ka-reason">${esc(a.reason)}</div>`:""}`,
       end:a=>a.result+(a.status==="done"&&a.reason?" Motif : "+a.reason+".":"") }),
-    card({ box:"flyAction", url:"/api/fly", tag:"Pilotage MechJeb · ton accord est requis", busyText:"Lancement…", open:["pending","confirmed","running"],
+    card({ box:"flyAction", late:true, url:"/api/fly", tag:"Pilotage MechJeb · ton accord est requis", busyText:"Lancement…", open:["pending","confirmed","running"],
       detail:a=>`<div class="ka-reason">${a.action==="abort"?"Tu reprends les commandes du vaisseau actif.":"MechJeb prendra les commandes du vaisseau actif."}</div>`,
       end:a=>a.result })
   ];

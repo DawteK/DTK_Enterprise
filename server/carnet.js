@@ -44,13 +44,14 @@ function tools() {
 // shown : la liste telle que l'IA l'a lue, pour que les numéros désignent les bonnes lignes.
 function run(game, name, i, shown) {
   i = i || {};
+  const no = msg => ({ ok: false, msg }), yes = msg => ({ ok: true, msg });
   try {
-    if (name === "rayer") { const it = shown[Number(i.numero) - 1]; return it && remove(game, it.id) ? "Rayé du carnet : " + it.text.slice(0, 80) : "Rien n'est rayé : ce numéro n'existe pas."; }
-    if (!String(i.texte || "").trim()) return "Rien n'est écrit : le texte manque.";
-    if (name === "noter") { const it = add(game, i.genre === "compte rendu" ? "compte rendu" : "note", i.texte); return "C'est écrit dans le carnet : " + it.text.slice(0, 120); }
-    const t = when(i, Date.now()); if (!t) return "Aucun rappel programmé : il me faut un moment précis, à venir.";
-    add(game, "rappel", i.texte, t); return "Rappel programmé pour " + hour(t) + " : " + String(i.texte).slice(0, 120);
-  } catch (e) { return "Rien n'est enregistré : le carnet n'a pas pu être écrit."; }
+    if (name === "rayer") { const it = shown[Number(i.numero) - 1]; return it && remove(game, it.id) ? yes("Rayé du carnet : " + it.text.slice(0, 80)) : no("Rien n'est rayé : ce numéro n'existe pas."); }
+    if (!String(i.texte || "").trim()) return no("Rien n'est écrit : le texte manque.");
+    if (name === "noter") { const it = add(game, i.genre === "compte rendu" ? "compte rendu" : "note", i.texte); return yes("C'est écrit dans le carnet : " + it.text.slice(0, 120)); }
+    const t = when(i, Date.now()); if (!t) return no("Aucun rappel programmé : il me faut un moment précis, à venir.");
+    add(game, "rappel", i.texte, t); return yes("Rappel programmé pour " + hour(t) + " : " + String(i.texte).slice(0, 120));
+  } catch (e) { return no("Rien n'est enregistré : le carnet n'a pas pu être écrit."); }
 }
 const shown = game => items(game).filter(x => !x.told).slice(-15);
 function inject(l) {
