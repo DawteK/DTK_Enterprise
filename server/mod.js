@@ -190,7 +190,7 @@ function inject() {
   if (other) t += "\n\n[ATTENTION : KSP a ouvert une AUTRE partie (« " + other + " ») que celle de ce bureau. Le vol en direct ne concerne pas cette entreprise : préviens le directeur.]";
   const p = pending();
   if (p) t += "\n\n[KSP : proposition affichée, EN ATTENTE de l'accord du directeur : « " + p.label + " »" + (p.reason ? " (" + p.reason + ")" : "") + ". Rien n'est appliqué. S'il accepte clairement, utilise confirm_ksp ; s'il refuse, cancel_ksp.]";
-  t += "\n\n[ÉCRITURE DANS KSP : " + (s ? "disponible pour les fonds, la science et la réputation, uniquement via tes outils et avec l'accord du directeur. Ne dis JAMAIS qu'un changement est fait avant que l'outil l'ait confirmé." : "indisponible pour l'instant (" + (note || "mod KSP non détecté") + "). Si on te le demande, dis-le franchement.") + "]";
+  t += "\n\n[ARGENT, SCIENCE, RÉPUTATION : " + (s ? "tu peux proposer un changement avec tes outils ; il n'est appliqué qu'après l'accord du directeur." : "tu ne peux rien changer pour l'instant (" + (note || "mod KSP non détecté") + "). Si on te le demande, dis-le franchement.") + "]";
   return t;
 }
 

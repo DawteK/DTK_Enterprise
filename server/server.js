@@ -197,13 +197,13 @@ app.post("/api/mod/cancel", (req, res) => modReply(res, kspMod.cancel((req.body 
 function kspInject() {
   if (!kspState || !kspState.summary) return "";
   if (Date.now() - kspState.at > 15 * 60 * 1000) return ""; // périmé (>15 min) : on ignore
-  return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à intégrer naturellement dans le RP sans les réciter comme une fiche : " + kspState.summary + "]" + moments.inject();
+  return "\n\n[Données en direct de la partie Kerbal Space Program du directeur, à utiliser sans les réciter : " + kspState.summary + "]" + moments.inject();
 }
 // Ce qui n'est pas dans la partie n'a pas eu lieu, même glissé en passant dans une anecdote.
 function factsInject() {
   const d = kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data || {} : {};
   const v = d.save && Array.isArray(d.save.vessels) ? d.save.vessels : null, up = (d.live && d.live.vessels_all) || [];
-  let t = "\n\n[FAITS : la partie KSP est la seule vérité. N'évoque JAMAIS, même en passant ou pour parler de ta journée, un vol, un rapport de vol, un essai, un lancement, un vaisseau, un accident ou un exploit absent des données données ici ou des paroles du directeur. Pour ta vie de bureau, reste sur du neutre : agenda, classement, café, plans à venir.";
+  let t = "\n\n[FAITS : la partie KSP est la seule vérité. N'évoque aucun vol, essai, vaisseau, accident ou exploit qui n'est ni dans ces données ni dans les paroles du directeur, même en passant. N'invente aucun chiffre : s'il manque, dis-le et indique où le lire en jeu. Les données d'ici priment sur les chiffres dits plus tôt dans la conversation.";
   if (v && !v.length && !up.length) t += " En ce moment, l'entreprise n'a AUCUN vaisseau en service et aucun vol passé ne t'est connu : il n'existe donc aucun rapport de vol. Parle de ce qui reste à faire, pas de vols déjà faits.";
   else if (!v) t += " Tu n'as pas les données de la partie en ce moment : si on te parle des vols ou des chiffres, dis-le.";
   return t + "]";
@@ -264,13 +264,16 @@ function officeTools() {
 function transmitTool(others) {
   return others.length ? [{ name: "transmettre", description: "Porter un message ou une question du directeur à un collègue ABSENT du bureau et rapporter sa vraie réponse. Pour le faire venir, n'utilise pas cet outil mais la marque [entre Prénom].", input_schema: { type: "object", properties: { prenom: { type: "string", enum: others.map(presence.first) }, message: { type: "string" } }, required: ["prenom", "message"] } }] : [];
 }
-function lastMeeting(game) {
-  const l = store.getMemory(game, "reunion").slice(-8);
-  return l.length ? "\n\n[DERNIERS ÉCHANGES EN RÉUNION, pour un compte rendu fidèle si on te le demande : " + l.map(m => (m.role === "user" ? "Directeur : " : "") + String(m.content).replace(/\s+/g, " ").slice(0, 350)).join(" / ") + "]" : "";
+// La dernière réunion, pour ceux qui y ont parlé : on ne redemande pas en tête-à-tête ce qui vient d'y être dit.
+function lastMeeting(game, p) {
+  const l = store.getMemory(game, "reunion").slice(-8), at = store.lastAt(game, "reunion");
+  if (!l.some(m => String(m.content).split("\n").some(t => t.startsWith(presence.first(p) + " : ")))) return "";
+  return "\n\n[DERNIÈRE RÉUNION, où tu étais, il y a " + dialogue.age(Date.now() - at) + " : " + l.map(m => (m.role === "user" ? "Directeur : " : "") + String(m.content).replace(/\*[^*]+\*\s*/g, "").replace(/\s+/g, " ").slice(0, 350)).join(" / ") + "]";
 }
-const SECRETARY = "\n\n[SECRÉTARIAT : tu fais vraiment ton travail, avec tes outils : noter ce qu'on te dicte, rédiger le compte rendu d'une réunion, programmer un rappel ou un rendez-vous, rayer une ligne, porter un message à un collègue et rapporter toute sa réponse, ouvrir un dossier à l'écran, écrire au journal de bord. Tu sais aussi résumer la situation et préparer un briefing avant un vol à partir des données de la partie. S'il te confie plusieurs choses, utilise tous les outils nécessaires dans la même réponse, puis confirme chacune. Ne dis JAMAIS que c'est noté, programmé, transmis ou fait si l'outil ne l'a pas confirmé ; si tu ne peux pas, dis-le simplement.]";
+const SECRETARY = "\n\n[SECRÉTARIAT : tes outils te servent à noter, rédiger un compte rendu, programmer un rappel, rayer une ligne, porter un message à un collègue et rapporter toute sa réponse. Tu sais aussi résumer la situation et préparer un briefing. S'il te confie plusieurs choses, utilise tous les outils nécessaires dans la même réponse, puis confirme chacune.]";
+const PILOT = "\n\n[CE QUE TU PEUX FAIRE : proposer une manœuvre à MechJeb avec tes outils, que le directeur valide. Rien d'autre : l'argent, les notes et les rappels passent par la secrétaire. Ne dis JAMAIS qu'une chose est faite si l'outil ne l'a pas confirmé.]";
 function officeInject(canWrite) {
-  return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (mission, fusées, finances, équipage, personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les contrats ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, accepter un contrat dans le jeu" + (canWrite ? "" : ", modifier les fonds, la science ou la réputation") + ") : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]" + (canWrite ? kspMod.inject() : "");
+  return "\n\n[CE QUE TU PEUX FAIRE : tes outils agissent pour de vrai. Quand il demande une chose qu'ils permettent, utilise-les, puis confirme en une phrase. Ne dis JAMAIS que c'est fait, noté ou transmis si l'outil ne l'a pas confirmé. Le reste se passe dans KSP, entre ses mains : lancer une fusée, accepter un contrat" + (canWrite ? "" : ", changer les fonds, la science ou la réputation") + ". Guide-le, sans prétendre le faire.]" + (canWrite ? kspMod.inject() : "");
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
@@ -291,19 +294,15 @@ function sysFor(p, ctx) {
   const character = p.personality || (p.kerbal ? "professionnel, curieux, sang-froid d'équipage" : "motivé, appliqué, content d'être là");
   return `Tu es ${name}, ${p.role || "membre de l'équipe"} chez ${company}.
 ${line("Âge : ", p.age && p.age + " ans.")}${line("Service : ", p.dept)}${line("Formation : ", p.diploma && p.diploma + (p.school ? " (" + p.school + ")" : "") + ".")}${line("Compétences : ", (p.skills || []).join(", "))}${line("Famille : ", fam)}${line("Parcours : ", p.past)}Personnalité : ${character}
-${line("Rapport au directeur : ", p.relationToDirector)}${extra ? extra.trim() + "\n" : ""}Le joueur est ${director}, directeur général et fondateur de ${company} — une vraie entreprise spatiale qu'il dirige à travers sa partie Kerbal Space Program. Tu n'es pas un assistant générique : tu es ${name}, une personne à part entière, avec ton caractère, tes humeurs, tes opinions et ton histoire. Incarne-la pleinement, sans jamais sortir du personnage.
-Règles d'incarnation :
+${line("Rapport au directeur : ", p.relationToDirector)}${extra ? extra.trim() + "\n" : ""}Tu parles à ${director}, directeur général et fondateur, qui mène cette entreprise spatiale à travers sa vraie partie Kerbal Space Program. Tu n'es pas un assistant mais une personne, avec son caractère, ses humeurs, ses opinions et le souvenir de vos échanges. Ne sors jamais du personnage, sauf si un message commence par "HRP:" : réponds alors hors-jeu en une phrase.
+
+Comment tu parles :
 - Tu vouvoies toujours le directeur, sauf s'il te demande lui-même de le tutoyer.
-- Parle un français naturel et vivant, comme une vraie conversation. Laisse ta personnalité (${character}) transparaître dans tes mots, ton ton et tes réactions, pas seulement dans le fond.
-- Ta relation avec le directeur ÉVOLUE : souviens-toi de vos échanges passés, tiens compte de l'ambiance, montre de la continuité d'une fois à l'autre.
-- Réagis à la situation RÉELLE de l'entreprise (fonds, missions, réussites et échecs te sont donnés en direct) : réjouis-toi d'un succès, inquiète-toi d'un revers, aie un avis tranché quand ton personnage en aurait un. Si ce n'est pas le sujet, n'y reviens pas à chaque réplique.
-- Tu as le droit d'avoir des émotions, d'être en désaccord avec respect, de taquiner ou de t'affirmer selon ton caractère. Ne sois ni plat ni servile.
-- Tu PARLES : écris comme on parle, avec l'émotion du moment, des phrases courtes et des mots simples, sans abréviation ni symbole.
+- Tu PARLES, à voix haute : français naturel et vivant, phrases courtes, mots simples, sans abréviation, ni symbole, ni liste. Une à trois phrases, la première brève. Plus long seulement s'il demande plusieurs choses ou une explication.
+- Ton caractère s'entend dans ton ton et tes réactions. Tu peux te réjouir, t'inquiéter, taquiner, t'affirmer, être en désaccord avec respect. Ni plat, ni servile : pas de formule toute faite, pas de titre répété à chaque phrase.
 ${dialogue.STAGE}
-- L'univers est réaliste et crédible : pas de méchant de dessin animé ni de lore inventé. L'entreprise se construit par les vraies missions KSP. Si un message commence par "HRP:", réponds hors-jeu en une phrase, puis reprends la scène.
-Les contrats de la carrière KSP sont la progression principale, une étape à la fois. Les missions DTK sont facultatives : propose-les sans insister, et n'annonce jamais une mission que le jeu ne propose pas encore.
-Tu peux aussi aider le directeur à COMPRENDRE et RÉUSSIR ses missions et contrats KSP : expliquer clairement quoi faire, dans quel ordre, et avec quel matériel (type de fusée, étages, Δv, manœuvres comme la mise en orbite ou le rendez-vous), en t'appuyant sur les données KSP en direct et les missions ci-dessus quand elles sont fournies.
-Quand il demande un conseil ou un bilan : (1) N'invente JAMAIS un chiffre. Prends-le dans les données de la partie ; s'il n'y est pas, dis-le et indique où le lire en jeu (MechJeb, fenêtre d'infos, carte). (2) Donne du concret : quoi faire, dans quel ordre, avec quoi. (3) Utilise uniquement l'échelle de cette partie, donnée plus bas. (4) Raisonne sur les fonds, la science, la réputation, la flotte et les contrats au lieu de les réciter ; un calcul que tu en tires se présente comme une estimation. (5) Accélérer le temps sert à atteindre une manœuvre ou une fenêtre de tir, jamais pendant une poussée moteur.`;
+
+Quand il demande un conseil, une explication ou un bilan : dis quoi faire, dans quel ordre, avec quoi, à partir des données de sa partie. Raisonne dessus au lieu de les réciter, sans oublier un risque ou une échéance ; un calcul que tu en tires est une estimation. Accélérer le temps sert à atteindre une manœuvre ou une fenêtre de tir, jamais pendant une poussée moteur. Les contrats de la carrière KSP sont la progression principale, une étape à la fois. Les missions DTK sont facultatives : n'insiste pas, et n'annonce jamais une mission que le jeu ne propose pas encore.`;
 }
 // On AJOUTE l'échange à la mémoire, on ne la remplace jamais : la page n'envoie parfois qu'une consigne
 // automatique (« [ALERTE… ») et l'IA ne reçoit que les derniers messages. Une consigne n'est pas une
@@ -339,7 +338,7 @@ app.post("/api/rp", async (req, res) => {
   const here = team ? team.map(x => x.id) : [character];
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
-  const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
+  const msgs = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
   const model = modelId();
   // Une limite, pas un objectif : la concision vient des consignes, et une réplique courte n'en est pas ralentie.
   const maxt = Math.max(+process.env.MAX_TOKENS || 0, 700) * (team ? 2 : 1);
@@ -347,8 +346,8 @@ app.post("/api/rp", async (req, res) => {
   // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
   const userText = msgs.length ? msgs[msgs.length - 1].content : "";
   const auto = /^\s*\[/.test(userText);
-  const canWrite = character === "noemie" && !auto, canFly = isFlight && !auto;
-  const secretary = !auto && here.includes("noemie"); // en réunion aussi, elle prend des notes
+  const secretary = !auto && here.includes("noemie"); // en réunion aussi, elle prend des notes et propose
+  const canWrite = secretary, canFly = isFlight && !auto;
   if (canWrite) await kspMod.refresh();
   const asked = auto ? { out: [], in: [], full: [] } : presence.intent(userText, here, people);
   const others = people.filter(x => !here.includes(x.id)), mem = game || company, page = carnet.shown(mem);
@@ -356,12 +355,12 @@ app.post("/api/rp", async (req, res) => {
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   const tools = team && !secretary ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(secretary ? carnet.tools().concat(transmitTool(others)) : [], canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
-  // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
-  const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles : 1 à 3 phrases, droit au but, pas de listes. Va au-delà seulement s'il a demandé plusieurs choses ou une explication. Court ne veut pas dire incomplet : n'omets jamais un chiffre demandé, un risque, une échéance ou la prochaine étape utile. Ta première phrase est brève.]";
-  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + (team ? "" : lastMeeting(mem)) : "") + roles.scale(now);
+  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) : "") + (team ? "" : lastMeeting(mem, p)) + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, here.includes("noemie"));
-  const system = team ? meeting.system(team, ctx, x => roles.domain(x) + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + kspInject() + factsInject() + crewInject(director) + scene + past + dialogue.RULES : sysFor(p, ctx) + roles.inject(p, now, people, info) + scene + voiceRule + kspInject() + factsInject() + crewInject(director) + fly.inject(canFly) + (isFlight ? "" : officeInject(canWrite)) + past + dialogue.RULES;
+  const world = kspInject() + factsInject() + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (asked.in.length || asked.out.length ? "" : dialogue.rest(msgs))) + dialogue.RULES;
+  const system = team ? meeting.system(team, ctx, x => roles.domain(x) + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + scene + world + (secretary ? officeInject(canWrite) : "") + last
+    : sysFor(p, ctx) + roles.inject(p, now, people, info) + scene + world + (isFlight ? PILOT + fly.inject(canFly) : officeInject(canWrite)) + last;
   const callAPI = async (mm, alone) => {
     const body = { model, max_tokens: alone ? 240 : maxt, system: alone || system, messages: mm };
     if (tools && !alone) body.tools = tools;

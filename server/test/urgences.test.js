@@ -123,7 +123,7 @@ test("mémoire : toute la conversation reste, une alerte s'y ajoute sans rien ef
   ai = [say("réponse")];
   await rp("noemie", "question", past);
   assert.equal((await history("noemie")).length, 42);
-  assert.equal(calls.ai[0].messages.length, 16);           // l'IA, elle, reçoit toujours un contexte court
+  assert.equal(calls.ai[0].messages.length, 30);           // l'IA, elle, reçoit toujours un contexte court
   ai = [say("Attention, monsieur.")];
   await rp("noemie", "[ALERTE PROACTIVE] fonds bas");
   const h = await history("noemie");

@@ -57,6 +57,6 @@ function inject(game, full) {
   if (!seen.length) return full ? "\n\n[REGISTRE DES ACTIONS : aucune action enregistrée dans cette partie.]" : "";
   const older = full ? l.length - seen.length : 0;
   return "\n\n[REGISTRE DES ACTIONS de cette partie, tenu par DTK d'après les réponses du jeu et des outils, de la plus ancienne à la plus récente" + (older ? " (" + older + " plus anciennes ne sont pas citées)" : "") + " : " + seen.map(line).join(" | ") +
-    " | FIN. C'est ta mémoire sûre : si la conversation dit autre chose, le registre a raison. Ne dis réussi que ce qui est RÉUSSI, et ne confonds jamais PAS CONFIRMÉ avec réussi ou échoué. Si on te parle d'une action qui n'y est pas, dis que tu n'en as pas la trace. Les chiffres de l'instant dans KSP priment sur les totaux écrits ici : le directeur a pu dépenser depuis, ou recharger une sauvegarde plus ancienne qui efface une action. N'en parle que si c'est utile à sa demande.]";
+    " | FIN. C'est ta mémoire sûre : elle prime sur la conversation. Seul RÉUSSI veut dire réussi ; PAS CONFIRMÉ n'est ni réussi ni échoué. Si on te parle d'une action absente d'ici, dis que tu n'en as pas la trace. Les chiffres actuels de KSP priment sur les totaux écrits ici : le directeur a pu dépenser, ou recharger une sauvegarde plus ancienne. N'en parle que si c'est utile.]";
 }
 module.exports = { open, put, screen, items, forget, inject };

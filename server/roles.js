@@ -56,7 +56,7 @@ function scale(d) {
 function inject(p, d, people, c) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
   return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce que la partie en dit maintenant : " + f + "." : " Tu n'as pas de données de la partie pour ton service en ce moment : dis-le si on te demande un chiffre.") +
-    " Tu parles depuis ce métier : c'est lui qui guide ton avis et ce qui t'inquiète. Tes sujets sont l'entreprise et la partie ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce que la partie en dit ; pour un avis de spécialiste, dis lequel de tes collègues le donnerait et pourquoi, sans parler à sa place." +
+    " C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce que la partie en dit et nomme le collègue qui en saurait plus, sans parler à sa place." +
     (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + " Personne d'autre ne travaille ici : si un métier manque, dis que le poste est à pourvoir.]";
 }
 module.exports = { inject, facts, domain, scale };

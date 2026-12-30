@@ -70,6 +70,12 @@ function getMemory(company, character) {
   return (c[_k(company, character)] || {}).messages || [];
 }
 
+// Date du dernier échange avec ce personnage, 0 s'il n'y en a pas.
+function lastAt(company, character) {
+  if (mode === "sqlite") return (db.prepare("SELECT updated FROM rpmem WHERE company=? AND character=?").get(String(company || ""), String(character || "")) || {}).updated || 0;
+  return (_loadJson()[_k(company, character)] || {}).updated || 0;
+}
+
 function setMemory(company, character, messages) {
   const trimmed = (messages || []).slice(-80); // borne : on garde les 80 derniers tours
   const now = Date.now();
@@ -115,4 +121,4 @@ function addPoint(game, save, now) {
 }
 const getHistory = game => _hist()[game] || [];
 
-module.exports = { init, getMemory, setMemory, clearMemory, addPoint, getHistory, backend: () => mode };
+module.exports = { init, getMemory, lastAt, setMemory, clearMemory, addPoint, getHistory, backend: () => mode };

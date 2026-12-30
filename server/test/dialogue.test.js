@@ -1,7 +1,7 @@
 "use strict";
 // La logique des répliques : mêmes règles pour tous, placées en dernier, et aucune partie de la réponse perdue.
 const test = require("node:test"), { before, after } = test, assert = require("node:assert/strict"), http = require("http"), fs = require("fs"), os = require("os"), path = require("path"), { spawn } = require("child_process");
-const { RULES, whole, join } = require("../dialogue");
+const { RULES, whole, join, history, rest, pause } = require("../dialogue");
 let fake, dir, srv, base, ai = [], calls = [];
 const say = (t, stop) => ({ stop_reason: stop || "end_turn", content: [{ type: "text", text: t }] });
 const rp = async (character, messages, more) => (await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages, company: "C", game: "d", colleagues: ["noemie", "helene", "dimitri"] }, more)) })).json();
@@ -46,4 +46,20 @@ test("une réponse trop longue s'arrête à une phrase complète", async () => {
   assert.equal(whole("Oui. Il faut 9.5 tonnes ! Ensuite, le mote"), "Oui. Il faut 9.5 tonnes !"); assert.equal(whole("Sans point"), "Sans point");
   ai = [say("D'abord la capsule. Puis le para", "max_tokens")];
   assert.equal((await rp("helene", [{ role: "user", content: "Explique tout" }])).reply, "D'abord la capsule.");
+});
+test("longue conversation : l'IA relit trente messages, sans les vieilles mises en scène à imiter", () => {
+  const l = Array.from({ length: 50 }, (_, i) => i % 2 ? { role: "assistant", content: "*Noémie sourit.* Réponse " + i + "." } : { role: "user", content: "Question " + i }), h = history(l);
+  assert.equal(h.length, 30); assert.equal(h.filter(m => /\*/.test(m.content)).length, 2); assert.match(h.at(-1).content, /^\*Noémie sourit\.\* Réponse 49/); assert.equal(h[1].content, "Réponse 21.");
+  assert.equal(history([{ role: "assistant", content: "*Elle attend.*" }, l[1], l[3]])[0].content, "*Elle attend.*");   // jamais de message vide
+  assert.match(rest(h), /parle directement/); assert.equal(rest([{ role: "assistant", content: "Bonjour." }]), "");
+});
+test("après une pause, elle sait que du temps a passé", () => {
+  assert.equal(pause(0), ""); assert.equal(pause(1e9, 1e9 + 60000), ""); assert.match(pause(1e9, 1e9 + 9 * 3600000), /9 heures/); assert.match(pause(1e9, 1e9 + 50 * 3600000), /2 jours/);
+});
+test("réunion : Noémie peut y proposer un changement, et chacun s'en souvient ensuite en tête-à-tête", async () => {
+  calls = []; ai = [say("Noémie : Je prépare ça.\nHélène : Prenez la capsule.")];
+  await rp("reunion", [{ role: "user", content: "Quel étage choisir ?" }], { people: ["noemie", "helene"] });
+  assert.ok(calls[0].tools.some(t => t.name === "propose_ksp"));
+  calls = []; await rp("helene", talk); assert.match(calls[0].system, /DERNIÈRE RÉUNION.*Quel étage choisir/);
+  calls = []; await rp("dimitri", talk); assert.doesNotMatch(calls[0].system, /DERNIÈRE RÉUNION/);
 });

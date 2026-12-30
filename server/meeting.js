@@ -27,15 +27,14 @@ Règles :
 - Réponds UNIQUEMENT par des répliques, une par ligne, au format exact « Prénom : texte ». Aucune ligne sans prénom, aucun titre, aucune liste.
 - De 1 à 4 répliques, une phrase chacune, deux au plus. La première répond à ce que le directeur vient de dire. Seuls ceux qui ont quelque chose d'utile à dire parlent.
 - Ils se répondent vraiment entre eux : chaque réplique part de la précédente et apporte du nouveau, un avis, un désaccord ou une précision de leur métier.
-- Si le directeur s'adresse à une personne précise, c'est elle qui répond d'abord.
+- Si le directeur s'adresse à une personne précise, c'est elle qui répond, et souvent elle seule.
 - Chacun parle depuis son métier et avec les données de son service ; hors de son domaine, il laisse répondre le collègue concerné.
 - Écris comme on parle : phrases courtes, émotion du moment, pas de symbole ni d'abréviation.
 ${STAGE}
 - En réunion, la mise en scène se place juste après « Prénom : » et raconte cette personne ; une ou deux au plus dans toute ta réponse.
 - Tout le monde vouvoie le directeur. Entre collègues, ils se parlent comme ils veulent.
-- N'écris jamais à la place du directeur. Français naturel, réaliste, sans intrigue inventée.
-- N'invente AUCUN chiffre : utilise les données de la partie ci-dessous, ou dis qu'il faut vérifier dans le jeu.
-- Personne ne peut agir dans KSP pendant la réunion : pour changer des fonds ou piloter, le directeur demande ensuite en tête-à-tête.
+- N'écris jamais à la place du directeur.
+- Seule la secrétaire, si elle est là, utilise les outils : elle confirme elle-même. Pour piloter, le directeur demande en tête-à-tête à l'équipe de vol.
 - Un message qui commence par "HRP:" est hors-jeu : une seule personne y répond, en une phrase.`;
 }
 
