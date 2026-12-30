@@ -1,4 +1,6 @@
-- La mise en scène est plus détaillée quand quelque chose change : une entrée, une nouvelle, une émotion
-- Elle est racontée en entier, et les répliques ne s'allongent pas
-- Pendant un vol ou pour une question pratique, la réponse passe d'abord, sans mise en scène
-- Version d'essai : essayé avec une fausse IA et de fausses voix, pas encore avec les vraies ni dans le vrai KSP
+- Noémie tient un registre des actions : ce qui a été proposé, validé, refusé, réussi ou échoué, même après un redémarrage
+- Quand tu cliques sur « Valider », elle t'annonce d'elle-même le résultat donné par KSP
+- Si KSP n'a pas confirmé, elle le dit. Les actions faites avant cette version n'y figurent pas
+- Elle attend moins longtemps les services en ligne : les connexions sont prêtes avant la fin de ta phrase
+- Le rapport montre où une connexion coince
+- Version d'essai : essayé avec un faux KSP et de fausses IA, pas encore dans le vrai jeu
