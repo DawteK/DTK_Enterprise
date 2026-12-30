@@ -75,6 +75,7 @@
       const tab=$("nav-"+key);
       if(tab) tab.addEventListener("click",()=>setView(key));
     });
+    document.querySelectorAll("[data-go]").forEach(button=>button.addEventListener("click",()=>setView(button.dataset.go)));
     const crew=$("nav-equipage");
     if(crew) crew.addEventListener("click",()=>setView("equipage"));
     const menu=$("nav-menu");
