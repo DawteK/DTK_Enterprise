@@ -1,6 +1,6 @@
-- Chaque employé réfléchit par lui-même : en réunion, chacun répond après avoir écouté les autres, garde ses avis et ses tâches
-- Noémie répartit le travail, dit qui s'en occupe déjà et qui est surchargé
-- Elle peut proposer une embauche, un adjoint ou un départ : rien ne change sans ton accord
-- Menu, Personnel : les tâches de chacun et le nombre maximum d'employés (8 au départ)
-- Une réunion coûte un peu plus cher : un appel à Claude par personne qui parle
-- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni avec les vraies voix
+- Demande à ta secrétaire de configurer MechJeb : elle règle l'orbite, le virage, les limites et les étages d'après ta fusée ouverte dans KSP
+- Une carte montre chaque réglage ; rien ne change sans ton accord
+- Si l'orbite est hors de portée, elle te dit combien il manque
+- Il faut la fusée sur le pas de tir, avec la pièce MechJeb à bord
+- Pas encore réglé par DTK : le mode PVG, donc les fusées avec Real Fuels
+- Version d'essai : essayé avec un faux MechJeb et une fausse IA, pas encore dans le vrai jeu
