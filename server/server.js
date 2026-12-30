@@ -8,13 +8,12 @@ const path = require("path");
 
 const app = express();
 // Le site est servi sur la même origine locale : CORS global n'est pas nécessaire.
- // Les clients natifs (pont Python) n'envoient pas d'en-tête Origin.
+// Les clients natifs (pont Python) n'envoient pas d'en-tête Origin.
 const localPort = process.env.PORT || 8787;
 const localOrigins = new Set([ "http://localhost:" + localPort, "http://127.0.0.1:" + localPort ]);
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  const mutating = ["POST", "PUT", "PATCH", "DELETE"].includes(req.method);
-  if (origin && mutating && !localOrigins.has(origin)) {
+  if (origin && !localOrigins.has(origin)) {
     return res.status(403).json({ error: "origine refusée : l'API locale n'accepte que l'interface DTK" });
   }
   if (req.method === "OPTIONS") return res.sendStatus(204);
