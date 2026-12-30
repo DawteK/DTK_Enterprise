@@ -201,7 +201,7 @@ namespace DTKEnterprise
         {
             HttpListenerRequest req = ctx.Request;
             string path = (req.Url.AbsolutePath ?? "").TrimEnd('/');
-            string resp = "{\\"error\\":\\"requête invalide\\"}";
+            string resp = "{\"error\":\"requête invalide\"}";
             int status = 200;
 
             // Refuse les appels provenant d'une page web. Les clients natifs n'envoient pas Origin.
