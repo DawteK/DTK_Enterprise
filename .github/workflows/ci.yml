@@ -4,6 +4,7 @@ on:
   push:
     branches:
       - refonte/interface-shell-v1
+      - integration/rapport-diagnostic-v1
   pull_request:
     branches:
       - main
