@@ -709,14 +709,14 @@ function rpView(){
       <button class="rplink" data-a="writetoggle">⌨ écrire</button>
       <button class="rplink" data-a="back">Changer de personne</button>
       <button class="rplink" data-a="memory">Souvenirs</button>
-      ${rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
+      <button class="rplink" data-a="forget">Oublier</button>
       <button class="rplink" data-a="min">▾ réduire</button>
     </div>`;
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
   const memB=C.querySelector('[data-a="memory"]'); if(memB) memB.onclick=()=>{ const panel=$("rpMemoryPanel"); if(!panel)return; panel.hidden=!panel.hidden; C.classList.toggle("memory-open",!panel.hidden); if(!panel.hidden) rpLoadMemory(); };
-  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}).catch(()=>{}); rpNotice=""; rpView(); toast("Conversation et souvenirs oubliés","ok"); };
+  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=async()=>{ rpStopListen(); fgB.disabled=true; const previous=rpMsgs.slice(); try{ const response=await fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); if(!response.ok) throw new Error("Le serveur n'a pas confirmé l'effacement."); rpMsgs=[]; rpSaveMsgs(rpChar.id); rpNotice=""; rpView(); toast("Conversation et souvenirs oubliés","ok"); }catch(error){ rpMsgs=previous; rpNotice=error.message||"Impossible de confirmer l'effacement auprès du serveur."; rpView(); toast("Effacement non confirmé","bad"); } };
   const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
   const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
   const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(); };
