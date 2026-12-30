@@ -302,7 +302,7 @@ namespace DTKEnterprise
         static bool TryParseNumber(string body, string key, out double value)
         {
             value = 0;
-            Match m = Regex.Match(body ?? "", "\\"" + key + "\\"\\s*:\\s*(-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)");
+            Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*(-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)");
             return m.Success &&
                 double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value) &&
                 !double.IsNaN(value) && !double.IsInfinity(value);
