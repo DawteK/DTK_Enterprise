@@ -1,6 +1,5 @@
-- Demande à ta secrétaire de configurer MechJeb : elle règle l'orbite, le virage, les limites et les étages d'après ta fusée ouverte dans KSP
-- Une carte montre chaque réglage ; rien ne change sans ton accord
-- Si l'orbite est hors de portée, elle te dit combien il manque
-- Il faut la fusée sur le pas de tir, avec la pièce MechJeb à bord
-- Pas encore réglé par DTK : le mode PVG, donc les fusées avec Real Fuels
-- Version d'essai : essayé avec un faux MechJeb et une fausse IA, pas encore dans le vrai jeu
+- Corrigé : l'équipe pouvait dire que tu n'avais pas ton parachute Mk16 alors qu'il était débloqué. Chaque employé reçoit maintenant la liste de tes pièces
+- Si tu affirmes avoir une pièce, la liste est relue avant de répondre
+- Le rapport indique les pièces disponibles vues par DTK
+- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
+- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
