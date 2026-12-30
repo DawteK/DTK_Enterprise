@@ -83,6 +83,7 @@ function burst(ms){
 function kspData(){ return (window.DTK_KSP && window.DTK_KSP.data) || null; }
 function kspConnected(){ return !!(window.DTK_KSP && window.DTK_KSP.connected); }
 function nfmt(n){ return (n==null||isNaN(n)) ? "—" : Math.round(n).toLocaleString("fr-CH"); }
+function usd(n){ return nfmt(n)+"\u00a0$"; }   // la seule monnaie de l'entreprise, partout
 
 /* ===== secrétaire : interface vocale principale ===== */
 let secEditing=false, secEditName="", secEditGender="f";
@@ -149,11 +150,16 @@ function noContract(d){
     : ["Tes contrats attendent dans KSP","Lance le jeu et ouvre ta partie : ceux du Centre de contrôle s'afficheront ici."];
 }
 function contractLabel(q){ return q.state==="active"?(q.optional?"Demande d'investisseur en cours, facultative":"Contrat en cours"):(q.optional?"Demande d'investisseur, facultative, à accepter dans KSP":"Contrat proposé, à accepter dans KSP"); }
-// Au-delà, la liste sortirait de l'écran : le reste se lit au Centre de contrôle.
+// Le contrat dont on regarde le plan : celui qu'on a choisi, sinon le premier.
+let questPick=null;
+function questNow(d){ const l=kspContracts(d); return l.find(q=>q.id===questPick)||l[0]||null; }
+function openQuest(id){ questPick=id; renderQuests(); window.DTK_BUREAU.plan(); }
+function nextStep(q){ const s=(q.steps||[]).find(x=>!x.done); return s?s.title:q.objective||""; }
+// Au-delà, la liste des contrats proposés sortirait de l'écran : le reste se lit au Centre de contrôle.
 const ROWS=5;
 function renderQuests(){
   const main=$("mission"), box=$("questBox"); if(!main||!box) return;
-  const d=kspData(), list=kspContracts(d), q=list[0];
+  const d=kspData(), list=kspContracts(d), q=list[0], active=list.filter(x=>x.state==="active");
   if(!q){
     const [t,sub]=noContract(d);
     main.className="mission none";
@@ -161,20 +167,30 @@ function renderQuests(){
       ? `<h2>${t}</h2><p class="msDir">${sub}</p>`
       : window.DTK_LOADING.waiting() ? `<h2><span class="spin"></span> Lecture de ta partie KSP</h2><p class="msDir">Ta mission, tes fonds et ta flotte arrivent.</p>`
       : `<h2>KSP n'est pas connecté</h2><p class="msDir">Lance le jeu et ouvre ta partie : ta mission, tes fonds et ta flotte s'afficheront ici.</p>`;
+  } else if(active.length>1){
+    // Plusieurs contrats acceptés : tous visibles d'un coup, plus serrés quand ils sont nombreux.
+    const n=active.length;
+    main.className="mission many "+(n<3?"two":n<4?"three":n<7?"rows":"rows cols");
+    main.innerHTML=`<div class="msState">${n} contrats en cours</div><div class="msList">`+active.map(x=>`<button class="msItem" data-q="${esc(x.id)}" title="${esc(x.title)}">
+        <span class="msTop"><b>${esc(x.title)}</b>${(x.rewards||{}).funds?`<span class="msPay">${usd(x.rewards.funds)}</span>`:""}</span>
+        ${n<4?`<span class="msNext">${esc(nextStep(x))}</span>`:""}</button>`).join("")+`</div>`;
+    main.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>openQuest(b.dataset.q));
   } else {
     main.className="mission "+q.state;
     main.innerHTML=`<div class="msState">${contractLabel(q)}</div>
       <h2>${esc(q.title)}</h2>
       ${q.objective?`<p class="msObj">${esc(q.objective)}</p>`:""}
       <button class="hm-text" id="msMore">Voir le plan de vol</button>`;
-    $("msMore").onclick=()=>window.DTK_BUREAU.open("mission");
+    $("msMore").onclick=()=>openQuest(q.id);
   }
   // La carrière garde la place : les missions DTK, trois au plus, viennent après.
-  const side=list.slice(1).filter(x=>x.optional), career=list.slice(1).filter(x=>!x.optional), shown=career.slice(0,ROWS-side.length).concat(side), more=list.length-1-shown.length;
+  const others=list.filter(x=>x!==questNow(d)), on=others.filter(x=>x.state==="active"), side=others.filter(x=>x.state!=="active"&&x.optional), career=others.filter(x=>x.state!=="active"&&!x.optional);
+  const shown=on.concat(career.slice(0,Math.max(0,ROWS-on.length-side.length)),side), more=others.length-shown.length;
   box.hidden=!shown.length;
-  box.innerHTML=shown.length?`<div class="quests">`+shown.map(x=>`<div class="quest ${x.state}">
+  box.innerHTML=shown.length?`<div class="quests">`+shown.map(x=>`<button class="quest ${x.state}" data-q="${esc(x.id)}">
         <div class="qtop"><span class="qtitle">${esc(x.title)}${x.optional?` <i>${esc(x.client||"DTK")}, facultatif</i>`:""}</span><span class="qstate ${x.state}">${x.state==="active"?"en cours":"à accepter"}</span></div>
-      </div>`).join("")+`</div>${more?`<p class="note">Et ${more} de plus au Centre de contrôle de KSP.</p>`:""}`:"";
+      </button>`).join("")+`</div>${more?`<p class="note">Et ${more} de plus au Centre de contrôle de KSP.</p>`:""}`:"";
+  box.querySelectorAll("[data-q]").forEach(b=>b.onclick=()=>openQuest(b.dataset.q));
 }
 
 /* ===== mise à jour depuis KSP (appelée par ksp.js à chaque sondage) ===== */
@@ -685,7 +701,7 @@ function rpProactive(d){
     const news=[];   // tout ce qui vient d'arriver : rien n'est laissé de côté
     // 1) Fonds bas (réarmé quand ça remonte)
     if(s.funds!=null){
-      if(s.funds<12000 && !_proFundsLow){ _proFundsLow=true; news.push("Les caisses sont basses, "+Math.round(s.funds).toLocaleString('fr-CH')+" en fonds — mieux vaut un contrat rentable avant de relancer."); }
+      if(s.funds<12000 && !_proFundsLow){ _proFundsLow=true; news.push("Les caisses sont basses, "+usd(s.funds)+" — mieux vaut un contrat rentable avant de relancer."); }
       if(s.funds>=20000) _proFundsLow=false;
     }
     // 2) Nouvelle étape de la carrière, ou mission DTK. Les autres contrats du jeu changent sans cesse : pas d'annonce.

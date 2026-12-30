@@ -104,8 +104,9 @@
   const head=(t,sub)=>`<div class="panHead"><div><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close>Fermer</button></div>`;
   const off=()=>window.DTK_LOADING.waiting()?"Lecture de ta partie KSP…":"KSP n'est pas connecté. Lance le jeu et ouvre ta partie : tout se remplira ici.";
 
-  /* ----- la mission : le premier contrat de la liste (même règle que l'accueil) ----- */
-  const current=d=>kspContracts(d)[0]||null;
+  /* ----- la mission : le contrat choisi, sinon le premier de la liste ----- */
+  const current=d=>questNow(d);   // js/dtk.js est chargé après
+  function plan(){ open("mission"); tab($("v-mission"),"plan"); }
   const isRss=d=>!!(d&&d.atelier&&d.atelier.rss);
   // Ce que la mission demande à la fusée : une altitude, ou une orbite.
   function goal(m,d){
@@ -136,7 +137,7 @@
     if(!m) { const [t,sub]=noContract(d); put($("missionHead"),head(on?t:"Mission",on?sub:off())); return put($("missionPlan"),""); }
     // Une fois accepté, le jeu donne ses étapes : elles remplacent le schéma. Ce qui reste à faire d'abord, six lignes au plus.
     const todo=(m.steps||[]).slice().sort((a,b)=>a.done-b.done).slice(0,6), g=todo.length?null:goal(m,d), r=m.rewards||{}, rss=isRss(d);
-    const gain=[r.funds?"+ "+nf(r.funds)+" fonds":"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
+    const gain=[r.funds?"+ "+usd(r.funds):"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
     put($("missionHead"),head(esc(m.title),esc(m.objective||"")));
     put($("missionPlan"),(g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
       (todo.length?`<ul class="steps">${todo.map(x=>`<li class="${x.done?"done":""}">${x.done?"Fait : ":""}${esc(x.title)}</li>`).join("")}</ul>`:"")+
@@ -222,7 +223,7 @@
     const top=v.orbit?nf(v.dv)+" m/s de delta-v":v.alt?"sommet estimé "+(v.alt[1]==null?"au moins "+kmt(v.alt[0]):kmt(v.alt[0])+" à "+kmt(v.alt[1])):"", state=!res?"":!res.diff?res.text:res.diff.length?`« ${res.name} » diffère du plan.`:`« ${res.name} » correspond au plan.`;
     const check=`<div class="planBtns"><button class="rpbtn" id="planCheck">Comparer avec ma fusée</button><button class="rplink" id="planDel">Supprimer ce plan</button></div>${res?`<p class="planDiff ${res.diff&&!res.diff.length?"good":"hot"}" role="status">${esc(state)}</p>${(res.diff||[]).length?`<ul class="planTips">${res.diff.map(x=>`<li>${esc(x)}</li>`).join("")}</ul>`:""}`:""}`;
     const redraw=put(box,`<div class="studyHead"><h3 class="secHead">${esc(v.title)} <span>par ${esc(it.by)}, ${when(it.at)}</span></h3>${plans.length>1?`<select id="planPick" aria-label="Choisir un plan">${plans.map(x=>`<option value="${esc(x.id)}"${x===it?" selected":""}>${esc(x.plan.title)}, ${when(x.at)}</option>`).join("")}</select>`:""}</div>
-      <p class="planFacts">${[nd(v.mass,2)+" t",nf(v.cost)+" fonds",top].filter(Boolean).join(", ")}</p>
+      <p class="planFacts">${[nd(v.mass,2)+" t",usd(v.cost),top].filter(Boolean).join(", ")}</p>
       <div class="planBox">${DTK_ART.blueprint(v)}<div class="planInfo">
         <div class="tabs">${Object.keys(SIDE_NAMES).map(k=>`<button data-side="${k}" aria-pressed="${k===side}">${SIDE_NAMES[k]}</button>`).join("")}</div>
         <div class="planSide" tabindex="0">${side==="controles"?check:""}${SIDES[side](v)}</div>
@@ -246,36 +247,37 @@
   function drawMoney(d,on){
     const box=$("money"), s=(on&&d.save)||{}; if(!on) return put(box,head("Finances",off()));
     loadHist(d);
-    const i=s.funds!=null?1:2, name=i===1?"fonds":"science", sym=i===1?"√ ":"", now=i===1?s.funds:s.science;
+    const i=s.funds!=null?1:2, name=i===1?"fonds":"science", amt=i===1?usd:nf, now=i===1?s.funds:s.science;
     if(now==null) return put(box,head("Finances","Cette partie n'a ni fonds ni science : en Bac à sable, tout est gratuit."));
-    const pts=hist.filter(p=>p[i]!=null).slice(-120), m=current(d), gain=i===1&&m&&(m.rewards||{}).funds, after=gain?now+gain:null;
+    const pts=hist.filter(p=>p[i]!=null).slice(-120), run=i===1?kspContracts(d).filter(q=>q.state==="active"&&(q.rewards||{}).funds):[], m=current(d),
+      gain=run.length>1?run.reduce((t,q)=>t+q.rewards.funds,0):i===1&&m&&(m.rewards||{}).funds, ifok=run.length>1?`Si tes ${run.length} contrats en cours réussissent`:m?`Si « ${m.title} » réussit`:"", after=gain?now+gain:null;
     const diff=pts.length>1?now-pts[0][i]:null;
     let chart=`<p class="note big">La courbe commence aujourd'hui : elle gagnera une marche à chaque changement ${i===1?"de tes fonds":"de ta science"} dans KSP.</p>`;
     if(pts.length>1){
-      const W=870,Hh=262,L=84,Rr=after!=null?120:24,T=26,B=36, vals=pts.map(p=>p[i]).concat(after!=null?[after]:[]);
+      const W=870,Hh=262,L=i===1?104:84,Rr=after!=null?120:24,T=26,B=36, vals=pts.map(p=>p[i]).concat(after!=null?[after]:[]);
       let lo=Math.min(0,...vals), hi=Math.max(...vals,1); const raw=(hi-lo)/3, p10=Math.pow(10,Math.floor(Math.log10(raw))), st=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=raw); hi=Math.ceil(hi/st)*st; lo=Math.floor(lo/st)*st;
       const x=k=>L+(W-L-Rr)*k/(pts.length-1), y=v=>T+(Hh-T-B)*(hi-v)/(hi-lo);
       let path=`M${x(0)} ${y(pts[0][i])}`; for(let k=1;k<pts.length;k++) path+=`H${x(k).toFixed(1)}V${y(pts[k][i]).toFixed(1)}`;
-      let grid=""; for(let v=lo;v<=hi+st/2;v+=st) grid+=`<path d="M${L} ${y(v)}H${W}" stroke="#26343a"/><text x="${L-12}" y="${y(v)+5}" text-anchor="end">${nf(v)}</text>`;
+      let grid=""; for(let v=lo;v<=hi+st/2;v+=st) grid+=`<path d="M${L} ${y(v)}H${W}" stroke="#26343a"/><text x="${L-12}" y="${y(v)+5}" text-anchor="end">${amt(v)}</text>`;
       const lx=x(pts.length-1), ly=y(pts[pts.length-1][i]);
-      chart=`<div class="curve"><svg role="img" aria-label="Évolution des ${name}, de ${nf(pts[0][i])} à ${nf(now)}" viewBox="0 0 ${W} ${Hh}"><g font-size="15" fill="#b9cacb">${grid}<text x="${L}" y="${Hh-8}">${when(pts[0][0])}</text><text x="${lx}" y="${Hh-8}" text-anchor="end">${when(pts[pts.length-1][0])}</text></g>
-        ${after!=null?`<path d="M${lx} ${ly}H${lx+46}V${y(after)}H${lx+62}" fill="none" stroke="#7fa3b0" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${lx+62}" cy="${y(after)}" r="4" fill="#7fa3b0"/><text x="${lx+52}" y="${y(after)-10}" text-anchor="middle" font-size="15" fill="#b9cacb">si réussie</text>`:""}
+      chart=`<div class="curve"><svg role="img" aria-label="Évolution des ${name}, de ${amt(pts[0][i])} à ${amt(now)}" viewBox="0 0 ${W} ${Hh}"><g font-size="15" fill="#b9cacb">${grid}<text x="${L}" y="${Hh-8}">${when(pts[0][0])}</text><text x="${lx}" y="${Hh-8}" text-anchor="end">${when(pts[pts.length-1][0])}</text></g>
+        ${after!=null?`<path d="M${lx} ${ly}H${lx+46}V${y(after)}H${lx+62}" fill="none" stroke="#7fa3b0" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${lx+62}" cy="${y(after)}" r="4" fill="#7fa3b0"/><text x="${lx+52}" y="${y(after)-10}" text-anchor="middle" font-size="15" fill="#b9cacb">si réussi</text>`:""}
         <path d="${path}" fill="none" stroke="#e8b27c" stroke-width="2.5" stroke-linejoin="round"/><g id="cur"><path d="M0 ${T}V${Hh-B}" stroke="#f3efe6" stroke-width="1" opacity="0"/><circle r="5.5" fill="#e8b27c" stroke="#10191d" stroke-width="2" cx="${lx}" cy="${ly}"/></g></svg>
         <p class="note" id="curTxt">Chaque marche est un changement lu dans KSP. Survole la courbe pour le détail.</p></div>`;
-      const html=moneyHead(name,sym,now,diff,gain,after,m)+chart;
+      const html=moneyHead(name,amt,now,diff,gain,after,ifok)+chart;
       if(put(box,html)){
         const svg=box.querySelector("svg"), dot=svg.querySelector("#cur circle"), bar=svg.querySelector("#cur path"), txt=$("curTxt"), base=txt.textContent;
         svg.onpointermove=e=>{ const r=svg.getBoundingClientRect(), k=Math.max(0,Math.min(pts.length-1,Math.round(((e.clientX-r.left)/r.width*W-L)/(W-L-Rr)*(pts.length-1)))), v=pts[k][i], dv=k?v-pts[k-1][i]:0;
           dot.setAttribute("cx",x(k)); dot.setAttribute("cy",y(v)); bar.setAttribute("transform",`translate(${x(k)} 0)`); bar.setAttribute("opacity",".5");
-          txt.textContent=`${when(pts[k][0])} : ${sym}${nf(v)}${dv?` (${dv>0?"+":"−"} ${nf(Math.abs(dv))})`:""}`; };
+          txt.textContent=`${when(pts[k][0])} : ${amt(v)}${dv?` (${dv>0?"+":"−"} ${amt(Math.abs(dv))})`:""}`; };
         svg.onpointerleave=()=>{ dot.setAttribute("cx",lx); dot.setAttribute("cy",ly); bar.setAttribute("opacity","0"); txt.textContent=base; };
       }
       return;
     }
-    put(box,moneyHead(name,sym,now,diff,gain,after,m)+chart);
+    put(box,moneyHead(name,amt,now,diff,gain,after,ifok)+chart);
   }
-  const moneyHead=(name,sym,now,diff,gain,after,m)=>head("Finances",name==="fonds"?"Tes fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici ta science.")+
-    `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${sym}${nf(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${nf(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>Si « ${esc(m.title)} » réussit</dt><dd>${sym}${nf(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${nf(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
+  const moneyHead=(name,amt,now,diff,gain,after,ifok)=>head("Finances",name==="fonds"?"Tes fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici ta science.")+
+    `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
   function drawPeople(d,on){
@@ -300,6 +302,6 @@
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
-  window.DTK_BUREAU={simulation,showPlan,open,close,refresh,seats,leave,speaking};
+  window.DTK_BUREAU={simulation,showPlan,plan,open,close,refresh,seats,leave,speaking};
   wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
 })();

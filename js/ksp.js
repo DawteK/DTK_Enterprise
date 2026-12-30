@@ -51,7 +51,7 @@
     const d=KSP.data||{}, save=d.save||{}, live=d.live||{}, c=counts(d);
     // Programme réel : seulement ce qui existe vraiment. Les fonds d'abord, en grand.
     const fig=[];
-    if(save.funds!=null)      fig.push(`<div class="fig main"><span class="kl">Fonds</span><span class="kv">√ ${nfmt(save.funds)}</span></div>`);
+    if(save.funds!=null)      fig.push(`<div class="fig main"><span class="kl">Fonds</span><span class="kv">${usd(save.funds)}</span></div>`);
     if(save.science!=null)    fig.push(`<div class="fig"><span class="kl">Science</span><span class="kv">${nfmt(save.science)}</span></div>`);
     if(save.reputation!=null) fig.push(`<div class="fig"><span class="kl">Réputation</span><span class="kv">${nfmt(save.reputation)}</span></div>`);
 

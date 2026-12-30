@@ -29,6 +29,8 @@ const immersion = require("./immersion");
 const set = (a, status, result) => { a.status = status; if (result) { a.result = result; a.said = immersion.rp(result); } heard(a); };   // said : ce que l'équipe en dit
 
 const fmt = n => Math.round(n * 100 % 100) ? n.toLocaleString("fr-CH", { maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("fr-CH");
+const amount = (k, n) => fmt(n) + (k.field === "funds" ? "\u00a0$" : "");
+const change = (k, n) => signed(n) + (k.field === "funds" ? "\u00a0$" : " en " + k.nom);   // « +5 000 $ », « +10 en science »
 const signed = n => (n > 0 ? "+" : "−") + fmt(Math.abs(n));
 
 async function call(path, payload) {
@@ -91,7 +93,7 @@ async function propose(input) {
   input = input || {};
   const r = await prepare(input), k = Object.prototype.hasOwnProperty.call(KINDS, input.kind) && KINDS[input.kind];
   if (r.ok) heard(action);
-  else if (k && Number.isFinite(input.delta)) heard({ id: crypto.randomUUID(), label: (input.delta ? signed(input.delta) : "0") + " en " + k.nom, reason: input.reason, status: "failed", result: "Pas même proposé : " + r.msg });
+  else if (k && Number.isFinite(input.delta)) heard({ id: crypto.randomUUID(), label: (input.delta ? change(k, input.delta) : "0"), reason: input.reason, status: "failed", result: "Pas même proposé : " + r.msg });
   return r;
 }
 async function prepare(input) {
@@ -112,7 +114,7 @@ async function prepare(input) {
   if (pending()) set(action, "replaced");
   action = {
     id: crypto.randomUUID(), kind: input.kind, delta, reason, before, after: before + delta,
-    label: signed(delta) + " en " + k.nom, save: openId(live), status: "pending", result: "", at: Date.now()
+    label: change(k, delta), save: openId(live), status: "pending", result: "", at: Date.now()
   };
   const capped = delta !== asked ? " Montant ramené à la limite autorisée." : "";
   return { ok: true, msg: "Proposition affichée au directeur, RIEN n'est encore appliqué : " + action.label + "." + capped };
@@ -134,7 +136,7 @@ async function confirm(id, by) {
     if (r && r.ok) {
       if (typeof r[k.field] === "number" && live) live[k.field] = r[k.field];
       const applied = typeof r.applied === "number" ? r.applied : a.delta;
-      return end("done", signed(applied) + " en " + k.nom + " appliqué dans KSP. Nouveau total : " + fmt(r[k.field]) + ".");
+      return end("done", change(k, applied) + " appliqué dans KSP. Nouveau total : " + amount(k, r[k.field]) + ".");
     }
     if (r && r.error === "timeout" && !r.cancelled) throw new Error("timeout");
     return end("failed", "Rien n'a été appliqué : " + (r && r.error === "timeout" ? frozen(r) : (r && r.error) || "réponse illisible du mod") + ".");
@@ -185,7 +187,7 @@ async function toolRun(name, input, ctx) {
 function inject() {
   const s = freshLive(); let t = "";
   if (s) {
-    const bits = Object.values(KINDS).filter(k => typeof s[k.field] === "number").map(k => k.nom + " " + fmt(s[k.field]));
+    const bits = Object.values(KINDS).filter(k => typeof s[k.field] === "number").map(k => k.nom + " " + amount(k, s[k.field]));
     if (bits.length) t += "\n\n[COMPTES DE L'ENTREPRISE, exacts à l'instant (ils priment sur tout autre chiffre donné ici) : " + bits.join(", ") + ".]";
   }
   if (other) t += "\n\n[ATTENTION : le centre spatial travaille en ce moment pour une AUTRE entreprise (« " + other + " »). Le vol en direct n'est pas le nôtre : préviens le directeur.]";

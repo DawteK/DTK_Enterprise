@@ -29,17 +29,17 @@ test("argent : proposé, validé d'un clic, et elle le sait encore après plusie
   assert.match(await read(), /aucune action enregistrée/);
   ai = [use("propose_compte", { kind: "funds", delta: 5000, reason: "test" }), say("C'est à l'écran.")];
   await rp("Ajoute 5000 en fonds");
-  assert.match(await read(), /5.000 en fonds \(motif : test\) : PROPOSÉ/);
+  assert.match(await read(), /5.000.\$ \(motif : test\) : PROPOSÉ/);
   const { action } = await (await fetch(base + "/api/mod")).json(), done = await post("/api/mod/confirm", { id: action.id });
   assert.equal(done.action.status, "done"); assert.equal(done.action.by, "bouton");
-  for (let i = 0; i < 3; i++) assert.match(await read(), /5.000 en fonds \(motif : test\) : RÉUSSI\. .*Nouveau total : 30.000/);
+  for (let i = 0; i < 3; i++) assert.match(await read(), /5.000.\$ \(motif : test\) : RÉUSSI\. .*Nouveau total : 30.000/);
 });
 test("refusé, remplacé, sans confirmation : jamais confondu avec réussi", async () => {
   await post("/api/mod/propose", { kind: "funds", delta: 1 }); const a = await post("/api/mod/propose", { kind: "funds", delta: 2 });
   await post("/api/mod/cancel", { id: a.action.id });
   game.reply = { error: "timeout" }; const b = await post("/api/mod/propose", { kind: "funds", delta: 3 }); await post("/api/mod/confirm", { id: b.action.id }); game.reply = null;
   const t = await read();
-  assert.match(t, /\+1 en fonds : remplacé/); assert.match(t, /\+2 en fonds : REFUSÉ OU ANNULÉ/); assert.match(t, /\+3 en fonds : PAS CONFIRMÉ/);
+  assert.match(t, /\+1.\$ : remplacé/); assert.match(t, /\+2.\$ : REFUSÉ OU ANNULÉ/); assert.match(t, /\+3.\$ : PAS CONFIRMÉ/);
 });
 test("les autres actions y sont aussi, avec leur vrai résultat ; un collègue ne voit que la partie", async () => {
   ai = [use("noter", { genre: "note", texte: "Boosters" }), say("Noté.")]; await rp("Note boosters");
@@ -51,14 +51,14 @@ test("les autres actions y sont aussi, avec leur vrai résultat ; un collègue n
   assert.equal((await post("/api/actions/result", { id: j.actions[0].id, ok: true, result: "Panneau ouvert." })).ok, true);
   const t = await read();
   assert.match(t, /Boosters : RÉUSSI/); assert.match(t, /« rappeler » : ÉCHOUÉ/); assert.match(t, /Dimitri : appelé/); assert.match(t, /Message porté à Hélène.*prête/); assert.match(t, /finances : RÉUSSI\. Panneau ouvert/);
-  const lea = await read({ character: "lea" }); assert.match(lea, /5.000 en fonds/); assert.doesNotMatch(lea, /Boosters/);
+  const lea = await read({ character: "lea" }); assert.match(lea, /5.000.\$/); assert.doesNotMatch(lea, /Boosters/);
   const id = JSON.parse(fs.readFileSync(path.join(dir, "registre.json"))).m1[0].id;
   assert.equal((await post("/api/actions/result", { id, ok: false })).ok, false);   // la page ne réécrit pas ce que KSP a répondu
 });
 test("redémarrage, autre partie, partie supprimée", async () => {
   await post("/api/mod/propose", { kind: "funds", delta: 7 });
   await stop(); await start();
-  const t = await read(); assert.match(t, /5.000 en fonds \(motif : test\) : RÉUSSI/); assert.match(t, /\+7 en fonds : SANS RÉPONSE/);
+  const t = await read(); assert.match(t, /5.000.\$ \(motif : test\) : RÉUSSI/); assert.match(t, /\+7.\$ : SANS RÉPONSE/);
   assert.match(await read({ game: "m2" }), /aucune action enregistrée/);
   await post("/api/rp/forget", { company: "m1", character: "noemie" }); assert.match(await read(), /5.000/);   // effacer la conversation n'efface pas les faits
   await post("/api/rp/forget", { company: "m1" }); assert.match(await read(), /aucune action enregistrée/);
