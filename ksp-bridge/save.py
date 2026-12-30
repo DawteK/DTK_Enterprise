@@ -27,6 +27,42 @@ def _blocks(text, name):
         i = j
 
 
+def _split(text):
+    """Un bloc : (ses propres lignes, {sous-bloc: contenu}), sans descendre plus bas."""
+    own, subs, i = "", {}, 0
+    for m in re.finditer(r"([^\s{}]+)\s*\{", text):
+        if m.start() < i:
+            continue       # à l'intérieur du sous-bloc précédent
+        own += text[i:m.start()]
+        depth, j = 1, m.end()
+        while j < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[j], 0); j += 1
+        subs[m.group(1)], i = text[m.end():j-1], j
+    return own + text[i:], subs
+
+
+# Les premières de la carrière, telles que KSP les date (scénario ProgressTracking) : nœuds généraux, puis nœuds d'un astre.
+_FIRSTS = {"FirstLaunch", "FirstCrewToSurvive", "ReachedSpace"}
+_BODY_FIRSTS = {"Flyby", "Orbit", "Escape", "Suborbit", "Landing", "Splashdown", "ReturnFromFlyBy", "ReturnFromOrbit", "ReturnFromSurface",
+                "Rendezvous", "Docking", "Spacewalk", "SurfaceEVA", "FlagPlant", "StationConstruction", "BaseConstruction"}
+
+def _progress(block):
+    out = []
+    def add(what, body, node):
+        top, sub = _split(node)
+        dates = [d for d in (_num(top, k) for k in ("completed", "completedManned", "completedUnmanned")) if d is not None]
+        if dates:
+            out.append({"what": what, "body": body, "ut": min(dates), "vessel": _first(sub.get("vessel", ""), "name") or "", "crew": re.findall(r"(?m)^\s*crews\s*=\s*(.+?)\s*$", sub.get("crew", ""))})
+    for prog in _blocks(block, "Progress"):
+        for name, node in _split(prog)[1].items():
+            if name in _FIRSTS: add(name, "", node)
+            elif not name.startswith("Records"):
+                for what, sub in _split(node)[1].items():
+                    if what in _BODY_FIRSTS: add(what, name, sub)
+        break
+    return sorted(out, key=lambda f: f["ut"])
+
+
 def _first(text, key):
     m = re.search(r"(?m)^\s*" + re.escape(key) + r"\s*=\s*(.+?)\s*$", text)
     return m.group(1) if m else None
@@ -47,6 +83,8 @@ def read_save(path, max_vessels=40):
         text = f.read()
 
     out = {"mode": _first(text[:20000], "Mode") or ""}
+    # Compteur de lancements du jeu : le prochain numéro qu'il donnera. Chaque pièce en porte un aussi, d'où la recherche dans l'en-tête seul.
+    out["launch_id"] = _num(re.split(r"\b(?:PARAMETERS|SCENARIO|FLIGHTSTATE)\b", text, maxsplit=1)[0], "launchID")
     # Fonds / science / réputation : on cible le bon SCENARIO pour éviter les faux positifs
     for block in _blocks(text, "SCENARIO"):
         nm = _first(block, "name")
@@ -62,6 +100,8 @@ def read_save(path, max_vessels=40):
                 out["techs"] = sorted({_first(t, "id") for t in _blocks(block, "Tech") if _first(t, "id")})
         elif nm == "ScenarioUpgradeableFacilities":      # niveau des bâtiments : 0, 0.5 ou 1
             out["sites"] = {k: _num(b, "lvl") for k in ("LaunchPad", "VehicleAssemblyBuilding") for b in _blocks(block, "SpaceCenter/" + k)}
+        elif nm == "ProgressTracking":
+            out["firsts"] = _progress(block)
         elif nm == "Reputation" and out.get("reputation") is None:
             rep = _num(block, "rep")   # le nom réel dans persistent.sfs
             out["reputation"] = rep if rep is not None else _num(block, "reputation")
@@ -69,6 +109,7 @@ def read_save(path, max_vessels=40):
     active_idx = None
     vessels = []
     for fs in _blocks(text, "FLIGHTSTATE"):
+        out["ut"] = _num(fs, "UT")
         ai = _first(fs, "activeVessel")
         if ai is not None:
             try: active_idx = int(ai)

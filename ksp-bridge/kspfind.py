@@ -14,6 +14,18 @@ def is_ksp(root):
     return bool(root) and os.path.isdir(os.path.join(root, "GameData"))
 
 
+_calendar = {}
+def calendar(root, rss):
+    """Durée du jour et de l'année du calendrier du jeu, en secondes et en jours : Kerbin (6 h, 426 jours) ou la Terre."""
+    if root not in _calendar:
+        try:
+            with open(os.path.join(root or "", "settings.cfg"), encoding="utf-8", errors="replace") as f:
+                _calendar[root] = not re.search(r"(?mi)^\s*KERBIN_TIME\s*=\s*False", f.read())
+        except OSError:
+            _calendar[root] = True
+    return {"day": 21600, "year": 426} if _calendar[root] and not rss else {"day": 86400, "year": 365}
+
+
 def read_choice():
     try:
         with open(CHOICE, encoding="utf-8") as f:

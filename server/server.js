@@ -61,6 +61,7 @@ const immersion = require("./immersion"); // les mots de l'équipe : jamais ceux
 const simulation = require("./simulation"); // calcul des fusées, pour toute l'équipe
 const entreprise = require("./entreprise"); // parts de l'entreprise et contrats signés, les mêmes pour toute l'équipe
 const univers = require("./univers"); // ce que la conversation fait naître, les liens entre les gens et les histoires
+const journal = require("./journal"); // l'histoire vraie des vols : événements, fiches, premières
 const plans = require("./plans"); // plans de fusées : dessinés par un ingénieur, construits par le directeur
 simulation.connect(setup.calcPort, () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null);
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
@@ -126,7 +127,7 @@ app.post("/api/game/enter", (req, res) => {
   if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
   for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
   wr(STAFF_LOCAL, local);
-  setup.setChoice({ save, game: String(b.game || "") });
+  setup.setChoice({ save, game: String(b.game || ""), mem: String(b.mem || b.game || "") });
   kspMod.expect(setup.expected());
   res.json({ ok: true });
 });
@@ -180,9 +181,20 @@ app.post("/api/ksp", (req, res) => {
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
   moments.add(b.summary);
+  if (picked && nd === b.data) journal.saved(logKey(), nd);
   store.addPoint(setup.choice().game, nd.save);
   res.json({ ok: true });
 });
+// ---- Journal des vols : le pont envoie un relevé par seconde en vol, le journal en tire les faits ----
+const logKey = () => setup.choice().mem || "";
+app.post("/api/vols/releve", (req, res) => {
+  const o = req.body || {}, c = setup.choice(); if (!c.save || o.save !== c.save || !logKey()) return res.json({ ok: false });   // relevé d'une autre partie
+  const since = journal.observe(logKey(), o, { contrats: ((kspState && kspState.data && kspState.data.quests) || []).filter(q => q.state === "active").map(q => q.title) });
+  if (since) { moments.clear(); registre.undo(logKey(), since); }   // retour en arrière : ces manœuvres n'ont pas eu lieu
+  res.json({ ok: true });
+});
+app.get("/api/vols", (req, res) => res.json(journal.view(req.query.game)));
+app.post("/api/vols/avant", (req, res) => { const b = req.body || {}; res.json({ ok: journal.tell(b.game, b.n) }); });
 app.get("/api/ksp", async (req, res) => { await kspMod.refresh(); const k = kspMod.overlay(kspState) || { summary: "", at: 0 };
   // Le vol en direct appartient à la partie ouverte dans le jeu : ne pas le prêter à ce bureau.
   res.json(k.data && kspLink().open ? Object.assign({}, k, { data: Object.assign({}, k.data, { live: { available: false, reason: "autre partie ouverte" } }) }) : k);
@@ -203,11 +215,11 @@ function kspInject() {
   return "\n\n[RELEVÉS DU CENTRE SPATIAL, à utiliser sans les réciter : " + kspState.summary + "]" + moments.inject();
 }
 // Ce qui n'est pas dans la partie du joueur n'a pas eu lieu, même glissé en passant dans une anecdote.
-function factsInject() {
+function factsInject(game) {
   const d = kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data || {} : {};
   const v = d.save && Array.isArray(d.save.vessels) ? d.save.vessels : null, up = (d.live && d.live.vessels_all) || [];
   let t = "\n\n[FAITS : pour les vols, les fusées, les pièces et la caisse, seuls les relevés du centre spatial et les paroles du directeur sont vrais. N'évoque aucun vol, essai, vaisseau, accident ou exploit qui n'y est pas, même en passant. N'invente aucun chiffre : s'il manque, dis-le et indique où le relever, au hangar, en salle de contrôle ou au bureau de recherche. Les relevés priment sur les chiffres dits plus tôt dans la conversation. L'argent se compte en dollars : écris « 5 000 $ ». Une panne, une liaison coupée ou une action sans confirmation se dit franchement, avec tes mots : « Je n'ai plus la liaison avec le pas de tir. » La vie de l'entreprise, elle, s'écrit avec lui : ce qu'il décide ou raconte sur l'entreprise, les gens ou lui-même devient vrai aussitôt. Tu as toi aussi un quotidien, des goûts et des souvenirs de bureau : un petit détail fidèle à ta fiche est bienvenu, jamais un événement grave.";
-  if (v && !v.length && !up.length) t += " En ce moment, l'entreprise n'a AUCUN vaisseau en service et aucun vol passé ne t'est connu : il n'existe donc aucun rapport de vol. Parle de ce qui reste à faire, pas de vols déjà faits.";
+  if (v && !v.length && !up.length) t += " En ce moment, l'entreprise n'a AUCUN vaisseau en service" + (journal.any(game) ? " : ses vols passés sont dans le journal des vols." : " et aucun vol passé ne t'est connu : il n'existe donc aucun rapport de vol. Parle de ce qui reste à faire, pas de vols déjà faits.");
   else if (!v) t += " Tu ne reçois plus les relevés du centre spatial en ce moment : si on te parle des vols ou des chiffres, dis que la liaison est coupée.";
   return t + "]";
 }
@@ -337,6 +349,7 @@ function colleagues(ids, ctx) {
   const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) : p.status !== "fired")).map(p => Object.assign({}, p, { status: "active" }));
   return l.map(p => p.id === "noemie" && ctx.secretaryName ? Object.assign({}, p, { name: String(ctx.secretaryName).slice(0, 40) }) : p);
 }
+const unmark = t => journal.strip(univers.strip(dossier.strip(presence.strip(t))));   // les marques que l'équipe laisse pour elle-même
 const textOf = j => (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
 const freshData = () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null;
 app.post("/api/rp", async (req, res) => {
@@ -403,7 +416,7 @@ app.post("/api/rp", async (req, res) => {
   const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (auto ? "" : univers.inject(mem, life)) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, p.id === "noemie");
-  const world = kspInject() + factsInject() + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
+  const world = kspInject() + factsInject(mem) + journal.inject(mem, firm.said) + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
   const hrp = !auto && immersion.isOut(userText), rp = hrp ? String : immersion.rp;   // « HRP : » : hors du rôle, tout se dit tel quel
   const head = sysFor(p, ctx, deep), system = roles.inject(p, now, people, info) + scene + world + (p.visitor ? "" : isFlight ? PILOT : officeInject(canWrite)) + (isFlight || secretary ? fly.inject(canFly) : "") + last + (hrp ? immersion.out((now ? "sauvegarde lue" : "sauvegarde pas lue") + ", " + (kspMod.status().note || "mod DTK connecté")) : "");
   const callAPI = async (mm, alone) => {
@@ -439,11 +452,11 @@ app.post("/api/rp", async (req, res) => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
     if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: (secretary ? "(message du directeur, porté par la secrétaire) " : "(question de " + presence.first(p) + ", ton collègue, " + (p.role || "de l'équipe") + ") ") + text };
-    const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
+    const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject(mem) + journal.inject(mem, firm.said + " " + text) + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
     const alone = { head: sysFor(to, ctx, deep), system: sys, tools: own };
     let r = await callAPI(ask, alone);
     if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to) || "Outil inconnu.") }))) }), alone);
-    const answer = rp(univers.strip(dossier.strip(presence.strip(textOf(r)))));
+    const answer = rp(unmark(textOf(r)));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
     return { ok: true, msg: presence.first(to) + " a répondu : « " + answer + " »" };
@@ -505,9 +518,8 @@ app.post("/api/rp", async (req, res) => {
     if (moves.in.length) act("présence", who(moves.in) + " : appelé pour venir dans le bureau", true);
     if (moves.out.length) act("présence", who(moves.out) + " : sorti du bureau à la demande du directeur", true);
     if (!auto) dossier.keep(mem, p.id, before + "\n" + reply);
-    if (!auto) { entreprise.told(mem, p.id); univers.keep(mem, life, before + "\n" + reply); }
-    const clean = t => univers.strip(dossier.strip(presence.strip(t)));
-    reply = rp(dialogue.join(clean(before), clean(reply))) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
+    if (!auto) { entreprise.told(mem, p.id); univers.keep(mem, life, before + "\n" + reply); journal.keep(mem, before + "\n" + reply); }
+        reply = rp(dialogue.join(unmark(before), unmark(reply))) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
     if (team) reply = meeting.own(reply, p, people) || (after ? "" : presence.first(p) + " : Bien, monsieur le directeur.");
     if (mark && mark.unknown.length && !moves.in.length) reply += " Ah, pardon : je ne trouve personne de ce nom en poste.";
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
@@ -556,7 +568,7 @@ app.post("/api/rp/forget", (req, res) => {
   const b = req.body || {};
   store.clearMemory(b.company || "", b.character || "");
   dossier.forget(b.company, b.character);
-  if (!b.character) { registre.forget(b.company); plans.forget(b.company); entreprise.forget(b.company); univers.forget(b.company); } // la partie entière est supprimée
+  if (!b.character) { registre.forget(b.company); plans.forget(b.company); entreprise.forget(b.company); univers.forget(b.company); journal.forget(b.company); } // la partie entière est supprimée
   res.json({ ok: true });
 });
 
@@ -696,7 +708,7 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
 rapport.routes(app, async () => {
   await kspMod.refresh();
   const saves = setup.saves(), mod = kspMod.status();
-  return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modele.label(), plans: plans.summary(),
+  return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modele.label(), plans: plans.summary(), vols: journal.summary(logKey()),
     running: await modDiag.kspRunning(), game: await lancement.status(saves.root), hint: mod.connected ? "" : modInstall.message() || await modDiag.hint(saves.root) };
 }, require("./envoi"));
 

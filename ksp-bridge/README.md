@@ -107,7 +107,7 @@ renommer un Kerbal, il faut éditer la sauvegarde jeu fermé.
 
 ## Lien avec la carte & directeur de vol
 
-Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre et dans quelle situation (une ligne « Carte : N engins — X autour de Kerbin, 1 autour de Mun… »). En mode `serve`, il détecte les **moments clés** d'un relevé à l'autre — décollage, mise en orbite, changement de sphère d'influence, atterrissage, perte d'un engin — et les signale en priorité au RP (préfixe « DIRECTEUR DE VOL »), pour que l'équipe réagisse en direct à ce qui se passe sur la carte.
+Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre et dans quelle situation (une ligne « Carte : N engins — X autour de Kerbin, 1 autour de Mun… »). En mode `serve`, `vols.py` envoie en plus un relevé court par seconde en vol : le serveur en tire le **journal des vols** (décollage, étages, orbite, changement d'astre, atterrissage, amarrage, perte), dans `server/journal.js`. Il faut le mod DTK, qui confirme la partie ouverte.
 
 ## Piloter MechJeb (l'ingénieur fait le vol — tu valides)
 

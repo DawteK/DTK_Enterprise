@@ -29,6 +29,16 @@ def push_state(server_url, summary, data=None):
         return False
 
 
+def push_flight(server_url, obs):
+    """Un relevé pour le journal des vols (server/journal.js), qui en tire les événements."""
+    req = urllib.request.Request(server_url.rstrip("/") + "/api/vols/releve", data=json.dumps(obs).encode("utf-8"), headers=HEAD, method="POST")
+    try:
+        with urllib.request.urlopen(req, timeout=4) as r:
+            return r.status == 200
+    except Exception:
+        return False
+
+
 def push_saves(server_url, payload):
     """Publie la liste des parties KSP pour l'écran d'accueil."""
     req = urllib.request.Request(server_url.rstrip("/") + "/api/ksp/saves", data=json.dumps(payload).encode("utf-8"),

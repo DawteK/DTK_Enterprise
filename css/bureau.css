@@ -123,6 +123,14 @@ button:focus-visible, a:focus-visible, .obj:focus-visible, textarea:focus-visibl
 [data-pane]{ animation:rise .25s ease; } .questBox:not([hidden])+.note{ display:none; } .questBox .secHead{ display:none; }
 .quest{ width:100%; text-align:left; color:inherit; } .quest:hover .qtitle{ color:var(--accent); }
 .steps{ list-style:none; margin:16px 0 0; padding:0; display:grid; gap:6px; font-size:17px; } .steps .done{ color:var(--dim); }
+/* ----- les vols : la liste à gauche, la fiche à droite ----- */
+#flights .story .ob-in{ width:110px; flex:none; margin:0; } .flightSum{ margin:0 0 16px; align-items:flex-start; } .flightSum dd+dt{ font-size:14px; }
+.flights{ display:grid; grid-template-columns:minmax(0,.8fr) minmax(0,1fr); gap:26px; }
+.flightList,.flightLog{ list-style:none; margin:0; padding:0; } .flightList{ display:grid; gap:4px; align-content:start; }
+.flightList button{ display:block; width:100%; min-height:44px; padding:8px 12px; text-align:left; color:var(--ink); background:none; border-radius:10px; } .flightList button:hover{ background:var(--panel2); } .flightList [aria-pressed=true]{ background:var(--line2); }
+.flightList b{ display:block; font-size:16px; } .flightList span{ font-size:14px; } .flightList span:not(.hot):not(.good){ color:var(--dim); } .flightList .sep{ margin-top:12px; padding:0 12px 4px; font-size:15px; color:var(--accent); font-weight:700; } .flightList .first{ padding:4px 12px; }
+.sheet .facts{ margin-top:8px; gap:8px 32px; } .sheet .verdict{ margin:4px 0 0; } .sheet .note{ margin-top:10px; }
+.flightLog{ margin-top:12px; font-size:15px; line-height:1.35; } .flightLog li{ display:flex; gap:14px; padding:4px 0; border-top:1px solid var(--line); } .flightLog i{ flex:none; width:118px; font-style:normal; color:var(--dim); font-variant-numeric:tabular-nums; }
 .qtitle i{ font-style:normal; color:var(--dim); font-size:14px; } .questBox .note{ margin:12px 0 0; }
 /* ----- la conversation, en bas ----- */
 .talk{ z-index:5; display:flex; flex-direction:column; gap:12px; }
@@ -186,6 +194,8 @@ html:not(.onepage) .strip{ gap:8px; flex-wrap:wrap; } html:not(.onepage) .strip>
 .onepage .pan .panHead p{ max-width:none; }
 .onepage .planBox{ height:clamp(250px,calc(100cqh - 172px),470px); }
 .onepage #v-fusees:has(#plans:not([hidden])) #shopHead{ float:right; } .onepage #v-fusees:has(#plans:not([hidden])) #shopHead .panHead>div{ display:none; } /* un plan a besoin de toute la hauteur */
+.onepage #v-mission:has(#flights:not([hidden])) #missionHead{ float:right; } .onepage #v-mission:has(#flights:not([hidden])) #missionHead .panHead>div{ display:none; }
+.onepage .flights{ height:clamp(180px,calc(100cqh - 230px),430px); } .onepage .flightList,.onepage .sheet{ overflow:auto; min-height:0; }
 .onepage .plan{ height:clamp(130px,calc(100cqh - 326px),340px); } .onepage .plan:has(~.facts>div:nth-child(3)){ height:clamp(130px,calc(100cqh - 390px),340px); }
 .onepage .secBox.talking{ display:grid !important; grid-template-columns:minmax(0,1fr) auto auto; grid-template-areas:"head foot ctl" "log log log" "write write write"; grid-template-rows:auto auto auto; gap:8px 28px; align-items:center; }
 .onepage .rphead{ grid-area:head; } .onepage .rplog{ grid-area:log; } .onepage .rpctl{ grid-area:ctl; } .onepage .rpfoot{ grid-area:foot; justify-content:flex-end; } .onepage .rpwrite{ grid-area:write; }

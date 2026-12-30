@@ -144,6 +144,40 @@
       `<dl class="facts">${gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${m.state==="active"?"Le réussir dans KSP":"L'accepter dans KSP"}</dd></div>${m.optional?`<div><dt>Demandé par</dt><dd>${esc(m.client||"DTK")}, facultatif</dd></div>`:""}</dl>`);
   }
 
+  /* ----- les vols : fiches, premières et bilan, tenus par le serveur (server/journal.js) ----- */
+  let log=null, logOf=null, pickFlight=null, asking=false;
+  const clock=s=>s==null?"":"T+"+(s>=3600?Math.floor(s/3600)+" h ":"")+Math.floor(s%3600/60)+" min "+String(s%60).padStart(2,"0");
+  async function loadFlights(){
+    if(logOf!==S.id){ log=pickFlight=null; logOf=S.id; }
+    const id=S.id; try{ const j=await (await fetch("/api/vols?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json(); if(id===S.id) log=j; }catch(e){}
+    drawFlights();
+  }
+  function drawFlights(){
+    const box=$("flights"); if(!log||!log.vols) return put(box,`<p class="note big">Lecture du journal…</p>`);
+    if(box.contains(document.activeElement)&&document.activeElement.tagName==="INPUT") return;   // il est en train de répondre
+    const b=log.bilan, f=(t,v,sub)=>`<div><dt>${t}</dt><dd>${v}</dd>${sub?`<dt>${sub}</dt>`:""}</div>`, by=r=>esc(r.nom+(b.vols!=null?", "+r.rang:""));
+    const q=log.demande||(asking?{avant:true}:null), ask=q?`<form class="story" id="flightAsk"><div><b>${q.avant?"Combien de fusées avaient décollé avant ce journal ?":`KSP a sorti ${q.n} fusée${q.n>1?"s":""} sans DTK. Combien ont décollé ?`}</b><p>Sans cette réponse, les vols n'ont pas de numéro officiel. 0 si aucune.</p></div><input class="ob-in" type="number" min="0" max="9999" step="1" required value="${q.avant&&log.avant!=null?log.avant:""}" aria-label="Nombre de décollages"><button class="rpbtn go">Enregistrer</button></form>`:"";
+    if(!log.vols.length&&!log.premieres.length){ put(box,ask+`<p class="note big">Aucun vol pour l'instant. Le journal s'écrit tout seul pendant que tu joues : décollage, étages, orbite, atterrissage. Il lui faut KSP ouvert sur cette partie, avec DTK.</p>`); return wireAsk(q); }
+    const v=log.vols.find(x=>x.id===pickFlight)||log.vols[0];
+    const tone=e=>e==="perdu"?"hot":e==="récupéré"?"good":"";
+    const redraw=put(box,ask+`<dl class="facts flightSum">${f("Décollages",b.vols!=null?nf(b.vols):nf(b.suivis)+" suivis")}${f("Récupérés",nf(b.recuperes))}${f("Perdus",nf(b.perdus))}${b.haut?f("Record d'altitude",esc(b.haut.v),by(b.haut)):""}${b.vite?f("Record de vitesse",esc(b.vite.v),by(b.vite)):""}</dl>
+      <div class="flights"><ul class="flightList" aria-label="Vols et premières">${log.vols.map(x=>`<li><button data-f="${esc(x.id)}" aria-pressed="${x===v}"><b>${x.numero?"Nº "+x.numero+" · ":""}${esc(x.nom)}</b><span class="${tone(x.etat)}">${[x.jour,esc(x.resultat.split(",")[0])].filter(Boolean).join(", ")}</span></button></li>`).join("")}
+        ${log.premieres.length?`<li class="sep">Premières de l'entreprise</li>`+log.premieres.map(p=>`<li class="first"><b>${esc(p.t)}</b><span>${[p.jour,esc(p.nom),esc(p.rang)].filter(Boolean).join(", ")}</span></li>`).join(""):""}
+        ${log.lecons.length?`<li class="sep">Leçons retenues</li>`+log.lecons.map(p=>`<li class="first"><span>${esc(p.t)}</span></li>`).join(""):""}</ul>
+      ${v?`<article class="sheet"><h3 class="secHead">${esc(v.nom)} <span>${esc(v.rang)}${v.jour?", "+esc(v.jour):""}${v.at?", "+when(v.at):""}</span></h3>
+        <p class="verdict ${tone(v.etat)}">${esc(v.resultat.charAt(0).toUpperCase()+v.resultat.slice(1))}.</p>
+        <dl class="facts">${v.sommet?f("Sommet",esc(v.sommet)):""}${v.vitesse?f("Vitesse maximale",esc(v.vitesse)):""}${v.duree?f("Durée",esc(v.duree)):""}</dl>
+        <p class="note">${v.equipage.length?"Équipage : "+v.equipage.map(esc).join(", ")+".":v.at?"Sans équipage.":"Ce vol a commencé sans le journal : ses débuts ne sont pas connus."}${v.objectifs.length?" Contrats en cours au départ : "+v.objectifs.map(esc).join(", ")+".":""}${v.premieres.length?` <b class="good">${v.premieres.map(esc).join(", ")}.</b>`:""}${v.autres.length?" Engins détachés : "+v.autres.map(esc).join(" ; ")+".":""}</p>
+        <ol class="flightLog">${v.lignes.map(l=>`<li class="${/perte|alerte|echec/.test(l.k)?"hot":""}"><i>${clock(l.met)}</i><span>${esc(l.t)}</span></li>`).join("")||(v.at?`<li><span>Le détail de ce vol ancien a été résumé dans sa fiche.</span></li>`:"")}</ol></article>`:""}</div>
+      ${!log.demande&&log.avant!=null&&!asking?`<p class="note">${log.avant} décollage${log.avant>1?"s":""} avant l'ouverture du journal, d'après toi. <button class="rplink" id="flightFix">Corriger</button></p>`:""}`);
+    if(redraw){ box.querySelectorAll("[data-f]").forEach(b=>b.onclick=()=>{ const top=box.querySelector(".flightList").scrollTop; pickFlight=b.dataset.f; drawFlights(); const n=box.querySelector('[data-f][aria-pressed="true"]'); box.querySelector(".flightList").scrollTop=top; if(n) n.focus({preventScroll:true}); }); wireAsk(q); if($("flightFix")) $("flightFix").onclick=()=>{ asking=true; drawFlights(); }; }
+  }
+  function wireAsk(q){
+    const form=$("flightAsk"); if(!form||!q) return;
+    form.onsubmit=async e=>{ e.preventDefault(); const n=+form.querySelector("input").value; let r=null; try{ r=await (await fetch("/api/vols/avant",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||"",n})})).json(); }catch(x){}
+      if(!r||!r.ok) return toast("Le nombre n'a pas été enregistré.","bad"); asking=false; form.querySelector("input").blur(); loadFlights(); };
+  }
+
   /* ----- l'atelier : des fusées faites avec les pièces débloquées ----- */
   // « RT-5 "Flea" Solid Fuel Booster » : le type de moteur n'aide pas à choisir, le nom complet reste au survol.
   const short=n=>String(n).replace(/\s+(Solid Fuel Booster|Liquid Fuel (Engine|Booster)|Liquid Engine)$/i,"");
@@ -297,7 +331,7 @@
     const d=kspData(), on=kspConnected()&&!!d;
     seats(present);
     drawStrip(d,on);
-    if(view==="mission") drawMission(d,on);
+    if(view==="mission"){ drawMission(d,on); loadFlights(); }
     else if(view==="fusees"){ drawPlans(); drawWorkshop(d,on); drawStudy(); }
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);

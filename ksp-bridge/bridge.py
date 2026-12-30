@@ -27,6 +27,7 @@ import plans as plansmod
 import simulateur
 import partsindex
 import live as livemod
+import vols
 import save as savemod
 import rp as rpmod
 import quests as questsmod
@@ -357,7 +358,7 @@ def build_state(cfg):
     save_name, save_path, ships = current_save(cfg)
     index, rss = parts_index(cfg), questsmod.has_rss(ksp_root(cfg))
     read_craft = lambda p: craftmod.read_craft(p, index, rss)
-    data = {"save_name": save_name}
+    data = {"save_name": save_name, "calendar": kspfind.calendar(ksp_root(cfg), rss)}
     texts = []
 
     # 1) Sauvegarde (programme complet)
@@ -507,15 +508,15 @@ def mode_serve(cfg):
     period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
     print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")
     addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
+    vols.start(addr, server, lambda: current_save(cfg)[0])   # le journal des vols a son propre rythme : une lecture par seconde en vol
     last = None
     last_crew = None
-    last_vessels = None
     stamp_choice = kspfind.choice_stamp()
     while True:
         try:
             if kspfind.choice_stamp() != stamp_choice:   # autre partie choisie : on repart de zéro
                 stamp_choice = kspfind.choice_stamp()
-                last = last_crew = last_vessels = None
+                last = last_crew = None
             publish_saves(cfg, server)
             # Pilotage : si le directeur a validé une manœuvre en RP, on l'exécute puis on rend compte.
             fly = rpmod.get_fly(server)
@@ -524,16 +525,9 @@ def mode_serve(cfg):
                 rpmod.report_fly(server, fly.get("id"), ok, msg)
                 print(f"           Pilotage {'✓' if ok else '✗'} : {msg}")
             summary, data = build_state(cfg)
-            # Directeur de vol : détecte les moments clés sur la carte et les signale en priorité.
-            vessels = ((data.get("live") or {}).get("vessels_all")) or []
-            events = livemod.flight_events(last_vessels, vessels) if last_vessels is not None else []
-            last_vessels = vessels
-            push_summary = ("DIRECTEUR DE VOL — " + " ".join(events) + "  " + summary) if events else summary
-            if events or summary != last:
-                ok = rpmod.push_state(server, push_summary, data)
-                stamp = time.strftime("%H:%M:%S")
-                tag = ("⚑ " + " | ".join(events)) if events else summary[:120]
-                print(f"[{stamp}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {tag}")
+            if summary != last:
+                ok = rpmod.push_state(server, summary, data)
+                print(f"[{time.strftime('%H:%M:%S')}] {'→ envoyé' if ok else '… serveur DTK injoignable'} : {summary[:120]}")
                 last = summary
             else:
                 # Aucun changement : on rafraîchit quand même l'état (horodatage + flotte)

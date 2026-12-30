@@ -115,6 +115,7 @@ async function build(s, now = Date.now()) {
   const shop = s.data && s.data.atelier;
   li("Calcul des fusées", !shop ? "pièces pas encore lues" : shop.known + " pièces lues " + (shop.exact ? "telles que KSP les charge" : "dans leurs fichiers") + ", traînée " + (shop.aero ? "du jeu" : "approchée"));
   if (s.plans) li("Plans de fusées", m(s.plans));
+  if (s.vols) li("Journal des vols", s.vols);
   if (shop) li("Pièces disponibles", (shop.total || 0) + ", d'après " + (shop.source === "jeu" ? "le jeu ouvert" : "la sauvegarde") + ", parachutes : " + (((shop.names || {}).Parachutes || []).join(", ") || "aucun") + ((shop.ids || []).length ? ". Noms internes : " + shop.ids.join(", ") : "") + ((shop.unknown || []).length ? ". Absentes de l'index : " + shop.unknown.join(", ") : ""));
   h("Mod DTK");
   for (const x of (klog && klog.facts) || []) li("Dans le jeu", m(x));

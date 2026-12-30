@@ -46,6 +46,8 @@ function screen(id, ok, result) {
   const it = Object.values(all()).flat().find(x => x.id === id && x.kind === "écran" && x.status === "running"); if (!it) return false;
   Object.assign(it, { status: ok ? "done" : "failed", result: short(result, 300), end: Date.now() }); write(); return true;
 }
+// Retour en arrière au centre spatial : les manœuvres lancées depuis n'ont pas eu lieu.
+function undo(game, since) { const a = all(), k = String(game || ""); if (!items(k).some(x => x.kind === "vol" && x.at >= since)) return; a[k] = items(k).filter(x => x.kind !== "vol" || x.at < since); write(); }
 function forget(game) { if (all()[String(game || "")]) { delete db[String(game || "")]; write(); } }
 
 const day = t => new Date(t).toLocaleString("fr-CH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
@@ -59,4 +61,4 @@ function inject(game, full) {
   return "\n\n[REGISTRE DES ACTIONS de l'entreprise, tenu d'après les confirmations du centre spatial et du bureau, de la plus ancienne à la plus récente" + (older ? " (" + older + " plus anciennes ne sont pas citées)" : "") + " : " + seen.map(line).join(" | ") +
     " | FIN. C'est ta mémoire sûre : elle prime sur la conversation. Seul RÉUSSI veut dire réussi ; PAS CONFIRMÉ n'est ni réussi ni échoué. Si on te parle d'une action absente d'ici, dis que tu n'en as pas la trace. Les relevés du moment priment sur les totaux écrits ici : le directeur a pu dépenser depuis. N'en parle que si c'est utile.]";
 }
-module.exports = { open, put, screen, items, forget, inject };
+module.exports = { open, put, screen, items, undo, forget, inject };
