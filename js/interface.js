@@ -80,7 +80,7 @@
         '<div class="api-usage-progress" role="progressbar" aria-label="Consommation du budget API" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(percent) + '"><span style="width:' + percent.toFixed(1) + '%"></span></div>' +
         '<div class="api-usage-foot"><span>' + money(committed) + ' / ' + money(limit) + '</span><b>' + Math.round(percent) + '% utilisé</b></div>' +
         (rows ? '<div class="api-usage-types">' + rows + '</div>' : '<p class="api-usage-empty">Aucune transaction comptabilisée ce mois-ci.</p>') +
-        '<p class="api-usage-note">Les coûts vocaux sont estimés à partir de la durée ou du texte. Les coûts RP sont réconciliés avec les tokens retournés par le fournisseur.</p>';
+        '<p class="api-usage-note">La voix OpenAI Realtime est comptabilisée à partir des tokens retournés par l’API. ElevenLabs et la transcription Whisper restent estimés selon le texte ou la durée. Les coûts RP sont réconciliés avec les tokens retournés par Anthropic.</p>';
     } catch(error) {
       host.innerHTML = '<div class="api-usage-head"><div><span class="module-kicker">COÛTS DES SERVICES CONNECTÉS</span><h3>Budget API</h3></div><span class="api-usage-status is-muted">Indisponible</span></div><p class="api-usage-empty">Le budget API sera visible lorsque le serveur local est démarré. Aucune transaction n’est déclenchée par cet affichage.</p>';
     } finally {
