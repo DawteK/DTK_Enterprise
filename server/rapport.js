@@ -122,6 +122,8 @@ async function build(s, now = Date.now()) {
   h("Voix, micro et IA");
   li("Clés enregistrées", "Claude " + yes(process.env.ANTHROPIC_API_KEY) + ", OpenAI " + yes(process.env.OPENAI_API_KEY));
   li("Modèle", s.model + ", voix " + (process.env.TTS_PROVIDER || "aucune"));
+  const rep = Object.entries(require("./modele").times);
+  if (rep.length) li("Réponses de Claude", rep.map(([n, l]) => n + " médiane " + (median(l) / 1000).toFixed(1) + " s, au pire " + (Math.max(...l) / 1000).toFixed(1) + " s (" + l.length + ")").join(", "));
   li("Micro", page.micro || "pas encore vérifié");
   for (const n of Object.values(WATCH)) if (calls[n]) li(n, (calls[n].ok ? "a répondu" : "en erreur (" + calls[n].code + ")") + " à " + hour(calls[n].at) + ", en " + (calls[n].ms / 1000).toFixed(1) + " s");
   if (turns.length) li("Délais à la voix (médiane de " + turns.length + ")", STEPS.map(([k, n]) => n + " " + (median(turns.map(t => t[k])) / 1000).toFixed(1) + " s").join(", "));
