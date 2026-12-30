@@ -22,11 +22,13 @@
 - Durée du micro mesurée par le navigateur et utilisée pour estimer le coût STT ; limite par défaut de 10 minutes, configurable jusqu'à 30.
 - Refus des enregistrements qui dépassent la limite configurée.
 - Les appels RP payants ne sont plus relancés automatiquement après une erreur réseau ambiguë, afin d'éviter une double facturation.
+- Délai RP plafonné configurable, couvrant aussi la lecture du corps de réponse.
 - En cas de réponse illisible ou de rupture de connexion, une estimation est conservée par prudence.
 - Délai d'attente RP configurable (`API_TIMEOUT_MS`, défaut 60 s) ; aucun renvoi automatique n'est effectué après une erreur réseau ambiguë.
 
 ### Sécurité et qualité
 - API locale : les requêtes de navigateur cross-origin sont refusées ; le pont natif sans Origin reste utilisable.
+- Tests unitaires de l'allowlist d'origine locale.
 - Fichiers de runtime (mémoire, événements, vie interne et comptabilité) ajoutés à `.gitignore`.
 - CI GitHub sur Node.js 20 et 22 : installation propre, tests Node, vérification syntaxique de tous les scripts JavaScript du navigateur/serveur et compilation syntaxique du pont Python.
 
