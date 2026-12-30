@@ -52,7 +52,7 @@ function propose(i, c) {
   let t = null, effect = "", warn = "";
   if (i.parts && typeof i.parts === "object") {
     const de = holder(i.parts.de || BOSS, c), a = holder(i.parts.a, c), pct = Math.round(Number(i.parts.pourcentage) * 100) / 100, now = read(game).parts;
-    if (!a || !(pct > 0)) return { ok: false, msg: "Rien n'est rédigé : il manque à qui vont les parts, ou combien. Demande-le-lui." };
+    if (!de || !a || !(pct > 0)) return { ok: false, msg: "Rien n'est rédigé : il manque à qui vont les parts, ou combien. Demande-le-lui." };
     if (de.id === a.id) return { ok: false, msg: "Rien n'est rédigé : la même personne cède et reçoit ces parts." };
     if (pct > share(now, de.id)) return { ok: false, msg: "Rien n'est rédigé : " + nameOf(de, c) + " possède " + nb(share(now, de.id)) + " de l'entreprise, pas assez pour en céder " + nb(pct) + ". Dis-le-lui et propose un chiffre possible." };
     const next = move(now, { de, a, pct }); t = { de, a, pct };

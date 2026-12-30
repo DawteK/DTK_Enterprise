@@ -1,8 +1,8 @@
-- Demande un plan de fusée, par exemple « il me faut un plan pour monter à 10 km » : un ingénieur le dessine avec tes pièces
-- Nouvel onglet Plans dans Fusées : dessin, pièces, montage pas à pas, étages et contrôles
-- Bouton « Comparer avec ma fusée » : il dit ce qui diffère du plan
-- Tu construis toi-même : DTK ne crée aucun vaisseau dans KSP
-- Fusées droites à un ou deux étages, sans propulseurs sur les côtés
-- Au premier lancement, la relecture des pièces peut prendre une minute
+- Offre des parts de l'entreprise, promets une prime, fixe une règle : l'équipe rédige, tu signes. Tout est dans Menu, Parts et décisions
+- Demande un notaire ou un avocat : ta secrétaire le fait venir
+- L'équipe va davantage dans ton sens et participe à tes idées
+- L'argent s'affiche en $ partout, et tous tes contrats en cours sont sur le bureau
+- Nouveau choix dans Réglages : Expert pour la secrétaire. Plus fin, environ deux centimes par réplique
+- Au premier lancement, DTK demande une fois si tu as 18 ans ou plus : les employés parlent en adultes
 - Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
-- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
+- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni dans le vrai jeu
