@@ -35,16 +35,15 @@ function watch(req, res, next) {
   if (!name) return next();
   const started = Date.now();
   const json = res.json;
-  let error = "";
   res.json = function (body) {
-    if (res.statusCode >= 400) error = clean(body && body.error ? body.error : "erreur sans détail").slice(0, 180);
     return json.call(this, body);
   };
   res.once("finish", () => {
     const item = { at: Date.now(), ok: res.statusCode < 400, code: res.statusCode, ms: Date.now() - started };
     calls.set(name, item);
     if (!item.ok) {
-      const entry = { at: item.at, text: name + " : HTTP " + item.code + " — " + error };
+      // Ne jamais recopier le message d'erreur du fournisseur : il peut contenir du contenu privé.
+      const entry = { at: item.at, text: name + " : HTTP " + item.code };
       const list = watched.get("errors") || [];
       list.push(entry);
       watched.set("errors", list.slice(-12));
@@ -99,7 +98,18 @@ function build(state = {}) {
   lines.push("", "## Erreurs récentes");
   const errors = watched.get("errors") || [];
   if (!errors.length) lines.push("- Aucune erreur HTTP enregistrée.");
-  else for (const item of errors) lines.push("- " + new Date(item.at).toISOString() + " — " + clean(item.text));
+  else for (const item of errors) lines.push("- " + new Date(item.at).toISOString() + " — " + item.text);
+  lines.push("", "## Pistes de vérification");
+  if (!fresh) lines.push("- KSP : lancer le pont avec le mode serve et vérifier l'adresse du serveur DTK.");
+  if (fresh && live.available !== true) lines.push("- kRPC : vérifier que le serveur kRPC est actif et que son adresse est correcte.");
+  if (fresh && !hasData(kspData.save)) lines.push("- Sauvegarde : vérifier le chemin de persistent.sfs et les droits de lecture du pont.");
+  if (fresh && !hasData(kspData.craft)) lines.push("- Conception : vérifier le dossier Ships/VAB ou Ships/SPH et la présence d'un fichier .craft.");
+  for (const [name, item] of calls) {
+    if (!item.ok) lines.push("- " + name + " : consulter les journaux du serveur et vérifier la configuration du fournisseur (HTTP " + item.code + ").");
+  }
+  if (fresh && live.available === true && hasData(kspData.save) && hasData(kspData.craft) && !Array.from(calls.values()).some(item => !item.ok)) {
+    lines.push("- Aucun défaut détecté dans les indicateurs collectés.");
+  }
   lines.push("", "## Confidentialité", "- Aucun contenu de conversation, audio, clé API, nom de partie ou fichier de sauvegarde n'est inclus.", "");
   return lines.join("\n");
 }
