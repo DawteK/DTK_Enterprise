@@ -63,10 +63,10 @@ class Etude(unittest.TestCase):
 
     def test_reponse_honnete(self):
         r = etude.study({"pieces": P("capsule Mk1", "RT-5", "bidule XZ")}, self.ctx(unlocked={"mk1pod.v2"}))["text"]
-        for x in ("NON RECONNU", "bidule XZ", "ESTIMÉ", "PARACHUTE", "PAS encore débloqué", "leurs fichiers"): self.assertIn(x, r)
+        for x in ("NON RECONNU", "bidule XZ", "ESTIMÉ", "PARACHUTE", "absent du dernier inventaire", "le croire", "d'origine"): self.assertIn(x, r)
         self.assertNotIn("view", etude.study({"pieces": P("bidule XZ")}, self.ctx()))
         self.assertIn("Aucun chiffre", etude.study({"pieces": P("RT-5")}, self.ctx(index=None))["text"])
-        self.assertIn("Aucune fusée ouverte", etude.study({}, self.ctx())["text"])
+        self.assertIn("Aucune fusée au hangar", etude.study({}, self.ctx())["text"])
 
     def test_valeurs_du_jeu_et_francais(self):
         """Module Manager a allégé le RT-5 et retiré le RT-10 : c'est ce que KSP charge qui compte."""
@@ -79,6 +79,28 @@ class Etude(unittest.TestCase):
             for f in ("ModuleManager.ConfigCache", "fr.cfg"): os.remove(os.path.join(self.gd, f))
         self.assertEqual((i["_src"], i["solidBooster.sm.v2"]["mass"], "solidBooster.v2" in i, i["mk1pod.v2"]["title"]), ("jeu", .3, False, "Capsule de commande Mk1"))
         self.assertEqual(etude.find("mk1 command pod", i)[0].replace("_", "."), "mk1pod.v2")
+
+    def test_parachute_pas_cite(self):
+        """« Pas cité » ne doit jamais se lire « pas possédé » : l'atelier a un Mk16, l'étude le propose."""
+        names = {"Parachutes": ["Mk16 Parachute"]}; own = {"mk1pod.v2", "parachuteSingle", "solidBooster.sm.v2"}
+        r = etude.study({"pieces": P("capsule Mk1", "RT-5")}, self.ctx(names=names, unlocked=own))["text"]
+        self.assertIn("L'atelier en a : Mk16 Parachute", r); self.assertNotIn("inventaire", r)
+        self.assertIn("vérifié à l'instant", etude.study({"pieces": P("parachute")}, self.ctx(unlocked=set(), sure=True))["text"])
+
+    def test_inventaire(self):
+        """Le jeu ouvert passe avant la sauvegarde ; une autre partie ouverte ne compte pas."""
+        real, live = bridge.dtkmod.parts, {"folder": "Essai", "parts": ["mk1pod.v2", "parachuteSingle"]}
+        s, i = {"mode": "CAREER", "parts": ["mk1pod.v2"]}, dict(self.index, x={"tech": "start", "title": "X"})
+        try:
+            bridge.dtkmod.parts = lambda: live
+            self.assertEqual(bridge.owned(s, i, "essai"), ({"mk1pod.v2", "parachuteSingle"}, "jeu"))
+            self.assertEqual(bridge.owned(s, i, "autre"), ({"mk1pod.v2"}, "sauvegarde"))
+            bridge.dtkmod.parts = lambda: None
+            self.assertEqual(bridge.owned(dict(s, techs=["start"]), i, "essai"), ({"mk1pod.v2", "x"}, "sauvegarde"))
+            self.assertEqual(bridge.owned({"mode": "SANDBOX"}, i, "essai")[0], None); self.assertEqual(bridge.owned({}, i, "essai"), (None, ""))
+        finally: bridge.dtkmod.parts = real
+        w = bridge._workshop(s, i, None, {"mk1pod.v2", "parachuteSingle", "inconnue"}, "jeu")
+        self.assertEqual((w["names"]["Parachutes"], w["unknown"], w["source"]), (["Mk16 Parachute"], ["inconnue"], "jeu"))
 
     def test_nom_de_plan(self):
         self.assertEqual(craft.ship_name({"ship": "#autoLOC_501228 //#autoLOC_501228 = Kerbal 1"}), "Kerbal 1")

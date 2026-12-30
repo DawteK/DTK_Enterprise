@@ -138,15 +138,16 @@ def build(pieces, ctx):
         said = str(x.get("nom") or "")[:80]
         name, others = find(said, index, free)
         if not name:
-            missing.append(f"« {said} »" + (" : préciser parmi " + ", ".join(others) if others else " : aucune pièce de ce nom dans cette installation"))
+            missing.append(f"« {said} »" + (" : préciser parmi " + ", ".join(others) if others else " : aucune pièce de ce nom au catalogue"))
             continue
         p = index[name]
         try: count = max(1, min(200, int(x.get("nombre") or 1)))
         except (TypeError, ValueError): count = 1
         got.append({"name": name, "p": p, "n": count, "side": bool(x.get("cote")) or p.get("dec") == "cote", "said": said})
         if others: notes.append(f"« {said} » compris comme {p['title']} (autres possibles : {', '.join(others)}).")
-        if free is not None and name not in free: notes.append(f"{p['title']} n'est PAS encore débloqué dans cette partie.")
-        if p.get("vary"): notes.append(f"{p['title']} a des variantes réglées par un mod : sa masse ou son carburant peut différer dans le hangar.")
+        if free is not None and name not in free:
+            notes.append(f"{p['title']} : " + ("pas encore disponible à l'atelier, vérifié à l'instant." if ctx.get("sure") else "absent du dernier inventaire, qui peut être en retard. Ne pas dire qu'il ne l'a pas : le croire s'il affirme l'avoir. L'étude compte la pièce."))
+        if p.get("vary"): notes.append(f"{p['title']} existe en plusieurs variantes : sa masse ou son carburant peut différer dans le hangar.")
     # Dictée de bas en haut : la capsule doit finir au-dessus des moteurs.
     pile = [x for x in got if not x["side"]]
     if pile and not pile[0]["p"].get("cmd") and pile[-1]["p"].get("cmd") and any(x["p"].get("isp") for x in pile[:-1]) and not pile[0]["p"].get("chute"): got.reverse()
@@ -179,10 +180,10 @@ def study(req, ctx):
     """req : {pieces, objectif_km} ou {fusee}. Rend {text, view}."""
     index = ctx.get("index")
     if not index or not index.get("_v"):
-        return {"text": "Calcul impossible pour l'instant : la liste des pièces du jeu n'est pas encore lue. Aucun chiffre à donner de mémoire."}
+        return {"text": "Calcul impossible pour l'instant : le catalogue des pièces n'est pas encore lu. Aucun chiffre à donner de mémoire."}
     try: goal = float(req.get("objectif_km") or 0) or None
     except (TypeError, ValueError): goal = None
-    source = "Pièces lues telles que KSP les charge, modifications des mods comprises." if index.get("_src") == "jeu" else "Pièces lues dans leurs fichiers ; si des mods les modifient, ce n'est pas compté."
+    source = "Fiches techniques à jour, modifications comprises." if index.get("_src") == "jeu" else "Fiches techniques d'origine : une pièce modifiée depuis peut différer."
     if not req.get("pieces"):
         return _open(str(req.get("fusee") or ""), ctx, goal, source)
     got, notes, missing = build(req["pieces"], ctx)
@@ -195,7 +196,7 @@ def study(req, ctx):
     s = _compute(sim.stack(got), ctx)
     out.append("CALCUL : " + " ".join(report(s, goal)))
     if cost: out.append(f"Prix des pièces : {n(cost)} fonds" + (f", caisse {n(ctx['funds'])}." if ctx.get("funds") is not None else "."))
-    if any(x["p"].get("crew") for x in got) and not any(x["p"].get("chute") for x in got): notes.append("AUCUN PARACHUTE dans cette liste : l'équipage ne survivrait pas au retour.")
+    if any(x["p"].get("crew") for x in got) and not any(x["p"].get("chute") for x in got): notes.append(_chute(ctx))
     if not any(x["p"].get("cmd") for x in got): notes.append("Ni capsule ni sonde : impossible à piloter telle quelle.")
     pile = [x for x in got if not x["side"]]
     motors = [k for k, x in enumerate(pile) if x["p"].get("isp")]
@@ -206,27 +207,33 @@ def study(req, ctx):
     return {"text": "\n".join(o for o in out if o), "view": view(title, s, [[x["p"]["title"], x["n"], sim.wet(x["p"], index.get("_dens") or {}) * x["n"]] for x in got], goal, notes)}
 
 
+def _chute(ctx):
+    """Il manque sur CETTE fusée : cela ne dit rien de ce que l'atelier possède."""
+    have = (ctx.get("names") or {}).get("Parachutes")
+    return "Cette fusée est étudiée SANS PARACHUTE, l'équipage ne survivrait pas au retour." + (f" L'atelier en a : {', '.join(have[:4])}. À ajouter." if have else "")
+
+
 def _air(s):
     if not s.get("lifts"): return ""
-    return ("Traînée calculée avec les données de forme du jeu" if s["aero"] else "Traînée approchée, sans les données de forme du jeu") + " : l'altitude reste une estimation, le delta-v et les masses sont exacts à l'arrondi près. Un vol penché monte moins haut."
+    return ("Traînée calculée d'après la forme des pièces" if s["aero"] else "Traînée approchée, sans la forme exacte des pièces") + " : l'altitude reste une estimation, le delta-v et les masses sont exacts à l'arrondi près. Un vol penché monte moins haut."
 
 
 def _open(which, ctx, goal, source):
     """La fusée ouverte dans le jeu (lue par le mod), sinon un plan enregistré."""
     got = ctx["plan"](which)
-    if not got: return {"text": "Aucune fusée ouverte ni aucun plan enregistré de ce nom dans cette partie. Lui demander quelles pièces il utilise."}
+    if not got: return {"text": "Aucune fusée au hangar ni aucun plan de ce nom. Lui demander quelles pièces il utilise."}
     out, notes = [f"FUSÉE : « {got['name']} », {got['where']}."], []
     game = got.get("game")
     if game and game.get("stages"):
-        out.append("CHIFFRES AFFICHÉS PAR KSP, ils priment : masse %s t ; " % n(game["mass"], 2) + " ; ".join(f"étage {x['stage']} : delta-v {n(x['vac'])} m/s dans le vide, {n(x['asl'])} au sol, poussée {n(x['twr'], 2)} fois le poids au sol, {n(x['burn'], 1)} s" for x in game["stages"]) + f" ; total {n(sum(x['vac'] for x in game['stages']))} m/s dans le vide.")
+        out.append("CHIFFRES DU HANGAR, ils priment : masse %s t ; " % n(game["mass"], 2) + " ; ".join(f"étage {x['stage']} : delta-v {n(x['vac'])} m/s dans le vide, {n(x['asl'])} au sol, poussée {n(x['twr'], 2)} fois le poids au sol, {n(x['burn'], 1)} s" for x in game["stages"]) + f" ; total {n(sum(x['vac'] for x in game['stages']))} m/s dans le vide.")
     if not got.get("items"): return {"text": "\n".join(out + [source])}
     s = _compute(got["items"], ctx)
     if game and game.get("stages") and abs(sum(x["vac"] for x in game["stages"]) - s["dv"]) > 50 + s["dv"] * .05:
-        notes.append("Notre calcul s'écarte de celui du jeu (tuyaux de carburant, réservoirs reliés ou mod) : l'altitude estimée est à prendre avec prudence.")
+        notes.append("Notre calcul s'écarte de celui du hangar (tuyaux de carburant, réservoirs reliés ou mod) : l'altitude estimée est à prendre avec prudence.")
     out.append("CALCUL : " + " ".join(report(s, goal)))
     if got.get("unknown"): notes.append("Pièces inconnues, pas comptées : " + ", ".join(got["unknown"][:5]) + ".")
     names = [i["p"] for i in got["items"]]
-    if any(p.get("crew") for p in names) and not any(p.get("chute") for p in names): notes.append("AUCUN PARACHUTE sur cette fusée.")
+    if any(p.get("crew") for p in names) and not any(p.get("chute") for p in names): notes.append(_chute(ctx))
     count = {}
     for p in names: count[p["title"]] = count.get(p["title"], 0) + 1
     out += notes + [source, _air(s)]

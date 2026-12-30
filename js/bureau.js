@@ -150,7 +150,7 @@
     const box=$("workshop"), top=$("shopHead"), w=on&&d.atelier;
     $("shopTabs").hidden=!on; if(!on&&!studies.length) tab($("v-fusees"),"atelier");
     if(!w){ put(top,head("Fusées",on?"Tes plans et tes vaisseaux, lus dans KSP.":off())); return put(box,on?`<p class="note big">La liste de tes pièces se prépare à partir de ton jeu. La première lecture peut prendre une minute.</p>`:""); }
-    const cats=(w.cats||[]).slice(0,6).map(([c,k])=>`${esc(c)} ${k}`).join(", ");
+    const cats=(w.cats||[]).map(([c,k])=>`${esc(c)} ${k}`).join(", ");
     const sub=`${nf(w.total)} pièces disponibles dans ta partie${cats?" : "+cats:""}.`;
     put(top,head("Fusées",sub));
     if(!w.rockets.length) return put(box,`<p class="note">${w.pod?"Aucun moteur débloqué ne fait décoller une capsule pour l'instant.":"Il manque une capsule habitée ou un parachute pour composer une fusée d'essai."} La recherche en débloquera.</p>`);

@@ -39,7 +39,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.5.0";
+        const string VERSION = "0.6.0";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -220,6 +220,10 @@ namespace DTKEnterprise
             {
                 resp = Wait(Enqueue("vessel", 0, null, null));
             }
+            else if (path == "/parts")
+            {
+                resp = Wait(Enqueue("parts", 0, null, null));
+            }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
                 Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
@@ -283,6 +287,7 @@ namespace DTKEnterprise
 
             if (j.kind == "state") return StateJson(game, mode);
             if (j.kind == "vessel") return VesselJson();
+            if (j.kind == "parts") return PartsJson();
 
             // Vérifié ici, sur le thread du jeu : le joueur a pu changer de partie depuis la validation.
             if (!string.IsNullOrEmpty(j.save) && !string.Equals(j.save, HighLogic.SaveFolder, StringComparison.OrdinalIgnoreCase))
@@ -339,6 +344,22 @@ namespace DTKEnterprise
             sb.Append(",\"vessels\":").Append(vessels);
             sb.Append("}");
             return sb.ToString();
+        }
+
+        // Les pièces utilisables en ce moment, demandées au jeu : la sauvegarde sur disque peut être en retard.
+        static string PartsJson()
+        {
+            if (PartLoader.LoadedPartsList == null) return "{\"error\":\"pièces pas encore chargées\"}";
+            if (HighLogic.CurrentGame.Mode != Game.Modes.SANDBOX && ResearchAndDevelopment.Instance == null) return "{\"error\":\"recherche pas encore chargée\"}";
+            StringBuilder sb = new StringBuilder("{\"ok\":true,\"folder\":\"").Append(Esc(HighLogic.SaveFolder ?? "")).Append("\",\"parts\":[");
+            bool first = true;
+            foreach (AvailablePart p in PartLoader.LoadedPartsList)
+            {
+                if (p == null || p.category == PartCategories.none || !ResearchAndDevelopment.PartModelPurchased(p)) continue;
+                sb.Append(first ? "\"" : ",\"").Append(Esc(p.name)).Append("\"");
+                first = false;
+            }
+            return sb.Append("]}").ToString();
         }
 
         // La fusée ouverte dans le hangar ou pilotée en ce moment, avec le delta-v que KSP calcule lui-même.

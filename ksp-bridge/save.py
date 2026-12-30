@@ -57,6 +57,9 @@ def read_save(path, max_vessels=40):
             # Pièces débloquées : chaque technologie recherchée liste les siennes. Absent en Bac à sable.
             out["parts"] = sorted({m.strip() for t in _blocks(block, "Tech")
                                    for m in re.findall(r"^\s*part\s*=\s*(.+)$", t, re.M)})
+            # Selon la difficulté, une technologie recherchée donne ses pièces sans achat, même non listées ici.
+            if re.search(r"(?mi)^\s*BypassEntryPurchaseAfterResearch\s*=\s*True", text):
+                out["techs"] = sorted({_first(t, "id") for t in _blocks(block, "Tech") if _first(t, "id")})
         elif nm == "Reputation" and out.get("reputation") is None:
             rep = _num(block, "rep")   # le nom réel dans persistent.sfs
             out["reputation"] = rep if rep is not None else _num(block, "reputation")

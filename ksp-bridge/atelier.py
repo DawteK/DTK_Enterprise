@@ -51,9 +51,8 @@ def workshop(unlocked, index, rss=False):
         (have if unlocked is None or name in unlocked else lock).append(p)
     cats = {}
     for p in have:
-        c = CATS.get(p.get("category"), "Autres")
-        cats[c] = cats.get(c, 0) + 1
-    out = {"total": len(have), "cats": sorted(cats.items(), key=lambda x: -x[1]), "rockets": []}
+        cats.setdefault("Parachutes" if p.get("chute") else CATS.get(p.get("category"), "Autres"), []).append(p["title"])
+    out = {"total": len(have), "cats": sorted(((c, len(l)) for c, l in cats.items()), key=lambda x: -x[1]), "names": {c: sorted(l) for c, l in cats.items()}, "rockets": []}
     pods = [p for p in have if p.get("category") == "Pods" and p.get("crew", 0) >= 1 and p.get("mass")]
     chutes = [p for p in have if p.get("chute") and p.get("mass")]
     if not pods or not chutes:

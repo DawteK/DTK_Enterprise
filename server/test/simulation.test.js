@@ -40,6 +40,15 @@ test("chaque employé a l'outil, le résultat va à l'IA et à l'écran, puis re
   calls = []; await rp("helene", "Alors ?"); assert.match(calls[0].system, /Dernière étude[^\]]*910/);
   calls = []; await rp("helene", "Alors ?", { game: "autre" }); assert.doesNotMatch(calls[0].system, /Dernière étude/);
 });
+test("chacun connaît l'inventaire nom par nom ; sans lui, personne n'affirme rien", async () => {
+  calls = []; await rp("helene", "Bonjour"); assert.match(calls[0].system, /inventaire des pièces pas encore lu/);
+  const atelier = { total: 2, source: "sauvegarde", cats: [["Capsules", 1], ["Parachutes", 1]], names: { Capsules: ["Capsule Mk1"], Parachutes: ["Parachute Mk16"] }, ids: ["parachuteSingle"], rockets: [] };
+  await post("/api/ksp", { summary: "x", data: { atelier } });
+  for (const who of ["noemie", "helene", "dimitri", "lea"]) { calls = []; await rp(who, "Quel parachute ?"); assert.match(calls[0].system, /ATELIER, les 2 pièces[^\]]*Parachutes : Parachute Mk16/, who); assert.match(calls[0].system, /ne le contredis jamais/); }
+  calls = []; ai = [use(["transmettre", { prenom: "Dimitri", message: "Un parachute ?" }]), say("Oui."), say("Il dit oui.")];
+  await rp("noemie", "Demande à Dimitri"); assert.match(calls[1].system, /Parachute Mk16/);
+  assert.match((await (await fetch(base + "/api/rapport")).json()).text, /Pièces disponibles : 2, d'après la sauvegarde, parachutes : Parachute Mk16.*parachuteSingle/);
+});
 test("comparer en plusieurs tours, mais trois au plus ; une alerte automatique ne calcule rien", async () => {
   calls = []; ai = [use(RT5), use(RT5, ["open_panel", { panel: "fusees" }]), use(RT5), use(RT5)];
   const j = await rp("lea", "Compare");

@@ -61,8 +61,8 @@ def prepare_fly(cfg, req):
     """Les réglages MechJeb pour la fusée ouverte, ou pourquoi c'est impossible."""
     save_name, save_path, _ = current_save(cfg)
     s = (save_path and _read_cached(save_path, savemod.read_save)) or {}
-    parts = s.get("parts") if s.get("mode") != "SANDBOX" else None
-    return mjmod.prepare(req, cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1"), root=ksp_root(cfg), index=parts_index(cfg), unlocked=None if parts is None else set(parts))
+    index = parts_index(cfg); parts, _ = owned(s, index, save_name)
+    return mjmod.prepare(req, cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1"), root=ksp_root(cfg), index=index, unlocked=parts)
 
 def mode_fly(cfg, args):
     addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
@@ -230,19 +230,28 @@ def parts_index(cfg):
     return _index["val"]
 
 
+def owned(s, index, save_name):
+    """Les pièces utilisables et d'où on le sait : le jeu ouvert (mod DTK) sinon la sauvegarde. None : toutes, ou pas su."""
+    if s.get("mode") == "SANDBOX": return None, "jeu"
+    game = dtkmod.parts()
+    if game and (game.get("folder") or "").lower() == (save_name or "").lower(): return set(game["parts"]), "jeu"
+    if s.get("parts") is None: return None, ""
+    techs = set(s.get("techs") or ())
+    return set(s["parts"]) | {n for n, p in (index or {}).items() if techs and n[0] != "_" and "_" not in n and p.get("tech") in techs}, "sauvegarde"
+
+
 _shop = {"key": None, "val": None}
-def _workshop(s, index, root):
+def _workshop(s, index, root, parts, source):
     """Atelier recalculé seulement quand les pièces débloquées ou l'index changent."""
     if not index or index.get("_v") != partsindex.VERSION:
         return None
-    parts = None if s.get("mode") == "SANDBOX" else s.get("parts")
     if parts is None and s.get("mode") != "SANDBOX":
         return None
-    key = (id(index), None if parts is None else tuple(parts))
+    key = (id(index), None if parts is None else frozenset(parts), source)
     if key != _shop["key"]:
         rss = questsmod.has_rss(root)
-        w = ateliermod.workshop(None if parts is None else set(parts), index, rss)
-        if w: w.update(rss=rss, known=sum("title" in p for k, p in index.items() if k[0] != "_" and "_" not in k), exact=index.get("_src") == "jeu", aero=bool(index.get("_aero")))
+        w = ateliermod.workshop(parts, index, rss)
+        if w: w.update(source=source, ids=sorted(parts or ())[:300], unknown=sorted(p for p in parts or () if p not in index)[:20], rss=rss, known=sum("title" in p for k, p in index.items() if k[0] != "_" and "_" not in k), exact=index.get("_src") == "jeu", aero=bool(index.get("_aero")))
         _shop.update(key=key, val=w)
     return _shop["val"]
 
@@ -278,12 +287,12 @@ def open_plan(cfg, which, index):
 
 
 def study(cfg, req):
-    _, save_path, _ = current_save(cfg)
+    save_name, save_path, _ = current_save(cfg)
     s, index, root = (save_path and _read_cached(save_path, savemod.read_save)) or {}, parts_index(cfg), ksp_root(cfg)
-    shop = _workshop(s, index, root) or {}
-    parts = s.get("parts") if s.get("mode") != "SANDBOX" else None
+    parts, source = owned(s, index, save_name)      # relu à chaque question : il vient peut-être de débloquer la pièce
+    shop = _workshop(s, index, root, parts, source) or {}
     return etudemod.study(req, {"index": index if (index or {}).get("_v") == partsindex.VERSION else None, "rss": questsmod.has_rss(root), "funds": s.get("funds"),
-                                "unlocked": None if parts is None else set(parts), "rockets": shop.get("rockets"), "plan": lambda which: open_plan(cfg, which, index)})
+                                "unlocked": parts, "sure": source == "jeu", "names": shop.get("names"), "rockets": shop.get("rockets"), "plan": lambda which: open_plan(cfg, which, index)})
 
 
 def serve_calc(cfg):
@@ -340,9 +349,9 @@ def build_state(cfg):
     if save_path:
         s = _read_cached(save_path, savemod.read_save)
         if s:
-            data["save"] = {k: v for k, v in s.items() if k != "parts"}   # la page reçoit l'atelier, pas la liste brute
+            data["save"] = {k: v for k, v in s.items() if k not in ("parts", "techs")}   # la page reçoit l'atelier, pas la liste brute
             try:
-                data["atelier"] = _workshop(s, index, ksp_root(cfg))
+                data["atelier"] = _workshop(s, index, ksp_root(cfg), *owned(s, index, save_name))
             except Exception as e:
                 data["atelier_note"] = str(e)[:100]
             st = savemod.summary_fr(s)

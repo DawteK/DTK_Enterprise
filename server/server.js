@@ -58,7 +58,7 @@ const reseau = require("./reseau"); // appels vers Claude et OpenAI, qui tiennen
 const CLAUDE = process.env.ANTHROPIC_BASE || "https://api.anthropic.com";
 reseau.onTrouble(t => rapport.note("Réseau", t));
 const simulation = require("./simulation"); // calcul des fusées, pour toute l'équipe
-simulation.connect(setup.calcPort);
+simulation.connect(setup.calcPort, () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null);
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
 const moments = require("./moments"); // événements de vol et de contrat récents
 const modInstall = require("./modinstall"); // application Windows : le mod DTK se pose tout seul dans KSP

@@ -61,6 +61,15 @@ def vessel(timeout=4):
         return None
 
 
+def parts(timeout=3):
+    """{folder, parts} : les pièces utilisables en ce moment, d'après le jeu. None s'il ne répond pas ou mod trop ancien."""
+    try:
+        v = _call("/parts", None, timeout)
+        return v if v.get("ok") and v.get("parts") else None
+    except Exception:
+        return None
+
+
 def apply(kind, delta, reason=None):
     """Écrit dans le jeu : kind in {funds, science, reputation}, delta signé.
 

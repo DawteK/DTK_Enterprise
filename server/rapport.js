@@ -114,6 +114,7 @@ async function build(s, now = Date.now()) {
   li("Contrats affichés dans DTK", seen.length ? "carrière " + nb("active", false) + " en cours et " + nb("offered", false) + " proposé(s), DTK " + nb("active", true) + " en cours et " + nb("offered", true) + " proposée(s)" : "aucun" + (live.contracts_note ? " (" + m(live.contracts_note) + ")" : ""));
   const shop = s.data && s.data.atelier;
   li("Calcul des fusées", !shop ? "pièces pas encore lues" : shop.known + " pièces lues " + (shop.exact ? "telles que KSP les charge" : "dans leurs fichiers") + ", traînée " + (shop.aero ? "du jeu" : "approchée"));
+  if (shop) li("Pièces disponibles", (shop.total || 0) + ", d'après " + (shop.source === "jeu" ? "le jeu ouvert" : "la sauvegarde") + ", parachutes : " + (((shop.names || {}).Parachutes || []).join(", ") || "aucun") + ((shop.ids || []).length ? ". Noms internes : " + shop.ids.join(", ") : "") + ((shop.unknown || []).length ? ". Absentes de l'index : " + shop.unknown.join(", ") : ""));
   h("Mod DTK");
   for (const x of (klog && klog.facts) || []) li("Dans le jeu", m(x));
   li("Installé", yes(gd("DTKEnterprise/DTKEnterprise.dll")) + (ver("DTKEnterprise") ? ", fichier " + ver("DTKEnterprise") : ""));
