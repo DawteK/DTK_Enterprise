@@ -30,6 +30,32 @@ function pcm16ToWav(pcm) {
   return Buffer.concat([header, pcm]);
 }
 
+function realtimeUsageCost(usage, env) {
+  if (!usage || typeof usage !== "object") return null;
+  const config = env || process.env;
+  const rate = (name, fallback) => {
+    const value = Number(config[name]);
+    return Number.isFinite(value) && value >= 0 ? value : fallback;
+  };
+  const input = usage.input_token_details || {};
+  const output = usage.output_token_details || {};
+  const cached = input.cached_tokens_details || {};
+  const inputText = Number.isFinite(input.text_tokens) ? input.text_tokens : Number(usage.input_tokens) || 0;
+  const inputAudio = Number(input.audio_tokens) || 0;
+  const cachedText = Math.min(inputText, Number(cached.text_tokens) || 0);
+  const cachedAudio = Math.min(inputAudio, Number(cached.audio_tokens) || 0);
+  const outputText = Number.isFinite(output.text_tokens) ? output.text_tokens : 0;
+  const outputAudio = Number.isFinite(output.audio_tokens) ? output.audio_tokens : Number(usage.output_tokens) || 0;
+  return (
+    ((inputText - cachedText) * rate("TTS_REALTIME_INPUT_TEXT_PRICE_PER_1M", 0.60)) +
+    (cachedText * rate("TTS_REALTIME_CACHED_TEXT_PRICE_PER_1M", 0.06)) +
+    ((inputAudio - cachedAudio) * rate("TTS_REALTIME_INPUT_AUDIO_PRICE_PER_1M", 10.00)) +
+    (cachedAudio * rate("TTS_REALTIME_CACHED_AUDIO_PRICE_PER_1M", 0.30)) +
+    (outputText * rate("TTS_REALTIME_OUTPUT_TEXT_PRICE_PER_1M", 2.40)) +
+    (outputAudio * rate("TTS_REALTIME_OUTPUT_AUDIO_PRICE_PER_1M", 20.00))
+  ) / 1e6;
+}
+
 function generateRealtimeSpeech(options) {
   const opts = options || {};
   const apiKey = String(opts.apiKey || "").trim();
@@ -122,7 +148,7 @@ function generateRealtimeSpeech(options) {
         }
         try {
           const pcm = Buffer.concat(chunks);
-          return finish(null, pcm16ToWav(pcm));
+          return finish(null, { audio: pcm16ToWav(pcm), usage: event.response.usage || null });
         } catch (error) {
           return finish(error);
         }
@@ -131,4 +157,4 @@ function generateRealtimeSpeech(options) {
   });
 }
 
-module.exports = { generateRealtimeSpeech, pcm16ToWav, DEFAULT_MODEL, SAMPLE_RATE };
+module.exports = { generateRealtimeSpeech, pcm16ToWav, realtimeUsageCost, DEFAULT_MODEL, SAMPLE_RATE };
