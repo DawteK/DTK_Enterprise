@@ -324,7 +324,7 @@ function openStaff(skipFetch){
 }
 
 /* ===== scènes RP (serveur auto-hébergé + API Claude) ===== */
-let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false;
+let rpChar=null, rpMsgs=[], rpOpen=false, rpThinking=false, rpNotice="";
 let rpRec=null, rpListening=false, rpHands=false, rpMedia=null, rpChunks=[], rpStream=null, rpBusy=false, rpCancel=false, rpVad=null, rpVadAC=null, rpStarting=false;
 // Secrétaire proactive : elle te prévient d'elle-même à partir de tes VRAIES données KSP.
 let _proInit=false, _proLast=0, _proFundsLow=false, _proQuest={}, _proSciMk=0, _proRep=0;
@@ -418,6 +418,35 @@ async function rpSyncFromServer(id){
     }
   }catch(e){}
 }
+async function rpLoadMemory() {
+  const panel = $("rpMemoryPanel");
+  if (!panel || !rpChar) return;
+  panel.innerHTML = '<div class="rp-memory-loading">Chargement des souvenirs…</div>';
+  try {
+    const query = "?company=" + encodeURIComponent(S.company || "") + "&character=" + encodeURIComponent(rpChar.id);
+    const response = await fetch("/api/rp/memory" + query, { cache:"no-store" });
+    if (!response.ok) throw new Error("Mémoire indisponible (HTTP " + response.status + ").");
+    const payload = await response.json();
+    const facts = Array.isArray(payload.facts) ? payload.facts : [];
+    const date = value => { const d = new Date(Number(value) || 0); return Number.isNaN(d.getTime()) ? "" : d.toLocaleDateString("fr-CH", { day:"2-digit", month:"short", year:"numeric" }); };
+    panel.innerHTML = '<div class="rp-memory-head"><div><b>Souvenirs de ' + esc(rpDisplayName(rpChar)) + '</b><small>' + facts.length + ' souvenir(s) conservé(s)</small></div><span>Stockage local · sans appel IA</span></div>' +
+      (facts.length ? '<div class="rp-memory-list">' + facts.map(f =>
+        '<article class="rp-memory-item"><div><span class="rp-memory-kind">' + esc(f.category || "souvenir") + '</span><time>' + esc(date(f.created)) + '</time></div><p>' + esc(f.content || "") + '</p><button type="button" data-memory-delete="' + esc(f.id) + '">Supprimer</button></article>'
+      ).join("") + '</div>' :
+      '<p class="rp-memory-empty">Aucun souvenir durable pour le moment. Pour en enregistrer un, écris simplement : <b>« Souviens-toi que… »</b> Les conversations ordinaires ne sont pas automatiquement transformées en souvenirs.</p>');
+    panel.querySelectorAll("[data-memory-delete]").forEach(button => {
+      button.addEventListener("click", async () => {
+        button.disabled = true;
+        try {
+          const result = await fetch("/api/rp/memory/" + encodeURIComponent(button.dataset.memoryDelete), { method:"DELETE", headers:{"Content-Type":"application/json"}, body:JSON.stringify({ company:S.company || "", character:rpChar.id }) });
+          if (!result.ok) throw new Error("Suppression impossible.");
+          await rpLoadMemory();
+          toast("Souvenir supprimé.", "ok");
+        } catch (error) { button.disabled = false; toast(error.message || "Suppression impossible.", "bad"); }
+      });
+    });
+  } catch (error) { panel.innerHTML = '<p class="rp-memory-error">' + esc(error.message || "Le serveur local est indisponible.") + '</p>'; }
+}
 // Micro UNIVERSEL : le navigateur enregistre, le serveur transcrit (Whisper).
 function rpVoiceOk(){ return !!(navigator.mediaDevices && navigator.mediaDevices.getUserMedia && window.MediaRecorder); }
 // Whisper invente souvent une phrase type sur un silence ("Merci d'avoir regardé cette vidéo",
@@ -490,6 +519,7 @@ async function rpStartListen(){
 }
 async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
+  rpNotice="";
   rpStopListen();
   rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
@@ -508,8 +538,8 @@ async function rpDoSend(txt){
       if(window.DTK_TTS)window.DTK_TTS.speak(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, rearm); else rearm();
       return;
     }
-    else { rpMsgs.push({role:"assistant",content:"(RP indisponible : "+((j&&j.error)||"serveur ou clé API manquants")+". Lance le serveur auto-hébergé pour activer la conversation.)"}); }
-  }catch(e){ rpThinking=false; rpMsgs.push({role:"assistant",content:"(La conversation fonctionne via le serveur auto-hébergé, avec ta clé API Claude.)"}); }
+    else { rpNotice=(j&&j.error)||("Le serveur a répondu avec le statut "+r.status+". Vérifie le serveur local et le budget IA."); }
+  }catch(e){ rpThinking=false; rpNotice="Connexion au serveur impossible. Vérifie que DTK est lancé avec play.bat."; }
   rpThinking=false; rpSaveMsgs(rpChar.id); rpView();
   if(!spoke && rpHands && rpChar) rpStartListen();
 }
@@ -624,6 +654,8 @@ function rpView(){
       (rpMsgs.length?rpMsgs.map(m=>{ const me=m.role==='user'; return `<div class="rpbub ${me?'me':'them'}">${me?'':`<div class="rpava them sm">${ini}</div>`}<div class="rpbub-txt">${esc(m.content)}</div>${me?`<div class="rpava me sm">${dirIni}</div>`:''}</div>`; }).join(""):(rpThinking?'':'<div class="rpempty">La conversation commence… clique sur « Démarrer la conversation » et parle.</div>'))
       + (rpThinking?`<div class="rpbub them"><div class="rpava them sm">${ini}</div><div class="rpbub-txt rptyping"><span></span><span></span><span></span></div></div>`:'')
     }</div>
+    <div class="rp-memory-panel" id="rpMemoryPanel" hidden></div>
+    <div class="rp-notice" id="rpNotice" ${rpNotice ? "" : "hidden"}>${esc(rpNotice)}</div>
     <div class="rpvoice">
       ${rpVoiceOk()?'<button class="rpmic" data-a="mic">🎤 Démarrer la conversation</button>':'<span class="faint" style="font-size:12px;align-self:center">🎤 micro indisponible ici — fais « git pull » pour l\'activer</span>'}
     </div>
@@ -631,13 +663,15 @@ function rpView(){
     <div class="rpfoot">
       <button class="rplink" data-a="writetoggle">⌨ écrire</button>
       <button class="rplink" data-a="back">Changer de personne</button>
+      <button class="rplink" data-a="memory">Souvenirs</button>
       ${rpMsgs.length?'<button class="rplink" data-a="forget">Oublier</button>':''}
       <button class="rplink" data-a="min">▾ réduire</button>
     </div>`;
   const logEl=$("rplog"); if(logEl) logEl.scrollTop=logEl.scrollHeight;
   C.querySelectorAll('[data-a="min"]').forEach(b=>b.onclick=rpCollapse);
   C.querySelector('[data-a="back"]').onclick=()=>{ rpStopListen(); rpHands=false; rpPicker(); };
-  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); try{ fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}); }catch(e){} rpView(); toast("Conversation oubliée","ok"); };
+  const memB=C.querySelector('[data-a="memory"]'); if(memB) memB.onclick=()=>{ const panel=$("rpMemoryPanel"); if(!panel)return; panel.hidden=!panel.hidden; C.classList.toggle("memory-open",!panel.hidden); if(!panel.hidden) rpLoadMemory(); };
+  const fgB=C.querySelector('[data-a="forget"]'); if(fgB) fgB.onclick=()=>{ rpStopListen(); rpMsgs=[]; rpSaveMsgs(rpChar.id); fetch('/api/rp/forget',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({company:S.company||'',character:rpChar.id})}).catch(()=>{}); rpNotice=""; rpView(); toast("Conversation et souvenirs oubliés","ok"); };
   const sB=C.querySelector('[data-a="send"]'); if(sB) sB.onclick=()=>{ const ta=$("rpin"); rpDoSend(ta?ta.value:""); };
   const wt=C.querySelector('[data-a="writetoggle"]'); if(wt) wt.onclick=()=>{ const w=$("rpwrite"); if(w){ w.hidden=!w.hidden; if(!w.hidden){ const ta=$("rpin"); if(ta)ta.focus(); } } };
   const micB=C.querySelector('[data-a="mic"]'); if(micB) micB.onclick=()=>{ if(rpListening)rpStopListen(true); else rpStartListen(); };
