@@ -122,6 +122,8 @@ async function build(s, now = Date.now()) {
   li("Micro", page.micro || "pas encore vérifié");
   for (const n of Object.values(WATCH)) if (calls[n]) li(n, (calls[n].ok ? "a répondu" : "en erreur (" + calls[n].code + ")") + " à " + hour(calls[n].at) + ", en " + (calls[n].ms / 1000).toFixed(1) + " s");
   if (turns.length) li("Délais à la voix (médiane de " + turns.length + ")", STEPS.map(([k, n]) => n + " " + (median(turns.map(t => t[k])) / 1000).toFixed(1) + " s").join(", "));
+  const co = Object.entries(require("./reseau").opened);
+  if (co.length) li("Ouverture des connexions", co.map(([n, l]) => n + " médiane " + (median(l) / 1000).toFixed(1) + " s, au pire " + (Math.max(...l) / 1000).toFixed(1) + " s (" + l.length + ")").join(", "));
   if (holes.length) li("Silence entre les phrases", "médiane " + (median(holes) / 1000).toFixed(2) + " s, au pire " + (Math.max(...holes) / 1000).toFixed(2) + " s");
   h("Dernières erreurs");
   const errs = notes.map(n => hour(n.at) + " " + n.from + " : " + n.text + (n.n > 1 ? " (" + n.n + " fois)" : "")).concat(logs(), ((klog && klog.errors) || []).map(x => "KSP.log : " + x));
