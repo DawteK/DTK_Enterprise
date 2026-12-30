@@ -23,6 +23,7 @@
 - Refus des enregistrements qui dépassent la limite configurée.
 - Les appels RP payants ne sont plus relancés automatiquement après une erreur réseau ambiguë, afin d'éviter une double facturation.
 - En cas de réponse illisible ou de rupture de connexion, une estimation est conservée par prudence.
+- Délai d'attente RP configurable (`API_TIMEOUT_MS`, défaut 60 s) ; aucun renvoi automatique n'est effectué après une erreur réseau ambiguë.
 
 ### Sécurité et qualité
 - Fichiers de runtime (mémoire, événements, vie interne et comptabilité) ajoutés à `.gitignore`.
