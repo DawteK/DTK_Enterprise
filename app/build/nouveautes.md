@@ -1,5 +1,8 @@
-- Tes employés parlent comme de vrais professionnels de l'espace, sans parler de jeu ni de partie
-- Si une liaison tombe, ils te le disent avec leurs mots, et la vraie cause s'affiche à l'écran
-- Commence une phrase par « HRP » pour parler de l'application elle-même
-- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie
-- Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour, le mod DTK change aussi
+- Demande un plan de fusée, par exemple « il me faut un plan pour monter à 10 km » : un ingénieur le dessine avec tes pièces
+- Nouvel onglet Plans dans Fusées : dessin, pièces, montage pas à pas, étages et contrôles
+- Bouton « Comparer avec ma fusée » : il dit ce qui diffère du plan
+- Tu construis toi-même : DTK ne crée aucun vaisseau dans KSP
+- Fusées droites à un ou deux étages, sans propulseurs sur les côtés
+- Au premier lancement, la relecture des pièces peut prendre une minute
+- Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
+- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
