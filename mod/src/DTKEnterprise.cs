@@ -39,7 +39,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.4.1";
+        const string VERSION = "0.5.0";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -57,7 +57,7 @@ namespace DTKEnterprise
 
         class Job
         {
-            public string kind;     // state | funds | science | reputation
+            public string kind;     // state | vessel | funds | science | reputation
             public double delta;
             public string reason;
             public string save;     // dossier de la partie visée : on n'écrit dans aucune autre
@@ -216,6 +216,10 @@ namespace DTKEnterprise
                 Job j = Enqueue("state", 0, null, null);
                 resp = Wait(j);
             }
+            else if (path == "/vessel")
+            {
+                resp = Wait(Enqueue("vessel", 0, null, null));
+            }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
                 Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
@@ -278,6 +282,7 @@ namespace DTKEnterprise
             string mode = game.Mode.ToString();
 
             if (j.kind == "state") return StateJson(game, mode);
+            if (j.kind == "vessel") return VesselJson();
 
             // Vérifié ici, sur le thread du jeu : le joueur a pu changer de partie depuis la validation.
             if (!string.IsNullOrEmpty(j.save) && !string.Equals(j.save, HighLogic.SaveFolder, StringComparison.OrdinalIgnoreCase))
@@ -336,6 +341,42 @@ namespace DTKEnterprise
             return sb.ToString();
         }
 
+        // La fusée ouverte dans le hangar ou pilotée en ce moment, avec le delta-v que KSP calcule lui-même.
+        // Au hangar, on rend aussi son plan tel qu'il est à l'écran, même pas encore enregistré. Lecture seule.
+        static string VesselJson()
+        {
+            StringBuilder sb = new StringBuilder("{\"ok\":true,\"folder\":\"").Append(Esc(HighLogic.SaveFolder ?? "")).Append("\"");
+            VesselDeltaV dv;
+            if (HighLogic.LoadedSceneIsEditor && EditorLogic.fetch != null && EditorLogic.fetch.ship != null && EditorLogic.fetch.ship.parts.Count > 0)
+            {
+                ShipConstruct ship = EditorLogic.fetch.ship;
+                dv = ship.vesselDeltaV;
+                sb.Append(",\"scene\":\"editor\",\"name\":\"").Append(Esc(ship.shipName)).Append("\",\"mass\":").Append(Num(ship.GetTotalMass()));
+                sb.Append(",\"craft\":\"").Append(Esc(ship.SaveShip().ToString())).Append("\"");
+            }
+            else if (HighLogic.LoadedSceneIsFlight && FlightGlobals.ActiveVessel != null)
+            {
+                Vessel v = FlightGlobals.ActiveVessel;
+                dv = v.VesselDeltaV;
+                sb.Append(",\"scene\":\"flight\",\"name\":\"").Append(Esc(v.vesselName)).Append("\",\"mass\":").Append(Num(v.GetTotalMass()));
+                sb.Append(",\"landed\":").Append(v.situation == Vessel.Situations.PRELAUNCH ? "true" : "false");
+            }
+            else return "{\"error\":\"aucune fusée ouverte\"}";
+            sb.Append(",\"stages\":[");
+            if (dv != null && dv.IsReady && dv.OperatingStageInfo != null)
+            {
+                bool first = true;
+                foreach (DeltaVStageInfo s in dv.OperatingStageInfo)
+                {
+                    if (s.deltaVinVac < 0.5) continue;
+                    sb.Append(first ? "" : ",").Append("{\"stage\":").Append(s.stage).Append(",\"vac\":").Append(Num(s.deltaVinVac)).Append(",\"asl\":").Append(Num(s.deltaVatASL));
+                    sb.Append(",\"twr\":").Append(Num(s.TWRASL)).Append(",\"burn\":").Append(Num(s.stageBurnTime)).Append("}");
+                    first = false;
+                }
+            }
+            return sb.Append("]}").ToString();
+        }
+
         void Journal(string s)
         {
             journal.Add(DateTime.Now.ToString("HH:mm:ss") + " " + s);
@@ -345,9 +386,13 @@ namespace DTKEnterprise
 
         static string Because(string reason) { return string.IsNullOrEmpty(reason) ? "" : " (" + reason + ")"; }
         static double Clamp(double v, double a, double b) { return v < a ? a : (v > b ? b : v); }
-        static string Num(double v) { return v.ToString(CultureInfo.InvariantCulture); }
+        static string Num(double v) { return double.IsNaN(v) || double.IsInfinity(v) ? "0" : v.ToString(CultureInfo.InvariantCulture); }
         static void Log(string s) { Debug.Log("[DTKEnterprise] " + s); }
-        static string Esc(string s) { return (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\""); }
+        static string Esc(string s)
+        {
+            s = (s ?? "").Replace("\\", "\\\\").Replace("\"", "\\\"").Replace("\r", "").Replace("\n", "\\n").Replace("\t", "\\t");
+            return Regex.Replace(s, "[\u0000-\u001f]", " ");
+        }
 
         static double ParseNumber(string body, string key)
         {

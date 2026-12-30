@@ -9,6 +9,8 @@ Aucune dépendance externe : parseur ConfigNode maison.
 import re
 from collections import OrderedDict
 
+import simulateur as sim
+
 
 def parse_confignode(text):
     """Parse le format ConfigNode de KSP en dict imbriqué.
@@ -74,89 +76,45 @@ def _base_part_name(part_field):
     return m.group(1) if m else part_field
 
 
-def read_craft(path, index=None):
-    """Lit un .craft et renvoie un résumé structuré.
-    index : dict optionnel nom_base -> {title, category, mass, maxThrust} (voir partsindex)."""
+def read_craft(path, index=None, rss=False):
+    """Lit un .craft et renvoie un résumé structuré. index : voir partsindex. Les chiffres viennent de
+    simulateur.py, comme partout ailleurs dans DTK."""
     with open(path, "r", encoding="utf-8", errors="replace") as f:
-        text = f.read()
-    root = parse_confignode(text)
+        return summary(f.read(), index, rss)
 
-    ship = root.get("ship", "Vaisseau sans nom")
-    version = root.get("version", "?")
+
+def part_nodes(root):
     parts = root.get("PART", [])
-    if isinstance(parts, dict):
-        parts = [parts]
+    return [parts] if isinstance(parts, dict) else parts
 
-    counts = OrderedDict()
-    stages = set()
-    resources = {}
+
+def summary(text, index=None, rss=False):
+    root = parse_confignode(text)
+    parts, index = part_nodes(root), index or {}
+    counts, stages, resources = OrderedDict(), set(), {}
     for p in parts:
         base = _base_part_name(p.get("part", ""))
         counts[base] = counts.get(base, 0) + 1
         for key in ("istg", "stg"):
-            v = p.get(key)
-            if v is not None:
-                try: stages.add(int(v))
-                except ValueError: pass
+            try: stages.add(int(p[key]))
+            except (KeyError, TypeError, ValueError): pass
         res = p.get("RESOURCE", [])
-        if isinstance(res, dict): res = [res]
-        for r in res:
-            name = r.get("name")
-            amt = r.get("amount")
-            if name and amt:
-                try: resources[name] = resources.get(name, 0.0) + float(amt)
-                except ValueError: pass
-
-    n_stages = (max(stages) + 1) if stages else None
-
-    enriched = []
-    total_mass = 0.0
-    total_thrust = 0.0
-    for base, n in counts.items():
-        info = (index or {}).get(base, {})
-        title = info.get("title", base)
-        cat = info.get("category", "")
-        mass = info.get("mass")
-        thr = info.get("maxThrust")
-        if mass is not None:
-            try: total_mass += float(mass) * n
-            except (TypeError, ValueError): pass
-        if thr:
-            try: total_thrust += float(thr) * n
-            except (TypeError, ValueError): pass
-        enriched.append({"name": base, "title": title, "category": cat, "count": n,
-                         "mass": mass, "maxThrust": thr})
-
-    # On ne donne masse/TWR que si des pièces ont vraiment été reconnues (sinon valeurs trompeuses).
-    have_mass = (index is not None) and (total_mass > 0)
-    # masse des ressources (approx : densités standard carburant KSP ~ 5 kg/u LF/Ox)
-    res_mass = 0.0
-    for name, amt in resources.items():
-        res_mass += amt * _RES_DENSITY.get(name, 0.0)
-    wet_mass = (total_mass + res_mass) if have_mass else None
-
-    twr = None
-    if wet_mass and total_thrust:
-        twr = round(total_thrust / (wet_mass * 9.81), 2)
-
-    return {
-        "ship": ship, "version": version,
-        "part_count": sum(counts.values()),
-        "stages": n_stages,
-        "parts": enriched,
-        "resources": resources,
-        "dry_mass_t": round(total_mass, 2) if have_mass else None,
-        "wet_mass_t": round(wet_mass, 2) if wet_mass else None,
-        "thrust_kN": round(total_thrust, 1) if total_thrust else None,
-        "twr_asl": twr,
-    }
-
-
-# densités (t par unité) des ressources courantes de KSP stock
-_RES_DENSITY = {
-    "LiquidFuel": 0.005, "Oxidizer": 0.005, "MonoPropellant": 0.004,
-    "SolidFuel": 0.0075, "XenonGas": 0.0001, "Ore": 0.010,
-}
+        for r in [res] if isinstance(res, dict) else res:
+            try: resources[r["name"]] = resources.get(r["name"], 0.0) + float(r["amount"])
+            except (KeyError, ValueError): pass
+    info = lambda b: index.get(b) or {}
+    out = {"ship": root.get("ship", "Vaisseau sans nom"), "version": root.get("version", "?"),
+           "part_count": sum(counts.values()), "stages": (max(stages) + 1) if stages else None, "resources": resources,
+           "parts": [{"name": b, "title": info(b).get("title", b), "category": info(b).get("category", ""), "count": n,
+                      "mass": info(b).get("mass"), "maxThrust": info(b).get("maxThrust")} for b, n in counts.items()]}
+    # Masse, delta-v et altitude : seulement si toutes les pièces sont connues, sinon les chiffres tromperaient.
+    items, unknown = sim.craft_items(parts, index) if index.get("_v") else ([], [])
+    if items and not unknown:
+        s = sim.study(items, rss, index.get("_dens"), index.get("_aero"))
+        first = s["stages"][0] if s["stages"] else {}
+        out.update(wet_mass_t=round(s["mass"], 2), thrust_kN=round(first["asl"], 1) if first else None, twr_asl=round(first["twr"], 2) if first else None,
+                   dv=round(s["dv"]) if first else None, alt=s.get("alt"))
+    return out
 
 
 def summary_fr(c):
@@ -170,6 +128,8 @@ def summary_fr(c):
         bits.append(f"poussée ~{c['thrust_kN']} kN")
     if c.get("twr_asl"):
         bits.append(f"TWR décollage ~{c['twr_asl']}")
+    if c.get("dv"):
+        bits.append(f"delta-v ~{c['dv']} m/s dans le vide")
     head = ", ".join(bits) + "."
     # top pièces par catégorie lisible
     tops = sorted(c["parts"], key=lambda p: -p["count"])[:8]

@@ -18,9 +18,12 @@ d'environnement du même nom (KSP_SHIPS_DIR, DTK_SERVER, ANTHROPIC_API_KEY, ...)
 l'emportent. Lis le README pour l'installation.
 """
 import argparse, configparser, os, sys, time, glob, json, threading
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 import craft as craftmod
 import atelier as ateliermod
+import etude as etudemod
+import simulateur
 import partsindex
 import live as livemod
 import save as savemod
@@ -204,13 +207,13 @@ def publish_saves(cfg, server):
     elif not root:
         err = "KSP n'a pas été trouvé automatiquement."
     rpmod.push_saves(server, {"root": root or "", "error": err, "saves": kspfind.list_saves(root),
-                              "current": default_save(cfg, root)[0] or ""})   # partie suivie avant que chacune soit reliée
+                              "current": default_save(cfg, root)[0] or "", "calc": _calc["port"]})   # partie suivie avant que chacune soit reliée
 
 
-_index = {"path": None, "mt": 0, "val": None, "busy": False}
+_index = {"path": None, "mt": 0, "val": None, "tried": None}
 def parts_index(cfg):
-    """Index des pièces, relu seulement s'il change. Absent ou d'une ancienne version : construit
-    en arrière-plan, car parcourir un gros GameData peut prendre du temps."""
+    """Index des pièces, relu seulement s'il change. Absent, d'une ancienne version, ou mods changés depuis :
+    construit en arrière-plan, car parcourir un gros GameData peut prendre du temps."""
     path = cfg_get(cfg, "ksp", "index_file", "KSP_INDEX", "parts_index.json")
     try: mt = os.path.getmtime(path)
     except OSError: mt = 0
@@ -218,8 +221,9 @@ def parts_index(cfg):
         _index.update(path=path, mt=mt, val=partsindex.load_index(path) if mt else None)
         _cache.clear()   # les plans déjà lus l'ont été sans ces masses
     gd = os.path.join(ksp_root(cfg) or "", "GameData")
-    if (_index["val"] or {}).get("_v") != partsindex.VERSION and not _index["busy"] and os.path.isdir(gd):
-        _index["busy"] = True   # une seule tentative par lancement
+    sig = partsindex.signature(gd)
+    if sig and sig != _index["tried"] and ((_index["val"] or {}).get("_v"), (_index["val"] or {}).get("_sig")) != (partsindex.VERSION, sig):
+        _index["tried"] = sig   # une seule tentative par état des mods
         threading.Thread(target=partsindex.build_index, args=(gd, path), daemon=True).start()
     return _index["val"]
 
@@ -234,10 +238,78 @@ def _workshop(s, index, root):
         return None
     key = (id(index), None if parts is None else tuple(parts))
     if key != _shop["key"]:
-        w = ateliermod.workshop(None if parts is None else set(parts), index)
-        if w: w["rss"] = questsmod.has_rss(root)
+        rss = questsmod.has_rss(root)
+        w = ateliermod.workshop(None if parts is None else set(parts), index, rss)
+        if w: w["rss"] = rss
         _shop.update(key=key, val=w)
     return _shop["val"]
+
+
+# ---- le bureau d'études : le serveur demande un calcul, la réponse part tout de suite ----
+_calc = {"port": 0}
+
+def open_plan(cfg, which, index):
+    """La fusée que le jeu a sous les yeux (mod DTK), sinon le plan nommé, sinon le dernier enregistré."""
+    save_name, _, ships = current_save(cfg)
+    game = dtkmod.vessel() if not which else None
+    if game and (game.get("folder") or "").lower() != (save_name or "").lower(): game = None    # une autre partie est ouverte
+    text, name, where = "", which, ""
+    if game:
+        text, name = game.get("craft") or "", game.get("name") or "sans nom"
+        where = "ouverte en ce moment dans le hangar de KSP" if game.get("scene") == "editor" else "en vol ou sur le pas de tir en ce moment dans KSP"
+    path = None
+    if not text and (not game or game.get("landed")):
+        plans = [f for sub in ("VAB", "SPH", ".") for f in glob.glob(os.path.join(ships or "", sub, "*.craft"))]
+        if which or game:      # au pas de tir, KSP vient d'enregistrer le plan qu'il lance
+            want = " ".join(etudemod.words(name))
+            near = {f: etudemod.difflib.SequenceMatcher(None, want, " ".join(etudemod.words(os.path.splitext(os.path.basename(f))[0]))).ratio() for f in plans}
+            path = max(near, key=near.get) if near and max(near.values()) >= (.75 if which else .99) else None
+        else:
+            path = find_active_craft(ships)
+        if path:
+            text = partsindex._read(path)
+            if not game: where = "plan enregistré dans KSP" + ("" if which else ", le plus récent ; ce qui a changé depuis le dernier enregistrement n'y est pas")
+    if not text and not game: return None
+    root = craftmod.parse_confignode(text) if text else {}
+    items, unknown = simulateur.craft_items(craftmod.part_nodes(root), index) if text else ([], [])
+    return {"name": root.get("ship") or name, "where": where, "items": items, "unknown": unknown, "game": game}
+
+
+def study(cfg, req):
+    _, save_path, _ = current_save(cfg)
+    s, index, root = (save_path and _read_cached(save_path, savemod.read_save)) or {}, parts_index(cfg), ksp_root(cfg)
+    shop = _workshop(s, index, root) or {}
+    parts = s.get("parts") if s.get("mode") != "SANDBOX" else None
+    return etudemod.study(req, {"index": index if (index or {}).get("_v") == partsindex.VERSION else None, "rss": questsmod.has_rss(root), "funds": s.get("funds"),
+                                "unlocked": None if parts is None else set(parts), "rockets": shop.get("rockets"), "plan": lambda which: open_plan(cfg, which, index)})
+
+
+def serve_calc(cfg):
+    """Petit serveur local, sur un port libre annoncé au serveur DTK. Il calcule et lit, il n'écrit rien."""
+    class Handler(BaseHTTPRequestHandler):
+        def do_POST(self):
+            secret = os.environ.get("DTK_PONT", "")
+            if self.headers.get("Origin") or self.headers.get("X-DTK-Pont", "") != secret:
+                return self.send_error(403)
+            try:
+                size = int(self.headers.get("Content-Length") or 0)
+                out = study(cfg, json.loads(self.rfile.read(min(size, 65536)) or b"{}"))
+            except Exception as e:
+                print("calcul:", repr(e)[:200])
+                out = {"text": "Le calcul a échoué. Aucun chiffre à donner de mémoire : le dire simplement."}
+            body = json.dumps(out, ensure_ascii=False).encode("utf-8")
+            self.send_response(200)
+            self.send_header("Content-Type", "application/json; charset=utf-8")
+            self.send_header("Content-Length", str(len(body)))
+            self.end_headers()
+            self.wfile.write(body)
+
+        def log_message(self, *a): pass
+
+    srv = ThreadingHTTPServer(("127.0.0.1", 0), Handler)
+    srv.daemon_threads = True
+    _calc["port"] = srv.server_address[1]
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
 
 
 _followed = None
@@ -256,7 +328,8 @@ def build_state(cfg):
       - la flotte : tous les plans .craft (VAB/SPH) ;
       - kRPC : vol en direct (toujours relu, c'est le temps réel)."""
     save_name, save_path, ships = current_save(cfg)
-    index = parts_index(cfg)
+    index, rss = parts_index(cfg), questsmod.has_rss(ksp_root(cfg))
+    read_craft = lambda p: craftmod.read_craft(p, index, rss)
     data = {"save_name": save_name}
     texts = []
 
@@ -275,7 +348,7 @@ def build_state(cfg):
     # 2) Fusée en cours de conception (.craft actif, détail complet)
     craft_path = os.environ.get("KSP_CRAFT") or find_active_craft(ships)
     if craft_path and os.path.exists(craft_path):
-        c = _read_cached(craft_path, lambda p: craftmod.read_craft(p, index=index))
+        c = _read_cached(craft_path, read_craft)
         if c:
             data["craft"] = c
             data["craft_file"] = os.path.basename(craft_path)
@@ -285,11 +358,11 @@ def build_state(cfg):
     fleet = []
     for sub in ("VAB", "SPH"):
         for f in sorted(glob.glob(os.path.join(ships or "", sub, "*.craft"))):
-            cc = _read_cached(f, lambda p: craftmod.read_craft(p, index=index))
+            cc = _read_cached(f, read_craft)
             if cc:
                 fleet.append({"file": os.path.basename(f), "bay": sub,
                               "ship": cc["ship"], "parts": cc["part_count"], "stages": cc["stages"],
-                              "mass": cc["wet_mass_t"], "thrust": cc["thrust_kN"], "twr": cc["twr_asl"]})
+                              "mass": cc.get("wet_mass_t"), "thrust": cc.get("thrust_kN"), "twr": cc.get("twr_asl"), "dv": cc.get("dv"), "alt": cc.get("alt")})
     if fleet:
         data["fleet"] = fleet
         names = "; ".join(f"{x['ship']} ({x['parts']} pièces)" for x in fleet[:10])
@@ -403,6 +476,7 @@ def mode_serve(cfg):
     if os.environ.get("DTK_APP"):
         threading.Thread(target=_follow_parent, daemon=True).start()
     server = cfg_get(cfg, "server", "url", "DTK_SERVER", "http://localhost:8787")
+    serve_calc(cfg)
     period = float(cfg_get(cfg, "bridge", "period_s", "DTK_PERIOD", "6"))
     print(f"— Pont actif. État KSP poussé vers {server} toutes les {period:.0f}s. Ctrl+C pour arrêter. —")
     addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")

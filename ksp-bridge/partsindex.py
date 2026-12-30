@@ -1,113 +1,213 @@
 """
-Index des pièces : scanne les .cfg de GameData (stock + mods comme RO/RP-1) pour
-relier le nom interne d'une pièce (ex. 'liquidEngineLV909') à son vrai titre
-('LV-909 "Terrier"'), sa catégorie, sa masse et sa poussée max.
+Index des pièces : ce que vaut chaque pièce dans CETTE installation de KSP (masse, réservoirs,
+poussée, impulsion, séparateur, parachute, prix, titres français et anglais).
 
-Résultat mis en cache dans parts_index.json pour ne pas re-scanner à chaque fois.
+La source la plus sûre est GameData/ModuleManager.ConfigCache : Module Manager y range les pièces
+telles que le jeu les charge, modifications des mods comprises. Sans ce fichier, on lit les .cfg.
+La traînée vient de deux fichiers du jeu : PartDatabase.cfg (forme de chaque pièce) et Physics.cfg.
+Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
-import os, re, json
+import json, os, re
 
-VERSION = 2   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
-_FIELD = re.compile(r"^\s*(name|title|category|mass|maxThrust|cost|CrewCapacity|TechRequired|TechHidden|bulkheadProfiles|"
-                    r"rescaleFactor|node_stack_top|node_stack_bottom)\s*=\s*(.+?)\s*$")
-_RESOURCE = re.compile(r"\bRESOURCE\s*\{([^{}]*)\}")
-_PROPELLANT = re.compile(r"\bPROPELLANT\s*\{([^{}]*)\}")
-_ISP_VAC = re.compile(r"atmosphereCurve\s*\{[^{}]*?key\s*=\s*0\s+([\d.]+)")
-_NUM = {"mass": "mass", "maxThrust": "maxThrust", "cost": "cost", "CrewCapacity": "crew"}
-
-
-def _clean(value):
-    """Enlève le commentaire. Les titres traduits du jeu s'écrivent « #autoLOC_1 //#autoLOC_1 = Vrai titre »."""
-    left, sep, right = value.partition("//")
-    if sep and left.strip().startswith("#autoLOC") and "=" in right:
-        return right.split("=", 1)[1].strip()
-    return left.strip()
+VERSION = 3   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
+CACHE = "ModuleManager.ConfigCache"
+_WANT = ("PART", "RESOURCE_DEFINITION", "Localization")
+_BRACE = re.compile(r"([{}])")
+# Ces modules changent masse, carburant ou poussée pièce par pièce : la fiche ne dit alors pas tout.
+_VARY = ("ModuleB9PartSwitch", "ModuleFuelTanks", "ModuleEngineConfigs", "ProceduralPart", "FSfuelSwitch", "InterstellarFuelSwitch")
 
 
-def _in(block, key):
-    m = re.search(r"\b" + key + r"\s*=\s*([^\s/]+)", block)
-    return m.group(1) if m else None
+class Node:
+    __slots__ = ("tag", "v", "c")
+
+    def __init__(self, tag):
+        self.tag, self.v, self.c = tag, {}, []
+
+    def get(self, key, default=None):
+        return self.v.get(key, default)
+
+    def num(self, key, default=None):
+        try: return float(self.v[key])
+        except (KeyError, ValueError): return default
+
+    def all(self, tag):
+        return [c for c in self.c if c.tag == tag]
 
 
-def _details(block, fields):
-    """Ce qu'il faut pour estimer une fusée : réservoirs, moteur, parachute, taille."""
-    out = {}
-    res = {}
-    for r in _RESOURCE.findall(block):
-        try: res[_in(r, "name")] = float(_in(r, "maxAmount") or _in(r, "amount") or 0)
-        except ValueError: pass
+def nodes(text):
+    """Les blocs utiles d'un fichier KSP. Le commentaire d'un titre est gardé : KSP y écrit le nom anglais."""
+    stack, pending, skip = [], "", 0
+    for raw in text.splitlines():
+        s = raw.strip()
+        if not s or s.startswith("//"):
+            continue
+        s, _, note = s.partition("//")
+        for tok in _BRACE.split(s) if "{" in s or "}" in s else (s,):
+            tok = tok.strip()
+            if not tok:
+                continue
+            if tok == "{":
+                if stack or (not skip and pending in _WANT):
+                    n = Node(pending)
+                    if stack: stack[-1].c.append(n)
+                    stack.append(n)
+                elif pending != "UrlConfig":      # enveloppe de Module Manager : on regarde dedans
+                    skip += 1
+                pending = ""
+            elif tok == "}":
+                if stack:
+                    n = stack.pop()
+                    if not stack: yield n
+                elif skip:
+                    skip -= 1
+            elif "=" in tok:
+                if stack:
+                    k, _, v = tok.partition("=")
+                    k = k.strip()
+                    stack[-1].v.setdefault(k, v.strip())
+                    if k == "title" and "=" in note:
+                        stack[-1].v["title_en"] = note.split("=", 1)[1].strip()
+                    elif k == "key":              # courbes : plusieurs lignes du même nom
+                        stack[-1].c.append(v.strip())
+            else:
+                pending = tok
+
+
+def _curve(engine):
+    """Impulsion selon la pression : [[0, vide], [1, niveau de la mer], ...]"""
+    for c in engine.c:
+        if isinstance(c, Node) and c.tag == "atmosphereCurve":
+            try: return sorted([float(x) for x in k.split()[:2]] for k in c.c if isinstance(k, str))
+            except ValueError: return []
+    return []
+
+
+def _entry(p, words):
+    plain = lambda t: re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), t or "").strip()
+    title, en = plain(words(p.get("title", ""))) or plain(p.get("title_en")) or p.get("name"), plain(p.get("title_en"))
+    out = {"title": title, "category": p.get("category", "")}
+    if en and en != title: out["en"] = en
+    for src, dst in (("mass", "mass"), ("cost", "cost"), ("CrewCapacity", "crew")):
+        if p.num(src) is not None: out[dst] = p.num(src)
+    res = {r.get("name"): r.num("maxAmount", r.num("amount", 0)) for r in p.all("RESOURCE") if r.get("name")}
     if res: out["res"] = res
-    isp = _ISP_VAC.search(block)
-    if isp and "maxThrust" in fields:
-        out["isp"] = float(isp.group(1))
-        out["fuel"] = sorted({n for n in (_in(x, "name") for x in _PROPELLANT.findall(block)) if n})
-    if "ModuleParachute" in block: out["chute"] = True
-    if fields.get("TechRequired"): out["tech"] = fields["TechRequired"]
-    if fields.get("TechHidden", "").lower() == "true": out["hidden"] = True
-    if fields.get("bulkheadProfiles"): out["size"] = fields["bulkheadProfiles"].split(",")[0].strip()
+    mods = p.all("MODULE")
+    names = [m.get("name", "") for m in mods]
+    for m in mods:
+        if not m.get("name", "").startswith("ModuleEngines") or "isp" in out or m.num("maxThrust") is None:
+            continue
+        mix = {x.get("name"): x.num("ratio", 1.0) for x in m.all("PROPELLANT") if x.get("name")}
+        curve = _curve(m)
+        if "IntakeAir" in mix or not curve or curve[0][1] <= 0:
+            out["air"] = True                     # réacteur : sa poussée dépend de l'air et de la vitesse
+            continue
+        out.update(maxThrust=m.num("maxThrust"), isp=curve[0][1], curve=curve, mix=mix, fuel=sorted(mix))
+        if m.get("stageSeparationMotor", "").lower() == "true": out["sepmotor"] = True
+    if "isp" in out: out.pop("air", None)
+    if "ModuleParachute" in names or "RealChuteModule" in names: out["chute"] = True
+    if "ModuleCommand" in names: out["cmd"] = True
+    if "ModuleDecouple" in names: out["dec"] = "pile"
+    if "ModuleAnchoredDecoupler" in names: out["dec"] = "cote"
+    if "LaunchClamp" in names: out["clamp"] = True
+    if any(n in _VARY for n in names): out["vary"] = True
+    if p.get("TechRequired"): out["tech"] = p.get("TechRequired")
+    if p.get("TechHidden", "").lower() == "true": out["hidden"] = True
+    if p.get("bulkheadProfiles"): out["size"] = p.get("bulkheadProfiles").split(",")[0].strip()
     try:
-        top, bottom = (float(fields[k].split(",")[1]) for k in ("node_stack_top", "node_stack_bottom"))
-        out["h"] = round(abs(top - bottom) * float(fields.get("rescaleFactor", 1.25)), 2)
-    except (KeyError, IndexError, ValueError): pass
+        top, bottom = (float(p.get(k).split(",")[1]) for k in ("node_stack_top", "node_stack_bottom"))
+        out["h"] = round(abs(top - bottom) * p.num("rescaleFactor", 1.25), 2)
+    except (AttributeError, IndexError, ValueError): pass
     return out
 
 
-def _iter_part_nodes(text):
-    """Rend les blocs PART { ... } d'un .cfg, en suivant la profondeur d'accolades."""
-    i, n = 0, len(text)
-    while True:
-        m = re.search(r"\bPART\b\s*\{", text[i:])
-        if not m:
-            return
-        start = i + m.end()  # juste après '{'
-        depth = 1
-        j = start
-        while j < n and depth:
-            ch = text[j]
-            if ch == "{": depth += 1
-            elif ch == "}": depth -= 1
-            j += 1
-        yield text[start:j-1]
-        i = j
+def _curves(text):
+    """Physics.cfg : les courbes de traînée du jeu, [[mach, valeur, pente avant, pente après], ...]"""
+    out = {}
+    for tag, body in re.findall(r"(?m)^\s*DRAG_(\w+)[^\n{]*\n\s*\{([^{}]*)\}", text):
+        try: out[tag] = [[float(x) for x in k.split()] for k in re.findall(r"key\s*=\s*([^\n/]+)", body)]
+        except ValueError: pass
+    m = [re.search(r"(?m)^\s*%s\s*=\s*([\d.]+)" % k, text) for k in ("dragMultiplier", "dragCubeMultiplier")]
+    need = {"TIP", "SURFACE", "TAIL", "MULTIPLIER", "CD", "CD_POWER", "PSEUDOREYNOLDS"}
+    ok = all(m) and need <= set(out) and all(len(k) == 4 for t in need for k in out[t])
+    return dict(out, k=float(m[0].group(1)) * float(m[1].group(1))) if ok else None
+
+
+def _cubes(text):
+    """PartDatabase.cfg : pour chaque pièce, surface et traînée de ses six faces (X, X-, haut, bas, Z, Z-)."""
+    out = {}
+    for url, body in re.findall(r"(?m)^\s*url\s*=\s*(\S+)\s*\n\s*DRAG_CUBE\s*\{([^{}]*)\}", text):
+        cubes = {}
+        for name, nums in re.findall(r"cube\s*=\s*([^,\n]*),([^\n]*)", body):
+            try: v = [float(x) for x in nums.split(",")]
+            except ValueError: continue
+            if len(v) >= 18: cubes.setdefault(name.strip(), [round(v[i], 3) for f in range(6) for i in (f * 3, f * 3 + 1)])
+        best = next((cubes[n] for n in ("Default", "Clean", "0", "PACKED") if n in cubes), next(iter(cubes.values()), None))
+        if best: out[url.rsplit("/", 1)[-1].replace("_", ".")] = best
+    return out
+
+
+def signature(gamedata):
+    """Change quand il faut relire les pièces : cache de Module Manager réécrit, ou mod ajouté."""
+    try:
+        st = os.stat(os.path.join(gamedata, CACHE))
+        return "cache:%d:%d" % (st.st_mtime, st.st_size)
+    except OSError:
+        try: return "fichiers:" + ",".join(sorted(os.listdir(gamedata)))
+        except OSError: return ""
+
+
+def _language(gamedata):
+    for f in ("buildID64.txt", "buildID.txt"):
+        try:
+            with open(os.path.join(os.path.dirname(gamedata.rstrip("/\\")), f), encoding="utf-8", errors="replace") as h:
+                m = re.search(r"language\s*=\s*([\w-]+)", h.read())
+            if m: return m.group(1).lower()
+        except OSError: pass
+    return ""
+
+
+def _read(path):
+    try:
+        with open(path, "r", encoding="utf-8-sig", errors="replace") as f:
+            return f.read()
+    except OSError:
+        return ""
 
 
 def build_index(gamedata_path, out="parts_index.json"):
-    index = {}
-    scanned = 0
+    sig, parts, dens, words, scanned = signature(gamedata_path), {}, {}, {}, 0
+    def take(text, fresh):
+        for n in nodes(text):
+            if n.tag == "RESOURCE_DEFINITION":
+                if n.get("name") and n.num("density") is not None: dens[n.get("name")] = n.num("density")
+            elif n.tag == "Localization":
+                for lang in n.c: words.setdefault(lang.tag.lower(), {}).update(lang.v)
+            elif n.get("name"):
+                old = parts.get(n.get("name"))
+                if old and old.get("title_en"): n.v.setdefault("title_en", old.get("title_en"))
+                fresh[n.get("name")] = n
     for root, _dirs, files in os.walk(gamedata_path):
         for fn in files:
-            if not fn.endswith(".cfg"):
-                continue
-            path = os.path.join(root, fn)
-            try:
-                with open(path, "r", encoding="utf-8", errors="replace") as f:
-                    text = f.read()
-            except OSError:
-                continue
-            if "PART" not in text:
-                continue
-            for block in _iter_part_nodes(text):
-                fields = {}
-                for line in block.splitlines():
-                    mm = _FIELD.match(line)
-                    if mm:
-                        fields.setdefault(mm.group(1), _clean(mm.group(2)))
-                name = fields.get("name")
-                if not name:
-                    continue
-                # KSP remplace les '_' par '.' dans le nom interne du .craft ; on garde les deux
-                key = name.replace("_", ".")
-                entry = {"title": fields.get("title", name),
-                         "category": fields.get("category", "")}
-                for src, dst in _NUM.items():
-                    if src in fields:
-                        try: entry[dst] = float(fields[src])
-                        except ValueError: pass
-                entry.update(_details(block, fields))
-                index[name] = entry
-                index[key] = entry
-            scanned += 1
-    index["_v"] = VERSION
+            if fn.endswith(".cfg"):
+                take(_read(os.path.join(root, fn)), parts)
+                scanned += 1
+    if sig.startswith("cache:"):
+        final = {}
+        take(_read(os.path.join(gamedata_path, CACHE)), final)
+        if final: parts = final                    # une pièce retirée par un mod n'existe pas dans le jeu
+        else: sig += ":vide"
+    lang = _language(gamedata_path)
+    order = [words[l] for l in (lang, "fr-fr", "en-us") if l in words] + [w for l, w in words.items()]
+    def text(t):
+        return next((w[t] for w in order if t in w), "") if t.startswith("#") else t
+    root = os.path.dirname(os.path.abspath(gamedata_path))
+    index, cubes = {}, _cubes(_read(os.path.join(root, "PartDatabase.cfg")))
+    for name, p in parts.items():
+        e = _entry(p, text)
+        if name.replace("_", ".") in cubes: e["cube"] = cubes[name.replace("_", ".")]
+        # KSP remplace les '_' par '.' dans le nom interne du .craft ; on garde les deux
+        index[name] = index[name.replace("_", ".")] = e
+    index.update(_v=VERSION, _sig=signature(gamedata_path), _dens=dens, _aero=_curves(_read(os.path.join(root, "Physics.cfg"))), _src="jeu" if sig.startswith("cache:") and not sig.endswith(":vide") else "fichiers")
     with open(out + ".tmp", "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False)
     os.replace(out + ".tmp", out)   # jamais de fichier à moitié écrit pour qui le lit pendant ce temps

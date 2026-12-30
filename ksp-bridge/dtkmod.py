@@ -52,6 +52,15 @@ def state(timeout=3):
         return None
 
 
+def vessel(timeout=4):
+    """La fusée ouverte dans le hangar ou en vol, avec les chiffres de KSP. None si rien d'ouvert ou mod trop ancien."""
+    try:
+        v = _call("/vessel", None, timeout)
+        return v if v.get("ok") else None
+    except Exception:
+        return None
+
+
 def apply(kind, delta, reason=None):
     """Écrit dans le jeu : kind in {funds, science, reputation}, delta signé.
 
