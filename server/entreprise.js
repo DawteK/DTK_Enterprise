@@ -92,10 +92,12 @@ function told(game, id) {
 // Tout est gardé, mais l'IA ne lit que l'utile : les dernières décisions, et les plus anciennes dont il est question.
 const words = t => plain(t).split(" ").filter(w => w.length > 4).map(w => w.slice(0, 6));
 const deal = a => a.label + " " + a.clauses.join(" ");
-function useful(l, text, of = deal) {
-  const said = new Set(words(text)), old = l.slice(0, -5).map((a, i) => ({ i, n: new Set(words(of(a)).filter(w => said.has(w))).size })).filter(x => x.n).sort((a, b) => b.n - a.n || b.i - a.i).slice(0, 5).sort((a, b) => a.i - b.i);
-  return old.map(x => l[x.i]).concat(l.slice(-5));
+// Ceux dont il est question, cinq au plus, du plus ancien au plus récent.
+function related(l, text, of = deal) {
+  const said = new Set(words(text));
+  return l.map((a, i) => ({ i, n: new Set(words(of(a)).filter(w => said.has(w))).size })).filter(x => x.n).sort((a, b) => b.n - a.n || b.i - a.i).slice(0, 5).sort((a, b) => a.i - b.i).map(x => l[x.i]);
 }
+const useful = (l, text, of) => related(l.slice(0, -5), text, of).concat(l.slice(-5));
 // c.me : celui qui parle, c.said : ce qui vient de se dire. canWrite : il peut rédiger dans cette réponse.
 function inject(game, c, canWrite) {
   const x = read(game), l = x.actes, mine = share(x.parts, c.me), fresh = l.filter(a => a.known && !a.known.includes(c.me)).slice(-2);
@@ -105,4 +107,4 @@ function inject(game, c, canWrite) {
     " Si on te demande qui possède quoi, réponds directement d'après ce registre." + (canWrite ? " Quand il veut donner des parts, promettre ou décider quelque chose de durable, c'est toi qui rédiges, avec " + NAME + "." : "") +
     (pending(game) ? " EN ATTENTE DE SA SIGNATURE, rien n'est fait : « " + p.label + " ». S'il veut changer un point, rédige à nouveau. Si une autre proposition attend aussi son accord, demande-lui de cliquer sur la bonne carte." : "") + "]";
 }
-module.exports = { NAME, tools, told, propose, confirm, cancel, pending, status, signs, useful, view, inject, forget };
+module.exports = { NAME, tools, told, propose, confirm, cancel, pending, status, signs, useful, related, view, inject, forget };

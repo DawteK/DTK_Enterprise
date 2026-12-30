@@ -337,15 +337,33 @@ async function openLife(){
   if(!v||!v.choix) return toast("Le programme DTK ne répond pas.","bad");
   const say={calme:"Aucune histoire ne commence d'elle-même.",vivante:"De temps en temps, quelqu'un a quelque chose sur le cœur.",explosive:"Souvent, et la zone grise s'invite : chantage, enveloppe, fronde."};
   const post=async(what,b)=>{ await fetch("/api/univers/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({game:S.mem||""},b))}).catch(()=>{}); openLife(); };
-  openModal(`<div class="panHead"><div><h2>Vie de la maison</h2><p>Tout ce que tu inventes en parlant existe ici, et l'équipe s'en souvient. ${v.reputation?`Dans les couloirs, tu es <b>${esc(v.reputation)}</b>.`:""}</p></div><div class="headBtns"><button class="rpbtn" data-a="past">${v.patron?"Relire ton histoire":"Raconter ton histoire"}</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
+  openModal(`<div class="panHead"><div><h2>Vie de la maison</h2><p>Tout ce que tu inventes en parlant existe ici, et l'équipe s'en souvient. ${v.reputation?`Dans les couloirs, tu es <b>${esc(v.reputation)}</b>.`:""}</p></div><div class="headBtns"><button class="rpbtn" data-a="world">Découvrir le monde</button><button class="rpbtn" data-a="past">${v.patron?"Relire ton histoire":"Raconter ton histoire"}</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
     <div class="moods" role="group" aria-label="Ambiance">${v.choix.map(c=>`<button class="rpbtn" data-mood="${esc(c.id)}" aria-pressed="${c.id===v.ambiance}">${esc(c.name)}</button>`).join("")}<span>${say[v.ambiance]||""}</span></div>
     ${v.histoire?`<div class="story"><div><b>En ce moment : ${esc(v.histoire.titre)}</b><p>${esc(v.histoire.ou)}</p></div><button class="rpbtn" data-a="cut">Couper cette histoire</button></div>`:""}
     ${v.faits.length?`<ul class="carnet">${v.faits.map(f=>`<li><div><b>${new Date(f.at).toLocaleDateString("fr-CH",{day:"2-digit",month:"2-digit"})}${f.secret?", entre vous":""}</b><p>${esc(f.text)}</p></div><button class="rpbtn" data-del="${esc(f.id)}">Retirer</button></li>`).join("")}</ul>`:`<p class="note big">Rien encore. Invente un lieu, une tradition, une rumeur : elle apparaîtra ici.</p>`}`,"staffCard");
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
   $("card").querySelector('[data-a="past"]').onclick=()=>openPast(v.patron,post);
+  $("card").querySelector('[data-a="world"]').onclick=()=>openWorld(v);
   const c=$("card").querySelector('[data-a="cut"]'); if(c) c.onclick=()=>post("couper");
   $("card").querySelectorAll("[data-mood]").forEach(b=>b.onclick=()=>post("ambiance",{id:b.dataset.mood}));
   $("card").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>post("retirer",{id:b.dataset.del}));
+}
+// Le décor commun, sans les secrets de l'équipe : ceux-là se découvrent en parlant.
+function openWorld(v){
+  const send=async(what,b)=>{ try{ return await (await fetch("/api/univers/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({game:S.mem||""},b))})).json(); }catch(e){ return null; } };
+  openModal(`<div class="panHead"><div><h2>Le monde autour de toi</h2><p>${v.monde?"Ton équipe connaît ces gens et ces lieux. Chacun a aussi sa vie et ses secrets, que tu découvriras en gagnant sa confiance.":"Ce monde est coupé : seul existe ce que tu inventes."}</p></div><div class="headBtns"><button class="rpbtn" data-a="load">Charger un univers</button><button class="rpbtn" data-a="on">${v.monde?"Couper ce monde":"Utiliser ce monde"}</button><button class="rpbtn" data-a="back">Retour</button></div></div>
+    <input type="file" accept=".json,application/json" hidden>
+    ${v.monde?`<ul class="carnet">${v.autour.map(g=>g.l.map(e=>`<li><div><b>${esc(g.nom)} · ${esc(e.t)}</b><p>${esc(e.d)}</p></div></li>`).join("")).join("")}</ul>`:""}`,"staffCard");
+  const q=a=>$("card").querySelector(a), file=q("input[type=file]");
+  q('[data-a="back"]').onclick=openLife;
+  q('[data-a="on"]').onclick=async()=>{ await send("monde",{on:!v.monde}); openLife(); };
+  q('[data-a="load"]').onclick=()=>file.click();
+  file.onchange=async()=>{
+    let u=null; try{ u=JSON.parse(await file.files[0].text()); }catch(e){}
+    const r=u&&await send("charger",{univers:u});
+    if(!r||!r.ok) return toast("Ce fichier n'est pas un univers DTK.","bad");
+    toast(`Univers chargé : ${r.faits} éléments et ${r.histoires} histoires ajoutés.`,"ok"); openLife();
+  };
 }
 function openPast(text,post){
   openModal(`<div class="panHead"><div><h2>Ton histoire</h2><p>Qui es-tu, d'où viens-tu, comment as-tu réussi ? Toute l'équipe le saura et t'en parlera avec naturel. Ta fortune reste à part de la caisse de l'entreprise.</p></div><div class="headBtns"><button class="rpbtn" data-a="back">Retour</button><button class="rpbtn go" data-a="ok">Enregistrer</button></div></div>

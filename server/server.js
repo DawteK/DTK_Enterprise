@@ -526,6 +526,8 @@ app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cance
 app.get("/api/univers", (req, res) => res.json(univers.view(req.query.game)));
 app.post("/api/univers/ambiance", (req, res) => { const b = req.body || {}; res.json({ ok: univers.mood(b.game, b.id) }); });
 app.post("/api/univers/patron", (req, res) => { const b = req.body || {}; univers.tell(b.game, b.texte); res.json({ ok: true }); });
+app.post("/api/univers/monde", (req, res) => { const b = req.body || {}; univers.world(b.game, b.on); res.json({ ok: true }); });
+app.post("/api/univers/charger", (req, res) => { const b = req.body || {}; res.json(univers.load(b.game, b.univers)); });
 app.post("/api/univers/couper", (req, res) => res.json({ ok: univers.cut((req.body || {}).game) }));
 app.post("/api/univers/retirer", (req, res) => { const b = req.body || {}; univers.remove(b.game, b.id); res.json({ ok: true }); });
 // Parts de l'entreprise et contrats signés, avec celui qui attend une signature.

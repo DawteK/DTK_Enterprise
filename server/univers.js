@@ -3,10 +3,11 @@
  L'univers de l'entreprise, par partie : ce que la conversation a fait naître (gens, lieux, habitudes, événements), qui est au courant,
  ce que chacun pense du directeur et des autres, et l'histoire en cours. L'équipe l'écrit par des marques en fin de réplique, retirées
  avant l'affichage et la voix : aucun appel à l'IA en plus. Tout est gardé ; chacun ne relit que ce qu'il sait et ce qui sert.
+ Le monde de départ (ville, rivaux, presse, vie privée de chacun) est dans server/monde.js ; un joueur peut y ajouter le sien (load).
  Les vols, les pièces et la caisse n'entrent jamais ici : ils viennent des relevés.
 */
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
-const { DATA } = require("./paths"), { first, plain, find } = require("./presence"), { useful } = require("./entreprise");
+const { DATA } = require("./paths"), { first, plain, find } = require("./presence"), { useful, related } = require("./entreprise"), monde = require("./monde");
 const FILE = path.join(DATA, "univers.json"), MAX = 600, MOURN = 3 * 24 * 3600 * 1000;
 const MARK = /\[\s*(fait|secret|lien|histoire finie|histoire)\s*:\s*([^\]]*)\]/gi;
 // Nombre d'échanges tranquilles avant qu'une histoire commence.
@@ -32,22 +33,26 @@ const SEEDS = [
 ];
 let db = null;
 const all = () => { if (!db) { try { db = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) { db = {}; } } return db; };
-const read = game => { const a = all(), k = String(game || ""); if (!Object.prototype.hasOwnProperty.call(a, k)) a[k] = {}; return Object.assign(a[k], { ambiance: LEVELS[a[k].ambiance] ? a[k].ambiance : "vivante", faits: a[k].faits || [], liens: a[k].liens || {}, vues: a[k].vues || [], calme: a[k].calme || 0 }); };
+const read = game => { const a = all(), k = String(game || ""); if (!Object.prototype.hasOwnProperty.call(a, k)) a[k] = {}; return Object.assign(a[k], { ambiance: LEVELS[a[k].ambiance] ? a[k].ambiance : "vivante", faits: a[k].faits || [], liens: a[k].liens || {}, vues: a[k].vues || [], calme: a[k].calme || 0, monde: a[k].monde !== false, suite: a[k].suite || {}, histoires: a[k].histoires || [] }); };
 function write() { try { fs.writeFileSync(FILE + ".tmp", JSON.stringify(db)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { console.error("univers non enregistré : " + e.message); } }
 const forget = game => { if (all()[String(game || "")]) { delete db[String(game || "")]; write(); } };
+const LEFT = "resté sans suite";
 const short = (t, n) => String(t || "").replace(/[\[\]*]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const strip = t => String(t || "").replace(MARK, "").replace(/[ \t]{2,}/g, " ").trim();
 
 // knows : les identifiants au courant ; absent, tout le monde l'est.
-function add(x, text, knows) {
+// fond : vient d'un univers chargé, relu seulement quand on en parle.
+function add(x, text, knows, fond) {
   text = short(text, 220); if (!text) return; text = text[0].toUpperCase() + text.slice(1);
   const same = x.faits.find(f => plain(f.text) === plain(text));
   if (same) { if (!knows) delete same.knows; else if (same.knows) same.knows = [...new Set(same.knows.concat(knows))]; return; }
-  x.faits = x.faits.concat(Object.assign({ id: crypto.randomUUID().slice(0, 8), at: Date.now(), text }, knows ? { knows } : {})).slice(-MAX);
+  x.faits = x.faits.concat(Object.assign({ id: crypto.randomUUID().slice(0, 8), at: Date.now(), text }, knows ? { knows } : {}, fond ? { fond } : {})).slice(-MAX);
 }
-function end(x, how) {
+// stop : coupée par le directeur, on ne revient plus sur la vie de cette personne.
+function end(x, how, stop) {
   const h = x.histoire; if (!h) return;
   if (how) add(x, h.t + " : " + how, h.knows);
+  if (h.de) x.suite[h.de] = stop ? 99 : (x.suite[h.de] || 0) + (how && how !== LEFT ? 1 : 0);
   x.vues = x.vues.concat(h.t).slice(-8); x.calme = 0; delete x.histoire;
 }
 // c : { me, here (présents), people }. Range les marques d'une réplique.
@@ -66,14 +71,14 @@ function keep(game, c, text) {
       if (k === "histoire") x.histoire.steps = x.histoire.steps.concat(short(raw, 220)).slice(-6); else end(x, short(raw, 200));
     }
   }
-  if (x.histoire) { if (x.histoire.knows.includes(c.me) && ++x.histoire.turns > 24) end(x, "resté sans suite"); } else x.calme++;
+  if (x.histoire) { if (x.histoire.knows.includes(c.me) && ++x.histoire.turns > 24) end(x, LEFT); } else x.calme++;
   write();
 }
 // « Laisse tomber cette histoire » : il coupe, sans avoir à se justifier.
 function cuts(game, text) {
   const x = read(game), t = plain(text);
   if (!x.histoire || !/\b(arret\w*|stop|coup(e|ez|ons)|laiss\w+ tomber|oubli\w+|abreg\w+|fin de|assez de)\b/.test(t) || !/\b(histoires?|intrigues?|drames?)\b/.test(t)) return false;
-  end(x); write(); return true;
+  end(x, "", true); write(); return true;
 }
 // Un astronaute perdu, d'après les relevés seulement. Les pertes déjà là au premier regard sont anciennes ; un équipage retrouvé efface le deuil.
 function losses(x, crew) {
@@ -90,19 +95,28 @@ function fame(x) {
 }
 // Une histoire commence chez celui qui parle, dans un moment calme.
 function open(x, c) {
-  const others = c.people.filter(p => p.id !== c.me && !p.visitor), l = SEEDS.filter(s => !x.vues.includes(s.t) && (!s.hot || x.ambiance === "explosive") && (!s.two || others.length));
-  const s = l[Math.floor(Math.random() * l.length)]; if (!s) { x.vues = []; return; }
-  const near = others.filter(p => p.id !== "noemie"), w = s.two && (near.length ? near : others)[Math.floor(Math.random() * (near.length || others.length))];
-  x.histoire = { t: s.t, s: s.s.replace("{avec}", w ? first(w) : ""), by: c.me, avec: w ? w.id : "", knows: [...new Set([c.me].concat(w ? w.id : [], c.here))], at: Date.now(), steps: [], turns: 0 }; write();
+  const others = c.people.filter(p => p.id !== c.me && !p.visitor), fits = s => !x.vues.includes(s.t) && (!s.hot || x.ambiance === "explosive") && (!s.two || others.length) && (!s.avec || others.some(p => p.id === s.avec));
+  const own = x.monde && ((monde.VIES[c.me] || {}).h || [])[x.suite[c.me] || 0], mine = own && fits(own) && Math.random() < 0.5 ? own : null;   // une fois sur deux, la sienne
+  const l = SEEDS.concat(x.monde ? monde.DEHORS : [], x.histoires, x.histoires).filter(fits), s = mine || l[Math.floor(Math.random() * l.length)]; if (!s) { x.vues = []; return; }
+  const near = others.filter(p => p.id !== "noemie"), w = s.avec ? others.find(p => p.id === s.avec) : s.two && (near.length ? near : others)[Math.floor(Math.random() * (near.length || others.length))];
+  x.histoire = { t: s.t, s: s.s.replace("{avec}", w ? first(w) : ""), r: s.r || "", de: mine ? c.me : "", by: c.me, avec: w ? w.id : "", knows: [...new Set([c.me].concat(w ? w.id : [], c.here))], at: Date.now(), steps: [], turns: 0 }; write();
 }
 // Le passé du directeur, raconté par lui dans « Ton histoire ». Sa fortune à lui n'est pas la caisse, qui vient des relevés.
 const past = x => x.patron ? "\n\n[LE DIRECTEUR, tel qu'il se raconte lui-même : « " + x.patron + " ». Tout le monde ici connaît son parcours : il colore ta façon de le voir et de lui parler, au détour d'une phrase, sans jamais le réciter ni citer un montant de toi-même. Sa fortune personnelle est à lui : ce n'est PAS la caisse de l'entreprise. S'il manque un nom, un lieu ou une raison, tu peux le lui demander un jour, une seule question, et le retenir.]" : "";
+// Le monde de départ : le décor commun, ce dont on parle, et la vie privée de celui qui parle. Son secret attend la confiance et le tête-à-tête.
+function around(x, c, n) {
+  const v = c.people.some(p => p.id === c.me && !p.visitor) && monde.VIES[c.me], l = monde.about(monde.MONDE, plain(c.said)), done = x.suite[c.me] || 0;
+  let t = "\n\n[AUTOUR DE NOUS, connu de tous : " + monde.SOCLE + (l.length ? " Ce dont il est question : " + l.map(e => e.t + " : " + e.d).join(" | ") : "") + " Ce que le directeur invente ou décide passe avant. Nos relevés ne disent rien des vols de nos rivaux : ne leur en invente pas.]";
+  if (v) t += "\n\n[TA VIE, en plus de ta fiche. " + v.vie + " Ce que tu espères : " + v.veut + ". Ce que tu ne dis pas : " + v.cache + ". " +
+    (done ? "Il en sait peut-être déjà quelque chose : fie-toi à ce qui s'est dit" : c.here.length > 1 ? "Rien de cela devant les autres" : n >= 3 ? "Tu lui fais assez confiance pour le lui dire, si le moment s'y prête" : n > 0 ? "Tu peux laisser voir un trouble, sans dire quoi" : "Garde-le : s'il insiste, tu esquives à ta manière, sans mentir sur un sujet de sécurité") + ". N'en parle que si la conversation y mène.]";
+  return t;
+}
 // c : { me, here, people, said, crew, busy (vol en cours), start (une histoire peut commencer), cut }
 function inject(game, c) {
   const x = read(game), name = id => first(c.people.find(p => p.id === id) || { name: "" }), mine = x.liens[c.me] || {}, lost = losses(x, c.crew);
   if (c.start && !c.busy && !lost.length && !x.histoire && x.calme >= LEVELS[x.ambiance].wait) open(x, c);
-  const l = useful(x.faits.filter(f => !f.knows || f.knows.includes(c.me)), c.said, f => f.text), h = !c.busy && !lost.length && x.histoire && x.histoire.knows.includes(c.me) ? x.histoire : null, f = fame(x);
-  let t = past(x) + "\n\n[LA VIE DE LA MAISON. Ce que tu en sais : " + (l.map(f => f.text + (f.knows ? " (secret, partagé avec " + (f.knows.filter(i => i !== c.me).map(name).filter(Boolean).join(", ") || "le directeur seul") + ")" : "")).join(" | ") || "rien de particulier") + ".";
+  const known = x.faits.filter(f => !f.knows || f.knows.includes(c.me)), l = related(known.filter(f => f.fond), c.said, f => f.text).concat(useful(known.filter(f => !f.fond), c.said, f => f.text)), h = !c.busy && !lost.length && x.histoire && x.histoire.knows.includes(c.me) ? x.histoire : null, f = fame(x);
+  let t = past(x) + (x.monde ? around(x, c, (mine.directeur || { n: 0 }).n) : "") + "\n\n[LA VIE DE LA MAISON. Ce que tu en sais : " + (l.map(f => f.text + (f.knows ? " (secret, partagé avec " + (f.knows.filter(i => i !== c.me).map(name).filter(Boolean).join(", ") || "le directeur seul") + ")" : "")).join(" | ") || "rien de particulier") + ".";
   const ties = Object.entries(mine).filter(([id]) => id === "directeur" || name(id)).map(([id, v]) => (id === "directeur" ? "le directeur" : name(id)) + ", " + FEEL(v.n) + (v.why ? " (" + v.why + ")" : ""));
   if (ties.length) t += " Tes rapports : " + ties.join(" ; ") + ". Cela s'entend dans ton ton, sans le réciter.";
   if (f) t += " Dans les couloirs, le directeur est " + f + ".";
@@ -111,12 +125,23 @@ function inject(game, c) {
   if (c.cut) t += "\n\n[Le directeur ne veut plus entendre parler de cette affaire : elle est close. Passe à autre chose sans la mentionner.]";
   if (h) t += "\n\n[HISTOIRE EN COURS, « " + h.t + " »" + (h.by === c.me ? ", c'est la tienne : " + h.s : c.me === h.avec ? ", elle te concerne. Côté " + name(h.by) + ", qui te parle ici de toi : « " + h.s + " ». Tu as ta propre version, et tu n'es pas forcément au courant de la sienne" : ", tu en as été témoin. " + name(h.by) + " en est le centre") + "." +
     (h.steps.length ? " Jusqu'ici : " + h.steps.join(" | ") + "." : h.by === c.me ? " Elle commence : réponds d'abord à ce qu'il dit, puis glisse un premier signe, un seul." : "") +
-    " Avance d'un pas au plus par réplique, et seulement s'il s'y prête. C'est lui qui choisit : rien n'est interdit, mais son choix a des suites, bonnes ou mauvaises. N'annonce ni argent reçu ni vol. " + (h.turns > 12 ? "Il est temps de la conclure. " : "") + "Quand elle avance, termine par [histoire : où on en est]. Quand elle est réglée, par [histoire finie : comment, et ce qui en reste].]";
+    " Avance d'un pas au plus par réplique, et seulement s'il s'y prête. C'est lui qui choisit : rien n'est interdit, mais son choix a des suites, bonnes ou mauvaises. " + (h.r ? "Suites possibles, à ne jamais lui énumérer, et sans y mêler quelqu'un qui ne travaille pas ici : " + h.r + ". " : "") + "N'annonce ni argent reçu ni vol. " + (h.turns > 12 ? "Il est temps de la conclure. " : "") + "Quand elle avance, termine par [histoire : où on en est]. Quand elle est réglée, par [histoire finie : comment, et ce qui en reste].]";
   return t;
 }
-const view = game => { const x = read(game), h = x.histoire; return { ambiance: x.ambiance, patron: x.patron || "", choix: Object.entries(LEVELS).map(([id, l]) => ({ id, name: l.name })), reputation: fame(x), histoire: h && h.steps.length ? { titre: h.t, ou: h.steps[h.steps.length - 1] } : null, faits: x.faits.slice().reverse().map(f => ({ id: f.id, at: f.at, text: f.text, secret: !!f.knows })) }; };
+const view = game => { const x = read(game), h = x.histoire; return { ambiance: x.ambiance, monde: x.monde, autour: [["Lieux", monde.LIEUX], ["Rivaux", monde.RIVAUX], ["Presse", monde.PRESSE], ["Entourage", monde.GENS]].map(([nom, l]) => ({ nom, l: l.map(e => ({ t: e.t, d: e.d })) })), patron: x.patron || "", choix: Object.entries(LEVELS).map(([id, l]) => ({ id, name: l.name })), reputation: fame(x), histoire: h && h.steps.length ? { titre: h.t, ou: h.steps[h.steps.length - 1] } : null, faits: x.faits.slice().reverse().map(f => ({ id: f.id, at: f.at, text: f.text, secret: !!f.knows })) }; };
 function mood(game, id) { if (!LEVELS[id]) return false; const x = read(game); x.ambiance = id; if (id === "calme") end(x); x.calme = 0; write(); return true; }
-function cut(game) { const x = read(game), on = !!x.histoire; end(x); write(); return on; }
+function cut(game) { const x = read(game), on = !!x.histoire; end(x, "", true); write(); return on; }
 function tell(game, text) { const x = read(game); x.patron = short(text, 1500); write(); }
 function remove(game, id) { const x = read(game); x.faits = x.faits.filter(f => f.id !== id); write(); }
-module.exports = { SEEDS, keep, strip, cuts, inject, view, mood, cut, tell, remove, forget };
+function world(game, on) { const x = read(game); x.monde = !!on; if (x.histoire && !on) end(x); write(); }
+// Un univers écrit d'avance : { patron, faits: [phrase], histoires: [{ t, s, r, two, hot }] }. Il complète, sans rien effacer ; l'histoire déjà racontée reste.
+function load(game, u) {
+  const list = v => Array.isArray(v) ? v.slice(0, 60) : [], faits = list(u && u.faits).map(f => short(f, 220)).filter(Boolean);
+  const histoires = list(u && u.histoires).map(h => ({ t: short((h || {}).t, 60), s: short((h || {}).s, 400), r: short((h || {}).r, 500), two: /\{avec\}/.test((h || {}).s || ""), hot: !!(h || {}).hot })).filter(h => h.t && h.s);
+  if (!faits.length && !histoires.length) return { ok: false };
+  const x = read(game), n = x.faits.length; for (const f of faits) add(x, f, null, true);
+  const added = histoires.filter(h => !x.histoires.some(o => o.t === h.t)); x.histoires = x.histoires.concat(added).slice(-60);
+  if (!x.patron && u.patron) x.patron = short(u.patron, 1500);
+  write(); return { ok: true, faits: x.faits.length - n, histoires: added.length };
+}
+module.exports = { world, load, SEEDS, keep, strip, cuts, inject, view, mood, cut, tell, remove, forget };
