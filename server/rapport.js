@@ -199,8 +199,18 @@ async function send(interactive) {
       fs.writeFileSync(path.join(DIR, "rapport.md"), report, "utf8");
       await git(["add", "rapport.md"]);
       await git(["commit", "-q", "--allow-empty", "-m", "Rapport de diagnostic DTK"]);
-      // Push non forcé : un historique distant divergent est refusé, jamais écrasé.
-      await git(["push", "-q", destination(), "HEAD:refs/heads/pc-" + config.id], interactive);
+      // Synchronisation en fast-forward/rebase uniquement : aucun push forcé.
+      const remote = destination();
+      const remoteBranch = "refs/heads/pc-" + config.id;
+      try {
+        await git(["fetch", "-q", remote, remoteBranch]);
+        await git(["rebase", "-q", "FETCH_HEAD"]);
+      } catch (syncError) {
+        await git(["rebase", "--abort"]).catch(() => {});
+        const detail = String((syncError && syncError.stderr) || "") + " " + String((syncError && syncError.message) || "");
+        if (!/couldn't find remote ref|no such ref|remote branch .* not found/i.test(detail)) throw syncError;
+      }
+      await git(["push", "-q", remote, "HEAD:" + remoteBranch], interactive);
       lastText = comparable;
       status = { at: Date.now(), error: "" };
       return true;
@@ -213,19 +223,33 @@ async function send(interactive) {
 }
 
 async function enable() {
+  const previous = { enabled: config.enabled, id: config.id };
   if (!config.id) config.id = crypto.randomBytes(6).toString("hex");
   const sent = await send(true);
   if (sent && !status.error) {
     config.enabled = true;
-    saveConfig();
-    schedule();
+    try {
+      saveConfig();
+      schedule();
+    } catch (error) {
+      config.enabled = previous.enabled;
+      config.id = previous.id;
+      status.error = "Le rapport a été envoyé, mais le réglage local n'a pas pu être enregistré.";
+    }
   }
   return getStatus();
 }
 function disable() {
+  const previous = config.enabled;
   config.enabled = false;
+  try {
+    saveConfig();
+  } catch (error) {
+    config.enabled = previous;
+    status.error = "Impossible d'enregistrer la désactivation du rapport.";
+    return getStatus();
+  }
   clearTimeout(timer);
-  saveConfig();
   status.error = "";
   return getStatus();
 }
