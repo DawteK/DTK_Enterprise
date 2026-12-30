@@ -13,7 +13,7 @@ const localPort = process.env.PORT || 8787;
 const localOrigins = new Set([ "http://localhost:" + localPort, "http://127.0.0.1:" + localPort ]);
 app.use((req, res, next) => {
   const origin = req.headers.origin;
-  if (origin && !localOrigins.has(origin)) {
+  if (!originGuard.isAllowedOrigin(origin, localOrigins)) {
     return res.status(403).json({ error: "origine refusée : l'API locale n'accepte que l'interface DTK" });
   }
   if (req.method === "OPTIONS") return res.sendStatus(204);
@@ -33,6 +33,7 @@ const store = require("./store"); // mémoire des personnages (SQLite si dispo, 
 const events = require("./events"); // journal événementiel persistant
 const life = require("./life"); // simulation persistante de la vie interne
 const budgetLedger = require("./budget"); // réservations et comptabilité des transactions externes
+const originGuard = require("./origin-guard"); // refuse les appels de navigateur cross-origin
 const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
