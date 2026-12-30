@@ -65,3 +65,18 @@ test("les indicateurs KSP exigent des données valides et un horodatage non futu
   assert.match(report, /Vaisseau en conception détecté : non/);
   assert.match(report, /Plans de flotte détectés : 0/);
 });
+
+test("les messages d'erreur des fournisseurs ne sont jamais recopiés dans le rapport", () => {
+  let finish;
+  const res = {
+    statusCode: 500,
+    json(body) { return body; },
+    once(event, callback) { if (event === "finish") finish = callback; }
+  };
+  rapport.watch({ method: "POST", path: "/api/rp" }, res, () => {});
+  res.json({ error: "PROMPT_PRIVÉ_NE_PAS_EXPORTER" });
+  finish();
+  const report = rapport.build();
+  assert.match(report, /API Claude : HTTP 500/);
+  assert.doesNotMatch(report, /PROMPT_PRIVÉ_NE_PAS_EXPORTER/);
+});
