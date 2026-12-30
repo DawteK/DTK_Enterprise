@@ -260,6 +260,12 @@ app.post("/api/rp", async (req, res) => {
   } catch (e) {
     console.warn("[DTK memory] persistence unavailable:", e.message);
   }
+  // L'historique complet reste durable ; seule la fenêtre envoyée au modèle est bornée.
+  // 60 messages par défaut correspondent à la fenêtre locale du navigateur.
+  const configuredContext = Number(process.env.RP_CONTEXT_MESSAGES);
+  const contextLimit = Number.isFinite(configuredContext) && configuredContext >= 16
+    ? Math.min(160, Math.floor(configuredContext)) : 60;
+  const apiMessages = mergedHistory.slice(-contextLimit);
   const model = process.env.MODEL || "claude-3-5-haiku-latest";
   const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
@@ -304,7 +310,7 @@ app.post("/api/rp", async (req, res) => {
     return result;
   };
   try {
-    let j = await callAPI(msgs);
+    let j = await callAPI(apiMessages);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     // Le coût de cette transaction est déjà réconcilié par callAPI.
     // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
@@ -316,7 +322,7 @@ app.post("/api/rp", async (req, res) => {
         if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Action transmise au client ; exécution non encore confirmée par l'interface." }; }
         return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
       });
-      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
+      const mm2 = apiMessages.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
       // Évite un second appel payant lorsque le premier vient d'épuiser le budget.
       if (spent() >= budget) {
         const reply = actions.length
