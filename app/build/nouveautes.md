@@ -1,5 +1,5 @@
-- Toute l'équipe donne de vraies réponses détaillées à tes questions techniques, en tête-à-tête comme en réunion
-- Une phrase simple garde une réponse courte, et chaque métier raisonne à sa façon
-- Réglages, « Réflexion de l'équipe » : choisis qui répond aux questions difficiles, avec le coût affiché
-- Le rapport donne le temps de réponse de l'IA
-- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie
+- Cite des pièces à n'importe quel employé (« capsule Mk1 et RT-5 ») : il donne masse, delta-v, poussée et altitude estimée
+- Nouvel onglet Simulation dans Fusées
+- L'altitude est une estimation. Tuyaux de carburant, réservoirs reliés et réacteurs sont mal calculés, ou pas du tout
+- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
+- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
