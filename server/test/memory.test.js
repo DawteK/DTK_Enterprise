@@ -224,3 +224,49 @@ test("incoming RP messages are durable before an API failure and retries do not 
     assert.equal(run.status, 0, run.stderr || "pre-API persistence or retry deduplication failed");
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
+
+test("getFacts with an explicit zero limit returns no facts", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-zero-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const Module = require("node:module");
+      const originalLoad = Module._load;
+      Module._load = function(request) {
+        if (request === "node:sqlite") throw new Error("forced JSON fallback");
+        return originalLoad.apply(this, arguments);
+      };
+      const store = require("./store");
+      store.init();
+      store.rememberFacts("DTK", "noemie", [{role:"user",content:"Souviens-toi que les rapports doivent être courts."}]);
+      assert.equal(store.getFacts("DTK", "noemie", 0).length, 0);
+      assert.equal(store.getFacts("DTK", "noemie", 1).length, 1);
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "zero fact limit failed");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("corrupted JSON memory is preserved and fails closed", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-corrupt-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const file = path.join(tmp, "rpmem.json");
+    const original = "{ invalid json";
+    fs.writeFileSync(file, original);
+    const script = `
+      const Module = require("node:module");
+      const originalLoad = Module._load;
+      Module._load = function(request) {
+        if (request === "node:sqlite") throw new Error("forced JSON fallback");
+        return originalLoad.apply(this, arguments);
+      };
+      const store = require("./store");
+      require("node:assert/strict").throws(() => store.init(), /Fichier JSON invalide/);
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "corrupted memory did not fail closed");
+    assert.equal(fs.readFileSync(file, "utf8"), original);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
