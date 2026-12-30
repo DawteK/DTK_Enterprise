@@ -451,15 +451,13 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
   const maxDurationMinutes = Number.isFinite(configuredMaxMinutes) && configuredMaxMinutes > 0
     ? Math.min(30, configuredMaxMinutes) : 10;
   const maxDurationMs = Math.max(60000, maxDurationMinutes * 60000);
-  const declaredDurationMs = Number(req.headers["x-dtk-audio-duration-ms"]);
-  const fallbackDurationMs = Math.max(1000, Math.ceil(buf.length / 2000) * 1000);
-  if (Number.isFinite(declaredDurationMs) && declaredDurationMs > maxDurationMs) {
+  const audioDuration = budgetLedger.estimateAudioDurationMs(
+    buf.length, req.headers["x-dtk-audio-duration-ms"], maxDurationMs
+  );
+  if (!audioDuration.ok) {
     return res.status(413).json({ error: "enregistrement trop long (maximum " + Math.round(maxDurationMs / 60000) + " min)" });
   }
-  const durationMs = Number.isFinite(declaredDurationMs) && declaredDurationMs > 0
-    ? Math.max(1000, declaredDurationMs)
-    : fallbackDurationMs;
-  const sttEstimate = (durationMs / 60000) * +(process.env.STT_PRICE_PER_MIN || 0.006);
+  const sttEstimate = (audioDuration.durationMs / 60000) * +(process.env.STT_PRICE_PER_MIN || 0.006);
   const sttHold = budgetLedger.reserve(sttEstimate, budget, "stt-openai");
   if (!sttHold.ok) return res.status(402).json({ error: "budget insuffisant : transcription bloquée avant envoi" });
   try {
