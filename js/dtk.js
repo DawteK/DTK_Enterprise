@@ -224,6 +224,7 @@ function onKspUpdate(){
     });
   }
   renderQuests(); renderLog();
+  if(window.DTK_refreshViews) window.DTK_refreshViews();
   const el=$("ticker"); if(el && !$("modal").classList.contains("on")) el.textContent=tickerText();
   const pp=$("phasePill"); if(pp) pp.textContent=phaseText();
   rpProactive(d);   // la secrétaire te prévient d'elle-même si quelque chose le mérite
