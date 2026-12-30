@@ -264,19 +264,27 @@ app.post("/api/rp", async (req, res) => {
     const hold = budgetLedger.reserve(estimate, budget, "anthropic-rp");
     if (!hold.ok) { const e = new Error("Budget insuffisant : transaction API bloquée avant envoi."); e.budgetBlocked = true; throw e; }
     let response;
+    const configuredTimeout = Number(process.env.API_TIMEOUT_MS);
+    const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout >= 5000
+      ? Math.min(120000, configuredTimeout) : 60000;
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       // POST payant non idempotent : aucune relance automatique après une erreur réseau.
       // Le fournisseur a peut-être reçu la requête avant la rupture de connexion.
       response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-        body: JSON.stringify(body)
+        body: JSON.stringify(body),
+        signal: controller.signal
       });
     } catch (e) {
       budgetLedger.settle(hold.id, estimate);
-      const uncertain = new Error("Connexion interrompue pendant l'appel RP. La requête n'a pas été relancée pour éviter une double facturation ; une estimation est conservée par prudence. Tu peux réessayer manuellement.");
+      const uncertain = new Error("L'appel RP a échoué ou dépassé " + Math.round(timeoutMs / 1000) + " s. Aucune relance automatique n'a été faite pour éviter une double facturation ; une estimation est conservée par prudence. Tu peux réessayer manuellement.");
       uncertain.cause = e;
       throw uncertain;
+    } finally {
+      clearTimeout(timeout);
     }
     let result;
     try {
@@ -318,7 +326,7 @@ app.post("/api/rp", async (req, res) => {
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     }
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
-    if (!reply.trim()) reply = actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
+    if (!reply.trim()) reply = actions.length ? "J'ai transmis l'action à l'interface, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // ne jamais affirmer une action client non confirmée
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { store.setMemory(company, character, mergedHistory.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     try { events.record({ type: "rp", source: "employee", title: "Échange avec " + p.name, detail: "Conversation avec " + (director || "le directeur") + " — " + (p.dept || "Équipe") + "." }); } catch (e) {}
