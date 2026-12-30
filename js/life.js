@@ -3,7 +3,7 @@
   "use strict";
   const esc = v => String(v == null ? "" : v).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]));
   const when = v => { const d=new Date(v); return Number.isNaN(d.getTime())?"":d.toLocaleString("fr-CH",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); };
-  let current=null, busy=false;
+  let current=null, busy=false, staffNames={};
   function mount(){
     const host=document.querySelector(".office-log");
     if(!host || document.getElementById("company-life")) return;
@@ -20,7 +20,7 @@
     if(!feed)return;
     if(status)status.textContent="Simulation active · "+(data.unread||0)+" non lu(s)";
     if(stats)stats.innerHTML='<span><b>'+esc(data.stats.interactions||0)+'</b> échanges internes</span><span><b>'+esc(data.stats.meetings||0)+'</b> réunions proposées</span><span><b>'+esc(data.pendingInitiatives||0)+'</b> initiatives à examiner</span>';
-    const names=window.DTK_STAFF_NAMES||{};
+    const names=staffNames;
     feed.innerHTML=(data.feed||[]).slice(0,14).map(x=>{
       const who=(x.people||[]).map(id=>names[id]||id).join(" · ");
       return '<article class="life-item '+(x.read?"":"unread")+'"><div class="life-item-meta"><span>'+esc(when(x.at))+'</span><span>'+esc(x.kind)+'</span></div><b>'+esc(x.title)+'</b><p>'+esc(x.detail)+'</p>'+(who?'<small>'+esc(who)+'</small>':'')+'</article>';
@@ -30,7 +30,13 @@
   async function refresh(){
     if(busy)return;
     busy=true;
-    try{const r=await fetch("/api/life",{cache:"no-store"});if(!r.ok)throw new Error();render(await r.json());}
+    try{
+      if(!Object.keys(staffNames).length){
+        const sr=await fetch("/api/staff",{cache:"no-store"});
+        if(sr.ok){const sj=await sr.json();(sj.people||[]).forEach(p=>{staffNames[p.id]=p.name||p.id;});}
+      }
+      const r=await fetch("/api/life",{cache:"no-store"});if(!r.ok)throw new Error();render(await r.json());
+    }
     catch(_){const s=document.getElementById("life-state");if(s)s.textContent="Serveur local requis";}
     finally{busy=false;}
   }
