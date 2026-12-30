@@ -26,6 +26,7 @@
 - Délai d'attente RP configurable (`API_TIMEOUT_MS`, défaut 60 s) ; aucun renvoi automatique n'est effectué après une erreur réseau ambiguë.
 
 ### Sécurité et qualité
+- API locale : les requêtes de navigateur cross-origin sont refusées ; le pont natif sans Origin reste utilisable.
 - Fichiers de runtime (mémoire, événements, vie interne et comptabilité) ajoutés à `.gitignore`.
 - CI GitHub sur Node.js 20 et 22 : installation propre, tests Node, vérification syntaxique de tous les scripts JavaScript du navigateur/serveur et compilation syntaxique du pont Python.
 
