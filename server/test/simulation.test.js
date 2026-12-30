@@ -25,7 +25,7 @@ after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) aw
 
 test("sans le pont : aucun chiffre, et c'est dit à l'IA", async () => {
   calls = []; ai = [use(RT5), say("Je ne peux pas calculer.")];
-  assert.deepEqual((await rp("dimitri", "Et avec un RT-5 ?")).actions, []);
+  assert.deepEqual((await rp("dimitri", "Et avec un RT-5 ?")).actions.map(a => a.name), ["souci"]);
   assert.match(JSON.stringify(calls[1].messages), /Calcul impossible/); assert.equal(asked.length, 0);
 });
 test("chaque employé a l'outil, le résultat va à l'IA et à l'écran, puis reste connu des collègues", async () => {

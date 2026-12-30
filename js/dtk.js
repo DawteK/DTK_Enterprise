@@ -62,7 +62,7 @@ function beep(freq,dur,type){
 }
 
 /* ===== toasts ===== */
-function toast(msg,cls){ const t=document.createElement("div"); t.className="toast "+(cls||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>{ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(()=>t.remove(),400); },4000); }
+function toast(msg,cls,ms){ const t=document.createElement("div"); t.className="toast "+(cls||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>{ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(()=>t.remove(),400); },ms||4000); }
 
 /* ===== confetti (célébration d'un contrat réussi) ===== */
 function burst(ms){
@@ -349,7 +349,7 @@ function rpSeedWelcome(){
     const sec=(S&&S.secretary&&S.secretary.name)||"Noémie Carron";
     const first=sec.split(/\s+/)[0]||"Noémie";
     const dir=(S&&S.director)||"Esteban";
-    const msg="*"+first+" vient à votre rencontre, un dossier sous le bras, et se présente.* Bienvenue à la tête de "+co+", "+dir+". Je suis "+sec+", votre secrétaire — c'est moi qui vous accompagne au quotidien. Votre bureau est relié en direct à votre partie Kerbal Space Program : vos fonds, votre science, votre réputation et votre flotte sont ceux de votre vraie partie. Dites-moi quand vous voulez préparer un lancement, faire le point, ou comprendre une mission.";
+    const msg="*"+first+" vient à votre rencontre, un dossier sous le bras, et se présente.* Bienvenue à la tête de "+co+", "+dir+". Je suis "+sec+", votre secrétaire — c'est moi qui vous accompagne au quotidien. Ce bureau est en liaison directe avec le centre spatial : les fonds, la science, la réputation et la flotte que vous voyez ici sont ceux de l'entreprise, à l'instant. Dites-moi quand vous voulez préparer un lancement, faire le point, ou comprendre une mission.";
     localStorage.setItem(key, JSON.stringify([{role:"assistant",content:msg}]));
   }catch(e){}
 }
@@ -360,7 +360,7 @@ async function rpGreetOpening(){
     if(rpMsgs.length>1 || (rpMsgs.length===1 && rpMsgs[0].role!=="assistant")) return;
     const dir=((S&&S.director)||"").trim();
     const known = dir && !/^(v|vous|directeur|director|patron)$/i.test(dir);
-    const instr="[OUVERTURE DE PARTIE] Le directeur arrive à l'entreprise pour la première fois de la session. Accueille-le TOI-MÊME, de façon chaleureuse et NATURELLE, en 1 à 2 phrases, pleinement en RP (aucune méta). "
+    const instr="[PREMIÈRE ARRIVÉE] Le directeur entre dans l'entreprise pour la première fois. Accueille-le TOI-MÊME, de façon chaleureuse et NATURELLE, en 1 à 2 phrases. "
       + (known ? ("Salue-le par son nom (« "+dir+" »), présente-toi d'une touche, et propose ton aide pour démarrer.")
                : ("Présente-toi brièvement, puis demande-lui poliment comment tu dois l'appeler."));
     const payload=rpPayload([{role:"user",content:instr}],"noemie");
@@ -654,7 +654,7 @@ function rpTalkTo(id){ if(id==="noemie") return rpSwitch({id:"noemie",n:secName(
 async function rpIntro(){
   try{
     if(!rpChar || rpMsgs.length) return;
-    const instr="[PREMIER CONTACT] Le directeur ("+((S&&S.director)||"le directeur")+") vient te voir pour la première fois de la session. Présente-toi TOI-MÊME, brièvement et chaleureusement — ton nom et ton rôle dans l'entreprise — en 1 à 2 phrases, pleinement en RP (aucune méta).";
+    const instr="[PREMIER CONTACT] Le directeur ("+((S&&S.director)||"le directeur")+") vient te voir pour la première fois aujourd'hui. Présente-toi TOI-MÊME, brièvement et chaleureusement — ton nom et ton rôle dans l'entreprise — en 1 à 2 phrases.";
     const payload=rpPayload([{role:"user",content:instr}]);
     rpThinking=true; rpView();
     const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
@@ -692,7 +692,7 @@ function rpProactive(d){
     const fresh=(d.quests||[]).filter(q=>q.state==="offered"&&(q.main||q.optional)&&!_proQuest[q.id]); fresh.forEach(q=>_proQuest[q.id]=true);
     if(fresh.length) news.push((fresh.length>1?fresh.length+" nouveaux contrats vous attendent":"Un nouveau contrat vous attend")+" au Centre de contrôle : "+fresh.slice(0,3).map(q=>"« "+q.title+" »"+(q.optional?", pour "+q.client.replace(/^(Une?|Des|Les?|L')/,m=>m.toLowerCase())+", facultatif":"")).join(", ")+(fresh.length>3?" et "+(fresh.length-3)+" autre"+(fresh.length>4?"s":""):"")+". Je vous détaille tout quand vous voulez.");
     // 3) Palier de science franchi
-    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; news.push("Vous dépassez "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."); } }
+    if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; news.push("Vous dépassez "+crossed+" en science — de quoi financer de nouvelles recherches au bureau de R&D."); } }
     // 4) Réputation : palier de 50
     if(s.reputation!=null){ const before=Math.floor(_proRep/50), after=Math.floor(s.reputation/50); if(after>before) news.push("La réputation de l'entreprise passe un cap ("+Math.round(s.reputation)+") — de meilleurs contrats devraient s'ouvrir."); _proRep=s.reputation; }
     _proNews=_proNews.concat(news).slice(-6);
@@ -729,7 +729,7 @@ async function rpProDeliver(condition,aloud,plain){
 async function rpActed(a){
   if(!S.id) return;
   for(let i=0;rpBusy||rpStarting||rpThinking||rpMoves;i++){ if(i>40) return; await new Promise(r=>setTimeout(r,300)); }
-  rpProDeliver("le directeur vient de valider « "+a.label+" ». Résultat : "+a.result,false,a.result);
+  rpProDeliver("le directeur vient de valider « "+a.label+" ». Résultat : "+(a.said||a.result),false,a.said||a.result);   // said : le même résultat, avec les mots de l'équipe
 }
 
 // Actions RÉELLES décidées par la secrétaire (outils serveur) et exécutées ici sur l'HUD.
@@ -742,11 +742,12 @@ function rpDoActions(actions){
       else if(p==="personnel") openStaff();
       else if(p==="carnet") openCarnet();
       else if(p==="aide") openAide();
-      else if(p==="sauvegarde") openSaveMenu();
+      else if(p==="archives") openSaveMenu();
     }
     else if(a.name==="embauche"||a.name==="depart") hrApply(a.name==="depart"?"départ":"embauche",inp.fiche);
     else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
     else if(a.name==="montrer_simulation") window.DTK_BUREAU.simulation(inp.etudes);
+    else if(a.name==="souci"){ logAdd("warn",String(inp.texte)); save(); renderLog(); toast(inp.texte,"bad",9000); }   // la cause technique que l'employé dit autrement
     else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");
     else if(a.name==="lire_tableau_de_bord")window.DTK_BUREAU.open("bureau");
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }

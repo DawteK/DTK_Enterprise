@@ -83,12 +83,12 @@ test("sans confirmation de KSP, on ne prétend ni succès ni échec", async () =
 });
 
 test("l'IA ne peut pas valider seule", async () => {
-  await mod.toolRun("propose_ksp", { kind: "funds", delta: 5, reason: "x" }, {});
+  await mod.toolRun("propose_compte", { kind: "funds", delta: 5, reason: "x" }, {});
   const pendingId = mod.pending().id;
-  await mod.toolRun("confirm_ksp", {}, { userText: "oui" });                       // pas encore vue par le directeur
-  await mod.toolRun("confirm_ksp", {}, { pendingId, userText: "combien il reste ?" }); // pas un accord
+  await mod.toolRun("confirm_compte", {}, { userText: "oui" });                       // pas encore vue par le directeur
+  await mod.toolRun("confirm_compte", {}, { pendingId, userText: "combien il reste ?" }); // pas un accord
   assert.equal(game.writes, 0);
-  await mod.toolRun("confirm_ksp", {}, { pendingId, userText: "Oui, vas-y." });
+  await mod.toolRun("confirm_compte", {}, { pendingId, userText: "Oui, vas-y." });
   assert.equal(game.writes, 1);
 });
 

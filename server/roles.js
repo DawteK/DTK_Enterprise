@@ -20,12 +20,13 @@ const flight = d => {
   return "vol en cours « " + l.vessel + " », " + [l.situation, l.body && "astre " + l.body, l.altitude_m != null && "altitude " + nf(l.altitude_m) + " m", l.speed_ms != null && "vitesse " + nf(l.speed_ms) + " m/s", l.apoapsis_m != null && "apoapside " + nf(l.apoapsis_m) + " m", l.periapsis_m != null && "périapside " + nf(l.periapsis_m) + " m"].filter(Boolean).join(", ");
 };
 const heavy = d => { const l = (d.fleet || []).filter(p => p.twr && p.twr < 1); return l.length ? "plans qui ne décollent pas (poussée inférieure au poids) : " + l.slice(0, 5).map(p => p.ship).join(", ") : (d.fleet || []).length ? d.fleet.length + " plan(s) au hangar, aucun signalé trop lourd" : "aucun plan au hangar"; };
-const engines = d => rockets(d).length ? "moteurs utilisables avec une capsule d'essai : " + rockets(d).map(r => r.engine + " (" + nf(r.dv) + " m/s, " + nf(r.thrust) + " kN au sol" + (top(r.alt) && ", " + top(r.alt)) + (r.locked ? ", PAS encore débloqué" : "") + ")").join(" ; ") : d.atelier ? "aucun moteur débloqué ne fait décoller une capsule" : "liste des pièces pas encore lue";
+const engines = d => rockets(d).length ? "moteurs utilisables avec une capsule d'essai : " + rockets(d).map(r => r.engine + " (" + nf(r.dv) + " m/s, " + nf(r.thrust) + " kN au sol" + (top(r.alt) && ", " + top(r.alt)) + (r.locked ? ", PAS encore homologué par le bureau de recherche" : "") + ")").join(" ; ") : d.atelier ? "aucun moteur en stock ne fait décoller une capsule" : "inventaire des pièces pas encore reçu";
+const chutes = d => { const a = d.atelier, l = a && ((a.names || {}).Parachutes || (a.chute ? [a.chute] : [])); return a && (l.length ? "parachutes en stock : " + l.slice(0, 6).join(", ") : "aucun parachute au dernier inventaire"); };
 const missions = d => { const l = d.quests || [], say = (t, on) => { const x = l.filter(on).slice(0, 5); return x.length ? t + " : " + x.map(q => "« " + q.title + " »" + (q.rewards && q.rewards.funds ? " (" + nf(q.rewards.funds) + " fonds)" : "")).join(", ") : ""; };
-  return [say("contrats en cours", q => q.state === "active"), say("contrats de carrière proposés", q => q.state !== "active" && !q.optional), say("demandes d'investisseurs, facultatives", q => q.state !== "active" && q.optional)].filter(Boolean).join(" ; ") || "aucun contrat lu"; };
+  return [say("contrats en cours", q => q.state === "active"), say("contrats du programme proposés", q => q.state !== "active" && !q.optional), say("demandes d'investisseurs, facultatives", q => q.state !== "active" && q.optional)].filter(Boolean).join(" ; ") || "aucun contrat lu"; };
 const crew = d => { const c = (d.save || {}).crew || [], up = c.filter(k => k.state === "Assigned"), lost = c.filter(k => /Dead|Missing/.test(k.state)); return c.length ? c.filter(k => k.state === "Available").length + " astronaute(s) disponible(s)" + (up.length ? ", en mission : " + names(up) : "") + (lost.length ? ", perdus : " + names(lost) : "") : "aucun astronaute lu"; };
 const orbit = d => { const l = vessels(d).filter(v => SIT(v) === "ORBITING"); return l.length ? l.length + " engin(s) en orbite : " + names(l) : "rien en orbite"; };
-const money = (d, c) => { const s = d.save || {}, h = c.history || []; if (s.funds == null) return "cette partie n'a pas de fonds, seulement " + (s.science != null ? nf(s.science) + " points de science" : "ce que le jeu affiche"); const a = h.length > 1 && h[0][1] != null ? s.funds - h[0][1] : null; return "caisse " + nf(s.funds) + " fonds" + (a != null ? ", " + (a < 0 ? "" : "+") + nf(a) + " depuis le premier relevé" : "") + (s.reputation != null ? ", réputation " + nf(s.reputation) : ""); };
+const money = (d, c) => { const s = d.save || {}, h = c.history || []; if (s.funds == null) return "l'entreprise ne tient pas de compte de fonds, seulement " + (s.science != null ? nf(s.science) + " points de science" : "ce que montrent les relevés"); const a = h.length > 1 && h[0][1] != null ? s.funds - h[0][1] : null; return "caisse " + nf(s.funds) + " fonds" + (a != null ? ", " + (a < 0 ? "" : "+") + nf(a) + " depuis le premier relevé" : "") + (s.reputation != null ? ", réputation " + nf(s.reputation) : ""); };
 
 // Pour chacun : son domaine, ce que la partie en dit, sa façon de raisonner et les mots qui l'appellent en réunion.
 const JOBS = {
@@ -53,10 +54,10 @@ const JOBS = {
   soren: ["les satellites, leur énergie et la charge utile", d => { const s = vessels(d).filter(v => /satellite|probe|relay/i.test(v.type || "")); return [s.length ? s.length + " satellite(s) ou sonde(s) : " + names(s) : "aucun satellite ni sonde"]; },
     "tu équilibres ce que le satellite produit et consomme, les batteries pour la nuit, l'antenne, le module de contrôle et la masse, puis tu vérifies l'orbite que demande le contrat",
     /\b(satellites?|sondes?|panneaux?|batteries?|charge utile|electri\w+|energie)\b/g],
-  priya: ["les antennes, les liaisons et la couverture radio", d => { const a = ((d.atelier || {}).cats || []).find(x => x[0] === "Antennes"), r = vessels(d).filter(v => /relay/i.test(v.type || "")); return [d.atelier && (a ? a[1] + " antenne(s) débloquée(s)" : "aucune antenne débloquée"), r.length ? "relais : " + names(r) : "aucun relais"]; },
+  priya: ["les antennes, les liaisons et la couverture radio", d => { const a = ((d.atelier || {}).cats || []).find(x => x[0] === "Antennes"), r = vessels(d).filter(v => /relay/i.test(v.type || "")); return [d.atelier && (a ? a[1] + " antenne(s) en stock" : "aucune antenne en stock"), r.length ? "relais : " + names(r) : "aucun relais"]; },
     "tu vérifies la portée de l'antenne, la vue dégagée vers le sol ou un relais, et l'énergie ; une sonde sans liaison risque de ne plus obéir",
     /\b(antennes?|relais|radio|signal|liaison|communications?)\b/g],
-  rafael: ["la descente, les parachutes, la rentrée et la récupération", d => { const l = vessels(d).filter(v => /LANDED|SPLASHED/.test(SIT(v))); return [d.atelier && (d.atelier.chute ? "parachute disponible : " + d.atelier.chute : "aucun parachute débloqué"), l.length ? "au sol ou en mer : " + names(l) : "rien à récupérer"]; },
+  rafael: ["la descente, les parachutes, la rentrée et la récupération", d => { const l = vessels(d).filter(v => /LANDED|SPLASHED/.test(SIT(v))); return [chutes(d), l.length ? "au sol ou en mer : " + names(l) : "rien à récupérer"]; },
     "tu regardes l'angle et la vitesse de rentrée, le bouclier, la masse à poser et la vitesse à laquelle le parachute s'ouvre sans se déchirer ; se poser près du centre spatial rend plus d'argent",
     /\b(parachutes?|rentree|atterri\w+|amerri\w+|recuper\w+|descente|bouclier|retour|poser)\b/g],
   ingrid: ["la fiabilité, les vérifications avant tir et la sécurité des équipages", d => [heavy(d), crew(d)],
@@ -65,8 +66,8 @@ const JOBS = {
   amara: ["la conduite du vol en temps réel et l'équipage en mission", d => [flight(d), crew(d)],
     "tu lis l'altitude, la vitesse, le point haut, le carburant restant et la prochaine manœuvre, puis tu dis quoi faire maintenant et quoi surveiller",
     /\b(vol|altitude|vitesse|equipage|astronautes?|pilote\w*)\b/g],
-  marco: ["la liaison entre le bureau et KSP, les données et leur protection", (d, c) => [d.live && d.live.available ? "liaison kRPC active" : "liaison kRPC inactive", c.mod ? "mod DTK connecté" : "mod DTK non connecté"],
-    "tu suis la chaîne maillon par maillon, du jeu jusqu'à ce bureau, pour trouver celui qui bloque, et tu penses aux sauvegardes avant tout essai risqué",
+  marco: ["la liaison entre le bureau et le centre spatial, la télémétrie, les données et leur protection", (d, c) => [d.live && d.live.available ? "télémétrie reçue" : "télémétrie coupée", c.mod ? "liaison des comptes établie" : "liaison des comptes coupée"],
+    "tu suis la chaîne maillon par maillon, du centre spatial jusqu'à ce bureau, pour trouver celui qui bloque, et tu penses à copier les registres avant tout essai risqué",
     /\b(ksp|mods?|krpc|logiciel|ordinateur|donnees|sauvegardes?|bug\w*)\b/g]
 };
 // Recrues : le service donne le métier.
@@ -85,14 +86,14 @@ function facts(p, d, c) { const j = job(p); return d && j ? j[1](d, c || {}).fil
 // L'échelle change tous les ordres de grandeur : on la lit dans la partie, on ne la suppose pas.
 function scale(d) {
   const r = d && d.atelier && typeof d.atelier.rss === "boolean" ? d.atelier.rss : d && d.live && d.live.body === "Earth" ? true : null;
-  if (r === true) return "\n\n[ÉCHELLE DE CETTE PARTIE : système solaire RÉEL (RSS). La planète est la Terre et sa lune est la Lune, même si un texte de mission dit Kerbin ou Mun. L'atmosphère finit vers 140 km, et l'orbite basse demande 9 000 à 9 500 m/s de Δv. N'utilise jamais les valeurs du KSP de base (70 km, 3 400 m/s).]";
-  if (r === false) return "\n\n[ÉCHELLE DE CETTE PARTIE : KSP de base, planète Kerbin. L'atmosphère finit à 70 km, et l'orbite basse demande environ 3 400 m/s de Δv.]";
-  return "\n\n[ÉCHELLE DE CETTE PARTIE : pas encore lue. Ne donne ni altitude d'espace ni Δv d'orbite tant que tu ne la connais pas : dis qu'il faut vérifier.]";
+  if (r === true) return "\n\n[NOTRE PLANÈTE : la planète est la Terre et sa lune est la Lune, même si un texte de mission dit Kerbin ou Mun. L'atmosphère finit vers 140 km, et l'orbite basse demande 9 000 à 9 500 m/s de Δv. Les valeurs de 70 km et de 3 400 m/s sont fausses ici.]";
+  if (r === false) return "\n\n[NOTRE PLANÈTE : Kerbin. L'atmosphère finit à 70 km, et l'orbite basse demande environ 3 400 m/s de Δv.]";
+  return "\n\n[NOTRE PLANÈTE : mesures pas encore reçues. Ne donne ni altitude d'espace ni Δv d'orbite tant que tu ne la connais pas : dis qu'il faut vérifier.]";
 }
 function inject(p, d, people, c) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
-  return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce que la partie en dit maintenant : " + f + "." : " Tu n'as pas de données de la partie pour ton service en ce moment : dis-le si on te demande un chiffre.") +
-    " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce que la partie en dit et nomme le collègue qui en saurait plus, sans parler à sa place." +
+  return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
+    " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce qu'en disent les relevés et nomme le collègue qui en saurait plus, sans parler à sa place." +
     (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + " Personne d'autre ne travaille ici : si un métier manque, dis que le poste est à pourvoir.]";
 }
 module.exports = { inject, facts, domain, craft, about, scale, BASES };

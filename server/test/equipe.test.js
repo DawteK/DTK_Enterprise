@@ -58,7 +58,7 @@ test("métiers : chacun lit SES données, à l'échelle de la partie, et ne supp
   assert.match(roles.facts({ id: "lea" }, d, { history: [[1, 20000], [2, 25000]] }), /25 000 fonds, \+5 000/);
   assert.match(roles.facts({ id: "recX", dept: "Satellites" }, d), /Sat/);
   assert.equal(roles.facts({ id: "dimitri" }, null), "");
-  assert.match(roles.scale(d), /140 km/); assert.match(roles.scale({ atelier: { rss: false } }), /3 400/); assert.match(roles.scale(null), /pas encore lue/);
+  assert.match(roles.scale(d), /140 km/); assert.match(roles.scale({ atelier: { rss: false } }), /3 400/); assert.match(roles.scale(null), /pas encore reçues/);
 });
 
 let fake, dir, srv, base, ai = [], calls = [];

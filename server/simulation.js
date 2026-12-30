@@ -8,13 +8,13 @@ const PONT = process.env.DTK_PONT || "";
 let port = () => 0, state = () => null, last = null; // { game, text, at }
 const tools = () => [{
   name: NAME,
-  description: "Étudier une fusée avec les vraies pièces de l'entreprise, et vérifier si une pièce est disponible à l'atelier : fiches (masse, carburant, poussée, impulsion, prix), masse totale, delta-v par étage, poussée par rapport au poids, altitude estimée d'un tir vertical, espace ou orbite possible, ce qui manque et quoi changer. Sert aussi à lire la fiche d'une seule pièce, à comparer (un appel par version) et à lire la fusée ouverte dans KSP. Ne modifie rien dans le jeu.",
+  description: "Étudier une fusée avec les vraies pièces de l'entreprise, et vérifier si une pièce est disponible à l'atelier : fiches (masse, carburant, poussée, impulsion, prix), masse totale, delta-v par étage, poussée par rapport au poids, altitude estimée d'un tir vertical, espace ou orbite possible, ce qui manque et quoi changer. Sert aussi à lire la fiche d'une seule pièce, à comparer (un appel par version) et à lire la fusée ouverte au hangar. Ne modifie rien.",
   input_schema: { type: "object", properties: {
     pieces: { type: "array", description: "Ce qu'il a cité, de haut en bas, séparateurs compris. N'ajoute rien qu'il n'a pas dit. Reprends les pièces déjà citées dans la conversation si la question les prolonge.", items: { type: "object", properties: {
-      nom: { type: "string", description: "Nom le plus probable dans KSP, le micro déforme souvent les références : « RT-5 », « capsule Mk1 », « LV-T45 », « FL-T400 », « parachute »." },
+      nom: { type: "string", description: "Nom le plus probable au catalogue, le micro déforme souvent les références : « RT-5 », « capsule Mk1 », « LV-T45 », « FL-T400 », « parachute »." },
       nombre: { type: "integer" },
       cote: { type: "boolean", description: "Vrai si la pièce est accrochée sur les côtés, comme des propulseurs d'appoint." } }, required: ["nom"] } },
-    fusee: { type: "string", description: "Sans « pieces » : nom d'un plan enregistré, ou vide pour la fusée ouverte en ce moment dans KSP." },
+    fusee: { type: "string", description: "Sans « pieces » : nom d'un plan enregistré, ou vide pour la fusée ouverte en ce moment au hangar." },
     objectif_km: { type: "number", description: "Altitude visée, s'il en a donné une." } }, required: [] }
 }];
 // Une question au pont : il lit et calcule, sans rien changer dans le jeu. null : il n'est pas démarré.

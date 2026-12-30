@@ -4,7 +4,7 @@
  Même garde-fou que mod.js : l'accord est vérifié ici, jamais laissé à la seule appréciation de l'IA.
 */
 const crypto = require("crypto");
-const { isGo } = require("./mod"), simulation = require("./simulation");
+const { isGo } = require("./mod"), simulation = require("./simulation"), immersion = require("./immersion");
 
 const TTL_MS = 10 * 60 * 1000;    // une proposition oubliée ne doit pas partir une heure plus tard
 const PICKUP_MS = 45 * 1000;      // validée mais pas prise par le pont : on renonce plutôt que de partir en retard
@@ -17,7 +17,7 @@ let epoch = 0;       // change avec la partie : une lecture lente ne propose rie
 let heard = () => {}; // prévenu à chaque changement d'état d'une manœuvre (registre.js)
 let blocked = () => ""; // raison qui empêche de piloter maintenant (fournie par server.js)
 
-function end(status, result) { action.status = status; if (result) action.result = result; heard(action); }
+function end(status, result) { action.status = status; if (result) { action.result = result; action.said = immersion.rp(result); } heard(action); }
 function expire() {
   if (!action) return;
   const now = Date.now();
@@ -87,9 +87,9 @@ function reset() { epoch++; expire(); if (action && ["pending", "confirmed"].inc
 
 function tools() {
   return [
-    { name: "propose_flight", description: "Régler MechJeb pour la fusée ouverte dans KSP, avec ou sans départ. DTK lit la fusée et la planète, calcule tous les réglages et dit si l'objectif est à sa portée. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. « regler » : seulement les réglages, quand il veut configurer ou préparer MechJeb. « ascent » : régler puis décoller vers une orbite. « exec_node » : exécuter les manœuvres déjà posées. « land » : atterrir. « abort » : couper le pilote automatique.", input_schema: { type: "object", properties: {
+    { name: "propose_flight", description: "Régler le pilote automatique MechJeb de la fusée en place, avec ou sans départ. Le bureau lit la fusée et la planète, calcule tous les réglages et dit si l'objectif est à sa portée. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. « regler » : seulement les réglages, quand il veut configurer ou préparer MechJeb. « ascent » : régler puis décoller vers une orbite. « exec_node » : exécuter les manœuvres déjà posées. « land » : atterrir. « abort » : couper le pilote automatique.", input_schema: { type: "object", properties: {
       action: { type: "string", enum: Object.keys(LABELS) }, pour: { type: "string", enum: ["ascension", "manoeuvres", "atterrissage"], description: "Avec « regler » : ce qu'il prépare. Ascension par défaut." },
-      altitude_km: { type: "number", description: "Orbite visée, dite par lui ou demandée par son contrat. Sinon ne mets rien : DTK choisit une orbite basse sûre." }, inclinaison: { type: "number", description: "En degrés, même règle." },
+      altitude_km: { type: "number", description: "Orbite visée, dite par lui ou demandée par son contrat. Sinon ne mets rien : une orbite basse sûre est choisie." }, inclinaison: { type: "number", description: "En degrés, même règle." },
       acceleration_max_g: { type: "number", description: "Seulement s'il impose une limite." }, pression_max_kpa: { type: "number", description: "Seulement s'il impose une limite." }, vitesse_toucher: { type: "number", description: "En m/s, seulement s'il l'impose." } }, required: ["action"] } },
     { name: "confirm_flight", description: "Appliquer le réglage ou la manœuvre MechJeb EN ATTENTE. Uniquement si le dernier message du directeur est un accord explicite (« oui », « go », « valide »).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "cancel_flight", description: "Annuler la manœuvre en attente, si le directeur refuse.", input_schema: { type: "object", properties: {}, required: [] } }
@@ -111,7 +111,7 @@ async function toolRun(name, input, ctx) {
 // canFly : ce personnage peut piloter, et répond au directeur (pas à une consigne automatique).
 function inject(canFly) {
   expire();
-  const rule = canFly ? "\n\n[MECHJEB : pour le configurer, le faire décoller ou atterrir, appelle propose_flight tout de suite, sans demander les réglages un par un : ils viennent de la fusée ouverte et de la vraie taille de la planète. Ne donne aucune valeur de réglage de mémoire. Si l'objectif est hors de portée, dis-le avec les chiffres reçus. Hors de tes moyens : l'ordre des étages et la poussée des propulseurs à poudre, qui se règlent dans le hangar ; créer une manœuvre, l'amarrage, les avions et le mode PVG, qui se règlent à la main dans MechJeb.]" : "";
+  const rule = canFly ? "\n\n[MECHJEB, le pilote automatique du bord : pour le configurer, le faire décoller ou atterrir, appelle propose_flight tout de suite, sans demander les réglages un par un : ils viennent de la fusée en place et de la vraie taille de la planète. Ne donne aucune valeur de réglage de mémoire. Si l'objectif est hors de portée, dis-le avec les chiffres reçus. Hors de tes moyens : l'ordre des étages et la poussée des propulseurs à poudre, qui se règlent dans le hangar ; créer une manœuvre, l'amarrage, les avions et le mode PVG, qui se règlent à la main dans MechJeb.]" : "";
   if (!action) return rule;
   const l = "« " + action.label + " »";
   if (action.status === "pending") return rule + "\n\n[VOL : " + l + " est à l'écran et ATTEND l'accord du directeur. Rien n'est réglé ni lancé." + (canFly ? " S'il accepte clairement, utilise confirm_flight ; s'il refuse, cancel_flight." : "") + "]";

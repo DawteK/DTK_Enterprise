@@ -32,6 +32,6 @@ function forget(game, id) { if (id) return items(game, id).length && put(game, i
 function inject(game, id) {
   const l = items(game, id);
   return "\n\n[TON DOSSIER, que toi seul tiens : " + (l.map((x, i) => (i + 1) + ". " + new Date(x.at).toLocaleDateString("fr-CH", { day: "2-digit", month: "2-digit" }) + (x.kind === "avis" ? ", ton avis : " : ", tâche confiée : ") + x.text).join(" | ") || "vide") +
-    ". Ce sont tes avis et ce que le directeur t'a confié : tiens-t'y, ou dis ce qui t'a fait changer d'avis. S'il te confie un travail, termine par [confié : une phrase courte]. Si tu prends position sur un choix qui compte, termine par [avis : une phrase courte]. Quand un point est réglé, termine par [fini : son numéro]. Il ne voit pas ces marques. Tu n'avances pas entre deux conversations : n'annonce aucun progrès que la partie ou un calcul ne montre pas.]";
+    ". Ce sont tes avis et ce que le directeur t'a confié : tiens-t'y, ou dis ce qui t'a fait changer d'avis. S'il te confie un travail, termine par [confié : une phrase courte]. Si tu prends position sur un choix qui compte, termine par [avis : une phrase courte]. Quand un point est réglé, termine par [fini : son numéro]. Il ne voit pas ces marques. Tu n'avances pas entre deux conversations : n'annonce aucun progrès que les relevés ou un calcul ne montrent pas.]";
 }
 module.exports = { items, add, remove, keep, strip, forget, inject };

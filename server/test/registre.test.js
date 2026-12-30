@@ -27,7 +27,7 @@ after(async () => { await stop(); for (const s of [fake, ksp]) { s.closeAllConne
 
 test("argent : proposé, validé d'un clic, et elle le sait encore après plusieurs messages", async () => {
   assert.match(await read(), /aucune action enregistrée/);
-  ai = [use("propose_ksp", { kind: "funds", delta: 5000, reason: "test" }), say("C'est à l'écran.")];
+  ai = [use("propose_compte", { kind: "funds", delta: 5000, reason: "test" }), say("C'est à l'écran.")];
   await rp("Ajoute 5000 en fonds");
   assert.match(await read(), /5.000 en fonds \(motif : test\) : PROPOSÉ/);
   const { action } = await (await fetch(base + "/api/mod")).json(), done = await post("/api/mod/confirm", { id: action.id });

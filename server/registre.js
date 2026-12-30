@@ -54,9 +54,9 @@ const GAME = x => x.kind === "ksp" || x.kind === "vol" || x.kind === "équipe";
 // La secrétaire connaît tout ; les autres, ce qui touche à la partie et à l'équipe. Les actions dans le jeu gardent leur place face aux petites choses.
 function inject(game, full) {
   const l = items(game), big = l.filter(GAME).slice(full ? -12 : -5), seen = full ? l.filter(x => big.includes(x) || !GAME(x)).filter((x, i, a) => GAME(x) || a.length - i <= 20) : big;
-  if (!seen.length) return full ? "\n\n[REGISTRE DES ACTIONS : aucune action enregistrée dans cette partie.]" : "";
+  if (!seen.length) return full ? "\n\n[REGISTRE DES ACTIONS : aucune action enregistrée pour l'instant.]" : "";
   const older = full ? l.length - seen.length : 0;
-  return "\n\n[REGISTRE DES ACTIONS de cette partie, tenu par DTK d'après les réponses du jeu et des outils, de la plus ancienne à la plus récente" + (older ? " (" + older + " plus anciennes ne sont pas citées)" : "") + " : " + seen.map(line).join(" | ") +
-    " | FIN. C'est ta mémoire sûre : elle prime sur la conversation. Seul RÉUSSI veut dire réussi ; PAS CONFIRMÉ n'est ni réussi ni échoué. Si on te parle d'une action absente d'ici, dis que tu n'en as pas la trace. Les chiffres actuels de KSP priment sur les totaux écrits ici : le directeur a pu dépenser, ou recharger une sauvegarde plus ancienne. N'en parle que si c'est utile.]";
+  return "\n\n[REGISTRE DES ACTIONS de l'entreprise, tenu d'après les confirmations du centre spatial et du bureau, de la plus ancienne à la plus récente" + (older ? " (" + older + " plus anciennes ne sont pas citées)" : "") + " : " + seen.map(line).join(" | ") +
+    " | FIN. C'est ta mémoire sûre : elle prime sur la conversation. Seul RÉUSSI veut dire réussi ; PAS CONFIRMÉ n'est ni réussi ni échoué. Si on te parle d'une action absente d'ici, dis que tu n'en as pas la trace. Les relevés du moment priment sur les totaux écrits ici : le directeur a pu dépenser depuis. N'en parle que si c'est utile.]";
 }
 module.exports = { open, put, screen, items, forget, inject };

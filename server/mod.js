@@ -25,7 +25,8 @@ let other = "";       // partie ouverte dans KSP si ce n'est pas la bonne
 let inflight = null;
 let action = null;    // proposition courante ou dernier résultat
 let heard = () => {}; // prévenu à chaque changement d'état d'une action (registre.js)
-const set = (a, status, result) => { a.status = status; if (result) a.result = result; heard(a); };
+const immersion = require("./immersion");
+const set = (a, status, result) => { a.status = status; if (result) { a.result = result; a.said = immersion.rp(result); } heard(a); };   // said : ce que l'équipe en dit
 
 const fmt = n => Math.round(n * 100 % 100) ? n.toLocaleString("fr-CH", { maximumFractionDigits: 2 }) : Math.round(n).toLocaleString("fr-CH");
 const signed = n => (n > 0 ? "+" : "−") + fmt(Math.abs(n));
@@ -161,19 +162,19 @@ function isGo(text) {
   return / (oui|ouais|go|ok|okay|d accord|valid\w*|confirm\w*|approuv\w*|vas y|allez y|feu vert|c est bon|c est parti|bien sur|absolument|fais le|faites le|entendu|yes) /.test(s);
 }
 
-const TOOL_NAMES = new Set(["propose_ksp", "confirm_ksp", "cancel_ksp"]);
+const TOOL_NAMES = new Set(["propose_compte", "confirm_compte", "cancel_compte"]);
 function tools() {
   return [
-    { name: "propose_ksp", description: "Proposer une modification RÉELLE de la partie KSP : fonds, science ou réputation. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. À appeler TOUT DE SUITE quand le directeur demande un ajout ou un retrait, sans lui redemander s'il est sûr : la carte sert à ça. S'il n'a pas donné de montant, demande-le-lui au lieu d'en inventer un.", input_schema: { type: "object", properties: { kind: { type: "string", enum: Object.keys(KINDS) }, delta: { type: "number", description: "Montant signé : positif pour ajouter, négatif pour retirer. Limites : fonds 1000000, science 1000, réputation 100." }, reason: { type: "string", description: "Motif court, en français." } }, required: ["kind", "delta", "reason"] } },
-    { name: "confirm_ksp", description: "Appliquer la proposition KSP EN ATTENTE. Uniquement si le dernier message du directeur est un accord explicite (« oui », « valide », « vas-y »).", input_schema: { type: "object", properties: {}, required: [] } },
-    { name: "cancel_ksp", description: "Annuler la proposition KSP en attente, si le directeur refuse.", input_schema: { type: "object", properties: {}, required: [] } }
+    { name: "propose_compte", description: "Proposer une modification RÉELLE des comptes de l'entreprise : fonds, science ou réputation. N'applique RIEN : une carte s'affiche et le directeur valide ou refuse. À appeler TOUT DE SUITE quand le directeur demande un ajout ou un retrait, sans lui redemander s'il est sûr : la carte sert à ça. S'il n'a pas donné de montant, demande-le-lui au lieu d'en inventer un.", input_schema: { type: "object", properties: { kind: { type: "string", enum: Object.keys(KINDS) }, delta: { type: "number", description: "Montant signé : positif pour ajouter, négatif pour retirer. Limites : fonds 1000000, science 1000, réputation 100." }, reason: { type: "string", description: "Motif court, en français." } }, required: ["kind", "delta", "reason"] } },
+    { name: "confirm_compte", description: "Appliquer la proposition de compte EN ATTENTE. Uniquement si le dernier message du directeur est un accord explicite (« oui », « valide », « vas-y »).", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "cancel_compte", description: "Annuler la proposition de compte en attente, si le directeur refuse.", input_schema: { type: "object", properties: {}, required: [] } }
   ];
 }
 // ctx.pendingId : proposition déjà affichée AVANT ce message ; ctx.userText : dernier message du directeur.
 async function toolRun(name, input, ctx) {
-  if (name === "propose_ksp") return (await propose(input)).msg;
-  if (name === "cancel_ksp") return cancel().msg;
-  if (name === "confirm_ksp") {
+  if (name === "propose_compte") return (await propose(input)).msg;
+  if (name === "cancel_compte") return cancel().msg;
+  if (name === "confirm_compte") {
     if (!ctx.pendingId) return "Rien n'est appliqué : le directeur doit d'abord voir la proposition, puis donner son accord.";
     if (!isGo(ctx.userText)) return "Rien n'est appliqué : l'accord du directeur n'est pas explicite. Demande-lui un oui clair, ou de cliquer sur « Valider ».";
     return (await confirm(ctx.pendingId)).msg;
@@ -185,11 +186,11 @@ function inject() {
   const s = freshLive(); let t = "";
   if (s) {
     const bits = Object.values(KINDS).filter(k => typeof s[k.field] === "number").map(k => k.nom + " " + fmt(s[k.field]));
-    if (bits.length) t += "\n\n[CHIFFRES EXACTS À L'INSTANT dans KSP (ils priment sur tout autre chiffre donné ici) : " + bits.join(", ") + ".]";
+    if (bits.length) t += "\n\n[COMPTES DE L'ENTREPRISE, exacts à l'instant (ils priment sur tout autre chiffre donné ici) : " + bits.join(", ") + ".]";
   }
-  if (other) t += "\n\n[ATTENTION : KSP a ouvert une AUTRE partie (« " + other + " ») que celle de ce bureau. Le vol en direct ne concerne pas cette entreprise : préviens le directeur.]";
+  if (other) t += "\n\n[ATTENTION : le centre spatial travaille en ce moment pour une AUTRE entreprise (« " + other + " »). Le vol en direct n'est pas le nôtre : préviens le directeur.]";
   const p = pending();
-  if (p) t += "\n\n[KSP : proposition affichée, EN ATTENTE de l'accord du directeur : « " + p.label + " »" + (p.reason ? " (" + p.reason + ")" : "") + ". Rien n'est appliqué. S'il accepte clairement, utilise confirm_ksp ; s'il refuse, cancel_ksp.]";
+  if (p) t += "\n\n[COMPTES : proposition affichée, EN ATTENTE de l'accord du directeur : « " + p.label + " »" + (p.reason ? " (" + p.reason + ")" : "") + ". Rien n'est appliqué. S'il accepte clairement, utilise confirm_compte ; s'il refuse, cancel_compte.]";
   t += "\n\n[ARGENT, SCIENCE, RÉPUTATION : " + (s ? "tu peux proposer un changement avec tes outils ; il n'est appliqué qu'après l'accord du directeur." : "tu ne peux rien changer pour l'instant (" + (note || "mod KSP non détecté") + "). Si on te le demande, dis-le franchement.") + "]";
   return t;
 }

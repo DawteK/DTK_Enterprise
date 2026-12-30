@@ -57,9 +57,9 @@ test("après une pause, elle sait que du temps a passé", () => {
 });
 test("réunion : Noémie peut y proposer un changement, et chacun s'en souvient ensuite en tête-à-tête", async () => {
   calls = []; await rp("reunion", [{ role: "user", content: "Mets 5000 de fonds" }], { people: ["noemie", "helene"] });
-  assert.match(calls[0].system, /^Tu es Noémie/); assert.ok(calls[0].tools.some(t => t.name === "propose_ksp"));
+  assert.match(calls[0].system, /^Tu es Noémie/); assert.ok(calls[0].tools.some(t => t.name === "propose_compte"));
   calls = []; await rp("reunion", [{ role: "user", content: "Quel étage choisir ?" }], { people: ["noemie", "helene"] });
-  assert.match(calls[0].system, /^Tu es Hélène/); assert.ok(!calls[0].tools.some(t => t.name === "propose_ksp"));
+  assert.match(calls[0].system, /^Tu es Hélène/); assert.ok(!calls[0].tools.some(t => t.name === "propose_compte"));
   calls = []; await rp("helene", talk); assert.match(calls[0].system, /DERNIÈRE RÉUNION.*Quel étage choisir/);
   calls = []; await rp("dimitri", talk); assert.doesNotMatch(calls[0].system, /DERNIÈRE RÉUNION/);
 });

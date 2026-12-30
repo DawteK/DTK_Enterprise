@@ -19,7 +19,7 @@ function deep(messages) {
   const l = messages.filter(m => m.role === "user").slice(-2).map(m => flat(m.content)), now = l.pop() || "";
   return hard(now) || (/^\s*(et|mais|ou|donc|alors)\b/i.test(now) && ASK.test(now) && l.length > 0 && hard(l[0]));
 }
-const DEEP = `C'est une question de fond : il attend une vraie réponse de spécialiste, de quatre à dix phrases ; si un chiffre ou un oui suffit, deux ou trois. Commence par ta réponse ou ton avis en une phrase brève. Donne ensuite tes raisons, avec les chiffres de sa partie qui comptent et ce qu'ils changent pour lui. S'il y a un choix, compare les options et dis ce que chacune coûte ou risque. Finis par ce que tu ferais à sa place, et par quoi commencer. Chaque phrase apporte un fait, une raison ou un conseil : rien de vague, rien pour faire long. Pour une donnée qui manque, dis laquelle et où la trouver.`;
+const DEEP = `C'est une question de fond : il attend une vraie réponse de spécialiste, de quatre à dix phrases ; si un chiffre ou un oui suffit, deux ou trois. Commence par ta réponse ou ton avis en une phrase brève. Donne ensuite tes raisons, avec les chiffres de l'entreprise qui comptent et ce qu'ils changent pour lui. S'il y a un choix, compare les options et dis ce que chacune coûte ou risque. Finis par ce que tu ferais à sa place, et par quoi commencer. Chaque phrase apporte un fait, une raison ou un conseil : rien de vague, rien pour faire long. Pour une donnée qui manque, dis laquelle et où la trouver.`;
 
 const RULES = `
 

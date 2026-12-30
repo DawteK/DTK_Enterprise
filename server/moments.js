@@ -14,6 +14,6 @@ function add(summary, now = Date.now()) {
 }
 function inject(now = Date.now()) {
   list = list.filter(e => now - e.at < KEEP);
-  return list.length ? "\n\n[VIENT DE SE PASSER dans la partie, du plus ancien au plus récent : " + list.map(e => { const m = Math.round((now - e.at) / 60000); return (m ? "il y a " + m + " min" : "à l'instant") + ", " + e.text; }).join(" ") + " C'est réel : tu peux y réagir.]" : "";
+  return list.length ? "\n\n[VIENT DE SE PASSER, du plus ancien au plus récent : " + list.map(e => { const m = Math.round((now - e.at) / 60000); return (m ? "il y a " + m + " min" : "à l'instant") + ", " + e.text; }).join(" ") + " C'est réel : tu peux y réagir.]" : "";
 }
 module.exports = { add, inject, clear: () => { list = []; } };
