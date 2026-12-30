@@ -12,8 +12,8 @@ import dtkmod
 class KspTokenTests(unittest.TestCase):
     def setUp(self):
         self.saved = {key: os.environ.pop(key, None) for key in (
-            "DTK_KSP_TOKEN", "DTK_KSP_TOKEN_FILE", "KSP_ROOT",
-            "DTK_CHOICE_FILE", "DTK_CONFIG_FILE",
+            "DTK_KSP_TOKEN", "DTK_KSP_TOKEN_FILE", "KSP_ROOT", "DTK_DATA_DIR",
+            "DTK_CHOICE_FILE", "DTK_CONFIG_FILE", "APPDATA",
         )}
 
     def tearDown(self):
