@@ -6,7 +6,7 @@ const path = require("node:path");
 const { spawnSync } = require("node:child_process");
 
 const root = path.resolve(__dirname, "../..");
-const serverFiles = ["server.js", "budget.js", "store.js", "events.js", "life.js", "origin-guard.js"].map(name => path.join(__dirname, "..", name));
+const serverFiles = ["server.js", "budget.js", "store.js", "events.js", "life.js", "origin-guard.js", "rapport.js"].map(name => path.join(__dirname, "..", name));
 const browserDir = path.join(root, "js");
 const browserFiles = fs.readdirSync(browserDir).filter(name => name.endsWith(".js")).map(name => path.join(browserDir, name));
 const allFiles = serverFiles.concat(browserFiles);
