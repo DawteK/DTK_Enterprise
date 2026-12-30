@@ -1,0 +1,202 @@
+"use strict";
+
+const crypto = require("crypto");
+const fs = require("fs");
+const os = require("os");
+const path = require("path");
+const { execFile } = require("child_process");
+
+const DATA = process.env.DTK_DATA_DIR || __dirname;
+const FILE = path.join(DATA, "rapport.json");
+const DIR = path.join(DATA, "rapports-git");
+const DEST = () => process.env.DTK_RAPPORT_GIT || "https://github.com/DawteK/dtk-rapports.git";
+const INTERVAL = 5 * 60 * 1000;
+const watched = new Map();
+const calls = new Map();
+
+function clean(value) {
+  let text = String(value == null ? "" : value);
+  for (const [key, secret] of Object.entries(process.env)) {
+    if (/(KEY|TOKEN|SECRET|PASSWORD|CREDENTIAL)/i.test(key) && secret && secret.length >= 6) {
+      text = text.split(secret).join("[masqué]");
+    }
+  }
+  return text
+    .replace(/\bsk-[A-Za-z0-9_-]{8,}/g, "[clé masquée]")
+    .replace(/\bgh[pousr]_[A-Za-z0-9_]{20,}/g, "[clé masquée]")
+    .replace(/\bgithub_pat_[A-Za-z0-9_]{20,}/g, "[clé masquée]")
+    .replace(/\bBearer\s+\S+/gi, "Bearer [masqué]")
+    .replace(/[\w.+-]+@[\w-]+(?:\.[\w-]+)+/g, "[adresse masquée]")
+    .replace(/(?:[A-Za-z]:\\Users\\|\/home\/|\/Users\/)[^\s]+/g, "[chemin masqué]");
+}
+
+function watch(req, res, next) {
+  const name = req.method === "POST" && watched.get(req.path);
+  if (!name) return next();
+  const started = Date.now();
+  const json = res.json;
+  let error = "";
+  res.json = function (body) {
+    if (res.statusCode >= 400) error = clean(body && body.error ? body.error : "erreur sans détail").slice(0, 180);
+    return json.call(this, body);
+  };
+  res.once("finish", () => {
+    const item = { at: Date.now(), ok: res.statusCode < 400, code: res.statusCode, ms: Date.now() - started };
+    calls.set(name, item);
+    if (!item.ok) {
+      const entry = { at: item.at, text: name + " : HTTP " + item.code + " — " + error };
+      const list = watched.get("errors") || [];
+      list.push(entry);
+      watched.set("errors", list.slice(-12));
+    }
+  });
+  next();
+}
+for (const [route, name] of [["/api/rp", "API Claude"], ["/api/tts", "Synthèse vocale"], ["/api/stt", "Transcription audio"]]) watched.set(route, name);
+watched.set("errors", []);
+
+function build(state = {}) {
+  const now = Date.now();
+  const ksp = state.kspState || null;
+  const fresh = !!(ksp && ksp.at && now - ksp.at < 120000);
+  const lines = [
+    "# Rapport de diagnostic DTK Enterprise",
+    "",
+    "Généré le " + new Date(now).toISOString(),
+    "",
+    "## Application",
+    "- Version : " + clean(state.version || "inconnue"),
+    "- Système : " + clean(os.type() + " " + os.release() + " (" + os.arch() + ")"),
+    "- Node.js : " + process.versions.node,
+    "",
+    "## Services",
+    "- Serveur local : actif",
+    "- Connexion KSP : " + (fresh ? "données reçues récemment" : "aucune donnée récente"),
+    "- Clé Claude configurée : " + (process.env.ANTHROPIC_API_KEY ? "oui" : "non"),
+    "- Clé OpenAI configurée : " + (process.env.OPENAI_API_KEY ? "oui" : "non"),
+    "- Fournisseur vocal : " + clean(process.env.TTS_PROVIDER || "désactivé"),
+    "",
+    "## Dernières réponses des services"
+  ];
+  if (!calls.size) lines.push("- Aucune requête surveillée depuis le démarrage.");
+  else for (const [name, item] of calls) {
+    lines.push("- " + name + " : " + (item.ok ? "OK" : "erreur HTTP " + item.code) + ", " + item.ms + " ms.");
+  }
+  lines.push("", "## Erreurs récentes");
+  const errors = watched.get("errors") || [];
+  if (!errors.length) lines.push("- Aucune erreur HTTP enregistrée.");
+  else for (const item of errors) lines.push("- " + new Date(item.at).toISOString() + " — " + clean(item.text));
+  lines.push("", "## Confidentialité", "- Aucun contenu de conversation, audio, clé API, nom de partie ou fichier de sauvegarde n'est inclus.", "");
+  return lines.join("\n");
+}
+
+let config = { enabled: false, id: "" };
+try { config = Object.assign(config, JSON.parse(fs.readFileSync(FILE, "utf8"))); } catch (_) {}
+let make = () => build();
+let timer = null;
+let busy = null;
+let lastText = "";
+let status = { at: 0, error: "" };
+
+function git(args, interactive) {
+  const env = Object.assign({}, process.env, {
+    GIT_TERMINAL_PROMPT: "0",
+    GIT_ASKPASS: "",
+    GCM_INTERACTIVE: interactive ? "auto" : "never",
+    LC_ALL: "C"
+  });
+  for (const key of Object.keys(env)) {
+    if (/(API_KEY|TOKEN|SECRET|PASSWORD)/i.test(key) || /^DTK_/i.test(key)) delete env[key];
+  }
+  return new Promise((resolve, reject) => {
+    execFile("git", ["-c", "user.name=DTK Enterprise", "-c", "user.email=dtk@localhost", "-c", "core.hooksPath=/dev/null", ...args], {
+      cwd: DIR, env, windowsHide: true, timeout: interactive ? 300000 : 60000
+    }, (error, stdout, stderr) => {
+      if (error) return reject(Object.assign(error, { stderr: String(stderr || "") }));
+      resolve(String(stdout || ""));
+    });
+  });
+}
+
+function explain(error) {
+  const detail = String((error && error.stderr) || "") + " " + String((error && error.message) || "");
+  if (error && error.code === "ENOENT") return "Git n'est pas installé sur cet ordinateur.";
+  if (/non-fast-forward|fetch first|rejected/i.test(detail)) return "Le dépôt distant a avancé. Aucun historique n'a été écrasé ; une synchronisation est nécessaire.";
+  if (/403|denied|permission|repository not found/i.test(detail)) return "Le compte GitHub connecté n'a pas accès au dépôt privé des rapports.";
+  if (/auth|credential|terminal prompts disabled|could not read/i.test(detail)) return "GitHub demande une authentification. Connecte-toi avec Git Credential Manager, puis réessaie.";
+  if (error && error.killed) return "GitHub n'a pas répondu dans le délai prévu.";
+  return "Échec de l'envoi. Vérifie Git, la connexion et les droits GitHub.";
+}
+
+function saveConfig() {
+  fs.mkdirSync(DATA, { recursive: true });
+  fs.writeFileSync(FILE, JSON.stringify(config, null, 2));
+}
+function schedule(delay = INTERVAL) {
+  clearTimeout(timer);
+  if (!config.enabled) return;
+  timer = setTimeout(async () => {
+    await send(false);
+    schedule();
+  }, delay);
+  if (timer.unref) timer.unref();
+}
+
+async function send(interactive) {
+  if (busy) return busy;
+  busy = (async () => {
+    try {
+      const report = make();
+      const comparable = report.replace(/^Généré le .*$/m, "");
+      if (!interactive && !status.error && comparable === lastText) return;
+      fs.mkdirSync(DIR, { recursive: true });
+      if (!fs.existsSync(path.join(DIR, ".git"))) await git(["init", "-q"]);
+      fs.writeFileSync(path.join(DIR, "rapport.md"), report, "utf8");
+      await git(["add", "rapport.md"]);
+      await git(["commit", "-q", "--allow-empty", "-m", "Rapport de diagnostic DTK"]);
+      // Push non forcé : un historique distant divergent est refusé, jamais écrasé.
+      await git(["push", "-q", DEST(), "HEAD:refs/heads/pc-" + config.id], interactive);
+      lastText = comparable;
+      status = { at: Date.now(), error: "" };
+    } catch (error) {
+      status.error = explain(error);
+    }
+  })().finally(() => { busy = null; });
+  return busy;
+}
+
+async function enable() {
+  if (!config.id) config.id = crypto.randomBytes(6).toString("hex");
+  await send(true);
+  if (!status.error) {
+    config.enabled = true;
+    saveConfig();
+    schedule();
+  }
+  return getStatus();
+}
+function disable() {
+  config.enabled = false;
+  clearTimeout(timer);
+  saveConfig();
+  status.error = "";
+  return getStatus();
+}
+function getStatus() {
+  return { enabled: !!config.enabled, lastSentAt: status.at || null, error: status.error || "" };
+}
+function routes(app, info) {
+  make = () => build(info());
+  app.get("/api/rapport", (req, res) => {
+    res.set("Cache-Control", "no-store");
+    res.json({ text: make(), envoi: getStatus() });
+  });
+  app.post("/api/rapport/envoi", async (req, res) => {
+    const enabled = req.body && req.body.enabled;
+    if (typeof enabled !== "boolean") return res.status(400).json({ error: "Le choix d'activation est invalide." });
+    const result = enabled ? await enable() : disable();
+    res.json(result);
+  });
+  if (config.enabled) schedule(20000);
+}
+module.exports = { build, clean, watch, routes, status: getStatus };
