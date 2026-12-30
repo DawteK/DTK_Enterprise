@@ -263,25 +263,20 @@ app.post("/api/rp", async (req, res) => {
     const estimate = (((inputChars / 4) * +(process.env.RP_INPUT_RESERVE_FACTOR || 1.5)) / 1e6) * +(process.env.PRICE_IN || 0.8) + (maxt / 1e6) * +(process.env.PRICE_OUT || 4);
     const hold = budgetLedger.reserve(estimate, budget, "anthropic-rp");
     if (!hold.ok) { const e = new Error("Budget insuffisant : transaction API bloquée avant envoi."); e.budgetBlocked = true; throw e; }
-    let response, lastErr;
+    let response;
     try {
-      for (let i = 0; i < 3; i++) {
-        try {
-          response = await fetch("https://api.anthropic.com/v1/messages", {
-            method: "POST",
-            headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
-            body: JSON.stringify(body)
-          });
-          break; // Une réponse HTTP a été reçue : ne jamais relancer à cause d'une erreur de parsing.
-        } catch (e) {
-          lastErr = e;
-          if (i < 2) await new Promise(resolve => setTimeout(resolve, 400 * (i + 1)));
-        }
-      }
-      if (!response) throw lastErr || new Error("API inaccessible");
+      // POST payant non idempotent : aucune relance automatique après une erreur réseau.
+      // Le fournisseur a peut-être reçu la requête avant la rupture de connexion.
+      response = await fetch("https://api.anthropic.com/v1/messages", {
+        method: "POST",
+        headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
+        body: JSON.stringify(body)
+      });
     } catch (e) {
-      budgetLedger.release(hold.id);
-      throw e;
+      budgetLedger.settle(hold.id, estimate);
+      const uncertain = new Error("Connexion interrompue pendant l'appel RP. La requête n'a pas été relancée pour éviter une double facturation ; une estimation est conservée par prudence. Tu peux réessayer manuellement.");
+      uncertain.cause = e;
+      throw uncertain;
     }
     let result;
     try {
@@ -292,6 +287,7 @@ app.post("/api/rp", async (req, res) => {
       throw new Error("Réponse API illisible ; réserve estimée conservée pour éviter une sous-comptabilisation.");
     }
     if (result && result.usage) budgetLedger.settle(hold.id, priceFor(result.usage));
+    else if (response.ok) budgetLedger.settle(hold.id, estimate);
     else budgetLedger.release(hold.id);
     return result;
   };
