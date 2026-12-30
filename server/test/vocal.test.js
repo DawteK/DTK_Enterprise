@@ -20,6 +20,8 @@ test("voix : la mise en scène est racontée, puis jouée dans la phrase qui sui
   assert.deepEqual(P("*Sourit, un peu surprise.* Bonjour monsieur, je vais très bien, merci. Je m'appelle Noémie. *baisse la voix* Et vous ?"), [
     { text: "Sourit, un peu surprise.", recit: true }, { text: "*Sourit, un peu surprise.* Bonjour monsieur, je vais très bien, merci. Je m'appelle Noémie." },
     { text: "baisse la voix", recit: true }, { text: "*baisse la voix* Et vous ?", suite: true }]);
+  assert.deepEqual(P("*Dimitri entre. Il pose son casque.* Bonjour ! *Il rit.* On y va."), [{ text: "Dimitri entre.", recit: true }, { text: "Il pose son casque.", recit: true }, { text: "*Dimitri entre. Il pose son casque.* Bonjour !" }, { text: "Il rit.", recit: true }, { text: "*Il rit.* On y va.", suite: true }]);
+  for (const o of P("*Dimitri entre. Il pose son casque lentement sur la table.* Bonjour !", false)) assert.equal(speech.prepare(o.text).text, "Bonjour !");   // récit coupé : aucun geste lu comme une réplique
   assert.ok(P("*sourit* Oui.", false).every(o => !o.recit)); assert.ok(P("Ce n'est *pas* prêt.").every(o => !o.recit));
   assert.equal(speech.stage("Sourit, un peu surprise, les joues qui chauffent", true), "Elle sourit, un peu surprise, les joues qui chauffent.");
   assert.equal(speech.stage("se redresse", false), "Il se redresse.");
