@@ -22,6 +22,8 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Net;
+using System.Reflection;
+using System.Security.Cryptography;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
@@ -46,6 +48,7 @@ namespace DTKEnterprise
         HttpListener listener;
         Thread httpThread;
         volatile bool running;
+        string bridgeToken;
 
         readonly object qlock = new object();
         readonly Queue<Job> jobs = new Queue<Job>();
@@ -71,6 +74,7 @@ namespace DTKEnterprise
         {
             try
             {
+                bridgeToken = LoadOrCreateToken();
                 listener = new HttpListener();
                 listener.Prefixes.Add(PREFIX);
                 listener.Start();
@@ -109,6 +113,12 @@ namespace DTKEnterprise
                 !string.Equals(origin, "http://localhost:8900", StringComparison.OrdinalIgnoreCase))
             {
                 Reply(ctx, 403, "{\"error\":\"origine refusée\"}");
+                return;
+            }
+
+            if (path != "/ping" && !Authorized(req.Headers["Authorization"]))
+            {
+                Reply(ctx, 401, "{\"error\":\"authentification requise\"}");
                 return;
             }
 
@@ -173,6 +183,49 @@ namespace DTKEnterprise
             }
             string response = j.result ?? "{\"error\":\"réponse vide\"}";
             Reply(ctx, response.Contains("\"ok\":true") ? 200 : 409, response);
+        }
+
+        string LoadOrCreateToken()
+        {
+            string directory = Path.GetDirectoryName(Assembly.GetExecutingAssembly().Location);
+            string tokenPath = Path.Combine(directory, "bridge.token");
+            if (File.Exists(tokenPath))
+            {
+                string existing = File.ReadAllText(tokenPath, Encoding.UTF8).Trim();
+                if (existing.Length != 64) throw new InvalidDataException("bridge.token invalide");
+                return existing;
+            }
+
+            byte[] bytes = new byte[32];
+            using (RNGCryptoServiceProvider rng = new RNGCryptoServiceProvider())
+                rng.GetBytes(bytes);
+            string generated = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+            try
+            {
+                using (FileStream fs = new FileStream(tokenPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (StreamWriter writer = new StreamWriter(fs, Encoding.UTF8))
+                    writer.Write(generated);
+                return generated;
+            }
+            catch (IOException)
+            {
+                if (!File.Exists(tokenPath)) throw;
+                string existing = File.ReadAllText(tokenPath, Encoding.UTF8).Trim();
+                if (existing.Length != 64) throw new InvalidDataException("bridge.token invalide");
+                return existing;
+            }
+        }
+
+        bool Authorized(string header)
+        {
+            if (string.IsNullOrEmpty(header) || !header.StartsWith("Bearer ", StringComparison.Ordinal))
+                return false;
+            string supplied = header.Substring(7).Trim();
+            if (supplied.Length != bridgeToken.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < bridgeToken.Length; i++)
+                diff |= bridgeToken[i] ^ supplied[i];
+            return diff == 0;
         }
 
         static string ReadBody(HttpListenerRequest req)
