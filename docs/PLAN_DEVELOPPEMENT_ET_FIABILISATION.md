@@ -169,7 +169,7 @@ Chaque lot doit être livré en modifications petites et traçables, avec vérif
 - [x] Déclarer V0.10.0 et ajouter une CI Node 20/22, tests unitaires et vérifications syntaxiques JavaScript/Python.
 
 ### À valider avant une release considérée stable
-- [ ] Résultat vert des deux jobs CI Node 20 et Node 22.
+- [x] Résultat vert des deux jobs CI Node 20 et Node 22 (tests, syntaxe JavaScript et compilation syntaxique Python validés).
 - [ ] Essai manuel de l'interface sur navigateur desktop et mobile.
 - [ ] Vérifier avec la configuration locale réelle la devise et les prix des fournisseurs API.
 - [ ] Essai micro réel : courte phrase, enregistrement long, annulation et budget presque épuisé.
@@ -178,3 +178,5 @@ Chaque lot doit être livré en modifications petites et traçables, avec vérif
 
 - [x] Restreindre l'API locale aux origines de l'interface DTK et supprimer le CORS global permissif ; pont Python sans en-tête Origin préservé.
 - [x] Ajouter des tests unitaires de la politique d'origine locale.
+
+- [x] Délai RP plafonné configurable ; le timeout couvre le téléchargement du corps de réponse et toute transaction ambiguë est estimée sans relance automatique.
