@@ -165,7 +165,7 @@ function destination() {
   try { url = new URL(raw); } catch (_) { throw new Error("URL du dépôt de rapports invalide."); }
   if (url.protocol !== "https:" || url.hostname !== "github.com" ||
       url.username || url.password || url.search || url.hash ||
-      url.pathname.replace(/\\/$/, "") !== "/DawteK/dtk-rapports.git") {
+      (url.pathname.endsWith("/") ? url.pathname.slice(0, -1) : url.pathname) !== "/DawteK/dtk-rapports.git") {
     throw new Error("La destination doit être le dépôt privé DawteK/dtk-rapports sur GitHub.");
   }
   return url.toString();
