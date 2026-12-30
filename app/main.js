@@ -69,16 +69,19 @@ function stopAll() {
 
 const portFree = () => new Promise(r => { const s = net.createServer(); s.once("error", () => r(false)); s.listen(PORT, "127.0.0.1", () => s.close(() => r(true))); });
 
+// Pendant un essai automatique, personne ne peut fermer une boîte : le message va au journal de l'essai.
+const blocked = msg => TEST ? console.error("BLOQUÉ : " + msg) : dialog.showErrorBox("DTK Enterprise", msg);
+
 // L'ancienne version (play.bat) occupe la même adresse : on l'arrête, avec l'accord du joueur.
 async function freePort() {
   if (await portFree()) return true;
   const old = await fetch(URL_APP + "/api/status", { signal: AbortSignal.timeout(4000) }).then(r => r.json()).then(j => j.server === true).catch(() => false);
-  if (!old) { dialog.showErrorBox("DTK Enterprise", "Un autre programme utilise déjà l'adresse dont DTK a besoin (port " + PORT + "). Ferme-le ou redémarre Windows, puis relance DTK."); return false; }
+  if (!old) { blocked("Un autre programme utilise déjà l'adresse dont DTK a besoin (port " + PORT + "). Ferme-le ou redémarre Windows, puis relance DTK."); return false; }
   const r = TEST ? 0 : dialog.showMessageBoxSync({ type: "question", title: "DTK Enterprise", message: "L'ancienne version de DTK tourne encore.", detail: "Il faut l'arrêter pour ouvrir l'application. Rien n'est perdu.", buttons: ["L'arrêter et continuer", "Annuler"], cancelId: 1, noLink: true });
   if (r !== 0) return false;
   await ancienne.stop();
   for (let i = 0; i < 20; i++) { if (await portFree()) return true; await new Promise(x => setTimeout(x, 250)); }
-  dialog.showErrorBox("DTK Enterprise", "L'ancienne version ne s'arrête pas. Redémarre Windows, puis relance DTK.");
+  blocked("L'ancienne version ne s'arrête pas. Redémarre Windows, puis relance DTK.");
   return false;
 }
 

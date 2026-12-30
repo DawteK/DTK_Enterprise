@@ -4,7 +4,8 @@ const { execFile } = require("child_process");
 const fs = require("fs");
 const path = require("path");
 
-const ps = cmd => new Promise(r => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd], { windowsHide: true, timeout: 15000 }, (e, out) => r(String(out || ""))));
+// Sur un ordinateur chargé, PowerShell peut mettre longtemps à répondre : couper trop tôt laisserait l'ancienne version ouverte.
+const ps = cmd => new Promise(r => execFile("powershell.exe", ["-NoProfile", "-NonInteractive", "-Command", cmd], { windowsHide: true, timeout: 45000 }, (e, out) => r(String(out || ""))));
 // Seulement les processus DTK, et seulement après l'accord du joueur. Un pont oublié ne gêne pas : le serveur refuse ses envois.
 async function stop() {
   if (process.platform !== "win32") return;
