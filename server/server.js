@@ -27,6 +27,7 @@ app.use("/api", (req, res, next) => {
   if (req.method === "GET" || req.method === "HEAD" || (o ? OURS.includes(o) : !PONT || req.headers["x-dtk-pont"] === PONT)) return next();
   res.status(403).json({ error: "origine refusée" });
 });
+const modele = require("./modele"); // modèle Claude choisi, son prix et ses réglages
 const rapport = require("./rapport"); // rapport de dépannage, sans clés ni conversations
 app.use(rapport.watch);
 app.use("/api/reprise", express.json({ limit: "50mb" })); // toutes les conversations d'un navigateur
@@ -129,12 +130,6 @@ kspMod.expect(setup.expected()); // dès le démarrage : aucune écriture sans s
 // ---- Budget ----
 const spent = () => (rd(USAGE, {})[month()]) || 0;
 const addSpent = c => { const u = rd(USAGE, {}); u[month()] = (u[month()] || 0) + c; wr(USAGE, u); };
-// L'ancien modèle par défaut n'existe plus : une configuration qui le cite encore doit marcher quand même.
-const modelId = () => { const m = process.env.MODEL || ""; return !m || m === "claude-3-5-haiku-latest" ? "claude-haiku-5-5" : m; };
-const priceFor = u => {
-  const pin = +(process.env.PRICE_IN || 0.1), pout = +(process.env.PRICE_OUT || 0.5);
-  return ((u.input_tokens || 0) / 1e6) * pin + ((u.output_tokens || 0) / 1e6) * pout;
-};
 app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
 // État de mise en route : chaque condition que le site affiche en checklist (passe au vert seule).
 app.get("/api/status", async (req, res) => {
@@ -146,7 +141,7 @@ app.get("/api/status", async (req, res) => {
   res.json({
     server: true,
     anthropic: !!process.env.ANTHROPIC_API_KEY,
-    model: modelId(),
+    model: modele.base(),
     openai: !!process.env.OPENAI_API_KEY,
     tts, ttsProvider: tp,
     ksp: kspFresh,
@@ -277,7 +272,7 @@ function officeInject(canWrite) {
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
-function sysFor(p, ctx) {
+function sysFor(p, ctx, deep) {
   ctx = ctx || {};
   const company = (ctx.company || "DTK Enterprise").toString().slice(0, 60);
   const director = (ctx.director || "Esteban").toString().slice(0, 40);
@@ -298,7 +293,7 @@ ${line("Rapport au directeur : ", p.relationToDirector)}${extra ? extra.trim() +
 
 Comment tu parles :
 - Tu vouvoies toujours le directeur, sauf s'il te demande lui-même de le tutoyer.
-- Tu PARLES, à voix haute : français naturel et vivant, phrases courtes, mots simples, sans abréviation, ni symbole, ni liste. Une à trois phrases, la première brève. Plus long seulement s'il demande plusieurs choses ou une explication.
+- Tu PARLES, à voix haute : français naturel et vivant, phrases courtes, mots simples, sans abréviation, ni symbole, ni liste. ${deep ? dialogue.DEEP : "Une à trois phrases, la première brève. Plus long seulement s'il demande plusieurs choses."}
 - Ton caractère s'entend dans ton ton et tes réactions. Tu peux te réjouir, t'inquiéter, taquiner, t'affirmer, être en désaccord avec respect. Ni plat, ni servile : pas de formule toute faite, pas de titre répété à chaque phrase.
 ${dialogue.STAGE}
 
@@ -309,7 +304,7 @@ Quand il demande un conseil, une explication ou un bilan : dis quoi faire, dans 
 // parole du directeur : seule la réplique est gardée.
 function remember(who, character, messages, reply) {
   const auto = m => m.role === "user" && /^\s*\[/.test(m.content);
-  const sent = (Array.isArray(messages) ? messages : []).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) }));
+  const sent = (Array.isArray(messages) ? messages : []).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 4000) }));
   const last = sent.pop();
   const past = sent.filter(m => !auto(m)), kept = store.getMemory(who, character);
   // La page peut en savoir plus que nous (mémoire tronquée par une ancienne version) : la plus longue gagne.
@@ -339,13 +334,13 @@ app.post("/api/rp", async (req, res) => {
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const msgs = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
-  const model = modelId();
-  // Une limite, pas un objectif : la concision vient des consignes, et une réplique courte n'en est pas ralentie.
-  const maxt = Math.max(+process.env.MAX_TOKENS || 0, 700) * (team ? 2 : 1);
   const isFlight = FLIGHT_CREW.includes(character);
   // Seule la secrétaire touche à la partie KSP, et jamais sur une consigne automatique (« [ALERTE… »).
   const userText = msgs.length ? msgs[msgs.length - 1].content : "";
   const auto = /^\s*\[/.test(userText);
+  const deep = !auto && dialogue.deep(msgs), model = modele.pick(deep); // une question de fond a droit à une réponse développée
+  // Une limite, pas un objectif : la concision vient des consignes, et une réplique courte n'en est pas ralentie.
+  const maxt = Math.max(+process.env.MAX_TOKENS || 0, deep ? 1400 : 700) * (team ? 2 : 1);
   const secretary = !auto && here.includes("noemie"); // en réunion aussi, elle prend des notes et propose
   const canWrite = secretary, canFly = isFlight && !auto;
   if (canWrite) await kspMod.refresh();
@@ -359,23 +354,23 @@ app.post("/api/rp", async (req, res) => {
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, here.includes("noemie"));
   const world = kspInject() + factsInject() + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (asked.in.length || asked.out.length ? "" : dialogue.rest(msgs))) + dialogue.RULES;
-  const system = team ? meeting.system(team, ctx, x => roles.domain(x) + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + scene + world + (secretary ? officeInject(canWrite) : "") + last
-    : sysFor(p, ctx) + roles.inject(p, now, people, info) + scene + world + (isFlight ? PILOT + fly.inject(canFly) : officeInject(canWrite)) + last;
+  const system = team ? meeting.system(team, ctx, deep, x => roles.domain(x) + (deep ? ". Consigne pour ce rôle : " + roles.craft(x) : "") + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + scene + world + (secretary ? officeInject(canWrite) : "") + last
+    : sysFor(p, ctx, deep) + roles.inject(p, now, people, info) + scene + world + (isFlight ? PILOT + fly.inject(canFly) : officeInject(canWrite)) + last;
   const callAPI = async (mm, alone) => {
-    const body = { model, max_tokens: alone ? 240 : maxt, system: alone || system, messages: mm };
-    if (tools && !alone) body.tools = tools;
-    // Haiku 5.5 réfléchit par défaut, ce qui mangerait le petit max_tokens d'une réplique parlée.
-    if (/^claude-haiku-5/.test(model)) body.thinking = { type: "disabled" };
-    const r = await reseau.call(CLAUDE + "/v1/messages", { headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, body: JSON.stringify(body) });
-    return r.json();
+    const q = modele.request(model, alone ? 600 : maxt), t0 = Date.now();
+    Object.assign(q.body, { system: alone || system, messages: mm }, tools && !alone ? { tools } : {});
+    const r = await reseau.call(CLAUDE + "/v1/messages", { headers: Object.assign({ "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, q.headers), body: JSON.stringify(q.body) });
+    const j = r.json();
+    if (j.usage) { addSpent(modele.price(j.model || model, j.usage)); modele.timed(j.model || model, Date.now() - t0); }
+    if (j.stop_reason === "refusal") j.error = { message: "Claude n'a pas voulu répondre à cette phrase. Dis-la autrement." };
+    return j;
   };
   // Le message part vraiment chez le collègue, qui répond avec son métier et garde l'échange en mémoire.
   const transmit = async i => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
     if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: "(message du directeur, porté par la secrétaire) " + text };
-    const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en une ou deux phrases, qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES);
-    if (r.usage) addSpent(priceFor(r.usage));
+    const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx, deep) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES);
     const answer = presence.strip(textOf(r));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
@@ -384,7 +379,6 @@ app.post("/api/rp", async (req, res) => {
   try {
     let before = "", j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
-    if (j.usage) addSpent(priceFor(j.usage));
     // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
     // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
     const actions = [], act = (kind, label, ok, result) => registre.put({ kind, label, status: ok ? "done" : "failed", result });
@@ -409,10 +403,9 @@ app.post("/api/rp", async (req, res) => {
         } else content = canFly ? (modMsg = fly.toolRun(t.name, i, modCtx)) : "Impossible : ce n'est pas une demande du directeur.";
         toolResults.push({ type: "tool_result", tool_use_id: t.id, content });
       }
-      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before)) }) : toolResults }]);
+      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before), deep) }) : toolResults }]);
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
-      if (j.usage) addSpent(priceFor(j.usage));
     }
     let reply = j.stop_reason === "max_tokens" ? dialogue.whole(textOf(j)) : textOf(j);
     if (!reply.trim() && (modMsg || !before.trim())) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
@@ -543,6 +536,15 @@ app.post("/api/voice/choose", (req, res) => {
   catch (e) { res.status(500).json({ error: "Impossible d'écrire server/.env : " + e.message }); }
 });
 
+// ---- Choix du modèle (Réglages) ----
+app.get("/api/model", (req, res) => res.json({ current: modele.current(), choices: modele.CHOICES.map(({ id, name, note }) => ({ id, name, note })) }));
+app.post("/api/model/choose", (req, res) => {
+  const c = modele.CHOICES.find(x => x.id === (req.body || {}).id);
+  if (!c) return res.status(400).json({ error: "Choix inconnu." });
+  try { setup.envSet(c.env); res.json({ ok: true }); }
+  catch (e) { res.status(500).json({ error: "Impossible d'écrire server/.env : " + e.message }); }
+});
+
 // Le joueur commence à parler : on ouvre les connexions pour qu'elles soient prêtes à la fin de sa phrase.
 app.post("/api/voice/warm", (req, res) => {
   // OpenAI : le micro, puis jusqu'à trois morceaux de voix à la fois.
@@ -574,7 +576,7 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
 rapport.routes(app, async () => {
   await kspMod.refresh();
   const saves = setup.saves(), mod = kspMod.status();
-  return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modelId(),
+  return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modele.label(),
     running: await modDiag.kspRunning(), game: await lancement.status(saves.root), hint: mod.connected ? "" : modInstall.message() || await modDiag.hint(saves.root) };
 }, require("./envoi"));
 

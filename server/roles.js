@@ -25,25 +25,40 @@ const crew = d => { const c = (d.save || {}).crew || [], up = c.filter(k => k.st
 const orbit = d => { const l = vessels(d).filter(v => SIT(v) === "ORBITING"); return l.length ? l.length + " engin(s) en orbite : " + names(l) : "rien en orbite"; };
 const money = (d, c) => { const s = d.save || {}, h = c.history || []; if (s.funds == null) return "cette partie n'a pas de fonds, seulement " + (s.science != null ? nf(s.science) + " points de science" : "ce que le jeu affiche"); const a = h.length > 1 && h[0][1] != null ? s.funds - h[0][1] : null; return "caisse " + nf(s.funds) + " fonds" + (a != null ? ", " + (a < 0 ? "" : "+") + nf(a) + " depuis le premier relevé" : "") + (s.reputation != null ? ", réputation " + nf(s.reputation) : ""); };
 
+// Pour chacun : son domaine, ce que la partie en dit, et sa façon de raisonner quand on lui demande un avis.
 const JOBS = {
-  noemie: ["l'agenda, le carnet, les convocations, les messages et la vue d'ensemble", d => [missions(d)]],
-  helene: ["l'architecture des fusées et les arbitrages techniques", d => [plan(d), engines(d)]],
-  dimitri: ["les moteurs, la poussée, les ergols et les allumages", d => [engines(d), plan(d)]],
-  clara: ["les étages, les réservoirs, la masse et la tenue du lanceur", d => [plan(d), heavy(d)]],
-  lea: ["la caisse, le prix des missions et ce qu'elles rapportent", (d, c) => [money(d, c), missions(d)]],
-  sofia: ["la préparation des tirs, le pas de tir et la liste go/no-go", d => { const p = vessels(d).filter(v => SIT(v) === "PRELAUNCH"); return [p.length ? "sur le pas de tir : " + names(p) : "pas de tir vide", heavy(d), crew(d)]; }],
-  yara: ["les trajectoires, le Δv, les orbites et les fenêtres de tir", d => [flight(d), orbit(d)]],
-  soren: ["les satellites, leur énergie et la charge utile", d => { const s = vessels(d).filter(v => /satellite|probe|relay/i.test(v.type || "")); return [s.length ? s.length + " satellite(s) ou sonde(s) : " + names(s) : "aucun satellite ni sonde"]; }],
-  priya: ["les antennes, les liaisons et la couverture radio", d => { const a = ((d.atelier || {}).cats || []).find(x => x[0] === "Antennes"), r = vessels(d).filter(v => /relay/i.test(v.type || "")); return [d.atelier && (a ? a[1] + " antenne(s) débloquée(s)" : "aucune antenne débloquée"), r.length ? "relais : " + names(r) : "aucun relais"]; }],
-  rafael: ["la descente, les parachutes, la rentrée et la récupération", d => { const l = vessels(d).filter(v => /LANDED|SPLASHED/.test(SIT(v))); return [d.atelier && (d.atelier.chute ? "parachute disponible : " + d.atelier.chute : "aucun parachute débloqué"), l.length ? "au sol ou en mer : " + names(l) : "rien à récupérer"]; }],
-  ingrid: ["la fiabilité, les vérifications avant tir et la sécurité des équipages", d => [heavy(d), crew(d)]],
-  amara: ["la conduite du vol en temps réel et l'équipage en mission", d => [flight(d), crew(d)]],
-  marco: ["la liaison entre le bureau et KSP, les données et leur protection", (d, c) => [d.live && d.live.available ? "liaison kRPC active" : "liaison kRPC inactive", c.mod ? "mod DTK connecté" : "mod DTK non connecté"]]
+  noemie: ["l'agenda, le carnet, les convocations, les messages et la vue d'ensemble", d => [missions(d)],
+    "tu fais le point comme un bras droit : où on en est, ce qui presse, ce qui attend sa décision, et quel spécialiste consulter"],
+  helene: ["l'architecture des fusées et les arbitrages techniques", d => [plan(d), engines(d)],
+    "tu pars de l'objectif de la mission, puis de la charge utile, puis des étages du haut vers le bas ; tu arbitres entre simplicité, marge et coût, et tu ne changes qu'une chose à la fois entre deux essais"],
+  dimitri: ["les moteurs, la poussée, les ergols et les allumages", d => [engines(d), plan(d)],
+    "tu compares les moteurs sur la poussée, le rendement au sol et dans le vide, la masse et le réglage ; un propulseur à poudre pousse fort pour pas cher mais ne se règle pas en vol et ne s'éteint pas, un étage du haut a surtout besoin de rendement"],
+  clara: ["les étages, les réservoirs, la masse et la tenue du lanceur", d => [plan(d), heavy(d)],
+    "tu regardes la masse étage par étage, l'équilibre et la tenue ; le centre de masse doit rester devant le centre de poussée aérodynamique, des ailerons en bas aident, et un réservoir vide qu'on garde est un poids mort"],
+  lea: ["la caisse, le prix des missions et ce qu'elles rapportent", (d, c) => [money(d, c), missions(d)],
+    "tu compares le coût du lancement à l'avance et à la récompense, tu comptes ce qu'on récupère au retour, la pénalité en cas d'échec et ce qu'il resterait en caisse après"],
+  sofia: ["la préparation des tirs, le pas de tir et la liste go/no-go", d => { const p = vessels(d).filter(v => SIT(v) === "PRELAUNCH"); return [p.length ? "sur le pas de tir : " + names(p) : "pas de tir vide", heavy(d), crew(d)]; },
+    "tu déroules la liste dans l'ordre : équipage, ordre des étages, moteurs, stabilisation, parachutes ; tu finis par go ou no-go, avec le point qui bloque"],
+  yara: ["les trajectoires, le Δv, les orbites et les fenêtres de tir", d => [flight(d), orbit(d)],
+    "tu découpes la mission en phases, chacune avec son Δv et une marge ; pousser vers l'avant relève le côté opposé de l'orbite, on incline la fusée peu à peu pendant la montée et on circularise au point le plus haut"],
+  soren: ["les satellites, leur énergie et la charge utile", d => { const s = vessels(d).filter(v => /satellite|probe|relay/i.test(v.type || "")); return [s.length ? s.length + " satellite(s) ou sonde(s) : " + names(s) : "aucun satellite ni sonde"]; },
+    "tu équilibres ce que le satellite produit et consomme, les batteries pour la nuit, l'antenne, le module de contrôle et la masse, puis tu vérifies l'orbite que demande le contrat"],
+  priya: ["les antennes, les liaisons et la couverture radio", d => { const a = ((d.atelier || {}).cats || []).find(x => x[0] === "Antennes"), r = vessels(d).filter(v => /relay/i.test(v.type || "")); return [d.atelier && (a ? a[1] + " antenne(s) débloquée(s)" : "aucune antenne débloquée"), r.length ? "relais : " + names(r) : "aucun relais"]; },
+    "tu vérifies la portée de l'antenne, la vue dégagée vers le sol ou un relais, et l'énergie ; une sonde sans liaison risque de ne plus obéir"],
+  rafael: ["la descente, les parachutes, la rentrée et la récupération", d => { const l = vessels(d).filter(v => /LANDED|SPLASHED/.test(SIT(v))); return [d.atelier && (d.atelier.chute ? "parachute disponible : " + d.atelier.chute : "aucun parachute débloqué"), l.length ? "au sol ou en mer : " + names(l) : "rien à récupérer"]; },
+    "tu regardes l'angle et la vitesse de rentrée, le bouclier, la masse à poser et la vitesse à laquelle le parachute s'ouvre sans se déchirer ; se poser près du centre spatial rend plus d'argent"],
+  ingrid: ["la fiabilité, les vérifications avant tir et la sécurité des équipages", d => [heavy(d), crew(d)],
+    "tu cherches ce qui casserait en premier, ce qui arrive à l'équipage dans ce cas et comment l'essayer d'abord sans personne à bord ; tu sépares le risque qui bloque de celui qu'on accepte"],
+  amara: ["la conduite du vol en temps réel et l'équipage en mission", d => [flight(d), crew(d)],
+    "tu lis l'altitude, la vitesse, le point haut, le carburant restant et la prochaine manœuvre, puis tu dis quoi faire maintenant et quoi surveiller"],
+  marco: ["la liaison entre le bureau et KSP, les données et leur protection", (d, c) => [d.live && d.live.available ? "liaison kRPC active" : "liaison kRPC inactive", c.mod ? "mod DTK connecté" : "mod DTK non connecté"],
+    "tu suis la chaîne maillon par maillon, du jeu jusqu'à ce bureau, pour trouver celui qui bloque, et tu penses aux sauvegardes avant tout essai risqué"]
 };
 // Recrues : le service donne le métier.
 const DEPT = { "Propulsion": "dimitri", "Structures": "clara", "Dynamique de vol": "yara", "Guidage": "yara", "Satellites": "soren", "Opérations": "sofia", "Réseau sol": "priya", "Communications": "priya", "Qualité": "ingrid", "Finance": "lea", "Récupération": "rafael" };
 const job = p => JOBS[p.id] || JOBS[DEPT[p.dept]];
 const domain = p => (job(p) || [p.kerbal ? "les missions, vues du siège de l'équipage" : "son service"])[0];
+const craft = p => (job(p) || [])[2] || (p.kerbal ? "tu parles de ce que l'équipage voit, ressent et peut faire à bord" : "tu pars des faits de ton service, puis tu donnes ton avis");
 function facts(p, d, c) { const j = job(p); return d && j ? j[1](d, c || {}).filter(Boolean).join(" ; ") : ""; }
 
 // L'échelle change tous les ordres de grandeur : on la lit dans la partie, on ne la suppose pas.
@@ -56,7 +71,7 @@ function scale(d) {
 function inject(p, d, people, c) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
   return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce que la partie en dit maintenant : " + f + "." : " Tu n'as pas de données de la partie pour ton service en ce moment : dis-le si on te demande un chiffre.") +
-    " C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce que la partie en dit et nomme le collègue qui en saurait plus, sans parler à sa place." +
+    " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce que la partie en dit et nomme le collègue qui en saurait plus, sans parler à sa place." +
     (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + " Personne d'autre ne travaille ici : si un métier manque, dis que le poste est à pourvoir.]";
 }
-module.exports = { inject, facts, domain, scale };
+module.exports = { inject, facts, domain, craft, scale };

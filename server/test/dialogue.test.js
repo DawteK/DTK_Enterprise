@@ -1,7 +1,7 @@
 "use strict";
 // La logique des répliques : mêmes règles pour tous, placées en dernier, et aucune partie de la réponse perdue.
 const test = require("node:test"), { before, after } = test, assert = require("node:assert/strict"), http = require("http"), fs = require("fs"), os = require("os"), path = require("path"), { spawn } = require("child_process");
-const { RULES, whole, join, history, rest, pause } = require("../dialogue");
+const { deep, DEEP, RULES, whole, join, history, rest, pause } = require("../dialogue");
 let fake, dir, srv, base, ai = [], calls = [];
 const say = (t, stop) => ({ stop_reason: stop || "end_turn", content: [{ type: "text", text: t }] });
 const rp = async (character, messages, more) => (await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages, company: "C", game: "d", colleagues: ["noemie", "helene", "dimitri"] }, more)) })).json();
@@ -63,3 +63,31 @@ test("réunion : Noémie peut y proposer un changement, et chacun s'en souvient 
   calls = []; await rp("helene", talk); assert.match(calls[0].system, /DERNIÈRE RÉUNION.*Quel étage choisir/);
   calls = []; await rp("dimitri", talk); assert.doesNotMatch(calls[0].system, /DERNIÈRE RÉUNION/);
 });
+test("une question de fond est reconnue, une phrase simple reste simple", () => {
+  const u = (...l) => l.flatMap(t => [{ role: "assistant", content: "Bien." }, { role: "user", content: t }]);
+  for (const t of ["Combien d'étages faut-il pour l'orbite ?", "Explique-moi le contrat", "Je prends la capsule Mk1 avec un RT-5, ça décolle ?", "Quel moteur choisir ?", "Compare les deux plans", "Pourquoi le Δv baisse ?", "Qu’en pensez-vous ?"]) assert.ok(deep(u(t)), t);
+  for (const t of ["Bonjour Noémie", "Pourquoi la faire venir ?", "Combien on a en caisse ?", "Mets 5000 fonds", "Appelle Dimitri", "On prend ce moteur."]) assert.ok(!deep(u(t)), t);
+  assert.ok(deep(u("Quel moteur choisir ?", "Et avec deux ?"))); assert.ok(!deep(u("Bonjour", "Et avec deux ?")));
+});
+test("question de fond : chaque employé répond en détail avec son métier, en tête-à-tête comme en réunion", async () => {
+  const q = [{ role: "user", content: "Quel moteur choisir ?" }], hi = [{ role: "user", content: "Bonjour" }];
+  for (const who of ["noemie", "helene", "dimitri", "clara", "lea", "sofia", "yara", "soren", "priya", "rafael", "ingrid", "amara", "marco"]) {
+    calls = []; await rp(who, q); assert.ok(calls[0].system.includes(DEEP), who); assert.match(calls[0].system, /Ta façon de raisonner : tu /); assert.equal(calls[0].max_tokens, 1400);
+    calls = []; await rp(who, hi); assert.ok(!calls[0].system.includes(DEEP), who); assert.equal(calls[0].max_tokens, 700);
+  }
+  calls = []; await rp("reunion", q, { people: ["helene", "dimitri"] }); assert.match(calls[0].system, /Question de fond : de 2 à 5 répliques/); assert.match(calls[0].system, /tu compares les moteurs/);
+  calls = []; await rp("reunion", hi, { people: ["helene", "dimitri"] }); assert.match(calls[0].system, /De 1 à 4 répliques/); assert.doesNotMatch(calls[0].system, /tu compares les moteurs/);
+});
+test("modèle : rien ne change sans son choix, l'expert ne sert qu'aux questions de fond, et chacun à son prix", async () => {
+  const q = [{ role: "user", content: "Quel moteur choisir ?" }], hi = [{ role: "user", content: "Bonjour" }];
+  const get = async p => (await fetch(base + p)).json(), choose = id => fetch(base + "/api/model/choose", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id }) });
+  assert.equal((await get("/api/model")).current, "rapide");
+  calls = []; await rp("helene", q); assert.equal(calls[0].model, "claude-haiku-5-5"); assert.deepEqual(calls[0].thinking, { type: "disabled" });
+  assert.equal((await choose("inconnu")).status, 400); assert.ok((await choose("mixte")).ok); assert.equal((await get("/api/model")).current, "mixte");
+  calls = []; await rp("helene", hi); assert.equal(calls[0].model, "claude-haiku-5-5");
+  calls = []; await rp("helene", q); assert.equal(calls[0].model, "claude-sonnet-5-6"); assert.equal(calls[0].thinking, undefined); assert.equal(calls[0].output_config.effort, "low"); assert.equal(calls[0].max_tokens, 5400);
+  const spent = (await get("/api/usage")).spent; ai = [Object.assign(say("Le Swivel."), { model: "claude-sonnet-5-6", usage: { input_tokens: 1e6, output_tokens: 1e6 } })];
+  await rp("helene", q); assert.equal(Math.round((await get("/api/usage")).spent - spent), 12);
+  await choose("rapide"); assert.equal((await get("/api/model")).current, "rapide");
+});
+test("une réponse refusée par Claude se dit clairement", async () => { ai = [{ stop_reason: "refusal", content: [] }]; assert.match((await rp("helene", talk)).error, /autrement/); });

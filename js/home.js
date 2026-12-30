@@ -183,12 +183,29 @@
     return `<h1 class="hm-title">Réglages</h1><p class="hm-sub">Tes clés restent sur cet ordinateur${s.vault?', chiffrées par Windows':''}. Chaque service te facture directement ce que tu utilises, dans la limite de ${h(s.budget||50)} $ par mois fixée ici. <a href="https://github.com/DawteK/DTK_Enterprise/blob/claude/application-windows/SECURITE.md" target="_blank" rel="noopener">Ce que DTK garde et envoie</a>. Les répliques sont écrites par une IA : <a href="https://github.com/DawteK/DTK_Enterprise/issues/new" target="_blank" rel="noopener">signaler une réponse déplacée</a>.</p>
       ${field("anthropic","Clé Claude","Elle fait réfléchir et répondre ton équipe.","https://console.anthropic.com/settings/keys",s.anthropic)}
       ${field("openai","Clé OpenAI (facultative)","Elle donne la voix et comprend ton micro.","https://platform.openai.com/api-keys",s.openai)}
+      ${modelHtml()}
       ${voiceHtml()}
       ${repHtml()}
       <section class="hm-field"><label for="hm-root">Dossier de KSP</label><p>${ksp&&ksp.root?"Trouvé : "+h(ksp.root):"C'est le dossier qui contient GameData. Dans Steam : clic droit sur le jeu, Gérer, Parcourir les fichiers locaux."}</p>
         <div class="hm-in"><input id="hm-root" class="ob-in" spellcheck="false" placeholder="C:\\…\\Kerbal Space Program"><button class="hm-btn" data-a="root">Enregistrer</button></div>
         ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${m.busy?'<span class="spin"></span> ':""}${h(m.text)}</p>`:""}</section>
       <div class="hm-actions"><button class="ob-next" data-a="back">Terminé</button></div>`;
+  }
+  /* Modèle qui fait répondre l'équipe. */
+  let mc=null;
+  async function loadModel(){ mc=await api("/api/model"); draw(); }
+  function modelHtml(){
+    if(!mc||!mc.choices||!(st&&st.anthropic)) return "";
+    const m=setMsg.model;
+    return `<section class="hm-field"><label>Réflexion de l'équipe</label><p>Qui écrit les répliques de tes collègues. Le coût part sur ta clé Claude.</p>
+      <ul class="hm-rows">${mc.choices.map(c=>`<li class="hm-row"><div class="hm-main"><b>${h(c.name)}${c.id===mc.current?" · utilisé":""}</b><span>${h(c.note)}</span></div>
+      <button class="hm-btn" data-a="mset" data-id="${h(c.id)}" aria-label="Choisir ${h(c.name)}"${c.id===mc.current?" disabled":""}>Choisir</button></li>`).join("")}</ul>
+      ${m?`<p role="status" class="${m.ok?"hm-note":"hm-err"}">${h(m.text)}</p>`:""}</section>`;
+  }
+  async function setModel(id){
+    const r=await api("/api/model/choose",{id});
+    setMsg.model=r&&r.ok?{ok:true,text:"Choix enregistré. Il sert dès la prochaine réplique."}:{text:(r&&r.error)||"Le programme DTK ne répond pas."};
+    await loadModel(); draw(true);
   }
   /* Voix de la secrétaire : écouter avec sa propre clé, puis choisir. */
   let vc=null, vaud=null;
@@ -290,13 +307,14 @@
     if(a==="play"&&g){ delete g.auto; return play(g); }
     if(a==="new") return begin(null);
     if(a==="start"){ const r=now.rows.find(x=>x.save.name===id); return r&&begin(r.save); }
-    if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); }
+    if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); loadModel(); }
     else if(a==="reprise"){ await api("/api/reprise/start",{}); rep={waiting:true}; window.open("/reprise","_blank"); }
     else if(a==="launch"){ await api("/api/ksp/launch",{go:true,auto:autoOn()}); st.game.phase=st.game.needs.length?"install":"start"; st.game.error=""; }
     else if(a==="vplay") return playVoices([id]);
     else if(a==="vall") return playVoices(vc.voices.filter(v=>v.femme).map(v=>v.id));
     else if(a==="vstop"){ stopVoice(); setMsg.voice=null; return draw(true); }
     else if(a==="vset") return setVoice(id);
+    else if(a==="mset") return setModel(id);
     else if(a==="back"){ stopVoice(); if(!onPlay) return close(); view="home"; }
     else if(a==="pick"){ picking=true; linking=asking=null; }
     else if(a==="picked") picking=false;
@@ -335,6 +353,6 @@
     if(window.DTK_CLOUD.token()) ghSync();
   }
   // Depuis le bureau : uniquement les réglages, puis retour à la partie.
-  function settings(then){ if(ov) return; onPlay=null; onBack=then; view="settings"; setMsg={}; overlay(); wire(); draw(true); refresh(); loadVoice(); }
+  function settings(then){ if(ov) return; onPlay=null; onBack=then; view="settings"; setMsg={}; overlay(); wire(); draw(true); refresh(); loadVoice(); loadModel(); }
   window.DTK_HOME={open,settings};
 })();
