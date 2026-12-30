@@ -441,7 +441,10 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   // Le navigateur transmet la durée réellement enregistrée. La taille d'un WebM/Opus
   // compressé ne permet pas de déduire sa durée de façon fiable.
-  const maxDurationMs = Math.max(60000, Math.min(30, +(process.env.STT_MAX_AUDIO_MINUTES || 10)) * 60000);
+  const configuredMaxMinutes = Number(process.env.STT_MAX_AUDIO_MINUTES);
+  const maxDurationMinutes = Number.isFinite(configuredMaxMinutes) && configuredMaxMinutes > 0
+    ? Math.min(30, configuredMaxMinutes) : 10;
+  const maxDurationMs = Math.max(60000, maxDurationMinutes * 60000);
   const declaredDurationMs = Number(req.headers["x-dtk-audio-duration-ms"]);
   const fallbackDurationMs = Math.max(1000, Math.ceil(buf.length / 2000) * 1000);
   if (Number.isFinite(declaredDurationMs) && declaredDurationMs > maxDurationMs) {
