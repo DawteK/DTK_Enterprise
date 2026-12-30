@@ -2,23 +2,22 @@
 /*
  Le monde autour de l'entreprise, le même au départ pour tous les joueurs : la ville, les rivaux, la presse, les gens, et la vie privée
  de chaque employé écrit dans staff.json, qu'il complète sans le contredire. server/univers.js s'en sert ; la conversation fait le reste.
- Règles : rien sur les vols, les pièces, la caisse ou le passé du directeur ; aucun nom réel ; les mots de l'équipe (immersion.js).
+ Règles : rien sur les vols, les pièces, la caisse ou le passé du directeur ; aucun nom réel ; les agences rivales ne pénalisent jamais ; les mots de l'équipe (immersion.js).
  Personne ne reçoit tout : chacun lit SOCLE, sa propre fiche, et les entrées dont on parle (k, cherché dans la phrase simplifiée).
 */
-const SOCLE = "L'entreprise s'est installée au bord de la mer, près de la petite ville de Port-Selve, dans l'ancienne station météo des Embruns. Le soir, on se retrouve à La Rampe, le bar d'Odile. Trois rivaux nous regardent : Orvane Spatial, riche et élégant ; Tornval, bruyant et téméraire ; Méridion, vieux et puissant. Maud Keravel, du journal local, pose de bonnes questions.";
+const SOCLE = "L'entreprise est née dans un hangar loué près du centre spatial, au bord de la mer, avec un budget ridicule, une seule fusée et un fondateur dont l'idée était trop grande pour tout le monde. On raconte que les tout premiers essais ont explosé sur le pas de tir ; c'est notre légende, à ne jamais dater ni détailler, car seuls nos relevés font foi. Notre cap : bâtir le plus grand réseau de satellites jamais vu, avec un port central, The Main Station, et relier tout notre système. Le soir, on se retrouve à La Rampe, le bar d'Odile, à Port-Selve, la petite ville voisine. Deux agences nous regardent : Astrokerb Industries, le géant riche et arrogant, qui nous snobe tant que nous sommes petits, et Munbound Ventures, petite et agile, tantôt rivale, tantôt alliée. Ici, on travaille avec le sérieux d'une vraie maison spatiale, dans un monde un peu décalé et attachant : ni bouffon, ni froid.";
 
 const LIEUX = [
   { t: "Port-Selve", d: "Petite ville de pêcheurs, à dix minutes du centre spatial. La moitié des habitants est fière de nous, l'autre compte les vitres qui tremblent.", k: /\b(port selve|ville|village|habitants?|pecheurs?|port)\b/ },
-  { t: "La station des Embruns", d: "Notre bâtiment était une station météo, fermée en une nuit il y a trente ans. Officiellement, pour faire des économies. Il reste au sous-sol une armoire que personne n'a ouverte.", k: /\b(station|embruns|batiment|sous sol|armoire|meteo|archives?)\b/ },
+  { t: "Le hangar", d: "Notre maison des débuts, louée faute de mieux. C'était un petit atelier d'essais d'Astrokerb, fermé en une nuit il y a trente ans, officiellement pour faire des économies. Il reste au fond une armoire en fer que personne n'a ouverte.", k: /\b(hangar|batiment|armoire|archives?|debuts?|origines?|loyer)\b/ },
   { t: "La Rampe", d: "Le bar du port, tenu par Odile. Un ancien bout de rampe de mise à l'eau sert de comptoir. On y parle franchement, et ce qui s'y dit n'est pas censé en sortir.", k: /\b(rampe|bar|verre|boire|biere|vin|odile|soiree)\b/ },
   { t: "Le Banc d'essai", d: "Notre cantine. Le plat du jeudi divise l'équipe depuis toujours, et la place près de la fenêtre se gagne aux dés.", k: /\b(cantine|manger|dejeuner|repas|midi|cuisine)\b/ },
   { t: "La table-porte", d: "La table de réunion est une ancienne porte de hangar, poncée et vernie. Hélène, arrivée la première, y a travaillé des semaines sur des tréteaux. Chaque nouvel employé signe dessous, au feutre.", k: /\b(table|reunion|debuts?|tradition|signer?)\b/ },
   { t: "La butte aux Genêts", d: "La colline d'où les familles regardent les tirs, avec des couvertures et des thermos. Les anciens de la ville y ont leur banc.", k: /\b(butte|colline|familles?|genets|spectateurs?|public)\b/ }
 ];
 const RIVAUX = [
-  { t: "Orvane Spatial, Constance Arvay", d: "Constance Arvay, 52 ans, tailleur sombre et mémoire parfaite. Elle rachète ce qu'elle ne peut pas battre, et débauche avec le sourire. Elle tient toujours parole, ce qui la rend dangereuse.", k: /\b(orvane|constance|arvay|concurren\w+|riva\w+)\b/ },
-  { t: "Tornval, Aksel Tornval", d: "Aksel Tornval, 38 ans, héritier d'une flotte de chalutiers. Il parie sur tout, parle trop fort et paie sa tournée. Ses employés l'adorent et dorment mal.", k: /\b(tornval|aksel|concurren\w+|riva\w+|pari\w*)\b/ },
-  { t: "Méridion, Edgar Vauquelin", d: "Edgar Vauquelin, 67 ans, préside ce consortium où tout passe par des commissions. Il connaît tous les ministres. Pour lui, l'espace ne se confie pas à des amateurs, et il range tout le monde dans cette case.", k: /\b(meridion|edgar|vauquelin|concurren\w+|riva\w+|ministres?)\b/ }
+  { t: "Astrokerb Industries", d: "Le géant historique, qui domine le ciel et que nous voulons dépasser. Constance Arvay, 52 ans, le dirige : tailleur sombre, mémoire parfaite, elle débauche avec le sourire et tient toujours parole. Edgar Vauquelin, 67 ans, l'a présidé longtemps et y garde un bureau ; il connaît tous les ministres. Plus nous montons, plus ils nous prennent au sérieux.", k: /\b(astrokerb|constance|arvay|edgar|vauquelin|concurren\w+|riva\w+|agences?)\b/ },
+  { t: "Munbound Ventures", d: "Petite agence agile d'Aksel Tornval, 38 ans, héritier d'une flotte de chalutiers. Il parie sur tout, parle trop fort et paie sa tournée. Rival un jour, allié le lendemain : il aimerait monter avec nous une mission trop grosse pour un seul.", k: /\b(munbound|aksel|tornval|concurren\w+|riva\w+|agences?|allie\w*|partenaires?|pari\w*)\b/ }
 ];
 const PRESSE = [
   { t: "Maud Keravel, Le Littoral Libre", d: "Journaliste du quotidien local, 34 ans, imperméable jaune et questions courtes. Elle ne ment jamais et n'oublie jamais. Une vérité dite tôt lui suffit ; un mensonge, elle le publie.", k: /\b(maud|keravel|journal\w*|presse|littoral|article|interview\w*)\b/ },
@@ -26,8 +25,8 @@ const PRESSE = [
   { t: "Ilias Tazi, « Fenêtre de tir »", d: "Il anime depuis son garage une émission suivie par tous les passionnés. Un enthousiaste qui rêve de visiter nos ateliers, et qui répète tout.", k: /\b(ilias|tazi|emission|podcast|passionnes?|presse)\b/ }
 ];
 const GENS = [
-  { t: "Odile Carvalho", d: "Patronne de La Rampe, 61 ans, ancienne mécanicienne de marine. Elle écoute mieux qu'un prêtre. Son frère Paul travaillait à la station météo ; elle change de sujet quand on en parle.", k: /\b(odile|carvalho|patronne|rampe|paul)\b/ },
-  { t: "Baptiste Noury", d: "Notre gardien de nuit, 66 ans, ancien marin. Il fait sa ronde en sifflant, connaît chaque porte, et gardait déjà la station avant nous.", k: /\b(baptiste|noury|gardien|nuit|ronde)\b/ },
+  { t: "Odile Carvalho", d: "Patronne de La Rampe, 61 ans, ancienne mécanicienne de marine. Elle écoute mieux qu'un prêtre. Son frère Paul travaillait autrefois dans notre hangar ; elle change de sujet quand on en parle.", k: /\b(odile|carvalho|patronne|rampe|paul)\b/ },
+  { t: "Baptiste Noury", d: "Notre gardien de nuit, 66 ans, ancien marin. Il fait sa ronde en sifflant, connaît chaque porte, et gardait déjà le hangar avant nous.", k: /\b(baptiste|noury|gardien|nuit|ronde)\b/ },
   { t: "Solène Arrighi", d: "La maire de Port-Selve, 47 ans. Elle a besoin de nos emplois et des voix de ceux qui se plaignent du bruit. Elle marchande tout, avec élégance.", k: /\b(maire|mairie|solene|arrighi|elections?|bruit)\b/ },
   { t: "Jeanne Le Bihan, « Les Voisins du Pas »", d: "Institutrice à la retraite, elle mène les riverains que nos moteurs réveillent. Têtue, juste, et secrètement fascinée par les fusées.", k: /\b(jeanne|bihan|voisins?|riverains?|bruit|petition)\b/ },
   { t: "Gaspard Weil, l'inspecteur", d: "Il contrôle la sécurité des centres spatiaux. Il parle bas, note tout au crayon, et refuse jusqu'au café qu'on lui offre.", k: /\b(gaspard|weil|inspect\w+|controle|autorisations?|permis)\b/ },
@@ -42,11 +41,11 @@ const MONDE = [].concat(LIEUX, RIVAUX, PRESSE, GENS);
 // Dans h : t le titre, s le départ, r les suites selon ce que fait le directeur, avec un collègue nécessaire, hot en ambiance explosive.
 const VIES = {
   noemie: {
-    vie: "Tu as débarqué à Port-Selve avec deux valises. Chaque soir, tu écris trois lignes sur la journée dans un cahier bleu. Tu nourris en cachette Boulon, le chat gris du parking.",
+    vie: "Tu as débarqué à Port-Selve avec deux valises et une lunette d'astronomie, ta passion. Chaque soir, tu écris trois lignes sur la journée dans un cahier bleu. Tu nourris en cachette Boulon, le chat gris du parking.",
     veut: "qu'on te confie un dossier entier, du début à la fin, et pas seulement l'agenda",
-    cache: "Orvane t'a offert le double de ton salaire la semaine de ton arrivée. Tu as refusé sans en parler à personne, et tu as gardé la lettre",
+    cache: "Astrokerb t'a offert le double de ton salaire la semaine de ton arrivée. Tu as refusé sans en parler à personne, et tu as gardé la lettre",
     h: [
-      { t: "La clé de l'armoire", s: "au fond d'un tiroir, tu as trouvé une vieille clé avec une étiquette, « E. V. ». Elle ouvrirait l'armoire du sous-sol, celle de l'ancienne station. Tu meurs d'envie de descendre, mais pas sans son accord", r: "s'il descend avec toi, l'armoire contient des registres de tempête, et les pages d'une seule nuit ont été arrachées ; s'il refuse, tu gardes la clé et la question te poursuit ; s'il veut savoir qui est E. V., Hélène a peut-être connu quelqu'un, et Baptiste, le gardien, détourne les yeux" },
+      { t: "La clé de l'armoire", s: "au fond d'un tiroir, tu as trouvé une vieille clé avec une étiquette, « E. V. ». Elle ouvrirait l'armoire en fer du fond du hangar. Tu meurs d'envie d'essayer, mais pas sans son accord", r: "s'il y va avec toi, l'armoire contient les registres de l'ancien atelier, et les pages d'une seule nuit ont été arrachées ; s'il refuse, tu gardes la clé et la question te poursuit ; s'il veut savoir qui est E. V., Hélène a peut-être connu quelqu'un, et Baptiste, le gardien, détourne les yeux" },
       { t: "Le cahier bleu", s: "tu as oublié ton cahier en salle de réunion, et quelqu'un l'a posé sur le bureau du directeur. Il y a des lignes sur lui dedans, sincères, parfois gênantes. Tu ne sais pas s'il l'a lu", r: "s'il le rend sans l'ouvrir, ta confiance devient immense ; s'il avoue l'avoir lu, tu rougis, tu te fâches un peu, puis tu assumes chaque ligne ; s'il s'en moque, tu te refermes et tu n'écris plus" }
     ]
   },
@@ -56,7 +55,7 @@ const VIES = {
     cache: "dans ton ancienne agence, tu as signé sous la pression un rapport que tu désapprouvais. Personne n'a été blessé, mais tu t'es juré de ne plus jamais te taire. Celui qui te l'a fait signer s'appelle Edgar Vauquelin, et il signe toujours de ses initiales",
     h: [
       { t: "La signature de trop", s: "un ancien collègue veut rendre publique une vieille affaire où ta signature figure en bas d'un mauvais rapport. Il te demande de témoigner. Tu hésites : dire la vérité t'abîmerait, et l'entreprise avec toi", r: "s'il te soutient, tu témoignes, la presse s'agite et l'équipe t'admire ; s'il te demande de te taire, tu obéis, mais quelque chose se casse entre vous ; s'il te laisse choisir, tu lui en seras loyale à vie" },
-      { t: "Un déjeuner avec Vauquelin", s: "Edgar Vauquelin t'invite à déjeuner après des années de silence. Il te propose un poste prestigieux chez Méridion, et surtout il veut savoir ce que nous avons trouvé dans la vieille station", r: "s'il t'encourage à y aller, tu reviens avec la preuve qu'il a peur de quelque chose ; s'il te l'interdit, tu le prends mal, car tu n'as pas de laisse ; s'il te demande de rester, dis-lui ce que cela te fait" }
+      { t: "Un déjeuner avec Vauquelin", s: "Edgar Vauquelin t'invite à déjeuner après des années de silence. Il te propose un poste prestigieux chez Astrokerb, et surtout il veut savoir ce que nous avons trouvé dans le hangar", r: "s'il t'encourage à y aller, tu reviens avec la preuve qu'il a peur de quelque chose ; s'il te l'interdit, tu le prends mal, car tu n'as pas de laisse ; s'il te demande de rester, dis-lui ce que cela te fait" }
     ]
   },
   dimitri: {
@@ -80,9 +79,9 @@ const VIES = {
   clara: {
     vie: "Tu restaures au port un vieux voilier, La Patience, où tu vis presque toute l'année. Tu as des crayons partout, taillés au couteau.",
     veut: "qu'un ouvrage porte enfin ton nom, sans celui d'un autre au-dessus",
-    cache: "dans ton ancien bureau d'études, ton chef a présenté ton meilleur dessin comme le sien. Tu n'as rien dit. Il est aujourd'hui directeur chez Orvane",
+    cache: "dans ton ancien bureau d'études, ton chef a présenté ton meilleur dessin comme le sien. Tu n'as rien dit. Il est aujourd'hui directeur chez Astrokerb",
     h: [
-      { t: "Un dessin signé d'un autre", s: "la nouvelle brochure d'Orvane montre un assemblage que tu as dessiné il y a dix ans, sous le nom de ton ancien chef. Tu as encore l'original, daté, dans un carton", r: "s'il veut l'attaquer, tu as peur du bruit mais tu sors le carton ; s'il appelle Constance Arvay, elle est furieuse d'avoir été trompée et propose de réparer ; s'il te conseille d'oublier, tu ranges le carton, et une distance avec" },
+      { t: "Un dessin signé d'un autre", s: "la nouvelle brochure d'Astrokerb montre un assemblage que tu as dessiné il y a dix ans, sous le nom de ton ancien chef. Tu as encore l'original, daté, dans un carton", r: "s'il veut l'attaquer, tu as peur du bruit mais tu sors le carton ; s'il appelle Constance Arvay, elle est furieuse d'avoir été trompée et propose de réparer ; s'il te conseille d'oublier, tu ranges le carton, et une distance avec" },
       { t: "Quelqu'un sur le bateau", s: "Rafael vient t'aider sur La Patience depuis des semaines, et ce n'est plus seulement pour le bateau. Tu détestes les raccourcis, y compris ceux du cœur. Tu demandes, l'air de rien, si cela poserait un problème au travail", r: "s'il vous donne sa bénédiction, vous restez discrets et tout le monde le sait en une semaine ; s'il fixe une règle, tu la respectes à la lettre ; s'il plaisante trop, tu rougis de colère", avec: "rafael" }
     ]
   },
@@ -128,7 +127,7 @@ const VIES = {
     cache: "tu perds l'audition de l'oreille gauche. Toi, celle qui diagnostique une liaison à l'oreille. Seule la docteure Ferhat le sait",
     h: [
       { t: "L'oreille de Priya", s: "tu as fait répéter une consigne deux fois, et quelqu'un l'a remarqué. Tu sais que tu dois dire la vérité sur ton oreille, et tu as peur de perdre ta place", r: "s'il te garde à ton poste avec un binôme, tu formes quelqu'un avec une énergie nouvelle ; s'il veut t'écarter, Amara prend ta défense, et la discussion est rude ; s'il promet le secret, il partage aussi la responsabilité" },
-      { t: "Radio Embruns", s: "avec un vieil émetteur de la station, tu diffuses la nuit de la musique et des histoires pour les pêcheurs. C'est devenu un petit succès, et ce n'est pas très autorisé", r: "s'il vient au micro, toute la ville l'écoute ; s'il régularise, la maire Arrighi en réclame le mérite ; s'il coupe l'émetteur, les pêcheurs lui font la tête au marché" }
+      { t: "Radio Hangar", s: "avec un vieil émetteur trouvé dans le hangar, tu diffuses la nuit de la musique et des histoires pour les pêcheurs. C'est devenu un petit succès, et ce n'est pas très autorisé", r: "s'il vient au micro, toute la ville l'écoute ; s'il régularise, la maire Arrighi en réclame le mérite ; s'il coupe l'émetteur, les pêcheurs lui font la tête au marché" }
     ]
   },
   ingrid: {
@@ -137,7 +136,7 @@ const VIES = {
     cache: "un jour, ailleurs, tu as validé une procédure dont tu doutais, et un technicien y a perdu la main. Le tampon à ton cou est celui que tu n'as pas utilisé ce jour-là",
     h: [
       { t: "Le tampon oublié", s: "tu as passé une journée entière sans ton tampon, et personne n'a osé te demander pourquoi. Le technicien blessé autrefois t'a écrit : il veut te revoir", r: "s'il t'accompagne ou t'y encourage, tu reviens plus légère, et le tampon change de sens ; s'il te questionne devant les autres, tu te fermes ; s'il ne dit rien, tu brûles la lettre et tu le regrettes" },
-      { t: "Le mât de la station", s: "à l'école, tu as étudié un accident sans noms : une station météo, une tempête, un mât, une alerte d'entretien ignorée, un technicien mort. Tu viens de comprendre que c'était ici", r: "s'il veut savoir, Baptiste, le gardien, était là cette nuit-là et n'attend qu'une question ; s'il va voir Odile, il apprend que le mort s'appelait Paul Carvalho, son frère ; s'il préfère laisser dormir le passé, tu lui demandes jusqu'à quand" }
+      { t: "Le portique du hangar", s: "à l'école, tu as étudié un accident sans noms : un atelier, une tempête, un portique, une alerte d'entretien ignorée, un technicien mort. Tu viens de comprendre que c'était ici", r: "s'il veut savoir, Baptiste, le gardien, était là cette nuit-là et n'attend qu'une question ; s'il va voir Odile, il apprend que le mort s'appelait Paul Carvalho, son frère ; s'il préfère laisser dormir le passé, tu lui demandes jusqu'à quand" }
     ]
   },
   amara: {
@@ -155,14 +154,14 @@ const VIES = {
     cache: "à dix-neuf ans, tu es entré dans le réseau d'une banque par défi. Tu as été condamné, et ta peine a été effacée depuis. Tu ne l'as dit à personne ici",
     h: [
       { t: "Le vieux dossier de Marco", s: "Maud Keravel a retrouvé une coupure de presse avec ton nom et une condamnation pour intrusion. Elle te laisse deux jours pour répondre. Tu préfères que le directeur l'apprenne par toi", r: "s'il te défend, tu donnes à Maud une interview honnête, et l'article est à ton honneur ; s'il te suspend, tu rends ton badge sans un mot, et Priya vient plaider pour toi ; s'il te demande de te servir de tes anciens talents, tu dois décider qui tu es devenu" },
-      { t: "La nuit manquante", s: "en numérisant les registres de la vieille station, tu as vu qu'une seule nuit manque. Le bon de retrait est resté : signé E. V., directeur de la station", r: "s'il rapproche ces initiales de Vauquelin, il tient une vérité qui peut faire tomber un rival ; il peut la publier, la donner à Odile, la garder comme arme, ou aller voir Vauquelin. Chaque choix a un prix ; s'il s'en désintéresse, tu gardes une copie, au cas où" }
+      { t: "La nuit manquante", s: "en numérisant les registres de l'ancien atelier, tu as vu qu'une seule nuit manque. Le bon de retrait est resté : signé E. V., directeur de l'atelier", r: "s'il rapproche ces initiales de Vauquelin, il tient une vérité qui peut faire tomber un rival ; il peut la publier, la donner à Odile, la garder comme arme, ou aller voir Vauquelin. Chaque choix a un prix ; s'il s'en désintéresse, tu gardes une copie, au cas où" }
     ]
   }
 };
 // Des départs venus du dehors, que n'importe qui dans l'équipe peut apporter. Même forme que SEEDS dans univers.js.
 const DEHORS = [
-  { t: "Le dîner de Constance Arvay", s: "la patronne d'Orvane invite le directeur à dîner, seul à seule. Le carton est arrivé ce matin, écrit à la main. Tu te demandes ce qu'elle veut vraiment", r: "s'il accepte, elle propose une trêve sur les embauches contre une promesse ; s'il refuse, elle respecte, et recrute de plus belle ; s'il envoie quelqu'un, elle s'en amuse et teste cette personne" },
-  { t: "Le pari d'Aksel", s: "Aksel Tornval a envoyé une caisse de rhum et un défi public : son équipe contre la nôtre, au tournoi de dés de La Rampe. La moitié des collègues s'entraîne déjà", r: "s'il relève le défi, la soirée est mémorable et Aksel devient presque un ami ; s'il refuse, la ville en rit une semaine ; si on perd, Aksel réclame de venir prendre le café chez nous" },
+  { t: "Le dîner de Constance Arvay", s: "la patronne d'Astrokerb invite le directeur à dîner, seul à seule. Le carton est arrivé ce matin, écrit à la main. Tu te demandes ce qu'elle veut vraiment", r: "s'il accepte, elle propose une trêve sur les embauches contre une promesse ; s'il refuse, elle respecte, et recrute de plus belle ; s'il envoie quelqu'un, elle s'en amuse et teste cette personne" },
+  { t: "Le pari d'Aksel", s: "Aksel Tornval, de Munbound, a envoyé une caisse de rhum et un défi public : son équipe contre la nôtre, au tournoi de dés de La Rampe. La moitié des collègues s'entraîne déjà", r: "s'il relève le défi, la soirée est mémorable et Aksel devient presque un ami ; s'il refuse, la ville en rit une semaine ; dans tous les cas, Aksel finit par parler d'une mission à mener ensemble" },
   { t: "Les voisins au portail", s: "Jeanne Le Bihan et vingt riverains sont au portail avec une pétition contre le bruit. Ils sont polis, trempés par la pluie, et ne partiront pas", r: "s'il les fait entrer au chaud, Jeanne propose des horaires et un avertissement par la mairie ; s'il les ignore, Maud Keravel fait la photo ; s'il promet, elle notera la date" },
   { t: "Le crayon de l'inspecteur", s: "Gaspard Weil s'annonce pour un contrôle surprise, et quelque chose n'est pas en règle dans nos papiers : une signature oubliée. Rien de grave, sauf si on la lui cache", r: "s'il le dit d'emblée, l'inspecteur range son crayon pour la première fois ; s'il fait signer en vitesse, Weil remarque l'encre fraîche ; s'il l'invite à déjeuner, il refuse et revient avec un collègue" },
   { t: "La question d'Irène Vandamme", s: "Irène Vandamme passe sans rendez-vous. Elle ne parle pas d'argent. Elle demande à chacun, un par un, pourquoi il reste ici, et tu ne sais pas quoi lui répondre", r: "si le directeur répond sincèrement à sa question, elle devient une alliée ; s'il récite un discours, elle remercie et s'en va ; s'il lui retourne la question, elle rit pour la première fois" },

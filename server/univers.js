@@ -41,7 +41,7 @@ const short = (t, n) => String(t || "").replace(/[\[\]*]/g, " ").replace(/\s+/g,
 const strip = t => String(t || "").replace(MARK, "").replace(/[ \t]{2,}/g, " ").trim();
 
 // knows : les identifiants au courant ; absent, tout le monde l'est.
-// fond : vient d'un univers chargé, relu seulement quand on en parle.
+// fond : le nom de l'univers chargé d'où il vient, relu seulement quand on en parle.
 function add(x, text, knows, fond) {
   text = short(text, 220); if (!text) return; text = text[0].toUpperCase() + text.slice(1);
   const same = x.faits.find(f => plain(f.text) === plain(text));
@@ -106,7 +106,7 @@ const past = x => x.patron ? "\n\n[LE DIRECTEUR, tel qu'il se raconte lui-même 
 // Le monde de départ : le décor commun, ce dont on parle, et la vie privée de celui qui parle. Son secret attend la confiance et le tête-à-tête.
 function around(x, c, n) {
   const v = c.people.some(p => p.id === c.me && !p.visitor) && monde.VIES[c.me], l = monde.about(monde.MONDE, plain(c.said)), done = x.suite[c.me] || 0;
-  let t = "\n\n[AUTOUR DE NOUS, connu de tous : " + monde.SOCLE + (l.length ? " Ce dont il est question : " + l.map(e => e.t + " : " + e.d).join(" | ") : "") + " Ce que le directeur invente ou décide passe avant. Nos relevés ne disent rien des vols de nos rivaux : ne leur en invente pas.]";
+  let t = "\n\n[AUTOUR DE NOUS, connu de tous : " + monde.SOCLE + (l.length ? " Ce dont il est question : " + l.map(e => e.t + " : " + e.d).join(" | ") : "") + " Ce que le directeur invente ou décide passe avant. La course avec les agences rivales n'est qu'un récit, bruits de couloir et articles : jamais un chiffre, jamais une perte pour nous.]";
   if (v) t += "\n\n[TA VIE, en plus de ta fiche. " + v.vie + " Ce que tu espères : " + v.veut + ". Ce que tu ne dis pas : " + v.cache + ". " +
     (done ? "Il en sait peut-être déjà quelque chose : fie-toi à ce qui s'est dit" : c.here.length > 1 ? "Rien de cela devant les autres" : n >= 3 ? "Tu lui fais assez confiance pour le lui dire, si le moment s'y prête" : n > 0 ? "Tu peux laisser voir un trouble, sans dire quoi" : "Garde-le : s'il insiste, tu esquives à ta manière, sans mentir sur un sujet de sécurité") + ". N'en parle que si la conversation y mène.]";
   return t;
@@ -134,13 +134,16 @@ function cut(game) { const x = read(game), on = !!x.histoire; end(x, "", true); 
 function tell(game, text) { const x = read(game); x.patron = short(text, 1500); write(); }
 function remove(game, id) { const x = read(game); x.faits = x.faits.filter(f => f.id !== id); write(); }
 function world(game, on) { const x = read(game); x.monde = !!on; if (x.histoire && !on) end(x); write(); }
-// Un univers écrit d'avance : { patron, faits: [phrase], histoires: [{ t, s, r, two, hot }] }. Il complète, sans rien effacer ; l'histoire déjà racontée reste.
+// Un univers écrit d'avance : { nom, patron, faits: [phrase], histoires: [{ t, s, r, two, hot }] }. Recharger remplace la version d'avant
+// (même nom, ou chargée sans nom) ; ce qui est né en parlant et l'histoire déjà racontée restent.
 function load(game, u) {
   const list = v => Array.isArray(v) ? v.slice(0, 60) : [], faits = list(u && u.faits).map(f => short(f, 220)).filter(Boolean);
   const histoires = list(u && u.histoires).map(h => ({ t: short((h || {}).t, 60), s: short((h || {}).s, 400), r: short((h || {}).r, 500), two: /\{avec\}/.test((h || {}).s || ""), hot: !!(h || {}).hot })).filter(h => h.t && h.s);
   if (!faits.length && !histoires.length) return { ok: false };
-  const x = read(game), n = x.faits.length; for (const f of faits) add(x, f, null, true);
-  const added = histoires.filter(h => !x.histoires.some(o => o.t === h.t)); x.histoires = x.histoires.concat(added).slice(-60);
+  const x = read(game), nom = short(u.nom, 60) || true, other = v => v && v !== true && v !== nom;
+  x.faits = x.faits.filter(f => !f.fond || other(f.fond)); x.histoires = x.histoires.filter(h => other(h.fond)); if (x.histoire) end(x);
+  const n = x.faits.length; for (const f of faits) add(x, f, null, nom);
+  const added = histoires.filter(h => !x.histoires.some(o => o.t === h.t)); x.histoires = x.histoires.concat(added.map(h => Object.assign(h, { fond: nom }))).slice(-60);
   if (!x.patron && u.patron) x.patron = short(u.patron, 1500);
   write(); return { ok: true, faits: x.faits.length - n, histoires: added.length };
 }

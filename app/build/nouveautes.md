@@ -1,6 +1,4 @@
-- Ton équipe a maintenant une ville, des rivaux, une presse et des voisins : Menu, Vie de la maison, Découvrir le monde
-- Chaque employé a sa vie et ses secrets, à découvrir en gagnant sa confiance
-- De nouvelles histoires, dont la suite dépend de tes choix
-- Tu peux charger ton propre univers depuis un fichier, ou couper ce monde
+- Le monde de départ change : un hangar loué, Astrokerb Industries le géant, Munbound Ventures la petite agence, et un cap, The Main Station
+- Recharger un univers depuis un fichier remplace sa version d'avant ; ce que tu as inventé en parlant reste
 - Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
 - Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni dans le vrai jeu
