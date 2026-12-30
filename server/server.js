@@ -274,7 +274,7 @@ app.post("/api/rp", async (req, res) => {
     const estimate = (((inputChars / 4) * +(process.env.RP_INPUT_RESERVE_FACTOR || 1.5)) / 1e6) * +(process.env.PRICE_IN || 0.8) + (maxt / 1e6) * +(process.env.PRICE_OUT || 4);
     const hold = budgetLedger.reserve(estimate, budget, "anthropic-rp");
     if (!hold.ok) { const e = new Error("Budget insuffisant : transaction API bloquée avant envoi."); e.budgetBlocked = true; throw e; }
-    let response;
+    let response, result;
     const configuredTimeout = Number(process.env.API_TIMEOUT_MS);
     const timeoutMs = Number.isFinite(configuredTimeout) && configuredTimeout >= 5000
       ? Math.min(120000, configuredTimeout) : 60000;
@@ -282,28 +282,21 @@ app.post("/api/rp", async (req, res) => {
     const timeout = setTimeout(() => controller.abort(), timeoutMs);
     try {
       // POST payant non idempotent : aucune relance automatique après une erreur réseau.
-      // Le fournisseur a peut-être reçu la requête avant la rupture de connexion.
+      // Le délai couvre aussi la lecture du JSON, pas seulement les en-têtes HTTP.
       response = await fetch("https://api.anthropic.com/v1/messages", {
         method: "POST",
         headers: { "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" },
         body: JSON.stringify(body),
         signal: controller.signal
       });
+      result = await response.json();
     } catch (e) {
       budgetLedger.settle(hold.id, estimate);
-      const uncertain = new Error("L'appel RP a échoué ou dépassé " + Math.round(timeoutMs / 1000) + " s. Aucune relance automatique n'a été faite pour éviter une double facturation ; une estimation est conservée par prudence. Tu peux réessayer manuellement.");
+      const uncertain = new Error("L'appel RP a échoué, a renvoyé une réponse illisible ou a dépassé " + Math.round(timeoutMs / 1000) + " s. Aucune relance automatique n'a été faite pour éviter une double facturation ; une estimation est conservée par prudence. Tu peux réessayer manuellement.");
       uncertain.cause = e;
       throw uncertain;
     } finally {
       clearTimeout(timeout);
-    }
-    let result;
-    try {
-      result = await response.json();
-    } catch (e) {
-      // Réponse reçue mais illisible : conserver la réserve comme coût prudent, sans refaire un appel.
-      budgetLedger.settle(hold.id, estimate);
-      throw new Error("Réponse API illisible ; réserve estimée conservée pour éviter une sous-comptabilisation.");
     }
     if (result && result.usage) budgetLedger.settle(hold.id, priceFor(result.usage));
     else if (response.ok) budgetLedger.settle(hold.id, estimate);
