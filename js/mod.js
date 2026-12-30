@@ -1,8 +1,8 @@
 "use strict";
 /* ===== DTK Enterprise — validation des actions dans KSP =====
    L'équipe propose, une carte montre exactement ce qui va se passer, et rien ne part
-   dans la partie sans « Valider » (ou un oui à la voix). Deux cartes : l'écriture dans
-   la sauvegarde (fonds, science, réputation) et le pilotage MechJeb. */
+   dans la partie sans « Valider » (ou un oui à la voix). Trois cartes : l'écriture dans
+   la sauvegarde (fonds, science, réputation), le pilotage MechJeb et l'équipe. */
 (function(){
   const n=v=>(typeof v==="number")?v.toLocaleString("fr-CH",{maximumFractionDigits:2}):"—";
   const NOM={funds:"Fonds",science:"Science",reputation:"Réputation"};
@@ -15,7 +15,7 @@
         seen=null;
         logAdd(a.status==="done"?"good":"warn", o.end(a)); renderLog(); save();
         toast(a.result, a.status==="done"?"ok":"bad");
-        if(o.late||a.by==="bouton") rpActed(a);   // validé à la voix, le résultat est déjà dans sa réponse
+        if(o.done) o.done(a); else if(o.late||a.by==="bouton") rpActed(a);   // validé à la voix, le résultat est déjà dans sa réponse
       }
       const open=a&&o.open.includes(a.status);
       if(open) seen=a.id;
@@ -59,6 +59,9 @@
       end:a=>a.result+(a.status==="done"&&a.reason?" Motif : "+a.reason+".":"") }),
     card({ box:"flyAction", late:true, url:"/api/fly", tag:"Pilotage MechJeb · ton accord est requis", busyText:"Lancement…", open:["pending","confirmed","running"],
       detail:a=>`<div class="ka-reason">${a.action==="abort"?"Tu reprends les commandes du vaisseau actif.":"MechJeb prendra les commandes du vaisseau actif."}</div>`,
+      end:a=>a.result }),
+    card({ box:"teamAction", url:"/api/equipe", tag:"Équipe · ton accord est requis", busyText:"Un instant…", open:["pending"], done:a=>{ if(a.status==="done"&&a.by==="bouton") hrDecided(a); },
+      detail:a=>`<div class="ka-reason">${esc([a.detail,a.reason&&"Motif : "+a.reason].filter(Boolean).join(". "))}</div>`,
       end:a=>a.result })
   ];
   const refresh=()=>Promise.all(cards.map(r=>r()));

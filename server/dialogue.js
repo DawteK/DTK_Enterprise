@@ -41,16 +41,15 @@ const whole = t => { const m = String(t).match(/^[\s\S]*[.!?…](?=[\s»"*)]|$)[
 // vraiment passé : elle prime, et on retire du début les phrases qu'elle redit. Une seule mise en scène en tout.
 const words = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d)[\s.](?=\d{3})/g, "$1").match(/\d+|[a-z]{4,}/g) || [];
 const GESTURE = /\*[^*]+\*\s*/g;
-function join(before, after, team) {
+function join(before, after) {
   const ends = after.replace(GESTURE, "").split(/(?<=[.!?…])\s+/).map(words).filter(w => w.length);
   const again = s => { const w = words(s); return w.length > 0 && ends.some(e => w.filter(x => /^\d/.test(x)).every(x => e.includes(x)) && w.filter(x => e.includes(x)).length / w.length >= 0.6); };
   const start = before.split(/\n+/).map(line => {
-    const who = team ? (line.match(/^[^:]{1,40} : /) || [""])[0] : "", text = line.slice(who.length), gesture = (text.match(GESTURE) || [""])[0];
-    const kept = text.replace(GESTURE, "").split(/(?<=[.!?…])\s+/).filter(s => s.trim() && !again(s)).join(" ");
-    return kept || (gesture && !team) ? who + gesture + kept : "";
-  }).filter(Boolean).join(team ? "\n" : " ").trim();
+    const gesture = (line.match(GESTURE) || [""])[0], kept = line.replace(GESTURE, "").split(/(?<=[.!?…])\s+/).filter(s => s.trim() && !again(s)).join(" ");
+    return gesture + kept;
+  }).filter(Boolean).join(" ").trim();
   if (!start) return after.trim();
-  return (start + (team ? "\n" : " ") + (/\*/.test(start) ? after.replace(GESTURE, "") : after).trim()).trim();
+  return (start + " " + (/\*/.test(start) ? after.replace(GESTURE, "") : after).trim()).trim();
 }
 const SAID = (t, deep) => "[Le directeur vient d'entendre : « " + t.trim() + " ». Ne le redis pas, même autrement. Ajoute seulement le résultat ou ce qui manque, " + (deep ? "" : "en une phrase courte, ") + "sans mise en scène.]";
 

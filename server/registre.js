@@ -50,8 +50,8 @@ function forget(game) { if (all()[String(game || "")]) { delete db[String(game |
 
 const day = t => new Date(t).toLocaleString("fr-CH", { day: "2-digit", month: "2-digit", hour: "2-digit", minute: "2-digit" });
 const line = x => day(x.at) + ", " + x.label + (x.reason ? " (motif : " + x.reason + ")" : "") + " : " + STATE[x.status] + (x.result ? ". " + x.result : "");
-const GAME = x => x.kind === "ksp" || x.kind === "vol";
-// La secrétaire connaît tout ; les autres, ce qui touche à la partie. Les actions dans le jeu gardent leur place face aux petites choses.
+const GAME = x => x.kind === "ksp" || x.kind === "vol" || x.kind === "équipe";
+// La secrétaire connaît tout ; les autres, ce qui touche à la partie et à l'équipe. Les actions dans le jeu gardent leur place face aux petites choses.
 function inject(game, full) {
   const l = items(game), big = l.filter(GAME).slice(full ? -12 : -5), seen = full ? l.filter(x => big.includes(x) || !GAME(x)).filter((x, i, a) => GAME(x) || a.length - i <= 20) : big;
   if (!seen.length) return full ? "\n\n[REGISTRE DES ACTIONS : aucune action enregistrée dans cette partie.]" : "";

@@ -89,9 +89,9 @@ test("convocation : Dimitri arrive même si l'IA oublie la marque, et elle est p
 test("réunion : le parti ne parle plus, sa ligne n'est pas prêtée à un autre ; bureau vide : un prénom suffit", async () => {
   ai = [say("Dimitri : Bien, j'y retourne. [sort]\nNoémie : Au revoir.")];
   const j = await rp("reunion", "Dimitri, vous pouvez y aller", { people: ["noemie", "dimitri", "helene"] });
-  assert.deepEqual(j.moves.out, ["dimitri"]); assert.equal(j.reply, "Dimitri : Bien, j'y retourne.\nNoémie : Au revoir.");
-  ai = [say("Noémie : Oui.\nDimitri : Moi aussi !\nHélène : D'accord.")];
-  assert.equal((await rp("reunion", "On continue", { people: ["noemie", "helene"] })).reply, "Noémie : Oui.\nHélène : D'accord.");
+  assert.deepEqual(j.moves.out, ["dimitri"]); assert.equal(j.reply, "Dimitri : Bien, j'y retourne.");
+  ai = [say("Noémie : Oui.\nDimitri : Moi aussi !")];
+  assert.equal((await rp("reunion", "On continue", { people: ["noemie", "helene"] })).reply, "Noémie : Oui.");
   const n = calls.length;
   assert.deepEqual((await rp("vide", "Noémie ?")).moves.in, ["noemie"]); assert.equal(calls.length, n);
   ai = [say("Je sors. [sort]")];

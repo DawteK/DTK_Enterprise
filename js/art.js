@@ -5,11 +5,12 @@
 (function(){
   const PEOPLE=["noemie","helene","dimitri","rafael","clara","lea","sofia","yara","soren","priya","ingrid","amara","marco","viktor","tomas","julien"];
   const sum=t=>{ let n=0; for(const c of String(t||"")) n=(n*31+c.charCodeAt(0))%997; return n; };
-  // Qui montrer : la personne elle-même ; pour une recrue, un visage stable qui suit son prénom.
+  // Qui montrer : la personne elle-même ; pour une recrue d'une ancienne version, un visage stable qui suit son prénom.
   function look(id,man){
     if(man) return "n2";             // secrétaire homme
     if(PEOPLE.includes(id)) return id;
-    let first=""; try{ first=((seedById(id)||{}).name||"").split(" ")[0]; }catch(e){}
+    let first="", p=null; try{ p=seedById(id); first=((p||{}).name||"").split(" ")[0]; }catch(e){}
+    if(p&&/^n[1-4]$/.test(p.face)) return p.face;   // choisi à l'embauche
     return (/^(Léna|Inès|Jade|Lina|Zoé|Maya|Ambre|Nora|Alba)$/.test(first)?["n1","n3"]:["n2","n4"])[sum(id)%2];
   }
   const url=n=>"css/equipe/"+n+".webp";

@@ -256,23 +256,39 @@ function rosterPool(){ return rosterAll().filter(p=>staffStatus(p.id)==="pool");
 function rosterFired(){ return rosterAll().filter(p=>staffStatus(p.id)==="fired"); }
 function syncStaff(id,patch){ try{ fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}); }catch(e){} }
 function hrFire(id){ const p=seedById(id); if(!p)return; hrInit(); S.hr.status[id]="fired"; S.hr.firedOn[id]=new Date().toLocaleDateString('fr-CH'); logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement)."); syncStaff(id,{status:"fired",firedOn:S.hr.firedOn[id]}); if(S.sfx)beep(200,.16,"sawtooth"); save(); }
-function hrHire(id){ const p=seedById(id); if(!p)return; hrInit(); const wasFired=staffStatus(id)==="fired"; S.hr.status[id]="active"; delete S.hr.firedOn[id]; logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+"."); syncStaff(id,{status:"active",name:p.name,role:p.role,dept:p.dept}); if(S.sfx)beep(680,.12,"sine"); save(); }
-const _FN=["Noah","Léna","Marius","Inès","Tom","Jade","Hugo","Lina","Eliott","Zoé","Aaron","Maya","Noé","Ambre","Ruben","Nora","Gabriel","Alba"];
-const _LN=["Besson","Perret","Keller","Fontaine","Bianchi","Nowak","Haddad","Berger","Costa","Ricci","Schmid","Lambert","Olsen","Mendes"];
-const _ROLES=[["Ingénieur·e propulsion","Propulsion"],["Technicien·ne d'intégration","Structures"],["Analyste trajectoires","Dynamique de vol"],["Ingénieur·e satellites","Satellites"],["Opérateur·rice de lancement","Opérations"],["Technicien·ne réseau sol","Réseau sol"],["Ingénieur·e qualité","Qualité"]];
-function hrRecruit(){ hrInit(); const fn=pick(_FN),ln=pick(_LN),rr=pick(_ROLES); const id="rec"+Date.now().toString(36); const p={id,name:fn+" "+ln,role:rr[0],dept:rr[1],recruit:true}; S.hr.recruits.push(p); S.hr.status[id]="active"; logAdd("good",p.name+" ("+p.role+") rejoint "+(S.company||"l'entreprise")+"."); syncStaff(id,{status:"active",name:p.name,role:p.role,dept:p.dept}); if(S.sfx)beep(680,.12,"sine"); save(); return p; }
-function openStaff(){
+function hrHire(id){ const p=seedById(id); if(!p)return; hrInit(); const wasFired=staffStatus(id)==="fired"; S.hr.status[id]="active"; delete S.hr.firedOn[id]; logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+"."); syncStaff(id,Object.assign({},p,{status:"active"})); if(S.sfx)beep(680,.12,"sine"); save(); }
+const hrCap=()=>Math.min(17,Math.max(2,+S.hr.cap||8));
+function hrFull(){ if(rosterActive().length<hrCap()) return false; toast("L'équipe est au complet : "+hrCap()+" personnes au maximum. Ce nombre se change dans Menu, Personnel.","bad"); return true; }
+// Embauche ou départ que le directeur vient de valider : le serveur a créé la fiche, la page la range dans la partie.
+function hrApply(kind,f){
   hrInit();
+  if(kind==="départ"){ if(staffStatus(f.id)==="active") hrFire(f.id); }
+  else{ if(!seedById(f.id)) S.hr.recruits.push(f); if(staffStatus(f.id)!=="active"||!S.hr.status[f.id]) hrHire(f.id); }
+  render();
+}
+// Validé d'un clic : la personne entre et se présente, ou s'en va.
+async function hrDecided(a){
+  hrApply(a.kind,a.fiche);
+  for(let i=0;rpBusy||rpStarting||rpThinking||rpMoves;i++){ if(i>40) return; await new Promise(r=>setTimeout(r,300)); }
+  const here=rpPeople(), out=a.kind==="départ", id=a.fiche.id;
+  if(!rpOpen||!here.length||(out?!here.includes(id):here.includes(id)||here.length>3)) return rpActed(a);
+  rpStopListen(); window.DTK_TTS.stop();
+  rpMoves={out:out?[id]:[],in:out?[]:[id],said:"Je valide : "+a.label+".",reply:""}; rpSettle(false);
+}
+async function openStaff(){
+  hrInit();
+  let jobs={}; try{ jobs=(await (await fetch("/api/equipe/taches?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).taches||{}; }catch(e){}
   const act=rosterActive(), pool=rosterPool(), fired=rosterFired();
   const man=!!(S.secretary&&S.secretary.gender==="h");
-  const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
+  const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${p.boss&&seedById(p.boss)?`<span>Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}${jobs[p.id]?`<span class="job" title="${esc(jobs[p.id].join("\n"))}">${jobs[p.id].length} tâche${jobs[p.id].length>1?"s":""} : ${esc(jobs[p.id].join(" ; "))}</span>`:""}${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
   const group=(t,l,f)=>l.length?`<h3 class="secHead">${t} <span>${l.length}</span></h3><ul class="cards">${l.map(f).join("")}</ul>`:"";
-  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>L'équipe de ${esc(S.company||"l'entreprise")}. Tes astronautes sont dans l'onglet Équipage.</p></div><div class="headBtns"><button class="rpbtn" data-a="recruit">Embaucher une recrue</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
+  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>Pour embaucher ou répartir le travail, parles-en à ${esc(first(secName()))}. Un employé ne coûte rien tant qu'il ne parle pas.</p></div><div class="headBtns"><label class="capSel">Maximum <select id="hrCap">${Array.from({length:16},(_,i)=>i+2).map(n=>`<option${n===hrCap()?" selected":""}>${n}</option>`).join("")}</select></label><button class="rpbtn" data-a="recruit">Embaucher quelqu'un</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
     ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
     ${group("À embaucher",pool,p=>row(p,"Embaucher","hire"))}
     ${group("Anciens",fired,p=>row(p,"Reprendre","hire"))}`,"staffCard");
-  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else hrHire(id); render(); openStaff(); });
-  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ const p=hrRecruit(); toast(p.name+" rejoint l'équipe.","ok"); render(); openStaff(); };
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()) hrHire(id); render(); openStaff(); });
+  $("card").querySelector('[data-a="recruit"]').onclick=()=>{ if(hrFull()) return; closeModal(); rpSwitch({id:"noemie",n:secName(),r:"Direction du secrétariat"}); rpDoSend("Je voudrais embaucher quelqu'un."); };
+  $("hrCap").onchange=e=>{ S.hr.cap=+e.target.value; save(); };
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
 }
 
@@ -385,6 +401,7 @@ async function rpForget(){
 // Plus besoin de cliquer « Parler » : elle est déjà là, ouverte, prête. Au premier geste, tu parles direct.
 function rpAutoOpen(){
   try{
+    hrInit(); S.hr.recruits.filter(r=>r.domaine).forEach(r=>syncStaff(r.id,Object.assign({},r,{status:staffStatus(r.id)})));   // partie reprise sur un autre ordinateur : le serveur retrouve ses fiches
     rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
     rpMsgs=rpLoad("noemie");
     rpOpen=true; rpView();
@@ -492,7 +509,7 @@ async function rpDoSend(txt){
   txt=(txt||"").trim(); if(!txt)return;
   window.DTK_MICRO.stop(); window.DTK_TTS.stop(); rpListening=false; rpLost=null; rpSetBusy(false); rpSettle(true);
   if(rpChar.id==="vide") return rpCall(txt);
-  rpError=""; rpMsgs.push({role:"user",content:txt}); rpThinking=true; rpView();
+  rpError=""; rpMsgs.push(rpTag({role:"user",content:txt})); rpThinking=true; rpView();
   const btn=rpHost()&&rpHost().querySelector('[data-a="send"]'); if(btn){ btn.textContent="…"; btn.disabled=true; }
   let spoke=false;
   try{
@@ -503,14 +520,14 @@ async function rpDoSend(txt){
     rpThinking=false; if(rpTurn) rpTurn.reponse=Date.now();
     if(r.ok && j && j.reply){
       if(!rpChar || rpChar.id!==who) return;   // on est passé à quelqu'un d'autre entre-temps : la réponse est gardée côté serveur
-      rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(rpChar.id); rpView();
+      const msg=rpTag({role:"assistant",content:j.reply}); rpMsgs.push(msg); rpSaveMsgs(rpChar.id); rpView();
       if(j.actions && j.actions.length) rpDoActions(j.actions);
       if(window.DTK_MOD) window.DTK_MOD.refresh();   // une proposition KSP a pu être faite, validée ou annulée
       spoke=true;
       const rearm=()=>{ if(rpHands&&rpChar)rpStartListen(); };
       const mv=j.moves||{}, mine=rpMoves=(mv.out||[]).length||(mv.in||[]).length?{out:mv.out||[],in:mv.in||[],said:txt,reply:j.reply}:null;
-      const then=()=>{ if(!mine) rearm(); else if(rpMoves===mine) setTimeout(()=>{ if(rpMoves===mine) rpSettle(false); },window.DTK_TTS&&window.DTK_TTS.enabled()?150:1800); };   // sans voix, le temps de lire
-      if(who==="reunion") rpSpeakTeam(j.reply,then);
+      const then=()=>{ if(mine) mine.reply=msg.content; if(!mine) rearm(); else if(rpMoves===mine) setTimeout(()=>{ if(rpMoves===mine) rpSettle(false); },window.DTK_TTS&&window.DTK_TTS.enabled()?150:1800); };   // sans voix, le temps de lire
+      if(who==="reunion") rpSpeakTeam(j.reply,then,rpFollow(msg,j.next));
       else rpSay(j.reply, who==="noemie"?"secretary":who, then);
       return;
     }
@@ -526,9 +543,25 @@ function rpTeam(){
   const ids=(chosen.length?chosen:act.filter(p=>p.id!=="noemie").map(p=>p.id)).slice(0,3);
   return ["noemie"].concat(ids).map(id=>act.find(p=>p.id===id)).filter(Boolean).map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name}),r:p.role}));
 }
+const rpTag=m=>rpChar.id==="reunion"?Object.assign(m,{who:rpPeople()}):m;   // en réunion, on garde qui était là pour l'entendre
+// Les suivants répondent chacun à leur tour, avec leur propre IA, pendant que le premier parle encore.
+// Rend une file que rpSpeakTeam vide ; elle s'arrête si le directeur reprend la parole.
+function rpFollow(msg,next){
+  const q={lines:[],open:!!(next&&next.length),wake:null}, msgs=rpMsgs, ring=()=>{ const w=q.wake; q.wake=null; if(w) w(); };
+  (async()=>{
+    for(let rest=next||[];rest.length;rest=rest.slice(1)){
+      let j=null; try{ const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign(rpPayload(msgs.slice()),{suite:rest}))}); if(r.ok) j=await r.json(); }catch(e){}
+      if(rpMsgs!==msgs||msgs[msgs.length-1]!==msg||!rpChar||rpChar.id!=="reunion"||rpListening||rpBusy) break;
+      if(j&&j.reply){ msg.content+="\n"+j.reply; q.lines=q.lines.concat(rpLines(j.reply)); rpSaveMsgs("reunion"); rpView(); if(j.actions&&j.actions.length) rpDoActions(j.actions); if(window.DTK_MOD) window.DTK_MOD.refresh(); }
+      ring();
+    }
+    q.open=false; ring();
+  })();
+  return q;
+}
 const rpPeople=()=>!rpChar||rpChar.id==="vide"?[]:rpChar.id==="reunion"?rpTeam().map(p=>p.id):[rpChar.id];
 function rpPayload(messages,id){
-  const p={ character:id||rpChar.id, messages, director:S.director, company:S.company, game:S.mem, colleagues:rosterActive().map(x=>x.id) };
+  const p={ character:id||rpChar.id, messages, director:S.director, company:S.company, game:S.mem, colleagues:rosterActive().map(x=>x.id), cap:hrCap() };
   if(p.character==="reunion") p.people=rpPeople();
   if(S.secretary){ p.secretaryName=S.secretary.name; p.secretaryGender=S.secretary.gender; }
   return p;
@@ -547,7 +580,7 @@ function rpSettle(quick){
     if(stay.length&&m.said){ const mine=lines.filter(l=>l.id===next[0]).map(l=>l.t).join(" "); rpMsgs.push(told,{role:"assistant",content:mine||"*reste dans le bureau avec vous.*"}); rpSaveMsgs(next[0]); }   // l'échange d'avant le suit en tête-à-tête
   } else {
     rpHere=next;
-    if(from!=="reunion"){ rpChar={id:"reunion",n:"Réunion",r:""}; rpMsgs=rpLoad("reunion"); if(m.reply) rpMsgs.push(told,{role:"assistant",content:lines.map(l=>l.n+" : "+l.t).join("\n")}); rpSaveMsgs("reunion"); }
+    if(from!=="reunion"){ rpChar={id:"reunion",n:"Réunion",r:""}; rpMsgs=rpLoad("reunion"); if(m.reply) rpMsgs.push(Object.assign(told,{who:[from]}),{role:"assistant",content:lines.map(l=>l.n+" : "+l.t).join("\n"),who:[from]}); rpSaveMsgs("reunion"); }
   }
   rpThinking=false; rpError=""; window.DTK_BUREAU.speaking(null); rpView();
   if(quick) return;
@@ -560,13 +593,13 @@ async function rpArrive(ids,said){
   const rearm=()=>{ if(rpOpen&&rpHands&&rpChar===here) rpStartListen(); };
   rpThinking=true; rpView();
   try{
-    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent":" parle")+". Raconte d'abord l'entrée dans la mise en scène. Si le directeur a dit pourquoi, réponds directement à ce sujet ; sinon, une phrase courte pour saluer et demander ce qu'il attend."})))});
+    const r=await fetch('/api/rp',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign(rpPayload(rpMsgs.concat({role:"user",content:"[ARRIVÉE] "+names+(many?" viennent":" vient")+" d'entrer dans le bureau, à la demande du directeur, qui a dit : « "+said.slice(0,400)+" ». Seul"+(many?"s ":" ")+names+(many?" parlent":" parle")+". Raconte d'abord l'entrée dans la mise en scène. Si le directeur a dit pourquoi, réponds directement à ce sujet ; sinon, une phrase courte pour saluer et demander ce qu'il attend."})),{suite:ids}))});
     const j=await r.json().catch(()=>null);
     if(rpChar!==here||rpMsgs!==msgs) return;
     rpThinking=false;
     if(r.ok&&j&&j.reply){
-      rpMsgs.push({role:"assistant",content:j.reply}); rpSaveMsgs(here.id); rpView();
-      if(here.id==="reunion") rpSpeakTeam(j.reply,rearm); else rpSay(j.reply,here.id==="noemie"?"secretary":here.id,rearm);
+      const msg=rpTag({role:"assistant",content:j.reply}); rpMsgs.push(msg); rpSaveMsgs(here.id); rpView();
+      if(here.id==="reunion") rpSpeakTeam(j.reply,rearm,rpFollow(msg,j.next)); else rpSay(j.reply,here.id==="noemie"?"secretary":here.id,rearm);
       return;
     }
   }catch(e){}
@@ -587,17 +620,21 @@ function rpLines(text){
   const all=rosterAll().map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name})})), team=rpTeam().concat(all);   // un collègue parti garde son nom dans l'historique
   return String(text||"").split(/\n+/).map(l=>{ const m=l.match(/^([^:]{1,40}?) : (.+)$/); if(!m) return {n:"",t:l}; const p=team.find(x=>first(x.n)===m[1]); return {id:p&&p.id,n:m[1],t:m[2]}; }).filter(l=>l.t.trim());
 }
-function rpSpeakTeam(reply,done){
-  const lines=rpLines(reply); let i=0;
+// more : la file de rpFollow, qui se remplit pendant que les premiers parlent.
+function rpSpeakTeam(reply,done,more){
+  const lines=rpLines(reply), role=x=>x.id==="noemie"?"secretary":(x.id||"secretary"); let i=0;
+  const pull=()=>{ if(more) lines.push(...more.lines.splice(0)); };
   (function next(){
+    pull();
+    if(!lines[i]&&more&&more.open&&rpChar&&rpChar.id==="reunion"&&!rpListening){ window.DTK_BUREAU.speaking(null); more.wake=next; return; }   // le suivant réfléchit encore
     const past=lines[i-1], l=lines[i++];
     if(past && past.id && rpMoves && rpMoves.out.includes(past.id) && !lines.slice(i-1).some(x=>x.id===past.id) && rpChar && rpChar.id==="reunion" && !rpListening) window.DTK_BUREAU.leave(past.id);   // il a dit son mot : il sort
     if(!l || !rpChar || rpChar.id!=="reunion" || rpListening){ window.DTK_BUREAU.speaking(null); if(!l) done(); return; }   // il a pris la parole : on se tait
     if(!window.DTK_TTS || !window.DTK_TTS.enabled()) return next();
     window.DTK_BUREAU.speaking(l.id);
-    const role=x=>x.id==="noemie"?"secretary":(x.id||"secretary");
-    rpSay(l.t, role(l), ()=>lines[i]?setTimeout(next,250):next());   // une respiration avant que l'autre prenne la parole
-    if(lines[i]) window.DTK_TTS.prepare(lines[i].t, role(lines[i]), rpGender(role(lines[i])));   // la suivante se prépare pendant celle-ci
+    const ahead=()=>{ pull(); if(lines[i]) window.DTK_TTS.prepare(lines[i].t, role(lines[i]), rpGender(role(lines[i]))); else if(more&&more.open) more.wake=ahead; };   // la suivante se prépare pendant celle-ci
+    rpSay(l.t, role(l), ()=>{ if(more&&more.wake===ahead) more.wake=null; pull(); lines[i]?setTimeout(next,250):next(); });   // une respiration avant que l'autre prenne la parole
+    ahead();
   })();
 }
 function rpMeet(){
@@ -707,7 +744,7 @@ function rpDoActions(actions){
       else if(p==="aide") openAide();
       else if(p==="sauvegarde") openSaveMenu();
     }
-    else if(a.name==="recruter"){ const p=hrRecruit(); result=p.name+", "+p.role+", a rejoint l'équipe."; toast(p.name+" embauché(e) ✓","ok"); render(); }
+    else if(a.name==="embauche"||a.name==="depart") hrApply(a.name==="depart"?"départ":"embauche",inp.fiche);
     else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
     else if(a.name==="montrer_simulation") window.DTK_BUREAU.simulation(inp.etudes);
     else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");

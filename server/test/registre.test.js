@@ -46,11 +46,11 @@ test("les autres actions y sont aussi, avec leur vrai résultat ; un collègue n
   ai = [use("rappeler", { texte: "Flou" }), say("Quand ?")]; await rp("Rappelle-moi");
   ai = [say("Je l'appelle.")]; await rp("Appelle Dimitri dans mon bureau");
   ai = [use("transmettre", { prenom: "Hélène", message: "Prête ?" }), say("Oui, prête."), say("Elle est prête.")]; await rp("Demande à Hélène si elle est prête");
-  ai = [use("recruter"), say("C'est lancé.")]; const j = await rp("Embauche quelqu'un");
-  assert.match(await read(), /Embaucher une recrue : validé, en cours/);
-  assert.equal((await post("/api/actions/result", { id: j.actions[0].id, ok: true, result: "Hugo Keller a rejoint l'équipe." })).ok, true);
+  ai = [use("open_panel", { panel: "finances" }), say("Voilà.")]; const j = await rp("Montre les finances");
+  assert.match(await read(), /Ouvrir à l'écran : finances : validé, en cours/);
+  assert.equal((await post("/api/actions/result", { id: j.actions[0].id, ok: true, result: "Panneau ouvert." })).ok, true);
   const t = await read();
-  assert.match(t, /Boosters : RÉUSSI/); assert.match(t, /« rappeler » : ÉCHOUÉ/); assert.match(t, /Dimitri : appelé/); assert.match(t, /Message porté à Hélène.*prête/); assert.match(t, /recrue : RÉUSSI\. Hugo Keller/);
+  assert.match(t, /Boosters : RÉUSSI/); assert.match(t, /« rappeler » : ÉCHOUÉ/); assert.match(t, /Dimitri : appelé/); assert.match(t, /Message porté à Hélène.*prête/); assert.match(t, /finances : RÉUSSI\. Panneau ouvert/);
   const lea = await read({ character: "lea" }); assert.match(lea, /5.000 en fonds/); assert.doesNotMatch(lea, /Boosters/);
   const id = JSON.parse(fs.readFileSync(path.join(dir, "registre.json"))).m1[0].id;
   assert.equal((await post("/api/actions/result", { id, ok: false })).ok, false);   // la page ne réécrit pas ce que KSP a répondu

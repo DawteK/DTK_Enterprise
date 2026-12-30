@@ -1,11 +1,11 @@
 "use strict";
 /*
- Réunion : plusieurs membres de l'équipe autour du directeur, dans UN seul appel à l'IA.
- Chacun répond avec son caractère et ils peuvent se répondre entre eux. Le texte rendu est
- une ligne par réplique, « Prénom : … », que la page découpe pour l'affichage et les voix.
+ Réunion : chaque présent est un agent à part, avec son propre appel à l'IA, ses consignes, sa mémoire et ses outils.
+ Le code choisit qui a quelque chose à dire. Le premier répond tout de suite ; la page demande les suivants pendant
+ qu'il parle, et chacun a entendu ceux d'avant. Une réplique tient sur une ligne, « Prénom : … ».
 */
 const MAX = 4;
-const { first } = require("./presence"), { STAGE } = require("./dialogue");
+const { first, find, plain } = require("./presence"), roles = require("./roles");
 
 function pick(people, ids, ctx) {
   const out = [];
@@ -18,43 +18,54 @@ function pick(people, ids, ctx) {
   return out;
 }
 
-function system(team, ctx, deep, job) {
-  const company = String(ctx.company || "DTK Enterprise").slice(0, 60), director = String(ctx.director || "le directeur").slice(0, 40);
-  return `Tu écris une réunion dans le bureau de ${director}, directeur de ${company}, une entreprise spatiale qu'il dirige à travers sa vraie partie Kerbal Space Program.
-Personnes présentes, et elles seules :
-${team.map(p => `- ${first(p)} (${p.name}), ${p.role || "membre de l'équipe"}.${p.personality ? " Caractère : " + p.personality : ""}${job ? " Son métier : " + job(p) + "." : ""}`).join("\n")}
-Règles :
-- Réponds UNIQUEMENT par des répliques, une par ligne, au format exact « Prénom : texte ». Aucune ligne sans prénom, aucun titre, aucune liste.
-- ${deep ? "Question de fond : de 2 à 5 répliques, deux à quatre phrases chacune. Chaque spécialiste concerné donne son avis, ses raisons et les chiffres de son service ; ils confrontent leurs avis, et la dernière réplique dit ce que l'équipe recommande et par quoi commencer." : "De 1 à 4 répliques, une phrase chacune, deux au plus."} La première répond à ce que le directeur vient de dire. Seuls ceux qui ont quelque chose d'utile à dire parlent.
-- Ils se répondent vraiment entre eux : chaque réplique part de la précédente et apporte du nouveau, un avis, un désaccord ou une précision de leur métier.
-- Si le directeur s'adresse à une personne précise, c'est elle qui répond, et souvent elle seule.
-- Chacun parle depuis son métier et avec les données de son service ; hors de son domaine, il laisse répondre le collègue concerné.
-- Écris comme on parle : phrases courtes, émotion du moment, pas de symbole ni d'abréviation.
-${STAGE}
-- En réunion, la mise en scène se place juste après « Prénom : » et raconte cette personne ; une ou deux au plus dans toute ta réponse.
-- Tout le monde vouvoie le directeur. Entre collègues, ils se parlent comme ils veulent.
-- N'écris jamais à la place du directeur.
-- Le calcul de fusée sert à tous. Les autres outils sont ceux de la secrétaire, si elle est là : elle confirme elle-même. Pour piloter, le directeur demande en tête-à-tête à l'équipe de vol.
-- Un message qui commence par "HRP:" est hors-jeu : une seule personne y répond, en une phrase.`;
+const EVERYONE = /\b(tout le monde|tous|toutes|chacun|vos avis|l equipe|tour de table)\b/;
+const CLERK = /\b(mets|mettez|mettre|ajoute[rz]?|retire[rz]?|enleve[rz]?|verse[rz]?|note[rz]?|rappell?e[rz]?|annule[rz]?|valide[rz]?)\b/;   // ce que seule la secrétaire sait faire
+const CRITICS = ["ingrid", "helene", "lea", "clara", "sofia"];   // sur une question de fond, un second regard
+
+/* Qui répond, dans l'ordre. c : { out, in } demandés par le directeur, deep, last (dernier à avoir parlé), waiting (celui dont la proposition attend un accord). */
+function choose(text, team, c) {
+  const ids = team.map(p => p.id), t = plain(text), here = l => l.filter((id, i, a) => ids.includes(id) && a.indexOf(id) === i), named = find(text, team);
+  const say = l => here(l).length ? here(l) : [ids[0]];
+  if (c.out.length) return say(c.out).slice(0, 2);
+  if (c.in.length) return say(["noemie"]);
+  if (c.waiting && ids.includes(c.waiting)) return [c.waiting];
+  if (EVERYONE.test(t)) return say(named.concat(ids));
+  if (named.length) return say(named).slice(0, 3);
+  const able = team.map(p => ({ id: p.id, n: roles.about(p, t) })).filter(x => x.n).sort((a, b) => b.n - a.n).map(x => x.id);
+  if (CLERK.test(t) && ids.includes("noemie")) return say(["noemie"].concat(c.deep ? able : [])).slice(0, 2);
+  if (c.deep) return say(able.slice(0, 3).concat(able.length < 2 ? CRITICS.filter(id => ids.includes(id) && !able.includes(id)).slice(0, 2 - able.length) : []));
+  return say(able.length ? able.slice(0, 1) : [c.last, "noemie"]).slice(0, 1);
 }
 
-// Chaque ligne gardée commence par le prénom de quelqu'un de présent ; une ligne sans prénom prolonge la précédente.
-// everyone : quelqu'un qui n'est pas dans la pièce ne parle pas ; sa ligne est jetée, pas prêtée à un autre.
-function clean(text, team, everyone) {
-  const names = team.map(first), away = (everyone || []).map(first).filter(n => !names.includes(n)), out = [];
-  let skip = false;
-  for (const raw of String(text || "").split(/\n+/)) {
-    const line = raw.replace(/\*\*/g, "").trim();
-    if (!line) continue;
-    const m = line.match(/^[-–•]?\s*([^:]{1,40}?)\s*:\s*(.+)$/);
-    const who = m && names.find(n => m[1].trim().split(/\s+/)[0].toLowerCase() === n.toLowerCase());
-    if (m && !who && away.some(n => m[1].trim().split(/\s+/)[0].toLowerCase() === n.toLowerCase())) { skip = true; continue; }
-    if (who) skip = false; else if (skip) continue;
-    if (who) out.push(who + " : " + m[2].trim());
-    else if (out.length) out[out.length - 1] += " " + line;
-    else out.push(names[0] + " : " + line);
+const LINE = /^([^:]{1,40}?) : (.+)$/;
+const speaker = m => { const l = String((m || {}).content || "").split("\n").pop().match(LINE); return l ? l[1] : ""; };
+// La conversation vue par l'un d'eux : ses propres mots sont les siens, le reste est ce qu'il a entendu.
+function view(messages, me) {
+  const out = [], add = (role, t) => { const p = out[out.length - 1]; if (p && p.role === role) p.content += "\n" + t; else out.push({ role, content: t }); };
+  for (const m of messages) {
+    if (m.role === "user") add("user", /^\s*\[/.test(m.content) ? m.content : "Directeur : " + m.content);
+    else for (const t of m.content.split(/\n+/)) { const l = t.match(LINE); if (l && l[1] === first(me)) add("assistant", l[2]); else if (t.trim()) add("user", t); }
   }
-  return out.join("\n") || names[0] + " : Bien, monsieur le directeur.";
+  add("user", "[À toi, " + first(me) + ".]");
+  return out;
 }
 
-module.exports = { pick, system, clean, MAX };
+function inject(me, team, after, next) {
+  return "\n\n[RÉUNION : tu es dans le bureau du directeur avec " + team.filter(p => p.id !== me.id).map(p => first(p) + " (" + roles.domain(p) + ")").join(", ") + ". Dans la conversation, « Prénom : » marque ce que tu as entendu. Chacun a sa tête et parle pour lui-même : ne réponds qu'en ton nom, sans écrire « " + first(me) + " : » ni la réplique d'un autre." +
+    (after ? " Tes collègues viennent de répondre : reprends l'idée de l'un d'eux en le nommant, puis apporte ce que ton métier y ajoute, ou contredis-le franchement s'il se trompe. Une à trois phrases, sans mise en scène. Si tu n'as rien d'utile à ajouter, réponds seulement [rien]."
+      : next.length ? " Tu réponds en premier ; " + next.map(first).join(" et ") + " parleront ensuite : reste dans ton domaine et laisse-leur le leur." : "") + "]";
+}
+
+// Sa réplique, sur une ligne. S'il a écrit pour quelqu'un d'autre, ces lignes-là sont jetées. "" : rien à ajouter.
+function own(text, me, everyone) {
+  const names = everyone.map(first), out = []; let skip = false;
+  for (const raw of String(text || "").split(/\n+/)) {
+    const line = raw.replace(/\*\*/g, "").trim(), m = line.match(/^[-–•]?\s*([^\s:]{1,40})[^:]{0,30}?\s*:\s*(.*)$/), who = m && names.concat("Directeur").find(n => n.toLowerCase() === m[1].toLowerCase());
+    if (who) skip = who !== first(me);
+    if (!skip && line) out.push(who ? m[2] : line);
+  }
+  const t = out.join(" ").trim();
+  return /^\W*rien\W*$/i.test(t) || !t ? "" : first(me) + " : " + t;
+}
+
+module.exports = { pick, choose, view, speaker, inject, own, MAX };

@@ -147,6 +147,7 @@ button:focus-visible, a:focus-visible, .obj:focus-visible, textarea:focus-visibl
 .onepage .card{ max-height:calc(94vh / var(--z)); }
 .card.staffCard{ max-width:1180px; padding:24px 28px; border:0; } .staffCard .panHead{ margin-bottom:6px; } .staffCard .panHead h2{ font-size:28px; margin:0; } .staffCard .secHead{ margin:14px 0 8px; }
 .staffCard .cards{ grid-template-columns:repeat(auto-fill,minmax(330px,1fr)); gap:8px 10px; } .staffCard .pcard{ padding:7px 10px 7px 7px; } .staffCard .pcard>span:nth-child(2){ flex:1; min-width:0; display:grid; line-height:1.25; }
+.staffCard .job{ display:-webkit-box; -webkit-line-clamp:2; -webkit-box-orient:vertical; overflow:hidden; } .capSel{ display:flex; align-items:center; gap:8px; font-size:15px; color:var(--dim); } .capSel select{ min-height:44px; padding:0 10px; font:inherit; font-weight:600; color:var(--ink); background:var(--line); border:0; border-radius:8px; }
 .hireBtn{ flex:none; min-height:36px; padding:0 12px; font-size:14px; font-weight:600; border-radius:8px; background:var(--line); color:var(--ink); } .hireBtn.go{ background:none; box-shadow:inset 0 0 0 1px var(--accent); color:var(--accent); } .hireBtn:hover{ filter:brightness(1.25); }
 .helpRows .row{ display:grid; grid-template-columns:110px minmax(0,1fr); font-size:15px; } .helpRows .r{ font-weight:500; } .card .rpbtn.choice{ width:100%; text-align:center; }
 

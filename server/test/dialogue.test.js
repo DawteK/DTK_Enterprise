@@ -19,7 +19,7 @@ after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) aw
 test("chacun reçoit les mêmes règles de conversation, en dernier, et l'échange qui précède", async () => {
   for (const [who, more] of [["noemie"], ["helene"], ["dimitri"], ["reunion", { people: ["noemie", "helene"] }]]) {
     calls = []; await rp(who, talk, more);
-    assert.ok(calls[0].system.endsWith(RULES), who); assert.equal(calls[0].messages.length, 2);
+    assert.ok(calls[0].system.endsWith(RULES), who); assert.equal(calls[0].messages.length, who === "reunion" ? 1 : 2);
     assert.doesNotMatch(calls[0].system, /propose de faire venir la bonne personne|prendre des initiatives/);
     assert.ok(calls[0].max_tokens >= 700);
   }
@@ -37,7 +37,6 @@ test("après une action, rien n'est dit deux fois", async () => {
   const end = "*Attend, les mains jointes.* La proposition de +30 000 de fonds est affichée. Elle n'est pas encore appliquée. Dites-moi « oui » pour la valider, ou « non » pour l'annuler.";
   assert.equal(join(start, end), "*Hésite un instant.* " + end.replace(/^\*[^*]+\* /, ""));
   assert.equal(join("Il reste 25 000 de fonds.", "Il reste 55 000 de fonds."), "Il reste 25 000 de fonds. Il reste 55 000 de fonds.");
-  assert.equal(join("Noémie : C'est noté dans le carnet.\nHélène : La fusée tiendra.", "Noémie : C'est bien noté dans le carnet.", true), "Hélène : La fusée tiendra.\nNoémie : C'est bien noté dans le carnet.");
   calls = []; ai = [{ stop_reason: "tool_use", content: [{ type: "text", text: "Je le note." }, { type: "tool_use", id: "t", name: "noter", input: { genre: "note", texte: "x" } }] }, say("C'est fait.")];
   await rp("noemie", [{ role: "user", content: "Note x" }]);
   assert.match(JSON.stringify(calls[1].messages.at(-1)), /vient d'entendre : « Je le note\. »/);
@@ -57,9 +56,10 @@ test("après une pause, elle sait que du temps a passé", () => {
   assert.equal(pause(0), ""); assert.equal(pause(1e9, 1e9 + 60000), ""); assert.match(pause(1e9, 1e9 + 9 * 3600000), /9 heures/); assert.match(pause(1e9, 1e9 + 50 * 3600000), /2 jours/);
 });
 test("réunion : Noémie peut y proposer un changement, et chacun s'en souvient ensuite en tête-à-tête", async () => {
-  calls = []; ai = [say("Noémie : Je prépare ça.\nHélène : Prenez la capsule.")];
-  await rp("reunion", [{ role: "user", content: "Quel étage choisir ?" }], { people: ["noemie", "helene"] });
-  assert.ok(calls[0].tools.some(t => t.name === "propose_ksp"));
+  calls = []; await rp("reunion", [{ role: "user", content: "Mets 5000 de fonds" }], { people: ["noemie", "helene"] });
+  assert.match(calls[0].system, /^Tu es Noémie/); assert.ok(calls[0].tools.some(t => t.name === "propose_ksp"));
+  calls = []; await rp("reunion", [{ role: "user", content: "Quel étage choisir ?" }], { people: ["noemie", "helene"] });
+  assert.match(calls[0].system, /^Tu es Hélène/); assert.ok(!calls[0].tools.some(t => t.name === "propose_ksp"));
   calls = []; await rp("helene", talk); assert.match(calls[0].system, /DERNIÈRE RÉUNION.*Quel étage choisir/);
   calls = []; await rp("dimitri", talk); assert.doesNotMatch(calls[0].system, /DERNIÈRE RÉUNION/);
 });
@@ -75,8 +75,10 @@ test("question de fond : chaque employé répond en détail avec son métier, en
     calls = []; await rp(who, q); assert.ok(calls[0].system.includes(DEEP), who); assert.match(calls[0].system, /Ta façon de raisonner : tu /); assert.equal(calls[0].max_tokens, 1400);
     calls = []; await rp(who, hi); assert.ok(!calls[0].system.includes(DEEP), who); assert.equal(calls[0].max_tokens, 700);
   }
-  calls = []; await rp("reunion", q, { people: ["helene", "dimitri"] }); assert.match(calls[0].system, /Question de fond : de 2 à 5 répliques/); assert.match(calls[0].system, /tu compares les moteurs/);
-  calls = []; await rp("reunion", hi, { people: ["helene", "dimitri"] }); assert.match(calls[0].system, /De 1 à 4 répliques/); assert.doesNotMatch(calls[0].system, /tu compares les moteurs/);
+  calls = []; const j = await rp("reunion", q, { people: ["helene", "dimitri"] }); assert.match(calls[0].system, /^Tu es Dimitri/); assert.ok(calls[0].system.includes(DEEP)); assert.deepEqual(j.next, ["helene"]);
+  calls = []; ai = [say("Dimitri a raison, mais la masse compte.")]; const k = await rp("reunion", q.concat({ role: "assistant", content: j.reply }), { people: ["helene", "dimitri"], suite: j.next });
+  assert.match(calls[0].system, /^Tu es Hélène/); assert.ok(!calls[0].system.includes(DEEP)); assert.match(calls[0].messages.at(-1).content, /Dimitri : Bien\./); assert.equal(k.reply, "Hélène : Dimitri a raison, mais la masse compte."); assert.deepEqual(k.next, []);
+  const h = await (await fetch(base + "/api/rp/history?company=d&character=reunion")).json(); assert.equal(h.messages.at(-1).content, j.reply + "\n" + k.reply);
 });
 test("modèle : rien ne change sans son choix, l'expert ne sert qu'aux questions de fond, et chacun à son prix", async () => {
   const q = [{ role: "user", content: "Quel moteur choisir ?" }], hi = [{ role: "user", content: "Bonjour" }];

@@ -52,10 +52,11 @@ const STYLE = {
   amara: "Contrôle de mission : autorité tranquille, voix chaude que tout le monde suit, phrases courtes et sûres.",
   marco: "Sécurité informatique : jeune, décontracté, direct, parle peu et sans détour."
 };
-function style(role, p) {
+// character : le caractère d'une recrue, qui n'a pas de ligne dans STYLE.
+function style(role, p, character) {
   const known = [];
   for (const [n, how] of NAMES) if (new RegExp("(^|[^\\p{L}])" + n + "(?!\\p{L})", "u").test(p.text)) known.push(n.replace("s?", "") + " se dit « " + how + " »");
-  return BASE + (STYLE[role === "secretary" ? "noemie" : role] || "Collègue de bureau : naturel, avenant, sûr de son métier.") +
+  return BASE + (STYLE[role === "secretary" ? "noemie" : role] || "Collègue de bureau : " + (character || "naturel, avenant, sûr de son métier") + ".") +
     (p.cues.length ? " Jeu pour cette réplique, à faire entendre sans jamais le dire : " + p.cues.join(" ; ").slice(0, 300) + "." : "") +
     (known.length ? " Prononciation : " + known.join(", ") + "." : "");
 }
