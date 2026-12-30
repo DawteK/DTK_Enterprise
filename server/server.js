@@ -334,7 +334,7 @@ app.post("/api/rp", async (req, res) => {
 app.get("/api/rp/history", (req, res) => {
   const company = req.query.company || "", character = req.query.character || "";
   res.set("Cache-Control", "no-store");
-  res.json({ messages: store.getMemory(company, character), memory: store.getFacts(company, character, 50), stats: store.getMemoryStats(company, character) });
+  res.json({ messages: store.getMemory(company, character), stats: store.getMemoryStats(company, character) });
 });
 app.get("/api/rp/memory", (req, res) => {
   const company = req.query.company || "", character = req.query.character || "";
