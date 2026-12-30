@@ -77,4 +77,18 @@ function add(actual){
   u[m] = num(u[m]) + num(actual);
   write(usagePath, u);
 }
-module.exports = { spent, reserved, state, reserve, settle, release, add };
+function estimateAudioDurationMs(byteLength, declaredDurationMs, maxDurationMs) {
+  const max = Number(maxDurationMs);
+  const limit = Number.isFinite(max) && max >= 1000 ? max : 10 * 60 * 1000;
+  const declared = Number(declaredDurationMs);
+  if (Number.isFinite(declared) && declared > 0) {
+    if (declared > limit) return { ok:false, durationMs:declared, source:"measured" };
+    return { ok:true, durationMs:Math.max(1000, declared), source:"measured" };
+  }
+  // Compatibilité avec les anciens clients : repli approximatif pour l'audio compressé.
+  const bytes = num(byteLength);
+  const fallback = Math.max(1000, Math.ceil(bytes / 2000) * 1000);
+  if (fallback > limit) return { ok:false, durationMs:fallback, source:"estimated" };
+  return { ok:true, durationMs:fallback, source:"estimated" };
+}
+module.exports = { spent, reserved, state, reserve, settle, release, add, estimateAudioDurationMs };
