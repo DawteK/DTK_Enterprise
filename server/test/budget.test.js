@@ -31,3 +31,25 @@ test("budget ledger reserves, blocks concurrent overcommit, settles and releases
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("STT cost estimation uses measured duration and rejects long audio", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-budget-audio-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "budget.js"), path.join(tmp, "budget.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const b = require("./budget");
+      const measured = b.estimateAudioDurationMs(16000, 120000, 600000);
+      assert.deepEqual(measured, {ok:true, durationMs:120000, source:"measured"});
+      const tooLong = b.estimateAudioDurationMs(16000, 900000, 600000);
+      assert.equal(tooLong.ok, false);
+      const fallback = b.estimateAudioDurationMs(4000, undefined, 600000);
+      assert.equal(fallback.durationMs, 2000);
+      assert.equal(fallback.source, "estimated");
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "STT duration estimator test failed");
+  } finally {
+    fs.rmSync(tmp, { recursive: true, force: true });
+  }
+});
