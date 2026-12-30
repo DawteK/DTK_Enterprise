@@ -67,6 +67,6 @@ function stage(text, woman) {
   t = oral(t); if (!t) return "";
   return t[0].toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? "" : ".");
 }
-const TELL = "Récit d'une mise en scène, comme dans un livre audio : une seule phrase courte, dite à mi-voix, douce, posée et complice, un peu plus basse et plus feutrée qu'une réplique. Tu racontes ce que fait le personnage, tu ne joues pas sa réplique. Français de France, débit naturel, sans silence au début ni à la fin.";
+const TELL = "Récit d'une mise en scène, comme dans un livre audio : dite à mi-voix, douce et complice, vivante d'un bout à l'autre, un peu plus basse et plus feutrée qu'une réplique. Tu racontes ce que fait le personnage, tu ne joues pas sa réplique. Français de France, débit de conversation, sans traîner ni marquer les virgules, même si la phrase est longue, sans silence au début ni à la fin.";
 const FOLLOW = " Cette phrase continue une réplique déjà commencée : enchaîne dans le même élan, même énergie et même hauteur de voix, sans reprendre un ton d'ouverture.";
 module.exports = { prepare, style, stage, TELL, FOLLOW };

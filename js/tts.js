@@ -29,13 +29,18 @@
   // suivants se préparent. Un geste en tête de phrase est raconté, puis joué dans la phrase qui le suit.
   var FIRST = 45, SECOND = 170, REST = 320;
   function pieces(t, tell) {
-    var parts = t.match(/[\s\S]+?(?:[.!?…]+["»*]*(?=\s+["«*A-ZÀ-ÖØ-Þ\d])|$)/g) || [t], out = [], cur = "", size = 0;
+    // Un bloc entre *astérisques* reste entier, même s'il contient plusieurs phrases.
+    var parts = t.match(/(?:\*[^*]*\*|[^*]|\*(?![^*]*\*))+?(?:[.!?…]+["»*]*(?=\s+["«*A-ZÀ-ÖØ-Þ\d])|$)/g) || [t], out = [], cur = "", size = 0;
     var push = function () { if (cur) { out.push({ text: cur }); size++; } cur = ""; };
     parts.forEach(function (p) {
       p = p.trim(); if (!p) return;
       if (cur && /(^|\s)(M|MM|Mme|Dr|St|n°|[A-Z])\.$/.test(cur)) { cur += " " + p; return; }   // « M. Dupont » n'est pas une fin de phrase
       var g = tell && /^\*([^*]+)\*/.exec(p);
-      if (g) { push(); out.push({ text: g[1].trim(), recit: true }); cur = p; return; }
+      if (g) {
+        push(); cur = p;
+        (g[1].match(/[\s\S]+?(?:[.!?…]+(?=\s)|$)/g) || []).forEach(function (r) { if (r.trim()) out.push({ text: r.trim(), recit: true }); });
+        return;
+      }
       var all = cur ? cur + " " + p : p, bare = cur.replace(/\*[^*]*\*/g, "").trim().length;
       if (bare && (!size ? bare >= FIRST : all.length > (size === 1 ? SECOND : REST))) { push(); cur = p; }
       else cur = all;
@@ -129,7 +134,7 @@
         var late = asked[i + 1].at + 600 + pace * asked[i + 1].size - Date.now() - cut.long * 1000, till = Date.now() + Math.min(700, late);
         while (Date.now() < till && !asked[i + 1].ready) { await nap(40); if (!live()) return; }
       }
-      var gap = !begun ? 0 : list[i - 1].recit || list[i].recit ? AFTER_TOLD : BREATH, at = Math.max(c.currentTime + 0.02, end + gap);
+      var gap = !begun ? 0 : !list[i - 1].recit !== !list[i].recit ? AFTER_TOLD : BREATH, at = Math.max(c.currentTime + 0.02, end + gap);
       if (begun) holes.push(Math.round((at - end) * 1000));
       var s = c.createBufferSource(), g = c.createGain(); s.buffer = b; g.gain.value = list[i].recit ? LOW : 1;
       s.connect(g).connect(c.destination); s.start(at, cut.from, cut.long); end = at + cut.long; playing.push(s); last = s;
