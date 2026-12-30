@@ -379,7 +379,7 @@ app.post("/api/tts", async (req, res) => {
           instructions: ttsStyle(role)
         })
       });
-      if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI TTS : " + t.slice(0, 300) }); }
+      if (!r.ok) { const t = await r.text(); budgetLedger.release(ttsHold.id); return res.status(502).json({ error: "OpenAI TTS : " + t.slice(0, 300) }); }
       audio = Buffer.from(await r.arrayBuffer());
     } else {
       const key = process.env.ELEVENLABS_API_KEY;
@@ -389,7 +389,7 @@ app.post("/api/tts", async (req, res) => {
         headers: { "content-type": "application/json", "xi-api-key": key },
         body: JSON.stringify({ text, model_id: process.env.TTS_MODEL_11 || "eleven_multilingual_v2" })
       });
-      if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "ElevenLabs : " + t.slice(0, 300) }); }
+      if (!r.ok) { const t = await r.text(); budgetLedger.release(ttsHold.id); return res.status(502).json({ error: "ElevenLabs : " + t.slice(0, 300) }); }
       audio = Buffer.from(await r.arrayBuffer());
     }
     budgetLedger.settle(ttsHold.id, ttsEstimate);
@@ -420,7 +420,7 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     const r = await fetch("https://api.openai.com/v1/audio/transcriptions", {
       method: "POST", headers: { authorization: "Bearer " + key }, body: form
     });
-    if (!r.ok) { const t = await r.text(); return res.status(502).json({ error: "OpenAI STT : " + t.slice(0, 300) }); }
+    if (!r.ok) { const t = await r.text(); budgetLedger.release(sttHold.id); return res.status(502).json({ error: "OpenAI STT : " + t.slice(0, 300) }); }
     const j = await r.json();
     // Coût estimé : ~0,006 $/min ; on approxime la durée depuis la taille (opus ~16 ko/s).
     budgetLedger.settle(sttHold.id, sttEstimate);
