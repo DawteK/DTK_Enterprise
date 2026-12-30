@@ -30,7 +30,7 @@ Le fichier `server/.env.example` est copié vers `server/.env` au premier démar
 - `ELEVENLABS_API_KEY` : synthèse vocale ElevenLabs si ce fournisseur est sélectionné.
 - `TTS_PROVIDER` : `none`, `openai` ou `elevenlabs`.
 
-Les clés restent dans `server/.env`, exclu de Git. Chaque transaction externe peut être facturée par son fournisseur ; chaque joueur utilise et paie ses propres clés.
+Les clés restent dans `server/.env`, exclu de Git. Chaque transaction externe peut être facturée par son fournisseur ; chaque joueur utilise et paie ses propres clés. L'API locale refuse les requêtes de navigateur provenant d'une autre origine ; l'interface doit être ouverte depuis l'adresse locale fournie par DTK. Le pont Python et les clients natifs restent autorisés.
 
 ## Ce que contient l'application
 
