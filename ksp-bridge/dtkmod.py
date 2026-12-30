@@ -35,8 +35,9 @@ def _load_token():
     if not token_path:
         cfg = configparser.ConfigParser()
         cfg.read(CONFIG_PATH, encoding="utf-8")
+        token_path = cfg.get("ksp", "token_file", fallback="").strip() or None
         root = os.environ.get("KSP_ROOT") or cfg.get("ksp", "ksp_root", fallback="")
-        if root:
+        if not token_path and root:
             token_path = os.path.join(root, "GameData", "DTKEnterprise", "bridge.token")
     if not token_path or not os.path.isfile(token_path):
         raise RuntimeError("jeton KSP absent : configure ksp_root ou DTK_KSP_TOKEN_FILE")
