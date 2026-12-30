@@ -29,10 +29,11 @@
     try {
       const response = await fetch("/api/rapport/envoi", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ enabled: !toggle.dataset.enabled || toggle.dataset.enabled !== "true" }) });
       const result = await response.json();
+      if (!response.ok) throw new Error(result.error || "Échec de la modification du réglage.");
       toggle.dataset.enabled = String(!!result.enabled);
       toggle.textContent = result.enabled ? "Désactiver l'envoi privé" : "Activer l'envoi privé";
       status.textContent = result.error || (result.enabled ? "Envoi automatique activé." : "Envoi automatique désactivé.");
-    } catch (_) { status.textContent = "Impossible de joindre le serveur DTK."; }
+    } catch (error) { status.textContent = error.message || "Impossible de joindre le serveur DTK."; }
     finally { toggle.disabled = false; }
   });
   const close = makeButton("Fermer", () => dialog.close());
