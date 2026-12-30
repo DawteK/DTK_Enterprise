@@ -231,14 +231,25 @@ app.post("/api/rp", async (req, res) => {
   const ctx = { director, company, secretaryName, secretaryGender };
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
-  const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) })); // contexte réduit -> réponse plus rapide (la mémoire durable reste complète côté serveur)
+  const msgs = (messages || []).slice(-16).map(m => ({ role: m.role === "assistant" ? "assistant" : "user", content: String(m.content || "").slice(0, 2000) }));
+  // L'historique serveur n'est plus remplacé par la seule fenêtre du navigateur.
+  // Les souvenirs sont extraits localement, sans transaction IA supplémentaire.
+  let mergedHistory = msgs.slice();
+  let memoryContext = "";
+  try {
+    mergedHistory = store.mergeMessages(store.getMemory(company, character), msgs);
+    store.rememberFacts(company, character, msgs);
+    memoryContext = store.buildMemoryContext(company, character);
+  } catch (e) {
+    console.warn("[DTK memory] persistence unavailable:", e.message);
+  }
   const model = process.env.MODEL || "claude-3-5-haiku-latest";
   const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
   const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
+  const system = sysFor(p, ctx) + memoryContext + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
@@ -297,7 +308,7 @@ app.post("/api/rp", async (req, res) => {
         const reply = actions.length
           ? "J’ai préparé l’action demandée. Le budget API vient toutefois d’être atteint ; je m’arrête ici pour éviter une transaction supplémentaire."
           : "Le budget API vient d’être atteint. Je m’arrête ici pour éviter une transaction supplémentaire.";
-        try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+        try { store.setMemory(company, character, mergedHistory.concat([{ role: "assistant", content: reply }])); } catch (e) {}
         try { events.record({ type: "rp", source: "employee", title: "Échange interrompu par le budget", detail: "Second appel API évité pour préserver le budget mensuel." }); } catch (e) {}
         return res.json({ reply, actions });
       }
@@ -307,7 +318,7 @@ app.post("/api/rp", async (req, res) => {
     let reply = ((j.content || []).filter(c => c.type === "text").map(c => c.text).join("")) || "";
     if (!reply.trim()) reply = actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
-    try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+    try { store.setMemory(company, character, mergedHistory.concat([{ role: "assistant", content: reply }])); } catch (e) {}
     try { events.record({ type: "rp", source: "employee", title: "Échange avec " + p.name, detail: "Conversation avec " + (director || "le directeur") + " — " + (p.dept || "Équipe") + "." }); } catch (e) {}
     res.json({ reply, actions });
   } catch (e) { res.status(e.budgetBlocked ? 402 : 502).json({ error: e.message || "appel API échoué" }); }
@@ -315,7 +326,20 @@ app.post("/api/rp", async (req, res) => {
 
 // Historique mémorisé d'un personnage (reprise multi-appareils via le serveur).
 app.get("/api/rp/history", (req, res) => {
-  res.json({ messages: store.getMemory(req.query.company || "", req.query.character || "") });
+  const company = req.query.company || "", character = req.query.character || "";
+  res.set("Cache-Control", "no-store");
+  res.json({ messages: store.getMemory(company, character), memory: store.getFacts(company, character, 50), stats: store.getMemoryStats(company, character) });
+});
+app.get("/api/rp/memory", (req, res) => {
+  const company = req.query.company || "", character = req.query.character || "";
+  res.set("Cache-Control", "no-store");
+  res.json({ facts: store.getFacts(company, character, 50), stats: store.getMemoryStats(company, character) });
+});
+app.delete("/api/rp/memory/:id", (req, res) => {
+  const company = String(req.body && req.body.company || "").slice(0, 60);
+  const character = String(req.body && req.body.character || "").slice(0, 40);
+  const ok = store.deleteFact(company, character, req.params.id);
+  res.json({ ok });
 });
 app.post("/api/rp/forget", (req, res) => {
   const b = req.body || {};
