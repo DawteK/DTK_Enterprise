@@ -809,7 +809,7 @@ function rpDoActions(actions){
     const inp=a.input||{};
     if(a.name==="open_panel"){
       const p=inp.panel;
-      if(["bureau","mission","fusees","finances","equipage"].includes(p)) window.DTK_BUREAU.open(p);
+      if(["bureau","mission","fusees","reseau","finances","equipage"].includes(p)) window.DTK_BUREAU.open(p);
       else if(p==="personnel") openStaff();
       else if(p==="carnet") openCarnet();
       else if(p==="entreprise") openFirm();

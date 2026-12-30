@@ -21,6 +21,7 @@
     <button data-view="bureau">Bureau</button>
     <button data-view="mission">Mission</button>
     <button data-view="fusees">Fusées</button>
+    <button data-view="reseau">Réseau</button>
     <button data-view="finances">Finances</button>
     <button data-view="equipage">Équipage</button>
   </nav>
@@ -73,6 +74,12 @@
   <div data-pane="plans" id="plans" hidden></div>
   <div data-pane="hangar" hidden><section class="fleetBox" id="kspHangar" hidden></section></div>
   <div data-pane="flotte" hidden><section class="fleetBox" id="kspFleet" hidden></section></div>
+</section>
+<section class="pan" id="v-reseau" aria-label="Réseau" hidden>
+  <div id="netHead"></div>
+  <div class="tabs" id="netTabs" role="group" aria-label="Rubriques du réseau"><button data-tab="carte" aria-pressed="true">Carte</button><button data-tab="telecom" aria-pressed="false">DTK Télécom</button></div>
+  <div data-pane="carte" id="netMap"></div>
+  <div data-pane="telecom" id="netTowns" hidden></div>
 </section>
 <section class="pan" id="v-finances" aria-label="Finances" hidden><div id="money"></div></section>
 <section class="pan" id="v-equipage" aria-label="Équipage" hidden>

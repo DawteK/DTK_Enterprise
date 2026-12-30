@@ -20,6 +20,7 @@ l'emportent. Lis le README pour l'installation.
 import argparse, configparser, os, sys, time, glob, json, threading
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
+import commnet
 import craft as craftmod
 import atelier as ateliermod
 import etude as etudemod
@@ -364,7 +365,7 @@ def build_state(cfg):
     if save_path:
         s = _read_cached(save_path, savemod.read_save)
         if s:
-            data["save"] = {k: v for k, v in s.items() if k not in ("parts", "techs")}   # la page reçoit l'atelier, pas la liste brute
+            data["save"] = {k: v for k, v in s.items() if k not in ("parts", "techs", "net")}   # la page reçoit l'atelier, pas la liste brute
             try:
                 data["atelier"] = _workshop(s, index, ksp_root(cfg), *owned(s, index, save_name))
             except Exception as e:
@@ -399,9 +400,12 @@ def build_state(cfg):
     addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
     career = _career(save_name)
     l = livemod.read_live(address=addr, watch=career.watch())
-    contracts = l.pop("contracts", None)
-    if contracts and (dtkmod.state(1) or {}).get("folder", save_name or "").lower() != (save_name or "").lower():
-        contracts = None     # le jeu a ouvert une autre partie que celle de ce bureau
+    contracts, net = l.pop("contracts", None), l.pop("network", None)
+    if (contracts or net) and (dtkmod.state(1) or {}).get("folder", save_name or "").lower() != (save_name or "").lower():
+        contracts = net = None     # le jeu a ouvert une autre partie que celle de ce bureau
+    if data.get("save"):
+        try: data["network"] = commnet.network(s.get("net"), net, index, owned(s, index, save_name)[0], rss)
+        except Exception as e: data["network_note"] = str(e)[:100]
     data["live"] = l
     lt = livemod.summary_fr(l)
     if lt:

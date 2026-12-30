@@ -60,6 +60,7 @@ reseau.onTrouble(t => rapport.note("Réseau", t));
 const immersion = require("./immersion"); // les mots de l'équipe : jamais ceux du jeu
 const simulation = require("./simulation"); // calcul des fusées, pour toute l'équipe
 const entreprise = require("./entreprise"); // parts de l'entreprise et contrats signés, les mêmes pour toute l'équipe
+const telecom = require("./telecom"); // DTK Télécom : villes et abonnés, d'après la couverture calculée par le pont
 const univers = require("./univers"); // ce que la conversation fait naître, les liens entre les gens et les histoires
 const plans = require("./plans"); // plans de fusées : dessinés par un ingénieur, construits par le directeur
 simulation.connect(setup.calcPort, () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null);
@@ -178,6 +179,7 @@ app.post("/api/ksp", (req, res) => {
   const picked = setup.choice().save;
   if ((picked || setup.choice().game) && b.data && b.data.save && b.data.save_name !== picked) return res.json({ ok: false }); // envoi parti avant un changement de partie
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
+  nd.telecom = telecom.view(nd.network);
   kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
   moments.add(b.summary);
   store.addPoint(setup.choice().game, nd.save);
@@ -254,7 +256,7 @@ const OFFICE_LABEL = {
 };
 function officeTools() {
   return [
-    { name: "open_panel", description: "Ouvrir un dossier sur l'écran du bureau, pour le directeur : mission (profil du vol, journal), fusees (atelier et ses pièces disponibles, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble), carnet (tes notes et rappels), entreprise (parts de chacun et contrats signés), univers (la vie de la maison), archives (copies des registres), personnel (qui fait quoi, embaucher, renvoyer).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "carnet", "entreprise", "univers", "aide", "archives"] } }, required: ["panel"] } },
+    { name: "open_panel", description: "Ouvrir un dossier sur l'écran du bureau, pour le directeur : mission (profil du vol, journal), fusees (atelier et ses pièces disponibles, hangar, flotte), reseau (relais, engins reliés, couverture, villes et abonnés de DTK Télécom), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble), carnet (tes notes et rappels), entreprise (parts de chacun et contrats signés), univers (la vie de la maison), archives (copies des registres), personnel (qui fait quoi, embaucher, renvoyer).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "reseau", "finances", "equipage", "personnel", "carnet", "entreprise", "univers", "aide", "archives"] } }, required: ["panel"] } },
     { name: "montrer_quetes", description: "Mettre en avant à l'écran les contrats en cours.", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "lire_tableau_de_bord", description: "Mettre en avant le tableau de bord de l'entreprise (fonds, science, flotte).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "journal", description: "Écrire une ligne dans le journal de bord de l'entreprise : seulement un fait réel, donné par le directeur ou par les relevés.", input_schema: { type: "object", properties: { texte: { type: "string" } }, required: ["texte"] } },
