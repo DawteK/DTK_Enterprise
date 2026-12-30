@@ -18,7 +18,7 @@ const UNITS = [[/m\/s²|m\/s2/, "mètres par seconde carrée"], [/m\/s/, "mètre
 function oral(t) {
   let s = " " + t + " ";
   s = s.replace(/(\d)[\s\u00a0\u202f'’](?=\d{3}(?!\d))/g, "$1");                       // 25’000 et 25 000 : un seul nombre
-  s = s.replace(/√\s*(\d+(?:[.,]\d+)?)/g, "$1 fonds").replace(/(\d)\s*√/g, "$1 fonds").replace(/√/g, "fonds");
+  s = s.replace(/[√$]\s*(\d+(?:[.,]\d+)?)/g, "$1 dollars").replace(/(\d)\s*[√$]/g, "$1 dollars").replace(/[√$]/g, "dollars");
   s = s.replace(/(\d)\.(\d)/g, "$1,$2");
   s = s.replace(/\bT\s*\+\s*(?=\d)/g, "T plus ").replace(/\bT\s*[-−–]\s*(?=\d)/g, "T moins ");
   for (const [u, w] of UNITS) s = s.replace(new RegExp("(\\d)[\\s\\u00a0\\u202f]*" + u.source + "(?![\\p{L}\\d/²])", "gu"), "$1 " + w);

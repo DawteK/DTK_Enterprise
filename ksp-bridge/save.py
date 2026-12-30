@@ -133,7 +133,7 @@ def summary_fr(s):
         return ""
     bits = []
     econ = []
-    if s.get("funds") is not None: econ.append(f"fonds {s['funds']:.0f}")
+    if s.get("funds") is not None: econ.append(f"caisse {s['funds']:.0f} $")
     if s.get("science") is not None: econ.append(f"science {s['science']:.0f}")
     if s.get("reputation") is not None: econ.append(f"réputation {s['reputation']:.0f}")
     if econ:

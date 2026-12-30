@@ -366,7 +366,7 @@ def text(v):
     alt = "" if v["orbit"] or not v["alt"] else f" Sommet ESTIMÉ {etude.span(v['alt'])}."
     return (f"PLAN PRÊT ET AFFICHÉ : « {v['title']} ». C'est un plan : le directeur construit lui-même la fusée au hangar, rien n'y a été posé.\n"
             "PIÈCES, de haut en bas : " + " | ".join(f"{x['n']} × {x['title']}" for x in v["parts"]) + ".\n"
-            f"CHIFFRES : {n(v['mass'], 2)} t, {n(v['height'], 1)} m de haut, {v['count']} pièces, {n(v['cost'])} fonds, delta-v {n(v['dv'])} m/s, poussée au départ {n(v['twr'], 1)} fois son poids.{alt}\n"
+            f"CHIFFRES : {n(v['mass'], 2)} t, {n(v['height'], 1)} m de haut, {v['count']} pièces, {n(v['cost'])} $, delta-v {n(v['dv'])} m/s, poussée au départ {n(v['twr'], 1)} fois son poids.{alt}\n"
             "ÉTAGES, dans l'ordre : " + " ; ".join(a for _, a in v["stages"]) + ".\nMONTAGE, à donner une étape à la fois s'il le demande : " + " ".join(f"{k}. {x}" for k, x in enumerate(v["steps"], 1)) + "\nCONTRÔLES : " + " ".join(c for _, c in v["checks"]) + ("\nREMARQUES : " + " ".join(v["notes"]) if v["notes"] else ""))
 
 
@@ -400,7 +400,7 @@ def plan(req, ctx):
         if t and orbit and t["s"]["gain"] < world["orbit"] * 1.1: notes.append("Orbite avec peu de marge : le pilotage doit être soigné.")
     if ctx.get("funds") is not None:
         price = cost(t["pile"]) + (t["fins"]["p"].get("cost", 0) * t["fins"]["n"] if t["fins"] else 0)
-        if price > ctx["funds"]: notes.insert(0, f"La caisse ne suffit pas : il manque {n(price - ctx['funds'])} fonds.")
+        if price > ctx["funds"]: notes.insert(0, f"La caisse ne suffit pas : il manque {n(price - ctx['funds'])} $.")
     motor = re.sub(r"\s+(Solid Fuel Booster|Liquid Fuel (Engine|Booster)|Liquid Engine)$", "", t["pile"][-1]["p"]["title"])
     title = ("Orbite" if orbit else f"Vol à {n(goal)} km" if goal else "Fusée sur mesure") + f", {motor}"
     v = draw(t, title, goal, orbit, crew, notes, ctx)

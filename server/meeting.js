@@ -19,7 +19,7 @@ function pick(people, ids, ctx) {
 }
 
 const EVERYONE = /\b(tout le monde|tous|toutes|chacun|vos avis|l equipe|tour de table)\b/;
-const CLERK = /\b(mets|mettez|mettre|ajoute[rz]?|retire[rz]?|enleve[rz]?|verse[rz]?|note[rz]?|rappell?e[rz]?|annule[rz]?|valide[rz]?)\b/;   // ce que seule la secrétaire sait faire
+const CLERK = /\b(mets|mettez|mettre|ajoute[rz]?|retire[rz]?|enleve[rz]?|verse[rz]?|note[rz]?|rappell?e[rz]?|annule[rz]?|valide[rz]?|appelle[rz]?|convoque[rz]?|(fais|faites|faire) venir|notaires?|avocate?s?|banquiere?s?|journalistes?)\b/;   // ce que seule la secrétaire sait faire
 const CRITICS = ["ingrid", "helene", "lea", "clara", "sofia"];   // sur une question de fond, un second regard
 
 /* Qui répond, dans l'ordre. c : { out, in } demandés par le directeur, deep, last (dernier à avoir parlé), waiting (celui dont la proposition attend un accord). */

@@ -12,10 +12,12 @@ const sound = w => {
   const s = String(w).toLowerCase();
   return plain(s.length > 3 ? s.replace(/e?s?$/, "") : s).replace(/ph/g, "f").replace(/y/g, "i").replace(/h/g, "").replace(/ck|c|q/g, "k").replace(/(.)\1+/g, "$1");
 };
+// Quelqu'un de l'extérieur s'appelle aussi par son métier : « maître », « le notaire ».
+const called = (x, w) => w.length > 4 && (plain(x.role).split(" ").includes(plain(w)) || (/^ma[îi]tre$/i.test(w) && /notaire|avocat/.test(plain(x.role))));
 function find(text, people) {
   const out = [];
   for (const w of String(text || "").split(/[^\p{L}]+/u)) {
-    const p = w && (/^secr[ée]taire$/i.test(w) ? people.find(x => x.id === "noemie") : people.find(x => first(x) && sound(first(x)) === sound(w)));
+    const p = w && (/^secr[ée]taire$/i.test(w) ? people.find(x => x.id === "noemie") : people.find(x => first(x) && sound(first(x)) === sound(w)) || people.find(x => x.visitor && called(x, w)));
     if (p && !out.includes(p.id)) out.push(p.id);
   }
   return out;

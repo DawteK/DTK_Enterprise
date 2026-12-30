@@ -92,7 +92,7 @@ def sheet(p):
         bits.append(f"poussée {n(p['maxThrust'] * asl / p['isp'])} kN au sol et {n(p['maxThrust'])} kN dans le vide, impulsion {n(asl)} s au sol et {n(p['isp'])} s dans le vide, ergols {' + '.join(p.get('fuel') or [])}")
     if p.get("air"): bits.append("moteur qui respire l'air : pas simulé ici")
     if p.get("crew"): bits.append(f"{n(p['crew'])} place(s)")
-    if p.get("cost"): bits.append(n(p["cost"]) + " fonds")
+    if p.get("cost"): bits.append(n(p["cost"]) + " $")
     return ", ".join(bits)
 
 
@@ -195,7 +195,7 @@ def study(req, ctx):
         return {"text": "\n".join(out + notes + ["Pas de moteur dans cette liste : seulement les fiches.", source])}
     s = _compute(sim.stack(got), ctx)
     out.append("CALCUL : " + " ".join(report(s, goal)))
-    if cost: out.append(f"Prix des pièces : {n(cost)} fonds" + (f", caisse {n(ctx['funds'])}." if ctx.get("funds") is not None else "."))
+    if cost: out.append(f"Prix des pièces : {n(cost)} $" + (f", caisse {n(ctx['funds'])} $." if ctx.get("funds") is not None else "."))
     if any(x["p"].get("crew") for x in got) and not any(x["p"].get("chute") for x in got): notes.append(_chute(ctx))
     if not any(x["p"].get("cmd") for x in got): notes.append("Ni capsule ni sonde : impossible à piloter telle quelle.")
     pile = [x for x in got if not x["side"]]

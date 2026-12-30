@@ -268,13 +268,14 @@ function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (S.hr&&S.hr.recru
 function staffStatus(id){ hrInit(); if(S.hr.status[id]) return S.hr.status[id]; const s=seedById(id); if(!s) return "active"; if(s.fired) return "fired"; if(s.start||s.recruit) return "active"; return "pool"; }
 function rosterAll(){ hrInit(); const rec=S.hr.recruits.filter(r=>!SEED_STAFF.some(s=>s.id===r.id)); return SEED_STAFF.concat(rec); }
 function rosterActive(){ return rosterAll().filter(p=>staffStatus(p.id)==="active"); }
+function rosterStaff(){ return rosterActive().filter(p=>!p.visitor); }   // sans les gens de l'extérieur, qui ne font que passer
 function rosterPool(){ return rosterAll().filter(p=>staffStatus(p.id)==="pool"); }
 function rosterFired(){ return rosterAll().filter(p=>staffStatus(p.id)==="fired"); }
 function syncStaff(id,patch){ try{ fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}); }catch(e){} }
 function hrFire(id){ const p=seedById(id); if(!p)return; hrInit(); S.hr.status[id]="fired"; S.hr.firedOn[id]=new Date().toLocaleDateString('fr-CH'); logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement)."); syncStaff(id,{status:"fired",firedOn:S.hr.firedOn[id]}); if(S.sfx)beep(200,.16,"sawtooth"); save(); }
 function hrHire(id){ const p=seedById(id); if(!p)return; hrInit(); const wasFired=staffStatus(id)==="fired"; S.hr.status[id]="active"; delete S.hr.firedOn[id]; logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+"."); syncStaff(id,Object.assign({},p,{status:"active"})); if(S.sfx)beep(680,.12,"sine"); save(); }
 const hrCap=()=>Math.min(17,Math.max(2,+S.hr.cap||8));
-function hrFull(){ if(rosterActive().length<hrCap()) return false; toast("L'équipe est au complet : "+hrCap()+" personnes au maximum. Ce nombre se change dans Menu, Personnel.","bad"); return true; }
+function hrFull(){ if(rosterStaff().length<hrCap()) return false; toast("L'équipe est au complet : "+hrCap()+" personnes au maximum. Ce nombre se change dans Menu, Personnel.","bad"); return true; }
 // Embauche ou départ que le directeur vient de valider : le serveur a créé la fiche, la page la range dans la partie.
 function hrApply(kind,f){
   hrInit();
@@ -282,6 +283,9 @@ function hrApply(kind,f){
   else{ if(!seedById(f.id)) S.hr.recruits.push(f); if(staffStatus(f.id)!=="active"||!S.hr.status[f.id]) hrHire(f.id); }
   render();
 }
+// Un notaire, une banquière : la fiche sert le temps de la visite, puis reste de côté pour la prochaine.
+function visitorIn(f){ hrInit(); const i=S.hr.recruits.findIndex(r=>r.id===f.id); if(i<0) S.hr.recruits.push(f); else S.hr.recruits[i]=f; S.hr.status[f.id]="active"; save(); }
+function visitorsOut(){ hrInit(); const here=rpPeople(); let n=0; S.hr.recruits.forEach(r=>{ if(r.visitor&&S.hr.status[r.id]==="active"&&!here.includes(r.id)){ S.hr.status[r.id]="visite"; n++; } }); if(n) save(); }
 // Validé d'un clic : la personne entre et se présente, ou s'en va.
 async function hrDecided(a){
   hrApply(a.kind,a.fiche);
@@ -294,7 +298,7 @@ async function hrDecided(a){
 async function openStaff(){
   hrInit();
   let jobs={}; try{ jobs=(await (await fetch("/api/equipe/taches?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).taches||{}; }catch(e){}
-  const act=rosterActive(), pool=rosterPool(), fired=rosterFired();
+  const act=rosterStaff(), pool=rosterPool(), fired=rosterFired();
   const man=!!(S.secretary&&S.secretary.gender==="h");
   const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${p.boss&&seedById(p.boss)?`<span>Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}${jobs[p.id]?`<span class="job" title="${esc(jobs[p.id].join("\n"))}">${jobs[p.id].length} tâche${jobs[p.id].length>1?"s":""} : ${esc(jobs[p.id].join(" ; "))}</span>`:""}${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
   const group=(t,l,f)=>l.length?`<h3 class="secHead">${t} <span>${l.length}</span></h3><ul class="cards">${l.map(f).join("")}</ul>`:"";
@@ -317,6 +321,15 @@ async function openCarnet(){
     ${l.length?`<ul class="carnet">${l.slice().reverse().map(x=>`<li class="${x.told?"past":""}"><div><b>${head(x)}</b><p>${esc(x.text)}</p></div><button class="hireBtn" data-del="${esc(x.id)}" aria-label="Rayer : ${esc(x.text.slice(0,40))}">Rayer</button></li>`).join("")}</ul>`:`<p class="note big">Le carnet est vide.</p>`}`,"staffCard");
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
   $("card").querySelectorAll("[data-del]").forEach(b=>b.onclick=async()=>{ await fetch("/api/carnet/remove",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||"",id:b.dataset.del})}).catch(()=>{}); openCarnet(); });
+}
+/* ===== parts de l'entreprise et contrats signés (server/entreprise.js) ===== */
+async function openFirm(){
+  let f={parts:[],actes:[]}; try{ f=await (await fetch("/api/entreprise?game="+encodeURIComponent(S.mem||"")+"&director="+encodeURIComponent(S.director||"")+"&secretary="+encodeURIComponent(secName()),{cache:"no-store"})).json(); }catch(e){}
+  const pct=n=>String(n).replace(".",",")+" %", day=t=>new Date(t).toLocaleDateString("fr-CH",{day:"2-digit",month:"2-digit",year:"numeric"});
+  openModal(`<div class="panHead"><div><h2>Parts et décisions</h2><p>Dis à ta secrétaire « je veux offrir des parts à Hélène » ou « créons un musée des fusées » : elle rédige, tu signes.</p></div><div class="headBtns"><button class="rpbtn" data-a="close">Fermer</button></div></div>
+    <ul class="shares">${f.parts.map(x=>`<li><span>${esc(x.name)}${x.boss?" <i>directeur</i>":""}</span><b>${pct(x.pct)}</b><em style="width:${Math.max(1,x.pct)}%"></em></li>`).join("")}</ul>
+    ${f.actes.length?`<ul class="carnet">${f.actes.map(x=>`<li><div><b>${esc(x.label)}, signé le ${day(x.at)}</b><p>${x.clauses.map(esc).join("<br>")}</p></div></li>`).join("")}</ul>`:`<p class="note big">Aucun contrat signé pour l'instant.</p>`}`,"staffCard");
+  $("card").querySelector('[data-a="close"]').onclick=closeModal;
 }
 // Un rappel échu : elle le dit de vive voix, même si elle avait quitté la pièce.
 setInterval(async()=>{
@@ -555,7 +568,7 @@ async function rpDoSend(txt){
 // ===== Réunion : plusieurs membres de l'équipe à la fois, Noémie comprise =====
 function rpTeam(){
   if(rpHere) return rpHere.map(id=>seedById(id)).filter(Boolean).map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name}),r:p.role}));
-  const act=rosterActive(), chosen=(Array.isArray(S.team)?S.team:[]).filter(id=>id!=="noemie"&&act.some(p=>p.id===id));
+  const act=rosterStaff(), chosen=(Array.isArray(S.team)?S.team:[]).filter(id=>id!=="noemie"&&act.some(p=>p.id===id));
   const ids=(chosen.length?chosen:act.filter(p=>p.id!=="noemie").map(p=>p.id)).slice(0,3);
   return ["noemie"].concat(ids).map(id=>act.find(p=>p.id===id)).filter(Boolean).map(p=>({id:p.id,n:rpDisplayName({id:p.id,n:p.name}),r:p.role}));
 }
@@ -598,6 +611,7 @@ function rpSettle(quick){
     rpHere=next;
     if(from!=="reunion"){ rpChar={id:"reunion",n:"Réunion",r:""}; rpMsgs=rpLoad("reunion"); if(m.reply) rpMsgs.push(Object.assign(told,{who:[from]}),{role:"assistant",content:lines.map(l=>l.n+" : "+l.t).join("\n"),who:[from]}); rpSaveMsgs("reunion"); }
   }
+  visitorsOut();
   rpThinking=false; rpError=""; window.DTK_BUREAU.speaking(null); rpView();
   if(quick) return;
   if(come.length) return rpArrive(come,m.said);
@@ -661,7 +675,7 @@ function rpMeet(){
 function rpSwitch(c){
   rpStopListen(); try{ window.DTK_TTS.stop(); }catch(e){}
   rpMoves=null; if(c.id!=="reunion") rpHere=null;
-  rpThinking=false; rpChar=c; rpPeople().forEach(id=>rpGone.delete(id)); rpMsgs=rpLoad(c.id); rpView(); rpSyncFromServer(c.id);
+  rpThinking=false; rpChar=c; visitorsOut(); rpPeople().forEach(id=>rpGone.delete(id)); rpMsgs=rpLoad(c.id); rpView(); rpSyncFromServer(c.id);
   if(!rpMsgs.length && c.id!=="reunion" && c.id!=="noemie") return rpIntro();
   setTimeout(()=>{ if(rpOpen && rpChar===c && !rpThinking) rpStartListen(); },300);   // mains libres : on enchaîne sans recliquer
 }
@@ -757,10 +771,12 @@ function rpDoActions(actions){
       if(["bureau","mission","fusees","finances","equipage"].includes(p)) window.DTK_BUREAU.open(p);
       else if(p==="personnel") openStaff();
       else if(p==="carnet") openCarnet();
+      else if(p==="entreprise") openFirm();
       else if(p==="aide") openAide();
       else if(p==="archives") openSaveMenu();
     }
     else if(a.name==="embauche"||a.name==="depart") hrApply(a.name==="depart"?"départ":"embauche",inp.fiche);
+    else if(a.name==="visiteur") visitorIn(inp.fiche);
     else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
     else if(a.name==="montrer_simulation") window.DTK_BUREAU.simulation(inp.etudes);
     else if(a.name==="montrer_plan") window.DTK_BUREAU.showPlan(inp.id);
@@ -870,6 +886,7 @@ $("t-staff").onclick=openStaff;
 $("t-rp").onclick=rpPicker;
 $("t-aide").onclick=openAide;
 $("t-carnet").onclick=openCarnet;
+$("t-firm").onclick=openFirm;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
 $("t-recit").onclick=()=>{ const on=!window.DTK_TTS.told(); window.DTK_TTS.setTold(on); render(); toast(on?"Les gestes en italique sont racontés à voix basse.":"Les gestes en italique restent écrits.","ok"); };
 $("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };

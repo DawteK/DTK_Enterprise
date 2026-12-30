@@ -157,10 +157,12 @@
       ?row(true,"GitHub : "+h(who),h((gh&&gh.msg)||"Tes parties sont enregistrées sur ton compte."),'<button class="hm-btn" data-a="ghout">Déconnecter</button>')
       :row(false,"GitHub (facultatif)",h((gh&&gh.msg)||"Retrouve tes parties sur tous tes ordinateurs."),'<button class="hm-btn" data-a="gh">Se connecter</button>')}</ul>`;
   }
+  const adult=()=>{ try{ return localStorage.getItem("dtk_adulte")==="1"; }catch(e){ return true; } };
   function homeHtml(){
     const none=!(now.rows.length+now.loose.length), first=!window.DTK_GAMES.list().length;
     const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Tes parties KSP, chacune avec son bureau. Choisis-en une pour entrer."}</p>`;
     if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Relance DTK, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
+    if(!adult()) return head+window.DTK_MAJ.note()+`<section class="hm-field"><label>Réservé aux 18 ans et plus</label><p>Tes employés parlent en adultes : humour noir, rivalités, alcool, sujets graves. Cette question ne revient pas.</p><div class="hm-actions"><button class="ob-next" data-a="adulte">J'ai 18 ans ou plus</button></div></section>`;
     const ready=!!st.anthropic;
     return head+window.DTK_MAJ.note()+repNote()+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
       `<div class="${none?"":"hm-cols"}"><div>`+(none?'<div class="hm-actions"><button class="ob-next" data-a="new">Créer ma première partie</button></div>':gamesHtml())+`</div>
@@ -306,6 +308,7 @@
     const g=id&&window.DTK_GAMES.list().find(x=>x.id===id);
     if(a==="play"&&g){ delete g.auto; return play(g); }
     if(a==="new") return begin(null);
+    if(a==="adulte"){ try{ localStorage.setItem("dtk_adulte","1"); }catch(e){} return draw(true); }
     if(a==="start"){ const r=now.rows.find(x=>x.save.name===id); return r&&begin(r.save); }
     if(a==="settings"){ view="settings"; setMsg={}; loadVoice(); loadModel(); }
     else if(a==="reprise"){ await api("/api/reprise/start",{}); rep={waiting:true}; window.open("/reprise","_blank"); }

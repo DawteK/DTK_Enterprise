@@ -296,6 +296,7 @@ h1,h2,h3{ font-weight:650; }
 .ka-tag{ font-size:12px; color:var(--dim); }
 .ka-label{ font-size:18px; font-weight:600; margin:2px 0; }
 .ka-calc,.ka-reason{ font-size:13px; color:var(--dim); overflow-wrap:anywhere; }
+.ka-clauses{ margin:6px 0; padding-left:18px; max-height:20vh; overflow:auto; font-size:14px; color:var(--ink); }
 .ka-calc b{ color:var(--ink); }
 .ka-rows{ display:grid; grid-template-columns:repeat(auto-fill,minmax(190px,1fr)); gap:6px 18px; margin:8px 0; }
 .ka-rows dt{ font-size:13px; color:var(--dim); } .ka-rows dd{ margin:0; font-size:15px; font-weight:600; }

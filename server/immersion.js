@@ -12,6 +12,8 @@ const MONEY = "(?=\\s+(?:(?:un|une|des|les|le|la|du|de|cette|ces|ce)\\s+)?(?:fon
 
 // Du plus précis au plus général : la fin ramasse tout ce que le début n'a pas prévu.
 const WORDS = [
+  // l'argent : une seule monnaie, le dollar
+  [/(\d)[ \u00a0\u202f]*(?:(?:en |de )?fonds(?![\p{L}])|√)/giu, "$1 $"], [/√[ \u00a0\u202f]*(\d[\d '’\u00a0\u202f]*(?:[.,]\d+)?)/g, (m, a) => a.trimEnd() + " $"], [/(?<![\p{L}])(fonds(?: :)?) (\d[\d'’\u00a0\u202f]*(?:[.,]\d+)?)(?![\d%])(?! ?\$)/giu, "$1 $2 $"],
   // les réponses du mod et du pont
   [/\bKSP est en pause parce que sa fenêtre n'est pas devant \([^)]*\)/g, "le centre spatial est à l'arrêt, plus rien n'y avance"],
   [/\bKSP ne répond pas(?: \(chargement en cours \?\))?/g, "le centre spatial ne répond pas"],

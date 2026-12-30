@@ -180,7 +180,7 @@ def summary_fr(live):
         return ""
     if "vessel" not in live:
         bits = ["Au centre spatial (aucun vaisseau en vol)."]
-        if "funds" in live: bits.append(f"Fonds : {live['funds']:.0f}.")
+        if "funds" in live: bits.append(f"Caisse : {live['funds']:.0f} $.")
         wr = live.get("warp_rate")
         if wr and wr > 1.5: bits.append(f"Temps accéléré ×{wr:g}.")
         return " ".join(bits)

@@ -66,6 +66,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     }
     await until("le pont embarqué lit les parties KSP", async () => { const s = await api("/api/ksp/saves"); return s.bridge && s.saves.length === 1 && s.saves[0].name === "Carrière été"; });
     await until("le mod se pose dans KSP", () => fs.existsSync(path.join(ksp, "GameData", "DTKEnterprise", "DTKEnterprise.dll")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTKEnterprise.cfg")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTK.png")));
+    await page.click('[data-a="adulte"]'); await page.waitForSelector("text=Préparation"); console.log("✓ 18 ans et plus, confirmé une fois");
     await page.screenshot({ path: path.join(shots, "1-avant-reprise.png") });
 
     // Le navigateur du joueur, avec ses parties.

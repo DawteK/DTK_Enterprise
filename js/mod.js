@@ -1,8 +1,9 @@
 "use strict";
 /* ===== DTK Enterprise — validation des actions dans KSP =====
    L'équipe propose, une carte montre exactement ce qui va se passer, et rien ne part
-   dans la partie sans « Valider » (ou un oui à la voix). Trois cartes : l'écriture dans
-   la sauvegarde (fonds, science, réputation), les réglages et le pilotage MechJeb, et l'équipe. */
+   dans la partie sans « Valider » (ou un oui à la voix). Quatre cartes : l'écriture dans
+   la sauvegarde (fonds, science, réputation), les réglages et le pilotage MechJeb, l'équipe,
+   et les contrats de l'entreprise, qui ne touchent pas à KSP. */
 (function(){
   const n=v=>(typeof v==="number")?v.toLocaleString("fr-CH",{maximumFractionDigits:2}):"—";
   const amt=(a,v)=>n(v)+(a.kind==="funds"&&typeof v==="number"?"\u00a0$":"");
@@ -28,7 +29,7 @@
           ${o.detail(a)}
         </div>
         <div class="ka-btns">
-          <button class="ka-yes" ${busy?"disabled":""}>${busy?o.busyText:"Valider"}</button>
+          <button class="ka-yes" ${busy?"disabled":""}>${busy?o.busyText:o.yes||"Valider"}</button>
           <button class="ka-no" ${busy?"disabled":""}>Refuser</button>
         </div>`;
       if(html===lastHtml) return;      // ne pas recréer les boutons sous le curseur
@@ -63,6 +64,9 @@
       end:a=>a.result }),
     card({ box:"teamAction", url:"/api/equipe", tag:"Équipe · ton accord est requis", busyText:"Un instant…", open:["pending"], done:a=>{ if(a.status==="done"&&a.by==="bouton") hrDecided(a); },
       detail:a=>`<div class="ka-reason">${esc([a.detail,a.reason&&"Motif : "+a.reason].filter(Boolean).join(". "))}</div>`,
+      end:a=>a.result }),
+    card({ box:"firmAction", url:"/api/entreprise", tag:"Contrat · à signer", yes:"Signer", busyText:"Un instant…", open:["pending"],
+      detail:a=>`${a.effect?`<div class="ka-calc">${esc(a.effect)}</div>`:""}<ul class="ka-clauses">${a.clauses.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>${a.reason?`<div class="ka-reason">Motif : ${esc(a.reason)}</div>`:""}`,
       end:a=>a.result })
   ];
   const refresh=()=>Promise.all(cards.map(r=>r()));

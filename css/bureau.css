@@ -127,7 +127,7 @@ button:focus-visible, a:focus-visible, .obj:focus-visible, textarea:focus-visibl
 /* ----- la conversation, en bas ----- */
 .talk{ z-index:5; display:flex; flex-direction:column; gap:12px; }
 .talk .kspAction{ position:static; margin:0; padding:16px 22px; background:var(--bar); border:2px solid var(--accent); border-radius:14px; animation:rise .3s ease; }
-.ka-tag, .ka-calc, .ka-reason{ font-size:15px; } .ka-label{ font-size:22px; font-weight:700; }
+.ka-tag, .ka-calc, .ka-reason, .ka-clauses{ font-size:15px; } .ka-label{ font-size:22px; font-weight:700; }
 .ka-btns button{ min-height:46px; padding:0 22px; font-size:16px; }
 .talk .secBox, .talk .secBox.talking{ margin:0; border:0; border-radius:16px; background:var(--bar); padding:18px 24px; animation:none; }
 .secBox .secName{ font-size:20px; } .secBox .secRole{ font-size:15px; } .secRename{ font-size:15px; opacity:1; margin-left:8px; }
@@ -214,6 +214,9 @@ html:not(.onepage) .strip{ gap:8px; flex-wrap:wrap; } html:not(.onepage) .strip>
 @supports not selector(::-webkit-scrollbar){ *{ scrollbar-width:thin; scrollbar-color:var(--line2) transparent; } }
 
 /* ----- le carnet de la secrétaire ----- */
+.shares{ list-style:none; margin:0 0 18px; padding:0; display:grid; gap:12px; font-size:17px; }
+.shares li{ display:grid; grid-template-columns:1fr auto; gap:6px 16px; } .shares i{ color:var(--dim); font-size:14px; font-style:normal; margin-left:6px; }
+.shares em{ grid-column:1 / -1; height:6px; border-radius:3px; background:var(--accent); }
 .carnet{ list-style:none; margin:0; padding:0; display:grid; gap:10px; max-height:56vh; overflow:auto; }
 .carnet li{ display:flex; gap:16px; align-items:flex-start; justify-content:space-between; padding:12px 0; border-top:1px solid var(--line); }
 .carnet b{ display:block; color:var(--accent); font-size:15px; } .carnet p{ margin:4px 0 0; white-space:pre-wrap; } .carnet .past p{ color:var(--dim); }

@@ -44,7 +44,7 @@ test("quatre personnes au plus, et les marques de l'IA complètent sans contredi
 });
 test("voix : gestes joués, mots appuyés gardés, unités et nombres prononçables", () => {
   const p = speech.prepare("*sourit* Il manque 25’000 √ et 3 400 m/s de Δv. *soupire* Ce n'est *pas* prêt à 100 km.");
-  assert.equal(p.text, "Il manque 25000 fonds et 3400 mètres par seconde de delta V. Ce n'est pas prêt à 100 kilomètres.");
+  assert.equal(p.text, "Il manque 25000 dollars et 3400 mètres par seconde de delta V. Ce n'est pas prêt à 100 kilomètres.");
   assert.deepEqual(p.cues, ["sourit", "soupire"]);
   assert.equal(speech.prepare("Le LV-T45 pousse à 215 kN — TWR de 1.4, T-10 s.").text, "Le L V T 45 pousse à 215 kilonewtons, rapport poussée-poids de 1,4, T moins 10 secondes.");
   assert.equal(speech.prepare("Bonjour, monsieur le directeur.").text, "Bonjour, monsieur le directeur.");
@@ -55,7 +55,7 @@ test("voix : gestes joués, mots appuyés gardés, unités et nombres prononçab
 test("métiers : chacun lit SES données, à l'échelle de la partie, et ne suppose rien", () => {
   const d = { save: { funds: 25000, crew: [{ name: "Jeb", state: "Dead" }], vessels: [{ name: "Sat", type: "Probe", situation: "ORBITING" }] }, atelier: { rss: true, rockets: [{ engine: "Flea", dv: 900, thrust: 160 }], cats: [] } };
   assert.match(roles.facts({ id: "dimitri" }, d), /Flea \(900 m\/s/);
-  assert.match(roles.facts({ id: "lea" }, d, { history: [[1, 20000], [2, 25000]] }), /25 000 fonds, \+5 000/);
+  assert.match(roles.facts({ id: "lea" }, d, { history: [[1, 20000], [2, 25000]] }), /25 000 \$, \+5 000 \$/);
   assert.match(roles.facts({ id: "recX", dept: "Satellites" }, d), /Sat/);
   assert.equal(roles.facts({ id: "dimitri" }, null), "");
   assert.match(roles.scale(d), /140 km/); assert.match(roles.scale({ atelier: { rss: false } }), /3 400/); assert.match(roles.scale(null), /pas encore reçues/);

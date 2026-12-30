@@ -7,7 +7,7 @@
 const crypto = require("crypto");
 const { first, plain } = require("./presence"), roles = require("./roles"), dossier = require("./dossier"), registre = require("./registre");
 const CAP = 8, LOAD = 5, WAIT = 10 * 60 * 1000;
-const NAMES = new Set(["proposer_embauche", "proposer_depart", "confier"]);
+const NAMES = new Set(["proposer_embauche", "proposer_depart", "confier"]), VISIT = "appeler_exterieur";
 const FACES = { f: ["n1", "n3"], h: ["n4", "n2"] }, VOICES = { f: ["coral", "shimmer"], h: ["ash", "onyx"] };
 let p = null;   // la seule proposition en attente
 
@@ -23,7 +23,7 @@ function pending(game) {
 const status = () => { pending(); return p && { id: p.id, status: p.status, label: p.label, detail: p.detail, reason: p.reason, result: p.result, by: p.by, kind: p.kind, fiche: p.fiche }; };
 
 function tools(e) {
-  const here = e.people.filter(x => x.id !== "noemie").map(first), free = pool(e), str = (description, more) => Object.assign({ type: "string", description }, more);
+  const here = e.people.filter(x => x.id !== "noemie" && !x.visitor).map(first), free = pool(e), str = (description, more) => Object.assign({ type: "string", description }, more);
   return [
     { name: "confier", description: "Tenir la liste de qui fait quoi : confier une tâche du directeur à un employé, la clore, ou la retirer pour la donner à un autre. Choisis toi-même la bonne personne d'après les métiers s'il ne nomme personne.", input_schema: { type: "object", properties: { action: str("", { enum: ["confier", "terminer", "retirer"] }), prenom: str("", { enum: here }), tache: str("La tâche, en une phrase courte ; pour terminer ou retirer, reprends ses mots dans la liste.") }, required: ["action", "prenom", "tache"] } },
     { name: "proposer_embauche", description: "Proposer d'engager quelqu'un. N'engage PERSONNE : une carte s'affiche et le directeur valide. Avant : si quelqu'un fait déjà ce travail, dis-lui qui, sans appeler cet outil. S'il manque l'essentiel, pose une seule question ; sinon imagine un profil crédible et propose." + (free.length ? " Candidats déjà connus, à préférer si le métier convient : " + free.map(x => first(x) + " (" + x.role + ")").join(", ") + "." : ""), input_schema: { type: "object", properties: Object.assign(free.length ? { candidat: str("Prénom d'un candidat déjà connu ; alors seul « raison » compte.", { enum: free.map(first) }) } : {}, {
@@ -43,7 +43,7 @@ function propose(e, kind, fiche, label, detail, reason) {
   return "Proposé, rien n'est fait : « " + label + " ». La carte est à l'écran. Présente la proposition en deux phrases et demande son accord.";
 }
 function hire(e, i) {
-  if (e.people.length >= e.cap) return "Impossible : l'équipe est au complet, " + e.people.length + " personnes pour un maximum de " + e.cap + ". Propose de répartir le travail, ou un départ ; le directeur peut aussi relever ce maximum, dans le dossier du personnel (Menu, Personnel).";
+  if (staffOf(e).length >= e.cap) return "Impossible : l'équipe est au complet, " + staffOf(e).length + " personnes pour un maximum de " + e.cap + ". Propose de répartir le travail, ou un départ ; le directeur peut aussi relever ce maximum, dans le dossier du personnel (Menu, Personnel).";
   const known = pool(e).find(x => first(x) === i.candidat);
   if (known) return propose(e, "embauche", { id: known.id, name: known.name, role: known.role, dept: known.dept, status: "active" }, "Engager " + known.name + ", " + known.role, roles.domain(known), i.raison);
   const prenom = short(i.prenom, 24).split(" ")[0], metier = short(i.metier, 60), domaine = short(i.domaine, 140);
@@ -69,6 +69,20 @@ function assign(e, i) {
   dossier.add(e.game, to.id, "tache", t); const n = work(e.game, to.id).length;
   return { ok: true, msg: "Confié à " + first(to) + " : " + t + (n >= LOAD ? ". Il ou elle a maintenant " + n + " tâches, c'est trop : propose de répartir, ou un adjoint" : "") };
 }
+// Un notaire, une avocate, un banquier : quelqu'un de l'extérieur vient, fait son travail et repart. Il ne compte pas dans l'équipe,
+// et le même revient si on le rappelle. Rend { msg, fiche } ; sans fiche, personne ne vient.
+const visitTool = () => ({ name: VISIT, description: "Faire venir tout de suite quelqu'un de l'extérieur dont le directeur a besoin ou qu'il réclame : notaire, avocat, banquier, journaliste, médecin, architecte… Imagine un professionnel crédible, sans lui demander de détails. Il entre juste après ta réponse et repart une fois son travail fait. Ce n'est pas une embauche.", input_schema: { type: "object", properties: {
+  prenom: { type: "string" }, nom: { type: "string" }, genre: { type: "string", enum: ["f", "h"] }, metier: { type: "string", description: "« notaire », « banquière »." }, methode: { type: "string", description: "Comment il travaille, à la deuxième personne : « tu relis chaque clause à voix haute »." }, caractere: { type: "string", description: "Deux ou trois traits, avec du relief." }, motif: { type: "string", description: "Ce que le directeur attend de lui, en une phrase." } }, required: ["prenom", "nom", "genre", "metier", "motif"] } });
+function visit(e, i) {
+  i = i || {};
+  const prenom = short(i.prenom, 24).split(" ")[0], metier = short(i.metier, 60), motif = short(i.motif, 200), genre = i.genre === "h" ? "h" : "f"; if (!prenom || !metier) return { msg: "Personne n'est appelé : il manque le nom ou le métier." };
+  const known = e.all.find(x => x.visitor && x.game === String(e.game || "") && plain(x.role) === plain(metier)), taken = e.all.concat(e.people).some(x => x !== known && plain(first(x)) === plain(prenom));
+  if (!known && taken) return { msg: "Personne n'est appelé : quelqu'un porte déjà le prénom " + prenom + ". Choisis-en un autre et rappelle l'outil." };
+  const fiche = known ? Object.assign({}, known, { motif, status: "active" }) : { id: "vis" + Date.now().toString(36), recruit: true, visitor: true, game: String(e.game || ""), status: "active", name: (prenom + " " + short(i.nom, 30)).trim(), genre, role: metier, dept: "Extérieur", domaine: metier, methode: short(i.methode, 300) || "tu écoutes la demande, tu la traduis en actes simples et tu dis franchement ce qui coince", personality: short(i.caractere, 160), motif, face: FACES[genre][0], voice: VOICES[genre][0] };
+  try { e.save(fiche); } catch (x) { return { msg: "Personne n'est appelé : la fiche n'a pas pu être enregistrée." }; }
+  return { fiche, msg: fiche.name + ", " + fiche.role + ", " + (known ? "que l'entreprise connaît déjà, " : "") + "arrive juste après ta réponse. Annonce-le en une phrase, sans parler à sa place." };
+}
+const staffOf = e => e.people.filter(x => !x.visitor);
 // e : { game, people (en poste), all (toutes les fiches), cap, man (secrétaire homme), save(fiche) }
 function run(name, i, e) {
   i = i || {};
@@ -94,7 +108,7 @@ function cancel(id) {
 function inject(e) {
   const load = x => { const l = work(e.game, x.id), boss = e.people.find(y => y.id === x.boss); return first(x) + ", " + x.role + (boss ? ", adjoint de " + first(boss) : "") + " : " + (l.length ? l.map(t => t.text).join(" ; ") + (l.length >= LOAD ? " (SURCHARGE, " + l.length + " tâches)" : "") : "aucune tâche en cours"); };
   const lost = e.all.filter(x => !e.people.some(y => y.id === x.id)).map(x => ({ x, l: work(e.game, x.id) })).filter(o => o.l.length);
-  return "\n\n[ÉQUIPE, que tu gères pour le directeur : " + e.people.length + " personnes en poste, toi comprise, " + e.cap + " au maximum. " + e.people.filter(x => x.id !== "noemie").map(load).join(" | ") + "." +
+  return "\n\n[ÉQUIPE, que tu gères pour le directeur : " + staffOf(e).length + " personnes en poste, toi comprise, " + e.cap + " au maximum. " + staffOf(e).filter(x => x.id !== "noemie").map(load).join(" | ") + "." +
     (lost.length ? " Sans titulaire, à redonner : " + lost.map(o => o.l.map(t => t.text).join(" ; ") + " (laissé par " + first(o.x) + ")").join(" | ") + "." : "") +
     " Quand il demande un travail ou un nouvel employé, regarde d'abord qui s'en occupe déjà et dis-le-lui. Répartis selon les métiers et la charge. Une équipe réduite coûte moins : une embauche ne se propose que si aucun métier présent ne convient, un adjoint que pour une surcharge. N'invente ni tâche ni surcharge.]" +
     (pending(e.game) ? "\n\n[ÉQUIPE, EN ATTENTE DE SON ACCORD : « " + p.label + " ». Rien n'est fait. S'il veut un autre profil, propose à nouveau.]" : "");
@@ -104,4 +118,4 @@ function rank(me, people) {
   const boss = people.find(x => x.id === me.boss), team = people.filter(x => x.boss === me.id);
   return boss || team.length ? "\n\n[HIÉRARCHIE : " + (boss ? "ton responsable est " + first(boss) + ", tu l'aides et tu le dis si tu n'es pas d'accord avec lui." : "") + (team.length ? " Tu as sous ta responsabilité : " + team.map(x => first(x) + " (" + roles.domain(x) + ")").join(", ") + "." : "") + "]" : "";
 }
-module.exports = { NAMES, tools, run, pending, status, confirm, cancel, inject, rank, cap, work, CAP };
+module.exports = { NAMES, VISIT, visitTool, visit, tools, run, pending, status, confirm, cancel, inject, rank, cap, work, CAP };

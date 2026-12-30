@@ -119,7 +119,7 @@ class Career:
 
 def summary_fr(contracts, live=True):
     """Ce que l'équipe sait des contrats, sans rien annoncer que le jeu ne propose pas encore."""
-    funds = lambda c: f" ({c['rewards']['funds']:.0f} fonds)" if c["rewards"].get("funds") else ""
+    funds = lambda c: f" ({c['rewards']['funds']:.0f} $)" if c["rewards"].get("funds") else ""
     def line(c):
         todo = [s["title"] for s in c["steps"] if not s["done"]]
         return f"« {c['title']} »{funds(c)}" + (f", de : {c['client']}" if c.get("client") else "") + (" : reste à faire " + ", ".join(todo[:5]) if todo else " : " + c["objective"] if c["objective"] else "")
