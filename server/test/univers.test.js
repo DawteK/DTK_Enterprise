@@ -25,6 +25,10 @@ test("une histoire attend le calme, avance, se termine et laisse une trace ; un 
   say("h", "helene", "[histoire finie : elle reste, augmentée]"); assert.ok(!begun()); assert.match(u.inject("h", c("helene")), /elle reste, augmentée/);
   u.mood("h", "explosive"); for (let i = 0; i < 4; i++) say("h", "helene", "Bien."); assert.ok(begun()); assert.ok(!u.cuts("h", "Coupe le moteur")); assert.ok(u.cuts("h", "Laisse tomber cette histoire")); assert.ok(!begun());
 });
+test("le passé du directeur est connu de tous, séparé de la caisse, propre à l'entreprise", () => {
+  u.tell("p", "J'ai vendu des glaces [secret : x] pendant dix ans."); for (const who of ["noemie", "dimitri"]) assert.match(u.inject("p", c(who)), /vendu des glaces secret : x pendant.*PAS la caisse/);
+  assert.equal(u.view("p").faits.length, 0); assert.doesNotMatch(u.inject("q", c("noemie")), /glaces/); u.tell("p", ""); assert.doesNotMatch(u.inject("p", c("noemie")), /LE DIRECTEUR/);
+});
 test("deuil : seulement une perte nouvelle, vue dans les relevés, et effacée si l'équipage revient", () => {
   const crew = (...d) => ["Jeb", "Val"].map(name => ({ name, state: d.includes(name) ? "Dead" : "Available" })), t = (...d) => u.inject("d", c("noemie", { crew: crew(...d) }));
   assert.doesNotMatch(t("Jeb"), /DEUIL/); assert.match(t("Jeb", "Val"), /DEUIL : Val est mort/); assert.doesNotMatch(t("Jeb"), /DEUIL/);

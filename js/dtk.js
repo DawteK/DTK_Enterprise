@@ -337,14 +337,22 @@ async function openLife(){
   if(!v||!v.choix) return toast("Le programme DTK ne répond pas.","bad");
   const say={calme:"Aucune histoire ne commence d'elle-même.",vivante:"De temps en temps, quelqu'un a quelque chose sur le cœur.",explosive:"Souvent, et la zone grise s'invite : chantage, enveloppe, fronde."};
   const post=async(what,b)=>{ await fetch("/api/univers/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({game:S.mem||""},b))}).catch(()=>{}); openLife(); };
-  openModal(`<div class="panHead"><div><h2>Vie de la maison</h2><p>Tout ce que tu inventes en parlant existe ici, et l'équipe s'en souvient. ${v.reputation?`Dans les couloirs, tu es <b>${esc(v.reputation)}</b>.`:""}</p></div><div class="headBtns"><button class="rpbtn" data-a="close">Fermer</button></div></div>
+  openModal(`<div class="panHead"><div><h2>Vie de la maison</h2><p>Tout ce que tu inventes en parlant existe ici, et l'équipe s'en souvient. ${v.reputation?`Dans les couloirs, tu es <b>${esc(v.reputation)}</b>.`:""}</p></div><div class="headBtns"><button class="rpbtn" data-a="past">${v.patron?"Relire ton histoire":"Raconter ton histoire"}</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
     <div class="moods" role="group" aria-label="Ambiance">${v.choix.map(c=>`<button class="rpbtn" data-mood="${esc(c.id)}" aria-pressed="${c.id===v.ambiance}">${esc(c.name)}</button>`).join("")}<span>${say[v.ambiance]||""}</span></div>
     ${v.histoire?`<div class="story"><div><b>En ce moment : ${esc(v.histoire.titre)}</b><p>${esc(v.histoire.ou)}</p></div><button class="rpbtn" data-a="cut">Couper cette histoire</button></div>`:""}
     ${v.faits.length?`<ul class="carnet">${v.faits.map(f=>`<li><div><b>${new Date(f.at).toLocaleDateString("fr-CH",{day:"2-digit",month:"2-digit"})}${f.secret?", entre vous":""}</b><p>${esc(f.text)}</p></div><button class="rpbtn" data-del="${esc(f.id)}">Retirer</button></li>`).join("")}</ul>`:`<p class="note big">Rien encore. Invente un lieu, une tradition, une rumeur : elle apparaîtra ici.</p>`}`,"staffCard");
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
+  $("card").querySelector('[data-a="past"]').onclick=()=>openPast(v.patron,post);
   const c=$("card").querySelector('[data-a="cut"]'); if(c) c.onclick=()=>post("couper");
   $("card").querySelectorAll("[data-mood]").forEach(b=>b.onclick=()=>post("ambiance",{id:b.dataset.mood}));
   $("card").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>post("retirer",{id:b.dataset.del}));
+}
+function openPast(text,post){
+  openModal(`<div class="panHead"><div><h2>Ton histoire</h2><p>Qui es-tu, d'où viens-tu, comment as-tu réussi ? Toute l'équipe le saura et t'en parlera avec naturel. Ta fortune reste à part de la caisse de l'entreprise.</p></div><div class="headBtns"><button class="rpbtn" data-a="back">Retour</button><button class="rpbtn go" data-a="ok">Enregistrer</button></div></div>
+    <textarea class="past" maxlength="1500" aria-label="Ton histoire" placeholder="Je suis parti de rien…"></textarea>`,"staffCard");
+  const t=$("card").querySelector("textarea"); t.value=text||""; t.focus();
+  $("card").querySelector('[data-a="back"]').onclick=openLife;
+  $("card").querySelector('[data-a="ok"]').onclick=()=>{ post("patron",{texte:t.value}); toast("Ton équipe connaît maintenant ton histoire.","ok"); };
 }
 // Un rappel échu : elle le dit de vive voix, même si elle avait quitté la pièce.
 setInterval(async()=>{

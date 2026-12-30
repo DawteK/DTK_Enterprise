@@ -95,12 +95,14 @@ function open(x, c) {
   const near = others.filter(p => p.id !== "noemie"), w = s.two && (near.length ? near : others)[Math.floor(Math.random() * (near.length || others.length))];
   x.histoire = { t: s.t, s: s.s.replace("{avec}", w ? first(w) : ""), by: c.me, avec: w ? w.id : "", knows: [...new Set([c.me].concat(w ? w.id : [], c.here))], at: Date.now(), steps: [], turns: 0 }; write();
 }
+// Le passé du directeur, raconté par lui dans « Ton histoire ». Sa fortune à lui n'est pas la caisse, qui vient des relevés.
+const past = x => x.patron ? "\n\n[LE DIRECTEUR, tel qu'il se raconte lui-même : « " + x.patron + " ». Tout le monde ici connaît son parcours : il colore ta façon de le voir et de lui parler, au détour d'une phrase, sans jamais le réciter ni citer un montant de toi-même. Sa fortune personnelle est à lui : ce n'est PAS la caisse de l'entreprise. S'il manque un nom, un lieu ou une raison, tu peux le lui demander un jour, une seule question, et le retenir.]" : "";
 // c : { me, here, people, said, crew, busy (vol en cours), start (une histoire peut commencer), cut }
 function inject(game, c) {
   const x = read(game), name = id => first(c.people.find(p => p.id === id) || { name: "" }), mine = x.liens[c.me] || {}, lost = losses(x, c.crew);
   if (c.start && !c.busy && !lost.length && !x.histoire && x.calme >= LEVELS[x.ambiance].wait) open(x, c);
   const l = useful(x.faits.filter(f => !f.knows || f.knows.includes(c.me)), c.said, f => f.text), h = !c.busy && !lost.length && x.histoire && x.histoire.knows.includes(c.me) ? x.histoire : null, f = fame(x);
-  let t = "\n\n[LA VIE DE LA MAISON. Ce que tu en sais : " + (l.map(f => f.text + (f.knows ? " (secret, partagé avec " + (f.knows.filter(i => i !== c.me).map(name).filter(Boolean).join(", ") || "le directeur seul") + ")" : "")).join(" | ") || "rien de particulier") + ".";
+  let t = past(x) + "\n\n[LA VIE DE LA MAISON. Ce que tu en sais : " + (l.map(f => f.text + (f.knows ? " (secret, partagé avec " + (f.knows.filter(i => i !== c.me).map(name).filter(Boolean).join(", ") || "le directeur seul") + ")" : "")).join(" | ") || "rien de particulier") + ".";
   const ties = Object.entries(mine).filter(([id]) => id === "directeur" || name(id)).map(([id, v]) => (id === "directeur" ? "le directeur" : name(id)) + ", " + FEEL(v.n) + (v.why ? " (" + v.why + ")" : ""));
   if (ties.length) t += " Tes rapports : " + ties.join(" ; ") + ". Cela s'entend dans ton ton, sans le réciter.";
   if (f) t += " Dans les couloirs, le directeur est " + f + ".";
@@ -112,8 +114,9 @@ function inject(game, c) {
     " Avance d'un pas au plus par réplique, et seulement s'il s'y prête. C'est lui qui choisit : rien n'est interdit, mais son choix a des suites, bonnes ou mauvaises. N'annonce ni argent reçu ni vol. " + (h.turns > 12 ? "Il est temps de la conclure. " : "") + "Quand elle avance, termine par [histoire : où on en est]. Quand elle est réglée, par [histoire finie : comment, et ce qui en reste].]";
   return t;
 }
-const view = game => { const x = read(game), h = x.histoire; return { ambiance: x.ambiance, choix: Object.entries(LEVELS).map(([id, l]) => ({ id, name: l.name })), reputation: fame(x), histoire: h && h.steps.length ? { titre: h.t, ou: h.steps[h.steps.length - 1] } : null, faits: x.faits.slice().reverse().map(f => ({ id: f.id, at: f.at, text: f.text, secret: !!f.knows })) }; };
+const view = game => { const x = read(game), h = x.histoire; return { ambiance: x.ambiance, patron: x.patron || "", choix: Object.entries(LEVELS).map(([id, l]) => ({ id, name: l.name })), reputation: fame(x), histoire: h && h.steps.length ? { titre: h.t, ou: h.steps[h.steps.length - 1] } : null, faits: x.faits.slice().reverse().map(f => ({ id: f.id, at: f.at, text: f.text, secret: !!f.knows })) }; };
 function mood(game, id) { if (!LEVELS[id]) return false; const x = read(game); x.ambiance = id; if (id === "calme") end(x); x.calme = 0; write(); return true; }
 function cut(game) { const x = read(game), on = !!x.histoire; end(x); write(); return on; }
+function tell(game, text) { const x = read(game); x.patron = short(text, 1500); write(); }
 function remove(game, id) { const x = read(game); x.faits = x.faits.filter(f => f.id !== id); write(); }
-module.exports = { SEEDS, keep, strip, cuts, inject, view, mood, cut, remove, forget };
+module.exports = { SEEDS, keep, strip, cuts, inject, view, mood, cut, tell, remove, forget };
