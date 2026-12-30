@@ -1,12 +1,12 @@
 "use strict";
 // Moteur de vie interne DTK : simulation bornée, persistante et explicable.
+// Les entrées sont explicitement des scénarios simulés, pas des conversations réellement générées.
 // Il ne modifie jamais KSP, les finances ou les fiches du personnel.
 const fs = require("fs");
 const path = require("path");
 const FILE = path.join(__dirname, "life.json");
 const MAX_FEED = 160;
 const HOUR = 60 * 60 * 1000;
-const DAY = 24 * HOUR;
 
 function readState(){
   try {
@@ -25,7 +25,7 @@ const clean = (v,n) => String(v == null ? "" : v).slice(0,n);
 function add(kind, title, detail, people, extra){
   const item = Object.assign({
     id:"life-"+(state.nextId++), at:new Date(state.lastSimulatedAt).toISOString(),
-    kind, title:clean(title,120), detail:clean(detail,600),
+    kind, mode:"simulated", title:clean(title,120), detail:clean(detail,600),
     people:Array.isArray(people)?people.slice(0,5):[], read:false
   }, extra || {});
   state.feed.push(item);
@@ -45,10 +45,10 @@ function choosePair(people, hourIndex){
 function topicFor(a,b,index){
   const depts=[a.dept,b.dept].filter(Boolean).join(" et ");
   const topics=[
-    ["Point de coordination","Les deux responsables ont fait le point sur les dépendances entre leurs équipes."],
-    ["Revue technique","Un échange de travail a permis de confronter les contraintes et les prochaines vérifications."],
-    ["Préparation opérationnelle","Les équipes ont identifié les éléments à clarifier avant la prochaine opération."],
-    ["Transmission interne","Les informations utiles ont été transmises pour éviter une rupture de suivi."]
+    ["Coordination à examiner","Le scénario prévoit un point de coordination sur les dépendances entre les services."],
+    ["Revue technique à prévoir","Le scénario signale des contraintes techniques et des vérifications à planifier."],
+    ["Préparation opérationnelle","Le scénario fait ressortir des éléments à clarifier avant une prochaine opération."],
+    ["Transmission interne","Le scénario identifie un besoin potentiel de transmission entre les services."]
   ];
   const t=topics[index%topics.length];
   return {title:t[0]+" — "+depts,detail:t[1]};
@@ -65,20 +65,20 @@ function tick(staff, now){
     if(people.length>=2){
       const pair=choosePair(people,state.stats.interactions);
       const t=topicFor(pair[0],pair[1],state.stats.interactions);
-      const item=add("conversation",t.title,t.detail,pair.map(p=>p.id));
+      const item=add("scenario",t.title,t.detail,pair.map(p=>p.id));
       state.stats.interactions++;
       if(state.stats.interactions%8===0){
-        const meeting={id:"meeting-"+item.id,at:item.at,title:"Point de coordination — "+pair.map(p=>p.dept).join(" / "),participants:pair.map(p=>p.id),status:"proposed",summary:"Réunion proposée automatiquement à partir des sujets de coordination internes."};
+        const meeting={id:"meeting-"+item.id,at:item.at,title:"Réunion à envisager — "+pair.map(p=>p.dept).join(" / "),participants:pair.map(p=>p.id),status:"proposed",summary:"Suggestion issue d'un scénario de coordination. Aucune réunion réelle n'a été organisée."};
         state.meetings.push(meeting);
-        add("meeting","Réunion proposée",meeting.title,pair.map(p=>p.id),{meetingId:meeting.id});
+        add("meeting_suggestion","Suggestion de réunion",meeting.title+" — aucune invitation n'a été envoyée.",pair.map(p=>p.id),{meetingId:meeting.id});
         state.stats.meetings++;
       }
     }
     if(state.stats.hours%24===0 && people.length){
-      const lead=people[(state.stats.hours/24)%people.length];
-      const initiative={id:"initiative-"+state.nextId,at:new Date(state.lastSimulatedAt).toISOString(),owner:lead.id,title:"Revue de suivi — "+lead.dept,detail:"Proposition de revue interne des points ouverts du service. Aucune action externe n'est lancée.",status:"pending"};
+      const lead=people[Math.floor(state.stats.hours/24)%people.length];
+      const initiative={id:"initiative-"+state.nextId,at:new Date(state.lastSimulatedAt).toISOString(),owner:lead.id,title:"Revue de suivi — "+lead.dept,detail:"Suggestion de revue interne des points ouverts du service. Cette proposition est simulée ; aucune action externe n'est lancée.",status:"pending",mode:"simulated"};
       state.initiatives.push(initiative);
-      add("initiative","Initiative proposée",initiative.title+" : "+initiative.detail,[lead.id],{initiativeId:initiative.id});
+      add("initiative_suggestion","Suggestion d'initiative",initiative.title+" : "+initiative.detail,[lead.id],{initiativeId:initiative.id});
     }
   }
   if(state.meetings.length>40) state.meetings=state.meetings.slice(-40);
@@ -105,7 +105,7 @@ function decideInitiative(id,decision){
   if(item.status!=="pending") return item;
   if(decision!=="approved" && decision!=="declined") return null;
   item.status=decision; item.decidedAt=new Date().toISOString();
-  add("decision",decision==="approved"?"Initiative retenue":"Initiative refusée",item.title+" — décision du directeur.",[item.owner],{initiativeId:item.id});
+  add("decision",decision==="approved"?"Suggestion retenue":"Suggestion refusée",item.title+" — décision du directeur. La validation n'exécute aucune action KSP.",[item.owner],{initiativeId:item.id});
   persist(); return item;
 }
 module.exports={tick,snapshot,markRead,decideInitiative};
