@@ -12,6 +12,8 @@
   }[ch]));
   const fmt = value => value == null || !Number.isFinite(Number(value))
     ? "—" : Math.round(Number(value)).toLocaleString("fr-CH");
+  const money = value => Number(value || 0).toLocaleString("fr-CH", { minimumFractionDigits:2, maximumFractionDigits:2 });
+  let usageBusy = false;
 
   function setView(name){
     if(name === "equipage"){
@@ -40,21 +42,68 @@
     return {connected:!!(k && k.connected && d), data:d || {}, save:(d && d.save) || {}, live:(d && d.live) || {}};
   }
 
+  async function refreshApiUsage(){
+    const host = $("apiUsage");
+    if(!host || usageBusy) return;
+    usageBusy = true;
+    try {
+      const response = await fetch("/api/usage", { cache:"no-store" });
+      if(!response.ok) throw new Error("HTTP " + response.status);
+      const usage = await response.json();
+      const limit = Math.max(0, Number(usage.budget) || 0);
+      const spent = Math.max(0, Number(usage.spent) || 0);
+      const reserved = Math.max(0, Number(usage.reserved) || 0);
+      const available = Math.max(0, Number(usage.available) || 0);
+      const committed = spent + reserved;
+      const percent = limit > 0 ? Math.min(100, committed / limit * 100) : 0;
+      const currency = usage.currency ? " · " + esc(usage.currency) : " · devise des tarifs configurés";
+      const byKind = usage.transactionsByKind || {};
+      const labels = {
+        "anthropic-rp":"Conversations IA",
+        "tts-openai":"Voix OpenAI",
+        "tts-elevenlabs":"Voix ElevenLabs",
+        "stt-openai":"Transcriptions"
+      };
+      const rows = Object.keys(byKind).filter(key => Number(byKind[key]) > 0).map(key =>
+        '<span class="api-usage-type"><b>' + fmt(byKind[key]) + '</b>' + esc(labels[key] || key) + '</span>'
+      ).join("");
+      let status = "Budget sous contrôle", statusClass = "is-good";
+      if(limit > 0 && committed >= limit) { status = "Plafond atteint · nouveaux appels bloqués"; statusClass = "is-bad"; }
+      else if(limit > 0 && percent >= 80) { status = "Budget bientôt atteint"; statusClass = "is-warn"; }
+      host.innerHTML =
+        '<div class="api-usage-head"><div><span class="module-kicker">COÛTS DES SERVICES CONNECTÉS</span><h3>Budget API</h3><p>Indépendant des fonds de ta sauvegarde KSP' + currency + '.</p></div><span class="api-usage-status ' + statusClass + '">' + esc(status) + '</span></div>' +
+        '<div class="api-usage-numbers">' +
+          '<article><span>Dépensé</span><strong>' + money(spent) + '</strong><small>Coûts comptabilisés</small></article>' +
+          '<article><span>Réservé</span><strong>' + money(reserved) + '</strong><small>Appels en cours</small></article>' +
+          '<article><span>Disponible</span><strong>' + money(available) + '</strong><small>Avant le plafond mensuel</small></article>' +
+        '</div>' +
+        '<div class="api-usage-progress" role="progressbar" aria-label="Consommation du budget API" aria-valuemin="0" aria-valuemax="100" aria-valuenow="' + Math.round(percent) + '"><span style="width:' + percent.toFixed(1) + '%"></span></div>' +
+        '<div class="api-usage-foot"><span>' + money(committed) + ' / ' + money(limit) + '</span><b>' + Math.round(percent) + '% utilisé</b></div>' +
+        (rows ? '<div class="api-usage-types">' + rows + '</div>' : '<p class="api-usage-empty">Aucune transaction comptabilisée ce mois-ci.</p>') +
+        '<p class="api-usage-note">Les coûts vocaux sont estimés à partir de la durée ou du texte. Les coûts RP sont réconciliés avec les tokens retournés par le fournisseur.</p>';
+    } catch(error) {
+      host.innerHTML = '<div class="api-usage-head"><div><span class="module-kicker">COÛTS DES SERVICES CONNECTÉS</span><h3>Budget API</h3></div><span class="api-usage-status is-muted">Indisponible</span></div><p class="api-usage-empty">Le budget API sera visible lorsque le serveur local est démarré. Aucune transaction n’est déclenchée par cet affichage.</p>';
+    } finally {
+      usageBusy = false;
+    }
+  }
+
   function refresh(){
     const {connected,data,save,live} = kspSnapshot();
     const finance = $("financeView");
     const network = $("networkView");
     if(finance){
       if(!connected){
-        finance.innerHTML = '<div class="module-empty"><span class="module-kicker">DONNÉES FINANCIÈRES</span><h2>Finances</h2><p>Les fonds et indicateurs financiers apparaîtront ici lorsque la partie KSP sera connectée.</p><span class="module-state">En attente de KSP</span></div>';
+        finance.innerHTML = '<div class="module-empty"><span class="module-kicker">DONNÉES FINANCIÈRES</span><h2>Finances</h2><p>Les fonds et indicateurs financiers apparaîtront ici lorsque la partie KSP sera connectée.</p><span class="module-state">En attente de KSP</span></div><section class="api-usage" id="apiUsage"><p class="api-usage-loading">Chargement du budget des services IA…</p></section>';
       } else {
         const cards = [
           ["Fonds disponibles",save.funds == null ? "—" : fmt(save.funds)+" $","Solde réel de la sauvegarde KSP"],
           ["Science",save.science == null ? "—" : fmt(save.science),"Points de science KSP"],
           ["Réputation",save.reputation == null ? "—" : fmt(save.reputation),"Réputation KSP"]
         ].filter((x,i)=> i===0 || (i===1 && save.science!=null) || (i===2 && save.reputation!=null));
-        finance.innerHTML = '<div class="module-head"><div><span class="module-kicker">RESSOURCES DE LA PARTIE</span><h2>Finances</h2><p>Indicateurs issus de la sauvegarde Kerbal Space Program.</p></div><span class="module-state live-state">Synchronisé avec KSP</span></div><div class="metric-grid">'+cards.map(c=>'<article class="metric-card"><span>'+c[0]+'</span><strong>'+c[1]+'</strong><small>'+c[2]+'</small></article>').join("")+'</div><p class="module-footnote">Aucune projection ni dépense fictive : seuls les chiffres réellement fournis par KSP sont affichés.</p>';
+        finance.innerHTML = '<div class="module-head"><div><span class="module-kicker">RESSOURCES DE LA PARTIE</span><h2>Finances</h2><p>Indicateurs issus de la sauvegarde Kerbal Space Program.</p></div><span class="module-state live-state">Synchronisé avec KSP</span></div><div class="metric-grid">'+cards.map(c=>'<article class="metric-card"><span>'+c[0]+'</span><strong>'+c[1]+'</strong><small>'+c[2]+'</small></article>').join("")+'</div><p class="module-footnote">Aucune projection ni dépense fictive : seuls les chiffres réellement fournis par KSP sont affichés.</p><section class="api-usage" id="apiUsage"><p class="api-usage-loading">Chargement du budget des services IA…</p></section>';
       }
+      refreshApiUsage();
     }
     if(network){
       const vessels = (live.available && Array.isArray(live.vessels_all) && live.vessels_all.length)
@@ -81,6 +130,9 @@
     const menu=$("nav-menu");
     if(menu) menu.addEventListener("click",()=>{ const b=$("savemenu"); if(b)b.click(); });
     setView("bureau");
+    window.setInterval(() => {
+      if(document.body.dataset.dtkView === "finances") refreshApiUsage();
+    }, 20000);
   });
   window.DTK_refreshViews = refresh;
   window.DTK_setView = setView;
