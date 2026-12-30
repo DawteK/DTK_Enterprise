@@ -45,6 +45,18 @@ class KspTokenTests(unittest.TestCase):
         finally:
             os.unlink(token_path)
 
+    def test_configured_token_file_is_read(self):
+        import tempfile
+        with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as stream:
+            stream.write("d" * 64)
+            token_path = stream.name
+        try:
+            with patch.object(dtkmod, "CONFIG_PATH", "/path/that/does/not/exist"):
+                with patch.object(dtkmod.configparser.ConfigParser, "get", return_value=token_path):
+                    self.assertEqual(dtkmod._load_token(), "d" * 64)
+        finally:
+            os.unlink(token_path)
+
     def test_invalid_token_file_is_rejected(self):
         import tempfile
         with tempfile.NamedTemporaryFile("w", encoding="utf-8", delete=False) as stream:
