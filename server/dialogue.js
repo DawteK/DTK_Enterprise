@@ -19,4 +19,21 @@ Exemple. Tu as proposé de faire venir Hélène, il demande « Pourquoi la faire
 // Une réponse arrivée à la limite de longueur s'arrête à sa dernière phrase complète, pas au milieu d'un mot.
 const whole = t => { const m = String(t).match(/^[\s\S]*[.!?…](?=[\s»"*)]|$)[»"*)\s]*/); return (m ? m[0] : String(t)).trim(); };
 
-module.exports = { RULES, whole };
+// Une action coupe la réplique en deux : ce qui est dit avant, puis après le résultat. La fin sait ce qui s'est
+// vraiment passé : elle prime, et on retire du début les phrases qu'elle redit. Un seul geste en tout.
+const words = s => s.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/(\d)[\s.](?=\d{3})/g, "$1").match(/\d+|[a-z]{4,}/g) || [];
+const GESTURE = /\*[^*]+\*\s*/g;
+function join(before, after, team) {
+  const ends = after.replace(GESTURE, "").split(/(?<=[.!?…])\s+/).map(words).filter(w => w.length);
+  const again = s => { const w = words(s); return w.length > 0 && ends.some(e => w.filter(x => /^\d/.test(x)).every(x => e.includes(x)) && w.filter(x => e.includes(x)).length / w.length >= 0.6); };
+  const start = before.split(/\n+/).map(line => {
+    const who = team ? (line.match(/^[^:]{1,40} : /) || [""])[0] : "", text = line.slice(who.length), gesture = (text.match(GESTURE) || [""])[0];
+    const kept = text.replace(GESTURE, "").split(/(?<=[.!?…])\s+/).filter(s => s.trim() && !again(s)).join(" ");
+    return kept || (gesture && !team) ? who + gesture + kept : "";
+  }).filter(Boolean).join(team ? "\n" : " ").trim();
+  if (!start) return after.trim();
+  return (start + (team ? "\n" : " ") + (/\*/.test(start) ? after.replace(GESTURE, "") : after).trim()).trim();
+}
+const SAID = t => "[Le directeur vient d'entendre : « " + t.trim() + " ». Ne le redis pas, même autrement. Ajoute seulement le résultat ou ce qui manque, en une phrase courte, sans geste.]";
+
+module.exports = { RULES, SAID, whole, join };

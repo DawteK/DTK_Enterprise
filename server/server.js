@@ -388,17 +388,16 @@ app.post("/api/rp", async (req, res) => {
         if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
         return { type: "tool_result", tool_use_id: t.id, content: canFly ? (modMsg = fly.toolRun(t.name, t.input, modCtx)) : "Impossible : ce n'est pas une demande du directeur." };
       })());
-      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
+      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before)) }) : toolResults }]);
       j = await callAPI(mm2);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
       if (j.usage) addSpent(priceFor(j.usage));
     }
     let reply = j.stop_reason === "max_tokens" ? dialogue.whole(textOf(j)) : textOf(j);
-    if (!reply.trim()) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
-    if (before.trim()) reply = before.trim() + (team ? "\n" : " ") + reply.trim();
-    const mark = auto ? null : presence.tags(reply, team ? "" : character, people);
+    if (!reply.trim() && (modMsg || !before.trim())) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
+    const mark = auto ? null : presence.tags(before + "\n" + reply, team ? "" : character, people);
     const moves = mark ? presence.merge(asked, mark, here) : { out: [], in: [] };
-    reply = presence.strip(reply) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
+    reply = dialogue.join(presence.strip(before), presence.strip(reply), !!team) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
     if (team) reply = meeting.clean(reply, team, people);
     if (mark && mark.unknown.length && !moves.in.length) reply += (team ? "\n" + presence.first(team[0]) + " : " : " ") + "Ah, pardon : je ne trouve personne de ce nom en poste.";
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
