@@ -54,6 +54,29 @@ test("memory merge preserves server-only proactive turns without duplicating sta
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
+test("memory merge keeps a repeated new user message instead of mistaking it for an old turn", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-repeat-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const store = require("./store");
+      store.init();
+      const old = [
+        {role:"user",content:"Bonjour"},
+        {role:"assistant",content:"Bienvenue"},
+        {role:"user",content:"Comment va le projet ?"},
+        {role:"assistant",content:"Il avance."}
+      ];
+      const previous = old.concat([{role:"assistant",content:"Alerte proactive."}]);
+      const browser = old.concat([{role:"user",content:"Bonjour"}]);
+      assert.deepEqual(store.mergeMessages(previous, browser), previous.concat([{role:"user",content:"Bonjour"}]));
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "repeated new message was lost");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
 test("memory merge appends a genuinely new sequence when there is no overlap", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-new-session-"));
   try {
