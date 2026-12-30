@@ -152,3 +152,26 @@ Critère de validation : les tests automatisés passent, les routes existantes r
 5. Lot 6 : valider chaque lot et effectuer une recette complète.
 
 Chaque lot doit être livré en modifications petites et traçables, avec vérification des SHA avant écriture et contrôle de la branche après commit.
+
+
+## V0.10.0 — audit, corrections et expérience utilisateur
+
+### Corrigé / intégré
+- [x] Fusionner l'historique du navigateur avec la mémoire serveur au lieu de remplacer cette dernière par la seule fenêtre envoyée par le client.
+- [x] Limiter la mémorisation des faits aux demandes explicites « Souviens-toi… » et filtrer les marqueurs évidents de credentials.
+- [x] Ajouter la suppression individuelle des souvenirs et l'effacement des souvenirs avec l'historique.
+- [x] Rendre la migration JSON → SQLite incrémentale, idempotente et non destructive en cas de base déjà partiellement peuplée.
+- [x] Afficher les souvenirs et les erreurs RP dans le panneau de conversation.
+- [x] Transmettre la durée réellement enregistrée au serveur STT et calculer la réserve depuis cette durée, avec limite de sécurité configurable.
+- [x] Ajouter l'affichage du budget API dans Finances sans le confondre avec les fonds KSP.
+- [x] Signaler les résultats réels des actions d'interface de Noémie au lieu de masquer les échecs côté client.
+- [x] Ignorer les fichiers de runtime contenant mémoire, événements, simulation et comptabilité.
+- [x] Déclarer V0.10.0 et ajouter une CI Node 20/22, tests unitaires et vérifications syntaxiques JavaScript/Python.
+
+### À valider avant une release considérée stable
+- [ ] Résultat vert des deux jobs CI Node 20 et Node 22.
+- [ ] Essai manuel de l'interface sur navigateur desktop et mobile.
+- [ ] Vérifier avec la configuration locale réelle la devise et les prix des fournisseurs API.
+- [ ] Essai micro réel : courte phrase, enregistrement long, annulation et budget presque épuisé.
+- [ ] Vérifier sur une copie de sauvegarde KSP le flux de connexion et les données de vol.
+- [ ] Compiler le mod C# avec les DLL d'une installation KSP cible et effectuer un test en jeu ; ce mod garde son numéro de version indépendant.
