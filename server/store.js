@@ -25,8 +25,21 @@ let jsonCache = null;
 let factsCache = null;
 
 function readJson(file, fallback) {
-  try { return JSON.parse(fs.readFileSync(file, "utf8")); }
-  catch (_) { return fallback; }
+  let raw;
+  try { raw = fs.readFileSync(file, "utf8"); }
+  catch (error) {
+    if (error && error.code === "ENOENT") return fallback;
+    throw error;
+  }
+  let value;
+  try { value = JSON.parse(raw); }
+  catch (error) {
+    throw new Error("Fichier JSON invalide (" + path.basename(file) + ") : " + error.message);
+  }
+  if (!value || typeof value !== "object" || Array.isArray(value)) {
+    throw new Error("Structure JSON invalide (" + path.basename(file) + ")");
+  }
+  return value;
 }
 function writeJson(file, value) {
   const tmp = file + ".tmp";
@@ -215,11 +228,13 @@ function rememberFacts(company, character, messages) {
 }
 
 function getFacts(company, character, limit = MAX_FACTS) {
-  const cap = Math.max(0, Math.min(MAX_FACTS, Number(limit) || MAX_FACTS));
+  const requested = Number(limit);
+  const cap = Number.isFinite(requested) ? Math.max(0, Math.min(MAX_FACTS, Math.floor(requested))) : MAX_FACTS;
   if (mode === "sqlite") {
     return db.prepare("SELECT id,category,content,created FROM rp_facts WHERE company=? AND character=? ORDER BY created DESC LIMIT ?")
       .all(String(company || ""), String(character || ""), cap);
   }
+  if (cap === 0) return [];
   return ((_loadFacts()[_k(company, character)] || []).slice(-MAX_FACTS).slice(-cap).reverse());
 }
 
@@ -253,8 +268,15 @@ function deleteFact(company, character, id) {
 function clearMemory(company, character) {
   const co = String(company || ""), ch = String(character || "");
   if (mode === "sqlite") {
-    db.prepare("DELETE FROM rpmem WHERE company=? AND character=?").run(co, ch);
-    db.prepare("DELETE FROM rp_facts WHERE company=? AND character=?").run(co, ch);
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      db.prepare("DELETE FROM rpmem WHERE company=? AND character=?").run(co, ch);
+      db.prepare("DELETE FROM rp_facts WHERE company=? AND character=?").run(co, ch);
+      db.exec("COMMIT");
+    } catch (error) {
+      try { db.exec("ROLLBACK"); } catch (_) {}
+      throw error;
+    }
     return;
   }
   delete _loadJson()[_k(company, character)];

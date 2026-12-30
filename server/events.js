@@ -7,10 +7,17 @@ const FILE = path.join(__dirname, "events.json");
 const MAX_EVENTS = 500;
 
 function read() {
-  try {
-    const value = JSON.parse(fs.readFileSync(FILE, "utf8"));
-    return Array.isArray(value) ? value : [];
-  } catch (_) { return []; }
+  let raw;
+  try { raw = fs.readFileSync(FILE, "utf8"); }
+  catch (error) {
+    if (error && error.code === "ENOENT") return [];
+    throw error;
+  }
+  let value;
+  try { value = JSON.parse(raw); }
+  catch (error) { throw new Error("Journal événements JSON invalide : " + error.message); }
+  if (!Array.isArray(value)) throw new Error("Structure invalide dans events.json");
+  return value;
 }
 function record(event) {
   const events = read();
@@ -24,7 +31,7 @@ function record(event) {
   };
   events.push(item);
   const kept = events.slice(-MAX_EVENTS);
-  const tmp = FILE + ".tmp";
+  const tmp = FILE + "." + process.pid + "." + Math.random().toString(36).slice(2) + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(kept, null, 2), "utf8");
   fs.renameSync(tmp, FILE);
   return item;

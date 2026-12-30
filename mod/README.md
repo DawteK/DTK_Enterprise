@@ -24,9 +24,10 @@ Au démarrage de KSP, le mod ouvre un petit serveur **local** `http://127.0.0.1:
 | `POST /science` `{"delta": 12}` | `ResearchAndDevelopment.Instance.AddScience` |
 | `POST /reputation` `{"delta": 3}` | `Reputation.Instance.AddReputation` (Carrière) |
 
-Garde-fous intégrés : écoute **127.0.0.1 uniquement**, écritures faites sur le **thread
-principal Unity**, **plafonds** par action (`MAX_FUNDS`/`MAX_SCIENCE`/`MAX_REP` dans
-`src/DTKEnterprise.cs`), et **journal** de chaque action (log KSP).
+Garde-fous intégrés : écoute **127.0.0.1 uniquement**, authentification Bearer par un
+jeton aléatoire de 256 bits généré au premier lancement (`GameData/DTKEnterprise/bridge.token`),
+écritures faites sur le **thread principal Unity**, **plafonds** par action et journal KSP.
+Le fichier de jeton est local et ignoré par Git ; ne le partage pas.
 
 ---
 

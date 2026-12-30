@@ -9,15 +9,25 @@ const MAX_FEED = 160;
 const HOUR = 60 * 60 * 1000;
 
 function readState(){
-  try {
-    const s = JSON.parse(fs.readFileSync(FILE, "utf8"));
-    if (s && s.version === 1) return s;
-  } catch (_) {}
-  return { version:1, lastSimulatedAt:Date.now(), nextId:1, feed:[], meetings:[], initiatives:[], stats:{hours:0, interactions:0, meetings:0} };
+  let raw;
+  try { raw = fs.readFileSync(FILE, "utf8"); }
+  catch (error) {
+    if (error && error.code === "ENOENT") {
+      return { version:1, lastSimulatedAt:Date.now(), nextId:1, feed:[], meetings:[], initiatives:[], stats:{hours:0, interactions:0, meetings:0} };
+    }
+    throw error;
+  }
+  let s;
+  try { s = JSON.parse(raw); }
+  catch (error) { throw new Error("Fichier life.json invalide : " + error.message); }
+  if (!s || s.version !== 1 || !Array.isArray(s.feed) || !Array.isArray(s.meetings) || !Array.isArray(s.initiatives) || !s.stats) {
+    throw new Error("Structure invalide dans life.json ; fichier conservé pour récupération.");
+  }
+  return s;
 }
 let state = readState();
 function persist(){
-  const tmp = FILE + ".tmp";
+  const tmp = FILE + "." + process.pid + "." + Math.random().toString(36).slice(2) + ".tmp";
   fs.writeFileSync(tmp, JSON.stringify(state, null, 2), "utf8");
   fs.renameSync(tmp, FILE);
 }

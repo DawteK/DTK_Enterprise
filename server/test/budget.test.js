@@ -53,3 +53,21 @@ test("STT cost estimation uses measured duration and rejects long audio", () => 
     fs.rmSync(tmp, { recursive: true, force: true });
   }
 });
+
+test("corrupted budget JSON is preserved and fails closed", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-budget-corrupt-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "budget.js"), path.join(tmp, "budget.js"));
+    const file = path.join(tmp, "usage.json");
+    const original = "{ invalid json";
+    fs.writeFileSync(file, original);
+    const script = `
+      const assert = require("node:assert/strict");
+      const budget = require("./budget");
+      assert.throws(() => budget.spent(), /Fichier JSON invalide/);
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "corrupted budget file did not fail closed");
+    assert.equal(fs.readFileSync(file, "utf8"), original);
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
