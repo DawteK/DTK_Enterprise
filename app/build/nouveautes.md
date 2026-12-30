@@ -1,8 +1,7 @@
-- Offre des parts de l'entreprise, promets une prime, fixe une règle : l'équipe rédige, tu signes. Tout est dans Menu, Parts et décisions
-- Demande un notaire ou un avocat : ta secrétaire le fait venir
-- L'équipe va davantage dans ton sens et participe à tes idées
-- L'argent s'affiche en $ partout, et tous tes contrats en cours sont sur le bureau
-- Nouveau choix dans Réglages : Expert pour la secrétaire. Plus fin, environ deux centimes par réplique
-- Au premier lancement, DTK demande une fois si tu as 18 ans ou plus : les employés parlent en adultes
+- Ce que tu inventes en parlant est gardé : gens, lieux, habitudes, secrets. L'équipe s'en souvient
+- Chaque employé se fait une opinion de toi et des autres, selon ce qui se passe
+- De petites histoires commencent dans les moments calmes, jamais pendant un vol
+- Menu, Vie de la maison : règle l'ambiance (calme, vivante ou explosive), coupe une histoire, ou raconte ton passé
+- Si un astronaute meurt en mission, l'équipe le vit avec toi
 - Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
 - Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni dans le vrai jeu
