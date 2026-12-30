@@ -403,7 +403,11 @@ function ttsVoice(role) {
   return null;
 }
 function ttsStyle(role) {
-  return process.env.TTS_INSTRUCTIONS || VOICE_STYLE[role] || (VOICE_BASE + " Ton professionnel, incarné et avenant.");
+  const custom = process.env.TTS_INSTRUCTIONS;
+  if (role === "secretary" || role === "noemie") {
+    return (custom ? custom + " " : "") + VOICE_STYLE[role];
+  }
+  return custom || VOICE_STYLE[role] || (VOICE_BASE + " Ton professionnel, incarné et avenant.");
 }
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
