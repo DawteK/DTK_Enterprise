@@ -23,7 +23,12 @@ avec **ta** clé API ; rien ne transite par le dépôt.
    ```
 2. **Mod kRPC** (pour le vol en direct) : installe-le dans KSP (`GameData/kRPC`), lance
    KSP, ouvre la fenêtre kRPC et clique **Start server** (port 50000 par défaut).
-3. Copie `config.example.ini` en `config.ini` et renseigne :
+3. Copie `config.example.ini` en `config.ini` et renseigne `ksp_root` avec le dossier
+   d'installation KSP. Le mod crée automatiquement `GameData/DTKEnterprise/bridge.token`
+   au premier lancement ; `dtkmod.py` le lit depuis `ksp_root` pour authentifier `/state`
+   et les écritures. Ne partage jamais ce fichier. Tu peux aussi définir `DTK_KSP_TOKEN_FILE`
+   ou `DTK_KSP_TOKEN` dans l'environnement.
+4. Renseigne :
    - `ships_dir` = le dossier `Ships` de ta sauvegarde (contient `VAB/` et `SPH/`) ;
    - `gamedata` = le dossier `GameData` (pour l'index des pièces) ;
    - `[api] anthropic_api_key` = ta clé (pour le mode `play` console ; dans le jeu web, c'est le serveur DTK qui l'utilise) ;
