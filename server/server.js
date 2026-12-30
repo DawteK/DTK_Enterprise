@@ -33,7 +33,7 @@ const store = require("./store"); // mémoire des personnages (SQLite si dispo, 
 const events = require("./events"); // journal événementiel persistant
 const life = require("./life"); // simulation persistante de la vie interne
 const budgetLedger = require("./budget"); // réservations et comptabilité des transactions externes
-const { generateRealtimeSpeech } = require("./realtime-tts"); // synthèse vocale Realtime OpenAI
+const { generateRealtimeSpeech, realtimeUsageCost } = require("./realtime-tts"); // synthèse vocale Realtime OpenAI
 const originGuard = require("./origin-guard"); // refuse les appels de navigateur cross-origin
 const STORE_BACKEND = store.init();
 
@@ -419,10 +419,11 @@ app.post("/api/tts", async (req, res) => {
   if (!ttsHold.ok) return res.status(402).json({ error: "budget insuffisant : synthèse vocale bloquée avant envoi" });
   try {
     let audio;
+    let actualTtsCost = null;
     if (prov === "openai") {
       const key = process.env.OPENAI_API_KEY;
       if (!key) { budgetLedger.release(ttsHold.id); return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" }); }
-      audio = await generateRealtimeSpeech({
+      const generated = await generateRealtimeSpeech({
         apiKey: key,
         text,
         voice,
@@ -430,6 +431,8 @@ app.post("/api/tts", async (req, res) => {
         instructions: ttsStyle(role),
         timeoutMs: Number(process.env.TTS_TIMEOUT_MS) >= 5000 ? Math.min(120000, Number(process.env.TTS_TIMEOUT_MS)) : 45000
       });
+      audio = generated.audio;
+      actualTtsCost = realtimeUsageCost(generated.usage);
     } else {
       const key = process.env.ELEVENLABS_API_KEY;
       if (!key) { budgetLedger.release(ttsHold.id); return res.status(400).json({ error: "ELEVENLABS_API_KEY absente dans server/.env" }); }
@@ -441,7 +444,7 @@ app.post("/api/tts", async (req, res) => {
       if (!r.ok) { const t = await r.text(); budgetLedger.release(ttsHold.id); return res.status(502).json({ error: "ElevenLabs : " + t.slice(0, 300) }); }
       audio = Buffer.from(await r.arrayBuffer());
     }
-    budgetLedger.settle(ttsHold.id, ttsEstimate);
+    budgetLedger.settle(ttsHold.id, actualTtsCost == null ? ttsEstimate : actualTtsCost);
     res.set("Content-Type", prov === "openai" ? "audio/wav" : "audio/mpeg");
     res.send(audio);
   } catch (e) { budgetLedger.release(ttsHold.id); res.status(502).json({ error: "TTS échoué : " + e.message }); }
