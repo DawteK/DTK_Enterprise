@@ -371,6 +371,7 @@ app.post("/api/rp/forget", (req, res) => {
 // ---- Voix de synthèse (TTS) : chaque personnage a sa voix dédiée ----
 // Voix disponibles dans Realtime : alloy, ash, ballad, coral, echo, sage,
 // shimmer, verse, marin, cedar. La secrétaire utilise shimmer (voix féminine).
+const REALTIME_VOICES = new Set(["alloy", "ash", "ballad", "coral", "echo", "sage", "shimmer", "verse", "marin", "cedar"]);
 const VOICE_OPENAI = {
   secretary: "shimmer", noemie: "shimmer",
   helene: "coral", lea: "shimmer", sofia: "coral", clara: "shimmer",
@@ -393,7 +394,8 @@ function ttsVoice(role) {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
   const up = String(role || "").toUpperCase().replace(/[^A-Z0-9]/g, "_");
   if (prov === "openai") {
-    return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "shimmer";
+    const requested = process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "shimmer";
+    return REALTIME_VOICES.has(requested) ? requested : (VOICE_OPENAI[role] || "shimmer");
   }
   if (prov === "elevenlabs") {
     return process.env["VOICE_" + up + "_11"] || (role === "secretary" || role === "noemie" ? process.env.VOICE_SECRETARY_11 : "") || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
