@@ -115,8 +115,9 @@ function git(args, interactive) {
   for (const key of Object.keys(env)) {
     if (/(API_KEY|TOKEN|SECRET|PASSWORD)/i.test(key) || /^DTK_/i.test(key)) delete env[key];
   }
+  const hooksPath = process.platform === "win32" ? "NUL" : "/dev/null";
   return new Promise((resolve, reject) => {
-    execFile("git", ["-c", "user.name=DTK Enterprise", "-c", "user.email=dtk@localhost", "-c", "core.hooksPath=/dev/null", ...args], {
+    execFile("git", ["-c", "user.name=DTK Enterprise", "-c", "user.email=dtk@localhost", "-c", "core.hooksPath=" + hooksPath, ...args], {
       cwd: DIR, env, windowsHide: true, timeout: interactive ? 300000 : 60000
     }, (error, stdout, stderr) => {
       if (error) return reject(Object.assign(error, { stderr: String(stderr || "") }));
