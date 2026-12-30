@@ -231,8 +231,12 @@ function routes(app, info) {
   app.post("/api/rapport/envoi", async (req, res) => {
     const enabled = req.body && req.body.enabled;
     if (typeof enabled !== "boolean") return res.status(400).json({ error: "Le choix d'activation est invalide." });
-    const result = enabled ? await enable() : disable();
-    res.json(result);
+    try {
+      const result = enabled ? await enable() : disable();
+      res.json(result);
+    } catch (_) {
+      res.status(500).json({ enabled: !!config.enabled, lastSentAt: status.at || null, error: "Impossible d'enregistrer le réglage du rapport sur cet ordinateur." });
+    }
   });
   if (config.enabled) schedule(20000);
 }
