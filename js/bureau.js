@@ -104,20 +104,17 @@
   const head=(t,sub)=>`<div class="panHead"><div><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close>Fermer</button></div>`;
   const off=()=>window.DTK_LOADING.waiting()?"Lecture de ta partie KSP…":"KSP n'est pas connecté. Lance le jeu et ouvre ta partie : tout se remplira ici.";
 
-  /* ----- la mission : celle acceptée dans KSP, sinon la première proposée (même règle que l'accueil) ----- */
-  function current(d){
-    const cs=(d&&d.save&&d.save.contracts)||[], qs=((d&&d.quests)||[]).map(q=>({q,k:questState(q.id,cs).k}));
-    return qs.find(x=>x.k==="active")||qs.find(x=>x.k==="proposed")||null;
-  }
+  /* ----- la mission : le premier contrat de la liste (même règle que l'accueil) ----- */
+  const current=d=>kspContracts(d)[0]||null;
   const isRss=d=>!!(d&&d.atelier&&d.atelier.rss);
   // Ce que la mission demande à la fusée : une altitude, ou une orbite.
   function goal(m,d){
-    const t=((m&&m.q.objective)||"").toLowerCase(), km=t.match(/plus de (\d+)\s*km d'altitude/);
+    const t=(m?[m.title,m.objective].concat((m.steps||[]).map(x=>x.title)).join(". "):"").toLowerCase(), km=t.match(/plus de (\d+)\s*km d'altitude/);
     if(km&&!/orbite stable|en orbite/.test(t)){
       const h=+km[1], R=isRss(d)?6371:600;
       return {kind:"jump",km:h,need:Math.round(Math.sqrt(2*9.81*h*1000*R/(R+h))),text:`le minimum pour ${h} km, sans compter l'air ni la pesanteur`};
     }
-    if(/orbit|satellite/.test(t)) return {kind:"orbit",need:isRss(d)?9400:3400,text:`l'ordre de grandeur pour rester en orbite autour ${isRss(d)?"de la Terre":"de Kerbin"}`};
+    if(/orbit|satellite/.test(t)&&!/\b(lune|mun|minmus|mars|soleil)\b/.test(t)) return {kind:"orbit",need:isRss(d)?9400:3400,text:`l'ordre de grandeur pour rester en orbite autour ${isRss(d)?"de la Terre":"de Kerbin"}`};
     return null;
   }
   function jumpChart(km,air){
@@ -134,23 +131,16 @@
   const orbitChart=body=>`<svg role="img" aria-label="Schéma : monter, incliner, puis accélérer au sommet pour rester en orbite autour de ${body}" viewBox="0 0 1100 600" preserveAspectRatio="xMidYMid meet"><rect x="-600" y="-200" width="2300" height="1000" fill="#0b151a"/><circle cx="550" cy="780" r="470" fill="#1d3139"/><circle cx="550" cy="780" r="430" fill="#27414b"/><path d="M550 350A430 430 0 0 1 980 780L550 780Z" fill="#1f353e"/>
 <circle cx="550" cy="780" r="640" fill="none" stroke="#e8b27c" stroke-width="4" stroke-dasharray="2 14" stroke-linecap="round"/><path d="M424 368C420 260 470 150 640 146" fill="none" stroke="#f3efe6" stroke-width="5" stroke-dasharray="1 15" stroke-linecap="round"/><circle cx="640" cy="146" r="10" fill="#e8b27c"/>
 <g font-size="22" font-weight="600" fill="#f3efe6"><text x="404" y="400" text-anchor="end">Décollage</text><text x="664" y="134">Accélérer ici pour rester en orbite</text><text x="550" y="520" text-anchor="middle" fill="#b9cacb">${body}</text></g></svg>`;
-  // La campagne : où il en est, et ce qui ouvre la suite.
-  function chapters(c){
-    if(!c) return `<p class="note big">La campagne s'affichera quand ta partie KSP sera lue.</p>`;
-    const now=c.chapters[c.chapter-1], end=c.chapter===c.chapters.length;
-    return `<div class="camp"><ol>${c.chapters.map(x=>`<li class="${x.n===c.chapter?"now":x.open?"open":""}"${x.n===c.chapter?' aria-current="step"':""}><b>${x.n}. ${esc(x.title)}</b><span>${x.open?`${x.done} sur ${x.total}`:"à débloquer"}</span></li>`).join("")}</ol>
-      <p class="note">Mission clé du chapitre ${now.n} : « ${esc(now.key)} ».${end?"":" La réussir ouvre le chapitre suivant."}</p></div>`;
-  }
   function drawMission(d,on){
     const m=on?current(d):null;
-    if(!m) { put($("campagne"),chapters(on&&d.campaign)); put($("missionHead"),head(on?"Aucune mission en cours":"Mission",on?"Ta secrétaire t'en proposera selon ta progression.":off())); return put($("missionPlan"),""); }
-    const g=goal(m,d), career=((d.save||{}).mode||"CAREER")==="CAREER", r=m.q.rewards||{}, rss=isRss(d);
-    const next=m.k==="active"?"La réussir dans KSP":career?"L'accepter dans KSP":"À faire quand tu veux";
+    if(!m) { const [t,sub]=noContract(d); put($("missionHead"),head(on?t:"Mission",on?sub:off())); return put($("missionPlan"),""); }
+    // Une fois accepté, le jeu donne ses étapes : elles remplacent le schéma. Ce qui reste à faire d'abord, six lignes au plus.
+    const todo=(m.steps||[]).slice().sort((a,b)=>a.done-b.done).slice(0,6), g=todo.length?null:goal(m,d), r=m.rewards||{}, rss=isRss(d);
     const gain=[r.funds?"+ "+nf(r.funds)+" fonds":"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
-    put($("campagne"),chapters(d.campaign));
-    put($("missionHead"),head(esc(m.q.title||"Mission"),esc(m.q.objective||"")));
+    put($("missionHead"),head(esc(m.title),esc(m.objective||"")));
     put($("missionPlan"),(g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
-      `<dl class="facts">${career&&gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${next}</dd></div>${m.q.giver?`<div><dt>Confiée par</dt><dd>${esc(m.q.giver)}</dd></div>`:""}</dl>`);
+      (todo.length?`<ul class="steps">${todo.map(x=>`<li class="${x.done?"done":""}">${x.done?"Fait : ":""}${esc(x.title)}</li>`).join("")}</ul>`:"")+
+      `<dl class="facts">${gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${m.state==="active"?"Le réussir dans KSP":"L'accepter dans KSP"}</dd></div>${m.optional?`<div><dt>Mission DTK</dt><dd>Facultative</dd></div>`:""}</dl>`);
   }
 
   /* ----- l'atelier : des fusées faites avec les pièces débloquées ----- */
@@ -196,7 +186,7 @@
     loadHist(d);
     const i=s.funds!=null?1:2, name=i===1?"fonds":"science", sym=i===1?"√ ":"", now=i===1?s.funds:s.science;
     if(now==null) return put(box,head("Finances","Cette partie n'a ni fonds ni science : en Bac à sable, tout est gratuit."));
-    const pts=hist.filter(p=>p[i]!=null).slice(-120), m=current(d), gain=i===1&&m&&(m.q.rewards||{}).funds, after=gain?now+gain:null;
+    const pts=hist.filter(p=>p[i]!=null).slice(-120), m=current(d), gain=i===1&&m&&(m.rewards||{}).funds, after=gain?now+gain:null;
     const diff=pts.length>1?now-pts[0][i]:null;
     let chart=`<p class="note big">La courbe commence aujourd'hui : elle gagnera une marche à chaque changement ${i===1?"de tes fonds":"de ta science"} dans KSP.</p>`;
     if(pts.length>1){
@@ -223,7 +213,7 @@
     put(box,moneyHead(name,sym,now,diff,gain,after,m)+chart);
   }
   const moneyHead=(name,sym,now,diff,gain,after,m)=>head("Finances",name==="fonds"?"Tes fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici ta science.")+
-    `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${sym}${nf(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${nf(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>Si « ${esc(m.q.title)} » réussit</dt><dd>${sym}${nf(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${nf(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
+    `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${sym}${nf(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${nf(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>Si « ${esc(m.title)} » réussit</dt><dd>${sym}${nf(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${nf(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
   function drawPeople(d,on){

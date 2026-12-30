@@ -11,7 +11,7 @@ server/usage.json
 ksp-bridge/config.ini
 ksp-bridge/parts_index.json
 ksp-bridge/__pycache__/
-ksp-bridge/dtk_progress.json
+ksp-bridge/dtk_contrats_*.json
 
 # Mémoire RP du serveur (données de jeu locales)
 server/dtk.db*

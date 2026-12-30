@@ -44,6 +44,10 @@
       <HintPath>$(KSPManaged)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(KSPManaged)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- System.Net (HttpListener) et System.Text.RegularExpressions viennent du framework net472. -->
   </ItemGroup>
 

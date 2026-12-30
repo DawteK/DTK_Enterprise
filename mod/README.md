@@ -2,8 +2,7 @@
 
 Ce mod lève la seule vraie limite de DTK : avec kRPC, l'économie du jeu était en **lecture
 seule**. Le mod natif, lui, **écrit** dans KSP — fonds, science, réputation — pour que les
-récompenses de quêtes DTK et les actions confirmées par le directeur touchent vraiment la
-carrière.
+actions confirmées par le directeur touchent vraiment la carrière.
 
 > La secrétaire du site ne peut donc plus seulement *parler* de ton économie : via ce mod,
 > une action validée peut réellement créditer tes fonds, ajouter de la science, etc.
@@ -27,6 +26,10 @@ Au démarrage de KSP, le mod ouvre un petit serveur **local** `http://127.0.0.1:
 Garde-fous intégrés : écoute **127.0.0.1 uniquement**, écritures faites sur le **thread
 principal Unity**, **plafonds** par action (`MAX_FUNDS`/`MAX_SCIENCE`/`MAX_REP` dans
 `src/DTKEnterprise.cs`), et **journal** de chaque action (log KSP).
+
+Deux retouches d'affichage, sans modifier de fichier du jeu : les missions DTK pas encore
+débloquées sont cachées au Centre de contrôle, et avec Real Solar System « Kerbin » et « Mun » deviennent
+« la Terre » et « la Lune » dans les textes (français et anglais). Chacune laisse une ligne dans `KSP.log`.
 
 ---
 

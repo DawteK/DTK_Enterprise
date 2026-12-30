@@ -2,8 +2,7 @@
 /* ===================================================================
    DTK Enterprise — interface de direction reliée à une VRAIE partie KSP.
    Aucune économie fictive : le tableau de bord montre les données réelles
-   du jeu (fonds, science, réputation, flotte), les quêtes DTK sont pilotées
-   par l'état réel des contrats KSP, et la secrétaire IA accompagne le
+   du jeu (fonds, science, réputation, flotte) et ses contrats, et la secrétaire IA accompagne le
    directeur à la voix. Voix et tableau de bord sont à égalité.
    =================================================================== */
 const $=id=>document.getElementById(id);
@@ -65,7 +64,7 @@ function beep(freq,dur,type){
 /* ===== toasts ===== */
 function toast(msg,cls){ const t=document.createElement("div"); t.className="toast "+(cls||""); t.textContent=msg; $("toasts").appendChild(t); setTimeout(()=>{ t.style.transition="opacity .4s"; t.style.opacity="0"; setTimeout(()=>t.remove(),400); },4000); }
 
-/* ===== confetti (célébration d'une quête validée) ===== */
+/* ===== confetti (célébration d'un contrat réussi) ===== */
 function burst(ms){
   const cv=$("confetti"); if(!cv)return;
   const ctx=cv.getContext && cv.getContext("2d"); if(!ctx){ return; }
@@ -140,65 +139,56 @@ function openSecretary(){
   try{ rpHost().scrollIntoView({behavior:'smooth',block:'nearest'}); }catch(e){}
 }
 
-/* ===== quêtes DTK (pilotées par l'état réel des contrats KSP) ===== */
-function questState(id, contracts){
-  const c=(contracts||[]).find(x=>x.id===id);
-  if(!c) return {k:"proposed",t:"proposée"};
-  const s=(c.state||"").toLowerCase();
-  if(s==="completed") return {k:"done",t:"validée ✓"};
-  if(s==="failed"||s==="deadlineexpired") return {k:"failed",t:"échouée"};
-  if(s==="active") return {k:"active",t:"en cours dans KSP"};
-  return {k:"proposed",t:"à accepter dans KSP"};
+/* ===== contrats : ceux de la carrière KSP, puis les missions DTK, facultatives ===== */
+// Le pont les donne dans l'ordre : acceptés d'abord, la carrière avant DTK. Le premier est celui qui compte.
+function kspContracts(d){ return kspConnected()&&d&&Array.isArray(d.quests)?d.quests:[]; }
+// Seule la Carrière a des contrats. Sinon, on dit pourquoi il n'y en a pas.
+function noContract(d){
+  const mode=((d&&d.save)||{}).mode||"CAREER";
+  return mode!=="CAREER"?["Pas de contrats ici","KSP n'en propose qu'en mode Carrière."]
+    : ["Tes contrats attendent dans KSP","Lance le jeu et ouvre ta partie : ceux du Centre de contrôle s'afficheront ici."];
 }
-// La mission qui compte maintenant : celle acceptée dans KSP, sinon la première proposée.
+function contractLabel(q){ return q.state==="active"?(q.optional?"Mission DTK en cours, facultative":"Contrat en cours"):(q.optional?"Mission DTK facultative, à accepter dans KSP":"Contrat proposé, à accepter dans KSP"); }
+// Au-delà, la liste sortirait de l'écran : le reste se lit au Centre de contrôle.
+const ROWS=6;
 function renderQuests(){
   const main=$("mission"), box=$("questBox"); if(!main||!box) return;
-  const d=kspData();
-  const contracts=(d&&d.save&&Array.isArray(d.save.contracts))?d.save.contracts:[];
-  const quests=((kspConnected()&&d&&Array.isArray(d.quests))?d.quests:[]).map(q=>({q,st:questState(q.id,contracts)}));
-  const top=quests.find(x=>x.st.k==="active")||quests.find(x=>x.st.k==="proposed");
-  if(!top){
+  const d=kspData(), list=kspContracts(d), q=list[0];
+  if(!q){
+    const [t,sub]=noContract(d);
     main.className="mission none";
     main.innerHTML=kspConnected()
-      ? `<h2>Aucune mission en cours</h2><p class="msDir">Ta secrétaire t'en proposera selon ta progression.</p>`
+      ? `<h2>${t}</h2><p class="msDir">${sub}</p>`
       : window.DTK_LOADING.waiting() ? `<h2><span class="spin"></span> Lecture de ta partie KSP</h2><p class="msDir">Ta mission, tes fonds et ta flotte arrivent.</p>`
       : `<h2>KSP n'est pas connecté</h2><p class="msDir">Lance le jeu et ouvre ta partie : ta mission, tes fonds et ta flotte s'afficheront ici.</p>`;
   } else {
-    const q=top.q, st=top.st, mode=(d.save&&d.save.mode)||"", free=mode&&mode!=="CAREER";   // les contrats n'existent qu'en Carrière
-    main.className="mission "+st.k;
-    const ch=d.campaign&&d.campaign.chapters[q.chapter-1];
-    main.innerHTML=`<div class="msState">${st.k==="active"?"Mission en cours":free?"Idée de mission, sans contrat en mode "+(mode==="SANDBOX"?"Bac à sable":"Science"):"Mission proposée, à accepter dans KSP"}${ch?`<br>Chapitre ${ch.n} : ${esc(ch.title)}${q.key?", mission clé":""}`:""}</div>
-      <h2>${esc(q.title||"Mission")}</h2>
+    main.className="mission "+q.state;
+    main.innerHTML=`<div class="msState">${contractLabel(q)}</div>
+      <h2>${esc(q.title)}</h2>
       ${q.objective?`<p class="msObj">${esc(q.objective)}</p>`:""}
       <button class="hm-text" id="msMore">Voir le plan de vol</button>`;
     $("msMore").onclick=()=>window.DTK_BUREAU.open("mission");
   }
-  const rest=quests.filter(x=>x!==top);
-  box.hidden=!rest.length;
-  box.innerHTML=rest.length?`<h3 class="secHead">Autres missions</h3>
-    <div class="quests">`+rest.map(({q,st})=>`<div class="quest ${st.k}">
-        <div class="qtop"><span class="qtitle">${esc(q.title||"Mission")}${q.key?" (mission clé)":""}</span><span class="qstate ${st.k}">${esc(st.t)}</span></div>
-        ${q.objective?`<div class="qobj">${esc(q.objective)}</div>`:""}
-      </div>`).join("")+`</div>`:"";
+  // La carrière garde la place : les missions DTK, trois au plus, viennent après.
+  const side=list.slice(1).filter(x=>x.optional), career=list.slice(1).filter(x=>!x.optional), shown=career.slice(0,ROWS-side.length).concat(side), more=list.length-1-shown.length;
+  box.hidden=!shown.length;
+  box.innerHTML=shown.length?`<div class="quests">`+shown.map(x=>`<div class="quest ${x.state}">
+        <div class="qtop"><span class="qtitle">${esc(x.title)}${x.optional?` <i>DTK, facultative</i>`:""}</span><span class="qstate ${x.state}">${x.state==="active"?"en cours":"à accepter"}</span></div>
+      </div>`).join("")+`</div>${more?`<p class="note">Et ${more} de plus au Centre de contrôle de KSP.</p>`:""}`:"";
 }
 
 /* ===== mise à jour depuis KSP (appelée par ksp.js à chaque sondage) ===== */
-let _lastContract={};
+let _seenEnd={};   // par bureau : le dernier contrat fini déjà annoncé
 function onKspUpdate(){
   if(!S.id) return;   // encore sur l'écran d'accueil
   const d=kspData();
   if(d){
-    const contracts=(d.save&&d.save.contracts)||[];
-    const quests=d.quests||[];
-    const titleOf=id=>{ const q=quests.find(x=>x.id===id); return q?q.title:id; };
-    contracts.forEach(c=>{
-      const s=(c.state||"").toLowerCase(), prev=_lastContract[c.id], fails=c.failed||0;   // une mission ratée peut déjà être reproposée
-      if(prev){
-        if(s==="completed"&&prev.s!==s){ logAdd("good","Contrat KSP réussi — « "+titleOf(c.id)+" » validé. L'entreprise enchaîne sur la suite."); toast("Quête validée ✓","ok"); beep(760,.14,"triangle"); setTimeout(()=>beep(1040,.16,"triangle"),120); burst(1500); }
-        else if(fails>prev.fails){ logAdd("bad","Contrat KSP échoué — « "+titleOf(c.id)+" ». On encaisse et on réessaie."); toast("Quête échouée"); }
-      }
-      if(s) _lastContract[c.id]={s,fails};
+    const ends=Array.isArray(d.finished)?d.finished:[], before=_seenEnd[S.id];
+    if(before!=null) ends.filter(c=>c.at>before).forEach(c=>{
+      if(c.ok){ logAdd("good","Contrat réussi dans KSP : « "+c.title+" »."); toast("Contrat réussi ✓","ok"); beep(760,.14,"triangle"); setTimeout(()=>beep(1040,.16,"triangle"),120); burst(1500); }
+      else { logAdd("bad","Contrat raté dans KSP : « "+c.title+" »."); toast("Contrat raté"); }
     });
+    _seenEnd[S.id]=ends.reduce((m,c)=>Math.max(m,c.at),before||0);
   }
   renderQuests(); renderLog(); window.DTK_BUREAU.refresh();
   rpProactive(d);   // la secrétaire te prévient d'elle-même si quelque chose le mérite
@@ -229,7 +219,7 @@ function openAide(){
     <p>DTK Enterprise n'invente rien : ton bureau est le reflet de ta vraie partie <b>Kerbal Space Program</b>. Lance KSP et charge ta partie : les étapes de préparation passent au vert et le bureau affiche tes vrais fonds, ta science, ta réputation et chaque vaisseau de ta flotte.</p>
     <div class="rows helpRows">
       <div class="row"><span class="l">Tableau de bord</span><span class="r">données réelles, lues dans KSP</span></div>
-      <div class="row"><span class="l">Quêtes DTK</span><span class="r">des contrats dans KSP ; réussis dans le jeu, validés ici</span></div>
+      <div class="row"><span class="l">Contrats</span><span class="r">ceux de ta carrière KSP ; les missions DTK s'y ajoutent, toujours facultatives</span></div>
       <div class="row"><span class="l">Secrétaire</span><span class="r">${esc(first)} t'accompagne à la voix, et peut réunir l'équipe autour de toi</span></div>
       <div class="row"><span class="l">Agir dans KSP</span><span class="r">demande-lui des fonds, de la science ou de la réputation : elle propose, tu valides (mod DTK requis)</span></div>
       <div class="row"><span class="l">Sauvegarde</span><span class="r">auto · transférable par code ou GitHub</span></div>
@@ -643,7 +633,7 @@ async function rpIntro(){
 // ===== Secrétaire PROACTIVE : prévient le directeur d'elle-même selon le réel KSP =====
 function rpProSeed(d){
   const s=(d&&d.save)||{};
-  (d&&d.quests||[]).forEach(q=>{ if(q&&q.id) _proQuest[q.id]=true; });
+  (d&&d.quests||[]).forEach(q=>{ _proQuest[q.id]=true; });
   if(s.science!=null) _proSciMk=Math.floor(s.science/100);
   if(s.reputation!=null) _proRep=s.reputation;
   if(s.funds!=null) _proFundsLow = s.funds<12000;
@@ -661,9 +651,9 @@ function rpProactive(d){
       if(s.funds<12000 && !_proFundsLow){ _proFundsLow=true; news.push("Les caisses sont basses, "+Math.round(s.funds).toLocaleString('fr-CH')+" en fonds — mieux vaut un contrat rentable avant de relancer."); }
       if(s.funds>=20000) _proFundsLow=false;
     }
-    // 2) Nouvelle quête DTK disponible
-    const fresh=(d.quests||[]).filter(q=>q&&q.id&&!_proQuest[q.id]); fresh.forEach(q=>_proQuest[q.id]=true);
-    if(fresh.length) news.push((fresh.length>1?fresh.length+" nouvelles missions":"Nouvelle mission")+" pour l'entreprise : "+fresh.slice(0,3).map(q=>"« "+q.title+" »").join(", ")+(fresh.length>3?" et "+(fresh.length-3)+" autre"+(fresh.length>4?"s":""):"")+". Je vous détaille tout quand vous voulez.");
+    // 2) Nouvelle étape de la carrière, ou mission DTK. Les autres contrats du jeu changent sans cesse : pas d'annonce.
+    const fresh=(d.quests||[]).filter(q=>q.state==="offered"&&(q.main||q.optional)&&!_proQuest[q.id]); fresh.forEach(q=>_proQuest[q.id]=true);
+    if(fresh.length) news.push((fresh.length>1?fresh.length+" nouveaux contrats vous attendent":"Un nouveau contrat vous attend")+" au Centre de contrôle : "+fresh.slice(0,3).map(q=>"« "+q.title+" »"+(q.optional?", facultatif":"")).join(", ")+(fresh.length>3?" et "+(fresh.length-3)+" autre"+(fresh.length>4?"s":""):"")+". Je vous détaille tout quand vous voulez.");
     // 3) Palier de science franchi
     if(s.science!=null){ const mk=Math.floor(s.science/100); if(mk>_proSciMk){ const crossed=mk*100; _proSciMk=mk; news.push("Vous dépassez "+crossed+" en science — de quoi débloquer de nouvelles technologies en R&D."); } }
     // 4) Réputation : palier de 50

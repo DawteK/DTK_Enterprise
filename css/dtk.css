@@ -163,7 +163,7 @@ button:focus:not(:focus-visible),input:focus:not(:focus-visible){outline:none}
 .secBox .secTalk:hover{ filter:brightness(1.07); }
 .secBox .secTalk:active{ transform:translateY(1px); }
 
-/* ===== quêtes DTK (pilotées par l'état réel des contrats KSP) ===== */
+/* ===== contrats ===== */
 .questBox{ margin:16px 0; }
 .secHead{ font-size:12px; text-transform:uppercase; letter-spacing:.06em; color:var(--dim); margin:0 0 10px; }
 .quests{ display:grid; grid-template-columns:1fr 1fr; gap:11px; }
@@ -270,7 +270,7 @@ h1,h2,h3{ font-weight:650; }
 /* Tableau de bord KSP : calme, sans lueur pulsée */
 .kspLive{ background:var(--panel); border:1px solid var(--line); box-shadow:none; }
 
-/* Quêtes : cartes sobres, pastilles d'état discrètes mais lisibles */
+/* Contrats : cartes sobres, pastilles d'état discrètes mais lisibles */
 .quest{ background:var(--panel); border:1px solid var(--line); }
 .quest .qtitle{ font-weight:650; }
 

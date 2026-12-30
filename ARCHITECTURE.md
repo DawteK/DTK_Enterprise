@@ -38,7 +38,7 @@ c'est badgé comme tel. Pas de chiffre inventé présenté comme réel.
 KSP ──persistent.sfs──┐
      └──kRPC (direct)──┤
                        ▼
-          ksp-bridge/ (Python)   lit la sauvegarde + le temps réel, choisit les quêtes
+          ksp-bridge/ (Python)   lit la sauvegarde + le temps réel, suit les contrats
                        │          (auto-détecte ta partie active depuis ksp_root)
                        ▼
           server/ (Node)         garde l'état (/api/ksp), parle à l'IA (RP), TTS
@@ -73,16 +73,18 @@ KSP ──persistent.sfs──┐
 
 ---
 
-## 5. Le lien contrat → quête
+## 5. Les contrats
 
-Les quêtes DTK (55) sont générées en **contrats natifs KSP** via Contract Configurator
-(`ksp-bridge/contracts.py` → `GameData/DTKContracts/DTKEnterprise.cfg`). Quand un contrat DTK
-**réussit** dans KSP, le pont le détecte dans la sauvegarde et **valide la quête** côté
-entreprise (et débloque la suite) ; un échec est noté. Rien au hasard : tout vient de KSP.
+La carrière du jeu est la seule progression. DTK montre les contrats que le Centre de contrôle propose
+ou suit en ce moment, avec leurs étapes, lus en direct par kRPC (`ksp-bridge/live.py`). Il n'annonce
+jamais la suite. KSP fermé, il garde la dernière liste vue.
 
-Les **contrats du jeu de base restent**. Les missions DTK s'y ajoutent en **8 chapitres**, sous
-leur propre agence : réussir la mission clé d'un chapitre ouvre le suivant. DTK et le Centre de
-contrôle montrent le même avancement, lu dans la sauvegarde.
+Les missions DTK sont **à côté et facultatives** : des contrats Contract Configurator
+(`ksp-bridge/contracts.py` → `GameData/DTKContracts/DTKEnterprise.cfg`), trois au plus à la fois,
+proposés selon ce que le joueur a accompli, sans avance ni pénalité. Aucun contrat d'origine n'est modifié.
+
+Le mod (`mod/`) cache au Centre de contrôle les missions DTK pas encore débloquées, et remplace
+« Kerbin » et « Mun » par « la Terre » et « la Lune » dans les textes du jeu avec Real Solar System.
 
 ---
 

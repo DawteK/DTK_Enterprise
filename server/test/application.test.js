@@ -41,10 +41,10 @@ test("ancien dossier : le dernier utilisé d'abord, copié sans y toucher ni éc
   const d = tmp(), mk = n => { put(path.join(d, n, "server/server.js"), ""); put(path.join(d, n, "ksp-bridge/bridge.py"), ""); return path.join(d, n); };
   mk("jamais"); const vieux = mk("a/DTK_Enterprise"), bon = mk("a/DTK_Enterprise/DTK_Enterprise");
   put(path.join(vieux, "server/.env"), "OLD"); fs.utimesSync(path.join(vieux, "server/.env"), 1, 1);
-  put(path.join(bon, "server/.env"), "CLE"); put(path.join(bon, "server/dtk.db"), "db"); put(path.join(bon, "ksp-bridge/dtk_progress_x.json"), "{}");
+  put(path.join(bon, "server/.env"), "CLE"); put(path.join(bon, "server/dtk.db"), "db");
   assert.deepEqual(await ancienne.find([d]), [bon, vieux]);
   const to = tmp(); put(path.join(to, "dtk.db"), "déjà là");
-  assert.deepEqual(ancienne.copy(bon, to).sort(), [".env", "dtk_progress_x.json"]);
+  assert.deepEqual(ancienne.copy(bon, to).sort(), [".env"]);
   assert.equal(fs.readFileSync(path.join(to, "dtk.db"), "utf8"), "déjà là");
   assert.equal(fs.readFileSync(path.join(bon, "server/.env"), "utf8"), "CLE");
 });

@@ -18,13 +18,17 @@
  * Se compile contre les DLL de TON install KSP (voir mod/DTKEnterprise.csproj + README).
  */
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 using System.Net;
 using System.Text;
 using System.Text.RegularExpressions;
 using System.Threading;
+using KSP.Localization;
+using KSP.UI.Screens;
 using UnityEngine;
 
 namespace DTKEnterprise
@@ -34,7 +38,7 @@ namespace DTKEnterprise
     public class DTKMod : MonoBehaviour
     {
         const string PREFIX = "http://127.0.0.1:8900/";
-        const string VERSION = "0.3.1";
+        const string VERSION = "0.4.0";
 
         // Plafonds par action (garde-fous d'équilibre). Ajustables plus tard via un .cfg.
         const double MAX_FUNDS = 1000000.0;
@@ -65,7 +69,73 @@ namespace DTKEnterprise
         {
             DontDestroyOnLoad(gameObject);
             StartServer();
+            try { RealNames(); } catch (Exception e) { Log("textes du jeu inchangés : " + e.Message); }
         }
+
+        // Real Solar System renomme les astres, mais des textes du jeu gardent « Kerbin » et « Mun » écrits en
+        // toutes lettres, dont ceux des contrats. On les corrige en mémoire : aucun fichier n'est modifié.
+        static void RealNames()
+        {
+            if (!AssemblyLoader.loadedAssemblies.Any(a => a.name == "RealSolarSystem") && !Directory.Exists(Path.Combine(KSPUtil.ApplicationRootPath, "GameData/RealSolarSystem"))) return;
+            bool fr = Localizer.CurrentLanguage == "fr-fr";
+            if (!fr && Localizer.CurrentLanguage != "en-us") return;
+            Dictionary<string, string> tags = Localizer.Tags;
+            int n = 0;
+            foreach (string key in tags.Keys.Where(k => k.StartsWith("#autoLOC")).ToList())
+            {
+                string old = tags[key];
+                if (old == null || (old.IndexOf("Kerbin", StringComparison.Ordinal) < 0 && old.IndexOf("Mun", StringComparison.Ordinal) < 0)) continue;
+                string now = Regex.Replace(old, fr ? @"\b([Ll]a )?Kerbin\b" : @"\bKerbin\b", fr ? "la Terre" : "Earth");
+                now = Regex.Replace(now, fr ? @"\b([Ll]a )?Mun\b" : @"\b([Tt]he )?Mun\b", fr ? "la Lune" : "the Moon");
+                if (now == old) continue;
+                tags[key] = now;
+                if (Localizer.GetStringByTag(key) != old) n++;   // compté seulement si le jeu rend bien le nouveau texte
+            }
+            Log("Real Solar System : " + n + " textes du jeu parlent maintenant de la Terre et de la Lune");
+        }
+
+        // Contract Configurator montre d'avance toutes les missions d'un mod, même celles pas encore débloquées.
+        // Les missions DTK arrivent une par une, comme dans la carrière : on cache celles que rien ne propose encore.
+        // Ses classes sont lues par réflexion : le mod marche aussi sans lui, ou s'il change.
+        void HideLocked()
+        {
+            MissionControl mc = MissionControl.Instance;
+            if (mc == null || mc.scrollListContracts == null || hideFailed) return;
+            int hidden = 0;
+            try
+            {
+                for (int i = 0; i < mc.scrollListContracts.Count; i++)
+                {
+                    object data = mc.scrollListContracts.GetUilistItemAt(i).Data;
+                    object type = Field(data, "contractType"), line = Field(data, "listItemTransform");
+                    if ((Field(Field(data, "group"), "name") as string) == "DTKEnterprise" && line is Transform && Field(data, "childContracts") is IEnumerable children)
+                    {
+                        // Rien à proposer pour l'instant : pas de rubrique DTK vide non plus.
+                        bool any = children.Cast<object>().Any(c => Field(c, "contract") != null);
+                        if (((Transform)line).gameObject.activeSelf != any) ((Transform)line).gameObject.SetActive(any);
+                        continue;
+                    }
+                    if (type == null || !(line is Transform) || !((Field(type, "name") as string) ?? "").StartsWith("DTK_")) continue;
+                    // La ligne est rangée dans un support que Contract Configurator n'ouvre ni ne ferme lui-même.
+                    GameObject box = ((Transform)line).gameObject;
+                    bool show = Field(data, "contract") != null;
+                    if (box.GetComponent<MCListItem>() != null) continue;
+                    if (box.activeSelf != show) box.SetActive(show);
+                    if (!show) hidden++;
+                }
+                if (hidden > 0 && !hideSaid) { hideSaid = true; Log(hidden + " missions DTK pas encore débloquées, cachées au Centre de contrôle"); }
+            }
+            catch (Exception e) { hideFailed = true; Log("missions à venir laissées visibles : " + e.Message); }
+        }
+        bool hideFailed, hideSaid;
+
+        static object Field(object o, string name)
+        {
+            System.Reflection.FieldInfo f = o == null ? null : o.GetType().GetField(name);
+            return f == null ? null : f.GetValue(o);
+        }
+
+        void LateUpdate() { HideLocked(); }
 
         void StartServer()
         {

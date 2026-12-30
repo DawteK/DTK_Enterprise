@@ -1,5 +1,6 @@
 """Les 55 missions, telles que KSP les lira, dans le jeu de base et avec Real Solar System."""
 import json, os, re, sys, tempfile, unittest
+from unittest import mock
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import contracts, quests, save
 
@@ -146,49 +147,34 @@ class Missions(unittest.TestCase):
             self.assertEqual(len(d), len(set(d)))
             self.assertFalse([x for x in d if "DTK_" in x])            # save.py y lirait une mission
 
-    def test_campagne(self):
-        """Chaque chapitre s'ouvre par la mission clé du précédent, et tout finit par se débloquer."""
-        bank = quests.load_bank(); q = quests._by_id(bank); keys = [c["key"] for c in bank["chapters"]]
-        self.assertEqual([x["chapter"] for x in bank["quests"]], sorted(x["chapter"] for x in bank["quests"]))
-        for n, k in enumerate(keys, 1):
-            self.assertEqual(q[k]["chapter"], n)
-        for i, x in q.items():
-            need = quests.path_to(bank, i, set())
-            self.assertTrue(all(q[r]["chapter"] <= x["chapter"] for r in x["requires"]), i)
-            self.assertLessEqual(set(keys[:x["chapter"] - 1]), need, i)
-        for k in keys[:-1]:                                            # avancer ne force aucun détour
-            self.assertLessEqual(len([i for i in quests.path_to(bank, k, set()) if q[i]["chapter"] == q[k]["chapter"]]), 2)
-        done = []
-        while len(done) < len(q):
-            new = quests.available(bank, {"done": done})
-            self.assertTrue(new); done += [x["id"] for x in new]
-        funds = [q[k]["rewards"]["funds"] for k in keys]
-        self.assertEqual(funds, sorted(funds))
-
-    def test_propositions(self):
-        bank = quests.load_bank(); sel = lambda done, c=(): [x["id"] for x in quests.select(bank, {"done": done}, {"data": {"save": {"contracts": list(c)}}}, 3)]
-        self.assertEqual(sel([]), ["sub1", "atmo1"])
-        self.assertEqual(sel(["sub1"])[0], "orb1")
-        self.assertEqual(sel(["sub1", "orb1"], [{"id": "kane1", "state": "Active"}])[:2], ["kane1", "orb2"])    # l'acceptée d'abord
-        c = quests.campaign(bank, {"done": ["sub1", "orb1"]})
-        self.assertEqual((c["chapter"], c["chapters"][0]["done"], c["chapters"][1]["done"], c["chapters"][2]["open"]), (2, 1, 1, False))
-        self.assertEqual(quests.campaign(bank, {"done": list(IDS)})["chapter"], 8)
-
-    def test_agence_groupes_et_prerequis(self):
+    def test_facultatives_et_debloquees_peu_a_peu(self):
         with open(CFG, encoding="utf-8") as f: root = parse(f.read())
         agent = dict(next(n for n in root[2] if n[0] == "AGENT")[1])
         self.assertEqual(set(agent), {"name", "title", "description", "logoURL", "logoScaledURL", "mentality"})
         for k in ("logoURL", "logoScaledURL"):
             self.assertTrue(os.path.exists(os.path.join(os.path.dirname(CFG), "..", agent[k] + ".png")), k)
-        groups = {dict(g[1])["name"] for g in next(n for n in root[2] if n[0] == "CONTRACT_GROUP")[2]}
+        groups = [dict(n[1]) for n in root[2] if n[0] == "CONTRACT_GROUP"]
+        self.assertEqual([(g["name"], g["maxSimultaneous"]) for g in groups], [("DTKEnterprise", "3")])
+        steps = {"space": "ReachSpace", "orbit": "Orbit", "dock": "Docking", "moon": "FlyBy"}
         for rss, i, n, ps in self.each():
-            v = dict(n[1])
-            self.assertIn(v["group"], groups); self.assertEqual(v["agent"], agent["name"])
+            v, q = dict(n[1]), self.bank[rss][i]
+            self.assertEqual((v["group"], v["agent"]), ("DTKEnterprise", agent["name"]))
+            self.assertIn("(facultatif)", v["title"])
+            self.assertFalse([k for k in v if k.startswith(("advance", "failure"))])     # la rater ou l'abandonner ne coûte rien
             req = [dict(c[1]) for c in n[2] if c[0] == "REQUIREMENT"]
-            self.assertEqual([x["contractType"][4:] for x in req], self.bank[rss][i]["requires"])
-            for x in req:                                              # un contrat accepté n'échoue pas si la campagne change
-                self.assertEqual(x["checkOnActiveContract"], "false")
-                self.assertEqual(x["title"], "Réussir « %s »" % self.bank[rss][x["contractType"][4:]]["title"])
+            self.assertTrue(all(x["checkOnActiveContract"] == "false" for x in req))       # un contrat accepté ne peut pas échouer pour ça
+            if q.get("retired"):
+                self.assertEqual([x["type"] for x in req], ["Any"]); continue
+            self.assertTrue(req)                                                           # jamais offerte dès le premier jour
+            self.assertEqual([x["contractType"][4:] for x in req if x["type"] == "CompleteContract"], q["requires"])
+            self.assertEqual([x["type"] for x in req if x["type"] != "CompleteContract"], [steps[q["after"]]] if "after" in q else [])
+            self.assertFalse([r for r in q["requires"] if self.bank[rss][r].get("retired")])
+
+    def test_tout_finit_par_se_debloquer(self):
+        q, done = {x["id"]: x for x in quests.load_bank()["quests"] if not x.get("retired")}, set()
+        while len(done) < len(q):
+            new = {i for i, x in q.items() if i not in done and set(x["requires"]) <= done}
+            self.assertTrue(new); done |= new
 
     def test_contrats_finis_offerts_et_repris(self):
         c = lambda kind, i, st: "%s\n{\n type = ConfiguredContract\n state = %s\n subtype = DTK_%s\n}\n" % (kind, st, i)
@@ -206,6 +192,50 @@ class Missions(unittest.TestCase):
             p = os.path.join(d, "persistent.sfs")
             with open(p, "w", encoding="utf-8") as f: f.write(sfs)
             self.assertEqual(save.read_save(p)["contracts"], [{"id": "ring3", "state": "Active"}])
+
+
+class Carriere(unittest.TestCase):
+    """Ce que DTK montre et annonce, à partir de ce que le jeu et la sauvegarde disent."""
+    def setUp(self):
+        d = tempfile.TemporaryDirectory(); self.addCleanup(d.cleanup)
+        for patch in (mock.patch.object(quests, "DATA", d.name), mock.patch.object(quests.kspfind, "read_choice", lambda: {})):
+            patch.start(); self.addCleanup(patch.stop)
+        self.bank, self.c = quests.load_bank(), quests.Career("Partie")
+
+    def game(self, active=(), offered=(), ended=()):
+        c = lambda t: {"title": t, "main": t.startswith("Explorer"), "objective": "But", "funds": 100, "rep": 1}
+        return {"active": [dict(c(t), steps=[{"title": "Étape", "done": False}]) for t in active], "offered": [c(t) for t in offered], "ended": [{"title": t, "ok": ok} for t, ok in ended]}
+
+    def test_la_carriere_d_abord(self):
+        out, new = self.c.update(self.bank, [{"id": "promo1", "state": "Offered"}, {"id": "sub1", "state": "Offered"}], self.game(["Tester un moteur"], ["Sauver Bob", "Explorer Mun"]))
+        self.assertEqual([(c["title"], c["state"], c["optional"]) for c in out],
+                         [("Tester un moteur", "active", False), ("Explorer Mun", "offered", False), ("Sauver Bob", "offered", False), ("Lancement sponsorisé", "offered", True)])
+        self.assertEqual(new, [])
+        text = quests.summary_fr(out)
+        self.assertIn("reste à faire Étape", text); self.assertIn("facultatives", text)
+
+    def test_mission_dtk_acceptee(self):
+        for title in ("Lancement sponsorisé (facultatif)", "Lancement sponsorisé", "Mission clé : Lancement sponsorisé"):
+            out, _ = self.c.update(self.bank, [], self.game([title]))
+            self.assertEqual([(c["id"], c["state"], c["optional"]) for c in out], [("promo1", "active", True)])
+
+    def test_jeu_ferme_garde_la_derniere_liste(self):
+        self.c.update(self.bank, [], self.game(["Tester un moteur"]))
+        self.assertEqual([c["title"] for c in quests.Career("Partie").update(self.bank, [])[0]], ["Tester un moteur"])
+        self.assertEqual(quests.Career("Autre").update(self.bank, [])[0], [])
+        self.assertEqual(quests.summary_fr([]), "")
+
+    def test_une_seule_annonce(self):
+        self.c.update(self.bank, [{"id": "promo1", "state": "Active"}], self.game(["Lancement sponsorisé (facultatif)", "Tester un moteur"]))
+        self.assertEqual(len(self.c.watch()), 2)
+        _, new = self.c.update(self.bank, [{"id": "promo1", "state": "Active"}], self.game(["Explorer Mun"], ended=[("Lancement sponsorisé (facultatif)", True), ("Tester un moteur", False)]))
+        self.assertEqual([(c["title"], c["ok"]) for c in new], [("Lancement sponsorisé", True), ("Tester un moteur", False)])
+        _, new = self.c.update(self.bank, [{"id": "promo1", "state": "Completed"}], self.game(["Explorer Mun"]))      # la sauvegarde le dit à son tour
+        self.assertEqual(new, []); self.assertEqual(len(self.c.finished), 2)
+
+    def test_ancien_resultat_pas_annonce(self):
+        self.assertEqual(self.c.update(self.bank, [{"id": "promo1", "state": "Completed"}])[1], [])
+        self.assertEqual([c["title"] for c in self.c.update(self.bank, [{"id": "promo1", "state": "Completed"}, {"id": "orb2", "state": "Completed"}])[1]], [next(q["title"] for q in self.bank["quests"] if q["id"] == "orb2")])
 
 
 if __name__ == "__main__":

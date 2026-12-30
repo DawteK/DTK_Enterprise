@@ -53,6 +53,21 @@ class Krpc(unittest.TestCase):
         self.assertEqual((r["vessel"], r["situation"], r["body"], r["part_count"], r["warp_mode"]), ("Kerbal X", "orbiting", "Kerbin", 2, "rails"))
         self.assertEqual(r["vessels_all"][0]["type"], "ship")
 
+    def test_contrats(self):
+        P = lambda t, ok: Strict(sc.ContractParameter, [], title=t, completed=ok)
+        C = lambda t, kind, end=0: Strict(sc.Contract, [], title="<b>%s</b>" % t, type=kind, synopsis="But", funds_completion=10.0, reputation_completion=1.0,
+                                          parameters=[P("Un", True), P("Deux", False)], date_finished=end)
+        def read(ut, watch=(), **kinds):
+            m = Strict(sc.ContractManager, [], **{k + "_contracts": kinds.get(k, []) for k in ("active", "offered", "completed", "failed")})
+            return live.read_contracts(Strict(sc.SpaceCenter, [], ut=ut, contract_manager=m), watch)
+        live._last_contracts = 0.0
+        self.assertIsNone(read(5))                                                   # menu principal
+        r = read(10, active=[C("Tester", "PartTest")], offered=[C("Explorer", "ExplorationContract")])
+        self.assertEqual((r["active"][0]["title"], r["active"][0]["steps"]), ("Tester", [{"title": "Un", "done": True}, {"title": "Deux", "done": False}]))
+        self.assertEqual((r["offered"][0]["main"], "steps" in r["offered"][0], r["ended"]), (True, False, []))
+        new, old = C("Tester", "PartTest", 15), C("Autre", "PartTest", 3)
+        self.assertEqual(read(20, ["Tester", "Autre"], offered=[C("X", "Y")], completed=[old, new])["ended"], [{"title": "Tester", "ok": True}])
+
     def test_ascent(self):
         with self.connect():
             ok, msg = mechjeb.do_action("ascent", {"altitude_m": 100000, "inclination": 5})

@@ -27,6 +27,7 @@ import save as savemod
 import rp as rpmod
 import quests as questsmod
 import mechjeb as mjmod
+import dtkmod
 import kspfind
 
 PENDING = os.path.join(os.environ.get("DTK_DATA_DIR") or os.path.dirname(__file__), "fly_pending.json")
@@ -239,6 +240,14 @@ def _workshop(s, index, root):
     return _shop["val"]
 
 
+_followed = None
+def _career(save_name):
+    global _followed
+    if _followed is None or _followed.name != (save_name or ""):
+        _followed = questsmod.Career(save_name)
+    return _followed
+
+
 def build_state(cfg):
     """Assemble l'état courant, le plus complet possible, en ne relisant que les fichiers
     qui ont changé (cache par mtime) :
@@ -288,7 +297,11 @@ def build_state(cfg):
 
     # 4) Vol en direct (kRPC) — toujours relu
     addr = cfg_get(cfg, "ksp", "krpc_address", "KSP_KRPC_ADDR", "127.0.0.1")
-    l = livemod.read_live(address=addr)
+    career = _career(save_name)
+    l = livemod.read_live(address=addr, watch=career.watch())
+    contracts = l.pop("contracts", None)
+    if contracts and (dtkmod.state(1) or {}).get("folder", save_name or "").lower() != (save_name or "").lower():
+        contracts = None     # le jeu a ouvert une autre partie que celle de ce bureau
     data["live"] = l
     lt = livemod.summary_fr(l)
     if lt:
@@ -299,20 +312,17 @@ def build_state(cfg):
     if mt:
         texts.append(mt)
 
-    # 5) Missions DTK : l'IA pioche dans la banque selon la progression + l'état courant
-    try:
-        bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg)))
-        prog = questsmod.with_save(questsmod.load_progress(questsmod.progress_path(save_name)), {"data": data})
-        data["campaign"] = questsmod.campaign(bank, prog)
-        qtext, chosen = questsmod.proposals_text(bank, prog, {"data": data}, 3)
-        if qtext:
-            texts.append(qtext)
-            data["quests"] = [{"id": q["id"], "title": q["title"], "direction": q["direction"],
-                               "objective": q["ksp_objective"], "giver": q["giver"],
-                               "rewards": {k: (q.get("rewards") or {}).get(k) for k in ("funds", "rep")},
-                               "chapter": q["chapter"], "key": questsmod.is_key(bank, q)} for q in chosen]
-    except Exception as e:
-        data["quests_note"] = str(e)[:100]
+    # 5) Les contrats : la carrière du jeu, puis les missions DTK facultatives
+    if (data.get("save") or {}).get("mode") == "CAREER":
+        try:
+            bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg)))
+            data["quests"], data["ended"] = career.update(bank, data["save"].get("contracts"), contracts)
+            data["finished"] = career.finished
+            qtext = questsmod.summary_fr(data["quests"], bool(contracts))
+            if qtext:
+                texts.append(qtext)
+        except Exception as e:
+            data["quests_note"] = str(e)[:100]
 
     summary = "  ".join(texts) if texts else "Aucune donnée KSP pour l'instant (lance KSP, ou vérifie le dossier Ships, persistent.sfs et kRPC)."
     return summary, data
@@ -436,30 +446,13 @@ def mode_serve(cfg):
                 print(f"           {len(crew)} astronaute(s) Kerbal synchronisé(s) vers la base.")
                 last_crew = sig
 
-            # LIEN KSP -> entreprise : l'état RÉEL des contrats KSP décide des quêtes.
-            # Contrat DTK « Completed » => quête validée (débloque la suite) ; « Failed » => noté.
-            contracts = ((data.get("save") or {}).get("contracts")) or []
-            if contracts:
-                bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg))); ppath = questsmod.progress_path(data.get("save_name")); prog = questsmod.load_progress(ppath)
-                prog.setdefault("failed", [])
-                titles = {q["id"]: q["title"] for q in bank["quests"]}
-                known = [c for c in contracts if c["id"] in titles and c["id"] not in prog["done"]]
-                won = [c["id"] for c in known if c["state"] == "Completed"]
-                lost = [c["id"] for c in known if c.get("failed") and c["id"] not in won + prog["failed"]]
-                first = not prog.get("read")          # première lecture de cette partie : ces résultats sont anciens
-                if first or won or lost:
-                    prog.update(read=True, done=prog["done"] + won, failed=[i for i in prog["failed"] + lost if i not in won])
-                    questsmod.save_progress(prog, ppath)
-                if won and not first:
-                    names = ", ".join(f"« {titles[i]} »" for i in won)
-                    now = questsmod.current_chapter(bank, prog)
-                    opened = [c for c in bank["chapters"] if c["key"] in won and c["n"] < now["n"]]
-                    rpmod.push_state(server, f"CONTRAT VALIDÉ DANS KSP : {names}. " + (f"Le chapitre {now['n']}, « {now['title']} », s'ouvre. " if opened else "") + "L'entreprise en tient compte : l'équipe félicite le directeur et enchaîne sur la suite logique.", {})
-                    print(f"           Contrat KSP réussi -> quête validée : {', '.join(won)}")
-                if lost and not first:
-                    names = ", ".join(f"« {titles[i]} »" for i in lost)
-                    rpmod.push_state(server, f"ÉCHEC DE CONTRAT DANS KSP : {names}. L'entreprise encaisse le revers ; l'équipe réagit et propose de réessayer.", {})
-                    print(f"           Contrat KSP échoué -> noté : {', '.join(lost)}")
+            # Un contrat vient de finir dans KSP, d'origine ou DTK : l'équipe réagit.
+            for ok, text in ((True, "CONTRAT VALIDÉ DANS KSP : %s. C'est encaissé : l'équipe félicite le directeur."),
+                             (False, "ÉCHEC DE CONTRAT DANS KSP : %s. L'équipe encaisse le revers.")):
+                names = ", ".join(f"« {c['title']} »" for c in data.get("ended") or [] if c["ok"] == ok)
+                if names:
+                    rpmod.push_state(server, text % names, {})
+                    print(f"           Contrat {'réussi' if ok else 'échoué'} : {names}")
             wait(period, stamp_choice)
         except KeyboardInterrupt:
             print("\nArrêt du pont."); break
@@ -469,11 +462,9 @@ def mode_serve(cfg):
 
 def main():
     ap = argparse.ArgumentParser(description="Pont KSP 1 <-> DTK Enterprise")
-    ap.add_argument("mode", choices=["index", "once", "serve", "play", "quests", "fly"])
+    ap.add_argument("mode", choices=["index", "once", "serve", "play", "fly"])
     ap.add_argument("--config", default=os.path.join(os.path.dirname(__file__), "config.ini"))
     ap.add_argument("--gamedata", help="(mode index) chemin du dossier GameData de KSP")
-    ap.add_argument("--done", help="(mode quests) marque une quête accomplie par son id")
-    ap.add_argument("--accept", help="(mode quests) marque une quête acceptée par son id")
     ap.add_argument("--propose", help="(mode fly) propose une action MechJeb, ex: \"ascent 200 0\"")
     ap.add_argument("--confirm", action="store_true", help="(mode fly) valide et exécute la proposition en attente")
     ap.add_argument("--cancel", action="store_true", help="(mode fly) annule la proposition en attente")
@@ -497,19 +488,6 @@ def main():
         mode_play(cfg)
     elif args.mode == "fly":
         mode_fly(cfg, args)
-    elif args.mode == "quests":
-        bank = questsmod.load_bank(rss=questsmod.has_rss(ksp_root(cfg))); ppath = questsmod.progress_path(current_save(cfg)[0]); prog = questsmod.load_progress(ppath)
-        if args.done:
-            if args.done not in prog["done"]: prog["done"].append(args.done)
-            questsmod.save_progress(prog, ppath); print("Accomplie :", args.done)
-        if args.accept:
-            if args.accept not in prog["accepted"]: prog["accepted"].append(args.accept)
-            questsmod.save_progress(prog, ppath); print("Acceptée :", args.accept)
-        if not args.done and not args.accept:
-            _, data = build_state(cfg)
-            print(f"Chapitre {questsmod.current_chapter(bank, prog)['n']} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
-            for q in questsmod.select(bank, prog, {"data": data}, 3):
-                print(questsmod.briefing_fr(q, bank)); print()
 
 
 if __name__ == "__main__":

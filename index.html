@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DTK Enterprise — carrière spatiale KSP</title>
-<meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — pilote des quêtes DTK calées sur l'état réel des contrats KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
+<meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — suit les contrats de la carrière KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
 
 <link rel="stylesheet" href="css/dtk.css">
 <link rel="stylesheet" href="css/bureau.css">
@@ -58,10 +58,9 @@
 
 <section class="pan" id="v-mission" aria-label="Mission" hidden>
   <div id="missionHead"></div>
-  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="campagne" aria-pressed="false">Campagne</button><button data-tab="autres" aria-pressed="false">Autres missions</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
+  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="autres" aria-pressed="false">Autres contrats</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
   <div data-pane="plan" id="missionPlan"></div>
-  <div data-pane="campagne" id="campagne" hidden></div>
-  <div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucune autre mission pour l'instant.</p></div>
+  <div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucun autre contrat pour l'instant.</p></div>
   <div data-pane="journal" hidden><div class="log" id="log"></div></div>
 </section>
 <section class="pan" id="v-fusees" aria-label="Fusées" hidden>

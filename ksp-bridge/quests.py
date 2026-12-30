@@ -1,21 +1,18 @@
 """
-Banque de quêtes DTK + sélecteur.
+Les contrats de la partie : ceux de la carrière KSP d'abord, puis les missions DTK, facultatives.
 
-La banque (quests.json) est écrite à l'avance : une campagne en chapitres. Chaque chapitre a
-une mission clé (« key ») qui ouvre le suivant ; les autres sont facultatives. L'IA n'invente
-rien : elle présente d'abord ce qui est accepté dans KSP, puis la prochaine mission clé.
-Les quêtes DTK s'ajoutent aux contrats du jeu, sans les remplacer.
-
-Progression suivie dans dtk_progress.json : {done:[ids], accepted:[ids]}.
+La carrière du jeu est la seule progression : DTK montre ce que le Centre de contrôle propose ou suit
+en ce moment, jamais la suite. Les contrats d'origine sont lus en direct (kRPC), car la sauvegarde ne
+contient pas leurs titres ; la dernière liste vue est gardée pour quand KSP est fermé.
+Les missions DTK (quests.json) sont écrites à l'avance et viennent de contracts.py.
 """
-import json, os, re, shutil, zlib
+import json, os, re, time, zlib
 
 import kspfind
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 BANK = os.path.join(HERE, "quests.json")
 DATA = os.environ.get("DTK_DATA_DIR") or HERE   # l'application Windows range les données du joueur à part
-PROGRESS = os.path.join(DATA, "dtk_progress.json")
 
 
 def has_rss(root):
@@ -42,161 +39,94 @@ def load_bank(path=BANK, rss=False):
         return _world(json.load(f), rss)
 
 
-def _progress_file(name):
-    name += str((kspfind.read_choice().get("fresh") or {}).get(name, ""))   # partie recréée sous le même nom : missions à zéro
-    return os.path.join(DATA, "dtk_progress_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", name)[:40], zlib.crc32(name.encode("utf-8"))))
+OPTIONAL = " (facultatif)"      # dans KSP, le titre dit tout de suite qu'on peut passer son chemin
 
 
-def progress_path(save_name):
-    """Une progression par partie KSP. L'ancien fichier unique revient à la première partie suivie."""
-    if not save_name:
-        return PROGRESS
-    p = _progress_file(save_name)
-    old = (kspfind.read_choice().get("renamed") or {}).get(save_name)   # dossier renommé dans KSP
-    if old and old != save_name and not os.path.exists(p):
-        src = _progress_file(old)
-        if os.path.exists(src):
-            shutil.copyfile(src, p)
-    if not os.path.exists(p) and os.path.exists(PROGRESS):
-        os.replace(PROGRESS, p)
-    return p
+def title_in_ksp(q):
+    return q["title"] + OPTIONAL
 
 
-def load_progress(path=PROGRESS):
-    if os.path.exists(path):
+def _cache_file(name):
+    name += str((kspfind.read_choice().get("fresh") or {}).get(name, ""))   # partie recréée sous le même nom : liste à zéro
+    return os.path.join(DATA, "dtk_contrats_%s_%08x.json" % (re.sub(r"[^A-Za-z0-9-]", "_", name)[:40], zlib.crc32(name.encode("utf-8"))))
+
+
+def _load(name):
+    old = (kspfind.read_choice().get("renamed") or {}).get(name)            # dossier renommé dans KSP
+    for n in filter(None, (name, old)):
         try:
-            with open(path, "r", encoding="utf-8") as f:
-                p = json.load(f)
+            with open(_cache_file(n), encoding="utf-8") as f:
+                return json.load(f)
         except (OSError, ValueError):
-            p = {}
-    else:
-        p = {}
-    p.setdefault("done", [])
-    p.setdefault("accepted", [])
-    return p
+            pass
+    return []
 
 
-def save_progress(p, path=PROGRESS):
-    with open(path, "w", encoding="utf-8") as f:
-        json.dump(p, f, ensure_ascii=False, indent=2)
+class Career:
+    """Suit les contrats d'une partie d'une lecture à l'autre, et dit ce qui vient de réussir ou d'échouer."""
+
+    def __init__(self, save_name):
+        self.name, self.seen, self.dtk, self.finished = save_name or "", None, None, []
+
+    def watch(self):
+        """Les contrats acceptés à la dernière lecture : s'ils disparaissent, le jeu dira comment ils ont fini."""
+        return [c["title"] for c in self.seen or [] if c["state"] == "active"]
+
+    def update(self, bank, saved, live=None):
+        """saved : contrats DTK de la sauvegarde. live : contrats lus dans le jeu, ou None s'il est fermé.
+        Rend (les contrats du moment, ce qui vient de finir)."""
+        # Un contrat accepté avant cette règle garde son ancien titre.
+        by_title = {t: q for q in bank["quests"] for t in (title_in_ksp(q), q["title"], "Mission clé : " + q["title"])}
+        states, ended = {c["id"]: c for c in saved or []}, []
+        if live:
+            ended = [(by_title.get(c["title"], {}).get("title", c["title"]), c["ok"]) for c in live.get("ended", [])]
+            fresh = [dict(c, state=s) for s in ("active", "offered") for c in live[s]]
+            if fresh != self.seen:
+                self.seen = fresh
+                with open(_cache_file(self.name), "w", encoding="utf-8") as f:
+                    json.dump(fresh, f, ensure_ascii=False)
+        elif self.seen is None:
+            self.seen = _load(self.name)
+        # La sauvegarde connaît aussi la fin des missions DTK, même sans liaison directe.
+        now = {i: (c["state"], c.get("failed", 0)) for i, c in states.items()}
+        if self.dtk is not None:
+            for q in bank["quests"]:
+                (s, f), (s0, f0) = now.get(q["id"], ("", 0)), self.dtk.get(q["id"], ("", 0))
+                if (s == "Completed" and s0 != s) or f > f0:
+                    ended.append((q["title"], s == "Completed"))
+        self.dtk = now
+
+        out, active = [], set()
+        for c in self.seen:
+            q = by_title.get(c["title"])
+            if q and c["state"] == "active":
+                active.add(q["id"])
+            elif not q:
+                out.append({"id": "ksp:" + c["title"], "title": c["title"], "objective": c.get("objective", ""), "state": c["state"], "optional": False,
+                            "main": bool(c.get("main")), "steps": c.get("steps", []), "rewards": {"funds": c.get("funds"), "rep": c.get("rep")}})
+        for q in bank["quests"]:
+            s = states.get(q["id"], {}).get("state")
+            if q["id"] in active or (s == "Active" and not live) or (s == "Offered" and not q.get("retired")):
+                out.append({"id": q["id"], "title": q["title"], "objective": q["ksp_objective"], "state": "active" if q["id"] in active or s == "Active" else "offered",
+                            "optional": True, "main": False, "steps": [], "giver": q["giver"], "rewards": {k: q["rewards"].get(k) for k in ("funds", "rep")}})
+        out.sort(key=lambda c: (c["state"] != "active", c["optional"], not c["main"]))
+
+        recent = {f["title"] for f in self.finished if time.time() - f["at"] / 1000 < 600}    # kRPC puis la sauvegarde : une seule annonce
+        new = [{"title": t, "ok": ok, "at": int(time.time() * 1000) + i} for i, (t, ok) in enumerate(dict(ended).items()) if t not in recent]
+        self.finished = (self.finished + new)[-6:]
+        return out, new
 
 
-def _by_id(bank):
-    return {q["id"]: q for q in bank["quests"]}
-
-
-def is_key(bank, q):
-    return bank["chapters"][q["chapter"] - 1]["key"] == q["id"]
-
-
-def states(state):
-    """L'état des contrats DTK dans KSP, par mission : {id: "Active"}."""
-    save = ((state or {}).get("data") or {}).get("save") or {}
-    return {c["id"]: c.get("state") for c in save.get("contracts") or []}
-
-
-def with_save(progress, state):
-    """La progression, complétée tout de suite par les contrats réussis dans la sauvegarde."""
-    new = [i for i, s in states(state).items() if s == "Completed" and i not in progress["done"]]
-    return dict(progress, done=progress["done"] + new)
-
-
-def available(bank, progress):
-    """Quêtes dont tous les prérequis sont faits et qui ne sont pas déjà accomplies."""
-    done = set(progress.get("done", []))
-    return [q for q in bank["quests"] if q["id"] not in done and done.issuperset(q["requires"])]
-
-
-def current_chapter(bank, progress):
-    """Le premier chapitre dont la mission clé reste à réussir, ou le dernier quand tout est ouvert."""
-    return next((c for c in bank["chapters"] if c["key"] not in progress["done"]), bank["chapters"][-1])
-
-
-def path_to(bank, qid, done):
-    """Ce qu'il reste à réussir pour débloquer une mission, elle comprise."""
-    if qid in done:
-        return set()
-    return {qid}.union(*(path_to(bank, r, done) for r in _by_id(bank)[qid]["requires"]))
-
-
-def campaign(bank, progress):
-    """L'avancement par chapitre, tel que la page l'affiche."""
-    now, done = current_chapter(bank, progress), set(progress["done"])
-    out = []
-    for c in bank["chapters"]:
-        ids = [q["id"] for q in bank["quests"] if q["chapter"] == c["n"]]
-        out.append({"n": c["n"], "title": c["title"], "key": _by_id(bank)[c["key"]]["title"], "total": len(ids),
-                    "done": len(done.intersection(ids)), "open": c["n"] <= now["n"]})
-    return {"chapter": now["n"], "chapters": out}
-
-
-def select(bank, progress, state=None, n=3):
-    """Les n missions à montrer : celles acceptées dans KSP (toutes), puis la suite de la mission clé
-    du chapitre, puis les facultatives, en commençant par le chapitre en cours."""
-    ks, now = states(state), current_chapter(bank, progress)
-    active = [q for q in bank["quests"] if ks.get(q["id"]) == "Active"]
-    main = path_to(bank, now["key"], set(progress["done"]))
-    funds = (((state or {}).get("data") or {}).get("save") or {}).get("funds")
-    short = funds is not None and funds < 20000        # à court d'argent : ce qui rapporte le plus d'abord
-    rest = [q for q in available(bank, progress) if q not in active]
-    rest.sort(key=lambda q: (q["id"] not in main, -q["chapter"], -q["rewards"]["funds"] if short else 0))
-    return active + rest[:max(0, n - len(active))]
-
-
-def place_fr(bank, q):
-    """La place d'une mission dans la campagne. Le même texte sert dans KSP et dans DTK."""
-    c = bank["chapters"][q["chapter"] - 1]
-    if not is_key(bank, q):
-        return f"Mission facultative du chapitre {c['n']}, « {c['title']} »."
-    if c["n"] == len(bank["chapters"]):
-        return f"Mission clé du chapitre {c['n']}, « {c['title']} » : le sommet de la campagne."
-    return f"Mission clé du chapitre {c['n']}, « {c['title']} » : la réussir ouvre le chapitre {c['n'] + 1}, « {bank['chapters'][c['n']]['title']} »."
-
-
-def briefing_fr(q, bank, short=False):
-    d = bank["directions"].get(q["direction"], q["direction"])
-    if short:
-        return f"[{d}] {q['title']} — {q['ksp_objective']}"
-    rw = q.get("rewards", {})
+def summary_fr(contracts, live=True):
+    """Ce que l'équipe sait des contrats, sans rien annoncer que le jeu ne propose pas encore."""
+    funds = lambda c: f" ({c['rewards']['funds']:.0f} fonds)" if c["rewards"].get("funds") else ""
+    def line(c):
+        todo = [s["title"] for s in c["steps"] if not s["done"]]
+        return f"« {c['title']} »{funds(c)}" + (" : reste à faire " + ", ".join(todo[:5]) if todo else " : " + c["objective"] if c["objective"] else "")
+    pick = lambda state, optional: [c for c in contracts if c["state"] == state and c["optional"] == optional]
     parts = []
-    if rw.get("funds"): parts.append(f"+{rw['funds']} fonds")
-    if rw.get("rep"): parts.append(f"+{rw['rep']} réputation")
-    if rw.get("science"): parts.append(f"+{rw['science']} science")
-    if rw.get("moral"): parts.append(f"+{rw['moral']} moral")
-    return (f"« {q['title']} » [{d}] — proposée par {q['giver']}\n"
-            f"  Contexte : {q['rp']}\n"
-            f"  Objectif KSP : {q['ksp_objective']}\n"
-            f"  {place_fr(bank, q)}\n"
-            f"  Récompenses : {', '.join(parts) or '—'}\n"
-            f"  En cas d'échec : {q['consequences_fail']}\n"
-            f"  (id: {q['id']})")
-
-
-def proposals_text(bank, progress, state=None, n=3):
-    chosen = select(bank, progress, state, n)
-    if not chosen:
-        return "", []
-    ks, now, done = states(state), current_chapter(bank, progress), set(progress["done"])
-    tag = lambda q: {"Active": "ACCEPTÉE dans KSP", "Offered": "offerte au Centre de contrôle de KSP"}.get(ks.get(q["id"]), "pas encore acceptée")
-    lines = [f"{briefing_fr(q, bank, short=True)} ({tag(q)}{', mission clé' if is_key(bank, q) else ''})" for q in chosen]
-    return (f"Campagne DTK : chapitre {now['n']} sur {len(bank['chapters'])}, « {now['title']} », {len(done)} mission{'s' if len(done) > 1 else ''} réussie{'s' if len(done) > 1 else ''} sur {len(bank['quests'])}. "
-            f"Mission clé à réussir pour avancer : « {_by_id(bank)[now['key']]['title']} ». Missions du moment : " + " | ".join(lines)), chosen
-
-
-if __name__ == "__main__":
-    import sys
-    bank = load_bank(); prog = load_progress()
-    if len(sys.argv) > 1 and sys.argv[1] == "--done" and len(sys.argv) > 2:
-        qid = sys.argv[2]
-        if qid not in prog["done"]:
-            prog["done"].append(qid); save_progress(prog)
-        print("Marquée accomplie :", qid)
-    elif len(sys.argv) > 1 and sys.argv[1] == "--accept" and len(sys.argv) > 2:
-        qid = sys.argv[2]
-        if qid not in prog["accepted"]:
-            prog["accepted"].append(qid); save_progress(prog)
-        print("Acceptée :", qid)
-    else:
-        print(f"Chapitre en cours : {current_chapter(bank, prog)['n']} | faites : {len(prog['done'])}/{len(bank['quests'])}\n")
-        for q in select(bank, prog, None, 3):
-            print(briefing_fr(q, bank)); print()
+    for label, group in (("Contrats de la carrière KSP acceptés", pick("active", False)), ("Contrats proposés au Centre de contrôle", pick("offered", False)),
+                         ("Missions DTK acceptées, facultatives", pick("active", True)), ("Missions DTK proposées, facultatives et jamais nécessaires pour avancer", pick("offered", True))):
+        if group:
+            parts.append(f"{label} : " + " | ".join(line(c) for c in group[:6]) + (f" | et {len(group) - 6} de plus" if len(group) > 6 else ""))
+    return ("" if live else "Contrats lus la dernière fois que KSP était ouvert. ") + ". ".join(parts) + "." if parts else ""

@@ -72,35 +72,19 @@ personnages intègrent ces données naturellement, sans les réciter.
 - L'API Claude ne renvoie que du texte ; la voix passe par le serveur DTK (voir le
   README principal, section voix).
 
-## Mode carrière DTK : la campagne (quests.json)
+## Les contrats : la carrière d'abord, DTK à côté
 
-Les contrats de base de KSP restent en place. DTK y ajoute sa campagne : 55 missions
-rangées en 8 chapitres, des premiers vols aux grands projets.
+Les contrats de KSP sont la carrière. `live.py` les lit dans le jeu par kRPC, `quests.py` les range
+(acceptés, puis proposés, la carrière avant DTK) et dit ce qui vient de réussir ou d'échouer.
 
-- Chaque chapitre a une **mission clé** (`key`). La réussir ouvre le chapitre suivant.
-- Les autres missions sont facultatives. `requires` liste les missions à réussir avant.
-- `check` décrit l'objectif vérifié dans KSP ; `{base|RSS}` donne la variante d'un texte
-  pour Real Solar System.
+`quests.json` contient les missions DTK, facultatives :
+
+- `after` : ce qu'il faut avoir accompli avant (`space`, `orbit`, `dock`, `moon`). `requires` : les missions DTK à réussir avant.
+- `check` : l'objectif vérifié dans KSP. `{base|RSS}` donne la variante d'un texte pour Real Solar System.
+- `retired` : double emploi avec un contrat du jeu. Elle n'est plus proposée, mais son type reste pour qui l'a acceptée.
 - Un identifiant de mission ne se renomme et ne se retire jamais.
 
-`contracts.py` en fait des contrats pour **Contract Configurator** (`DTKContracts/`) :
-l'agence DTK Enterprise, un groupe par chapitre, une mission verrouillée qui dit
-laquelle réussir. L'accord et la réussite se passent dans KSP ; `save.py` les relit
-dans la sauvegarde, et DTK montre le même avancement.
-
-Après une modification de `quests.json` :
-
-```
-python ksp-bridge/contracts.py       # régénère DTKContracts/DTKEnterprise.cfg
-```
-
-Pour voir la campagne sans ouvrir DTK :
-
-```
-python bridge.py quests                # les missions du moment
-python bridge.py quests --accept sub1  # prendre une mission à la main
-python bridge.py quests --done sub1    # la marquer réussie
-```
+Après une modification, `python ksp-bridge/contracts.py` régénère `DTKContracts/DTKEnterprise.cfg`.
 
 ## Les Kerbals deviennent tes employés
 
@@ -165,8 +149,8 @@ partie, puis `python bridge.py serve`.
 
 ## Contrats KSP natifs (Contract Configurator)
 
-Les 55 quêtes DTK peuvent apparaître comme de **vrais contrats dans KSP**, via le mod
-**Contract Configurator**. Le générateur crée un fichier de config prêt à l'emploi :
+Les missions DTK deviennent de **vrais contrats dans KSP**, via le mod **Contract
+Configurator**. Le générateur crée un fichier de config prêt à l'emploi :
 
 ```
 python contracts.py                 # écrit ksp-bridge/DTKContracts/DTKEnterprise.cfg
@@ -174,10 +158,8 @@ python contracts.py "<...>/GameData" # écrit directement dans ton GameData
 ```
 
 Puis copie le dossier `DTKContracts/` dans le `GameData` de KSP (le mod Contract
-Configurator doit être installé). Les contrats DTK forment un **groupe séparé** : ils
-s'ajoutent à ceux de RP-1 sans les remplacer. Chaque contrat reprend le titre, la
-description RP, les récompenses (fonds/réputation/science) et **chaîne les prérequis**
-(un contrat ne s'ouvre qu'une fois les précédents validés).
+Configurator doit être installé). Ils forment un **groupe séparé**, marqué facultatif, de trois
+missions au plus à la fois ; les contrats du jeu ne sont pas touchés.
 
 Chaque objectif est vérifié par KSP à partir du champ `check` de la quête (altitude,
 inclinaison, équipage, antenne, données scientifiques, retour au sol, nombre de
@@ -193,13 +175,9 @@ retire jamais un `id` de quête : KSP ferait échouer le contrat en cours. Un fi
 
 ## Le lien KSP → entreprise (rien au hasard)
 
-C'est **KSP qui décide**. En mode `serve`, le pont lit l'état réel des contrats dans ta
-sauvegarde : dès qu'un contrat DTK passe **« Completed »**, la quête correspondante est
-**validée côté entreprise** (et débloque automatiquement la suite dans l'arbre des
-quêtes) ; s'il passe **« Failed »**, l'échec est enregistré. À chaque fois, l'équipe réagit
-en RP (félicitations et étape suivante, ou revers encaissé). Aucune progression inventée :
-tout vient de ce qui se passe vraiment dans le jeu. (Nécessite les contrats natifs
-installés — voir la section Contract Configurator.)
+C'est **KSP qui décide**. En mode `serve`, dès qu'un contrat accepté, d'origine ou DTK, réussit
+ou échoue dans le jeu, le pont le signale et l'équipe réagit. La fin des missions DTK se lit aussi dans la
+sauvegarde ; celle des contrats d'origine demande la liaison directe (kRPC).
 
 ## Installer tous les mods d'un coup (le « pack »)
 

@@ -1,12 +1,14 @@
 #!/usr/bin/env python3
 """
 Génère des contrats KSP natifs (mod Contract Configurator) à partir de la banque de
-quêtes DTK (quests.json). Chaque quête devient un CONTRACT_TYPE : titre, description RP,
-objectif, récompenses, et chaînage des prérequis (REQUIREMENT CompleteContract).
+missions DTK (quests.json). Chaque mission devient un CONTRACT_TYPE : titre, description RP,
+objectif, récompenses, et ce qu'il faut avoir accompli avant qu'il soit proposé (REQUIREMENT).
 
-Ces contrats s'AJOUTENT à ceux du jeu et de RP-1 (groupe séparé « DTKEnterprise »).
+La carrière reste celle du jeu. Ces missions sont à côté : facultatives, trois au plus à la fois (groupe
+« DTKEnterprise »), sans avance ni pénalité. Une mission « retired » faisait double emploi avec un contrat
+du jeu : elle n'est plus proposée, mais son type reste, pour qui l'a déjà acceptée.
 
-Les objectifs viennent du champ « check » de chaque quête, jamais du texte en français. Une valeur
+Les objectifs viennent du champ « check » de chaque mission, jamais du texte en français. Une valeur
 [a, b] vaut a dans le jeu de base (Kerbin) et b avec Real Solar System (la Terre). Le fichier contient
 les missions du jeu de base, puis des correctifs ModuleManager qui ne s'appliquent qu'avec RSS.
 
@@ -22,7 +24,7 @@ import os, re, shutil, sys
 
 HERE = os.path.dirname(os.path.abspath(__file__))
 sys.path.insert(0, HERE)      # setup_ksp.py lance ce script avec « python -I »
-from quests import is_key, load_bank, place_fr
+from quests import load_bank, title_in_ksp
 
 
 EXTRAS = ("DTK.png", "DTK_scaled.png", "fr-fr.cfg")      # logos de l'agence, français du Centre de contrôle
@@ -136,66 +138,53 @@ def goals(q, rss):
     return L
 
 
-def prestige_of(chapter):
-    return "Trivial" if chapter <= 2 else ("Significant" if chapter <= 5 else "Exceptional")
+PRESTIGE = {1: "Trivial", 2: "Significant", 3: "Exceptional"}
+MAX_AT_ONCE = 3      # proposées et acceptées ensemble
+# Ce que le joueur doit avoir accompli dans sa carrière (« after » dans quests.json), suivi par KSP lui-même.
+MILESTONES = {"space": ("Être déjà allé dans l'espace", "type = ReachSpace"),
+              "orbit": ("Avoir déjà placé un vaisseau en orbite", "type = Orbit", "targetBody = HomeWorld()"),
+              "dock": ("Avoir déjà amarré deux vaisseaux en orbite", "type = Docking", "targetBody = HomeWorld()"),
+              "moon": ("Avoir déjà survolé {}", "type = FlyBy", "targetBody = {}")}
 
 
-def texts(q, bank):
-    key, base = is_key(bank, q), bank["chapters"][q["chapter"] - 1].get("base")
-    # Une mission encore fermée ne montre ni objectif ni synopsis : sa description (genericDescription) les donne.
-    place = place_fr(bank, q) + (" " + base if key and base else "")
-    return {"title": ("Mission clé : " if key else "") + esc(q["title"]), "description": f"{esc(q['rp'])} {place}",
-            "genericDescription": f"{esc(q['rp'])} Objectif : {esc(q['ksp_objective'])} {place}", "synopsis": esc(q["ksp_objective"]),
+def texts(q):
+    free = "Mission facultative, à côté de ta carrière : la rater ou l'abandonner ne coûte rien."
+    return {"title": esc(title_in_ksp(q)), "description": f"{esc(q['rp'])} {free}",
+            "genericDescription": f"{esc(q['rp'])} Objectif : {esc(q['ksp_objective'])} {free}", "synopsis": esc(q["ksp_objective"]),
             "completedMessage": f"Mission accomplie pour DTK Enterprise : {esc(q['title'])}."}
 
 
-def needs(q, bank):
-    """La suite s'offre quand les missions précédentes sont réussies. Par défaut, Contract Configurator
-    revérifie ce point sur un contrat déjà accepté et peut le faire échouer : on le lui interdit."""
+def needs(q, bank, rss):
+    """Quand proposer la mission. Contract Configurator peut revérifier ces points sur un contrat déjà
+    accepté et le faire échouer : on le lui interdit."""
+    never = "checkOnActiveContract = false"
+    if q.get("retired"):        # « Any » sans condition n'est jamais vrai
+        return node("REQUIREMENT", "name = Retiree", "type = Any", "title = Remplacée par un contrat de ta carrière", never)
     titles, L = {x["id"]: esc(x["title"]) for x in bank["quests"]}, []
+    if q.get("after"):
+        title, *lines = MILESTONES[q["after"]]
+        L += node("REQUIREMENT", "name = Etape", f"title = {title.format('la Lune' if rss else 'Mun')}", *[x.format(BODIES["moon"][rss]) for x in lines], never)
     for i, req in enumerate(q["requires"]):
-        L += node("REQUIREMENT", f"name = Prereq{i}", "type = CompleteContract", f"contractType = DTK_{req}",
-                  f"title = Réussir « {titles[req]} »", "checkOnActiveContract = false")
+        L += node("REQUIREMENT", f"name = Prereq{i}", "type = CompleteContract", f"contractType = DTK_{req}", f"title = Réussir « {titles[req]} »", never)
     return L
 
 
 def contract_type(q, bank):
-    rw, deadline = q.get("rewards", {}), next((g["deadline"] for g in q["check"] if g.get("deadline")), 0)
-    L = []
-    L.append("    CONTRACT_TYPE")
-    L.append("    {")
-    L.append(f"        name = DTK_{q['id']}")
-    L.append(f"        group = DTKChapitre{q['chapter']}")
-    L += [f"        {k} = {v}" for k, v in texts(q, bank).items()]
-    L.append(f"        sortKey = {bank['quests'].index(q):02d}")          # l'ordre de la campagne, pas l'alphabet
-    L.append("        agent = DTK Enterprise")
-    L.append(f"        prestige = {prestige_of(q['chapter'])}")
-    L.append("        maxCompletions = 1")
-    L.append("        maxSimultaneous = 1")
-    if deadline:
-        L.append(f"        deadline = {deadline}")
-    if rw.get("funds"):
-        L.append(f"        rewardFunds = {int(rw['funds'])}")
-        L.append(f"        advanceFunds = {int(rw['funds'] * 0.2)}")
-        L.append(f"        failureFunds = {int(rw['funds'] * 0.2)}")
-    if rw.get("rep"):
-        L.append(f"        rewardReputation = {int(rw['rep'])}")
-        L.append(f"        failureReputation = {int(rw['rep'])}")
-    if rw.get("science"):
-        L.append(f"        rewardScience = {int(rw['science'])}")
-    L.append("")
-    L += ["        " + x for x in needs(q, bank) + goals(q, False)]
-    L.append("    }")
-    return "\n".join(L)
+    rw, deadline = q["rewards"], next((g["deadline"] for g in q["check"] if g.get("deadline")), 0)
+    return "\n".join(node("CONTRACT_TYPE", f"name = DTK_{q['id']}", "group = DTKEnterprise", *[f"{k} = {v}" for k, v in texts(q).items()],
+                          f"sortKey = {bank['quests'].index(q):02d}", "agent = DTK Enterprise", f"prestige = {PRESTIGE[q['level']]}",
+                          "maxCompletions = 1", "maxSimultaneous = 1", f"deadline = {deadline}" if deadline else None,
+                          *[f"{k} = {int(rw[r])}" for k, r in (("rewardFunds", "funds"), ("rewardReputation", "rep"), ("rewardScience", "science")) if rw.get(r)],
+                          needs(q, bank, False), goals(q, False)))
 
 
 def rss_patch(q, r, bank, rss_bank):
     """Vraie échelle : ModuleManager, toujours présent avec RSS, remplace textes et objectifs. Sans RSS, KSP ignore ce bloc."""
-    old, new = texts(q, bank), texts(r, rss_bank)
+    old, new = texts(q), texts(r)
     L = [f"@CONTRACT_TYPE[DTK_{q['id']}]:NEEDS[RealSolarSystem]", "{"]
     L += [f"    @{k} = {v}" for k, v in new.items() if v != old[k]]
     L += ["    !REQUIREMENT,* {}", "    !BEHAVIOUR,* {}", "    !PARAMETER,* {}"]
-    return "\n".join(L + ["    " + x for x in needs(r, rss_bank) + goals(r, True)] + ["}"])
+    return "\n".join(L + ["    " + x for x in needs(r, rss_bank, True) + goals(r, True)] + ["}"])
 
 
 def generate(bank, rss_bank):
@@ -205,17 +194,15 @@ def generate(bank, rss_bank):
     out.append("")
     # Sans logo, l'agence n'était pas reconnue par le vrai KSP, qui en prenait une autre : mêmes champs que celles de Contract Configurator.
     out += node("AGENT", "name = DTK Enterprise", "title = DTK Enterprise",
-                "description = Entreprise spatiale privée. Du premier saut au réseau de 40 satellites, elle avance chapitre par chapitre : la mission clé de chaque chapitre ouvre le suivant.",
+                "description = Entreprise spatiale privée. Ses missions sont facultatives : elles s'ajoutent à ta carrière sans jamais la remplacer.",
                 "logoURL = DTKContracts/DTK", "logoScaledURL = DTKContracts/DTK_scaled", "mentality = NoRandomContractMentality")
     out.append("")
-    out += node("CONTRACT_GROUP", "name = DTKEnterprise", "displayName = DTK Enterprise", "agent = DTK Enterprise",
-                *[node("CONTRACT_GROUP", f"name = DTKChapitre{c['n']}", f"displayName = Chapitre {c['n']} : {esc(c['title'])}",
-                       "agent = DTK Enterprise", f"sortKey = {c['n']}") for c in bank["chapters"]])
+    out += node("CONTRACT_GROUP", "name = DTKEnterprise", "displayName = DTK Enterprise : missions facultatives", "agent = DTK Enterprise", f"maxSimultaneous = {MAX_AT_ONCE}")
     out.append("")
     for q, r in zip(bank["quests"], rss_bank["quests"]):
         out.append(contract_type(q, bank))
         out.append("")
-        if needs(q, bank) != needs(r, rss_bank) or goals(q, False) != goals(r, True) or texts(q, bank) != texts(r, rss_bank):
+        if needs(q, bank, False) != needs(r, rss_bank, True) or goals(q, False) != goals(r, True) or texts(q) != texts(r):
             out.append(rss_patch(q, r, bank, rss_bank))
             out.append("")
     return "\n".join(out)

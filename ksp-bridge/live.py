@@ -5,6 +5,8 @@ le pont fonctionne alors avec le seul fichier .craft.
 
 Mod kRPC : à installer dans KSP (GameData/kRPC). Son serveur démarre avec la partie (kRPC 0.9). Côté Python : pip install krpc.
 """
+import re
+
 
 def connect(krpc, address, rpc_port, stream_port):
     """kRPC 0.9 n'a plus qu'un seul port ; les versions d'avant en ont deux."""
@@ -14,7 +16,39 @@ def connect(krpc, address, rpc_port, stream_port):
         return krpc.connect(name="DTK Bridge", address=address, rpc_port=rpc_port, stream_port=stream_port)
 
 
-def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
+def _plain(s):
+    """Les textes de KSP contiennent des balises de couleur."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s or "")).strip()
+
+
+_last_contracts = 0.0    # temps du jeu à la dernière lecture : ce qui a fini depuis est nouveau
+
+def read_contracts(sc, watch=()):
+    """Les contrats que le jeu propose ou suit en ce moment, d'origine ou d'un mod. watch : titres suivis
+    à la lecture précédente ; ceux qui ne sont plus acceptés sont cherchés parmi les contrats finis."""
+    global _last_contracts
+    m, ut = sc.contract_manager, float(sc.ut)
+    def read(c, steps):
+        out = {"title": _plain(c.title), "main": c.type.endswith("ExplorationContract"), "objective": _plain(c.synopsis),
+               "funds": round(float(c.funds_completion)), "rep": round(float(c.reputation_completion))}
+        if steps:
+            out["steps"] = [{"title": _plain(p.title), "done": bool(p.completed)} for p in c.parameters[:8] if p.title]
+        return out
+    # Les missions DTK proposées ne sont pas ici : Contract Configurator garde ses offres à part, dans la sauvegarde.
+    out = {"active": [read(c, True) for c in m.active_contracts[:12]], "offered": [read(c, False) for c in m.offered_contracts[:16]]}
+    if not out["active"] and not out["offered"]:
+        return None      # menu principal, ou partie sans contrats
+    gone, out["ended"] = set(watch) - {c["title"] for c in out["active"]}, []
+    for ok, done in ((True, m.completed_contracts), (False, m.failed_contracts)) if gone else ():
+        for c in list(reversed(done))[:12]:
+            t = _plain(c.title)
+            if t in gone and float(c.date_finished) >= _last_contracts:
+                gone.discard(t); out["ended"].append({"title": t, "ok": ok})
+    _last_contracts = ut
+    return out
+
+
+def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001, watch=None):
     try:
         import krpc
     except ImportError:
@@ -39,6 +73,9 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
     for attr in ("funds", "science", "reputation"):
         try: out[attr] = round(float(getattr(sc, attr)), 1)
         except Exception: pass
+    if watch is not None:
+        try: out["contracts"] = read_contracts(sc, watch)
+        except Exception as e: out["contracts_note"] = str(e)[:100]
     try:
         v = sc.active_vessel
     except Exception:

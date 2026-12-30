@@ -44,10 +44,10 @@ def connected():
     return ping() is not None
 
 
-def state():
+def state(timeout=3):
     """État réel du jeu (lecture), ou None si le mod ne répond pas."""
     try:
-        return _call("/state", None, 3)
+        return _call("/state", None, timeout)
     except Exception:
         return None
 

@@ -44,7 +44,7 @@ function copy(from, to) {
   const cp = (a, b) => { if (fs.existsSync(a) && !fs.existsSync(b)) { fs.copyFileSync(a, b); done.push(path.basename(b)); } };
   for (const f of SERVER) cp(path.join(from, "server", f), path.join(to, f));
   const kb = path.join(from, "ksp-bridge");
-  for (const f of fs.readdirSync(kb)) if (f === "config.ini" || /^dtk_progress.*\.json$/.test(f)) cp(path.join(kb, f), path.join(to, f));
+  for (const f of fs.readdirSync(kb)) if (f === "config.ini") cp(path.join(kb, f), path.join(to, f));
   return done;
 }
 module.exports = { find, copy, stop };

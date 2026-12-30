@@ -110,7 +110,10 @@ async function build(s, now = Date.now()) {
   if (root && mods.krpcVersion(root)) li("Démarrage automatique de kRPC", mods.krpcOff(root) ? "coupé" : "actif");
   if (s.game && s.game.error) li("Dernier lancement de KSP depuis DTK", m(s.game.error));
   li("Missions DTK dans la partie", dtk.length ? by("active").length + " en cours, " + by("completed").length + " réussie(s), " + (by("failed").length + by("deadlineexpired").length) + " échouée(s), " + by("offered").length + " proposée(s)" : "aucune vue");
+  const seen = (s.data && s.data.quests) || [], nb = (st, dtk) => seen.filter(c => c.state === st && !!c.optional === dtk).length;
+  li("Contrats affichés dans DTK", seen.length ? "carrière " + nb("active", false) + " en cours et " + nb("offered", false) + " proposé(s), DTK " + nb("active", true) + " en cours et " + nb("offered", true) + " proposée(s)" : "aucun" + (live.contracts_note ? " (" + m(live.contracts_note) + ")" : ""));
   h("Mod DTK");
+  for (const x of (klog && klog.facts) || []) li("Dans le jeu", m(x));
   li("Installé", yes(gd("DTKEnterprise/DTKEnterprise.dll")) + (ver("DTKEnterprise") ? ", fichier " + ver("DTKEnterprise") : ""));
   li("Répond", yes(s.mod.connected) + (s.mod.state && s.mod.state.version ? ", version " + s.mod.state.version : "") + (s.mod.connected && s.mod.note ? " (" + m(s.mod.note) + ")" : !s.mod.connected && s.hint ? " (" + m(s.hint) + ")" : ""));
   li("Peut écrire dans la partie", yes(s.mod.ready));

@@ -20,7 +20,7 @@ async function kspRunning() {
 
 // KSP.log peut peser des dizaines de Mo : on ne lit que ce qui s'est ajouté depuis la dernière fois.
 let log = null;
-const fresh = file => ({ file, pos: 0, rest: "", loaded: false, started: false, error: "", errors: [] });
+const fresh = file => ({ file, pos: 0, rest: "", loaded: false, started: false, error: "", errors: [], facts: [] });
 // Une lecture à la fois : le diagnostic et le rapport partagent la même position dans le fichier.
 let turn = Promise.resolve();
 const scan = file => turn = turn.then(() => read(file));
@@ -45,6 +45,9 @@ async function read(file) {
         // « DTKContracts/DTKEnterprise » (les contrats) ne prouve pas que la DLL est chargée.
         if (/DTKEnterprise\.dll|Load\(Assembly\): DTKEnterprise|\[DTKEnterprise\]/.test(l)) log.loaded = true;
         if (/\[DTKEnterprise\] serveur local/.test(l)) { log.started = true; log.error = ""; }
+        // Pour le rapport : ce que le mod a réellement fait dans le jeu.
+        const did = /\[DTKEnterprise\] (Real Solar System : .*|\d+ missions DTK .*|.*(?:inchang|laiss).*)/.exec(l);
+        if (did) log.facts = log.facts.concat(Buffer.from(did[1].trim(), "latin1").toString("utf8").slice(0, 200)).slice(-4);
         const m = /\[DTKEnterprise\] impossible de d\S+ le serveur local : (.*)/.exec(l);
         if (m) log.error = Buffer.from(m[1].trim(), "latin1").toString("utf8").slice(0, 200);
       }
