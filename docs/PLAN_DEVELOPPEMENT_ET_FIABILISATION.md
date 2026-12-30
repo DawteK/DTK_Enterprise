@@ -110,6 +110,28 @@ Critère de validation : une interaction autonome est traçable, justifiée par 
 
 Critère de validation : les tests automatisés passent, les routes existantes restent compatibles et les parcours principaux sont vérifiés dans un environnement d'exécution réel.
 
+## Avancement après la première phase d'implémentation
+
+### Livré sur la branche
+- [x] Module de réservations budgétaires persistant : `server/budget.js`.
+- [x] Réservation préalable pour RP, TTS et STT.
+- [x] Réconciliation des coûts RP avec les tokens retournés par Anthropic.
+- [x] Estimations TTS/STT centralisées à partir des paramètres configurés.
+- [x] Comptage des transactions finalisées par type dans `usage-ledger.json`.
+- [x] `GET /api/usage` expose les dépenses, réservations et montants disponibles.
+- [x] Test automatisé du module budget : réservation, refus d'un dépassement, règlement et libération.
+- [x] Le serveur ne relance plus une requête Anthropic uniquement parce que le JSON de sa réponse reçue est illisible.
+- [x] Le retour outil de Noémie distingue désormais une action transmise au client d'une action confirmée comme exécutée.
+- [x] Documentation dédiée dans `docs/GESTION_BUDGET_API.md`.
+
+### Reste à faire
+- [ ] Exécuter la suite complète `npm test` depuis le dossier `server` sur une installation propre.
+- [ ] Vérifier le serveur et les routes en exécution réelle, y compris les fournisseurs TTS/STT.
+- [ ] Confirmer les tarifs et devises réels des fournisseurs ; les montants TTS/STT sont encore des estimations.
+- [ ] Tester les scénarios de crash et de concurrence en conditions réelles.
+- [ ] Ajouter un accusé de réception client structuré pour les actions de Noémie.
+- [ ] Réaliser les lots mémoire, autonomie événementielle et recette complète.
+
 ## État initial vérifié
 
 - La branche de travail est en avance de 24 commits sur `main`, sans retard au dernier audit.
