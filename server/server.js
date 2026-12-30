@@ -439,7 +439,18 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
   const buf = req.body;
   if (!buf || !buf.length) return res.status(400).json({ error: "audio vide" });
   const budget = +(process.env.MONTHLY_BUDGET || 50);
-  const sttEstimate = (buf.length / (16000 * 60)) * +(process.env.STT_PRICE_PER_MIN || 0.006);
+  // Le navigateur transmet la durée réellement enregistrée. La taille d'un WebM/Opus
+  // compressé ne permet pas de déduire sa durée de façon fiable.
+  const maxDurationMs = Math.max(60000, Math.min(30, +(process.env.STT_MAX_AUDIO_MINUTES || 10)) * 60000);
+  const declaredDurationMs = Number(req.headers["x-dtk-audio-duration-ms"]);
+  const fallbackDurationMs = Math.max(1000, Math.ceil(buf.length / 2000) * 1000);
+  if (Number.isFinite(declaredDurationMs) && declaredDurationMs > maxDurationMs) {
+    return res.status(413).json({ error: "enregistrement trop long (maximum " + Math.round(maxDurationMs / 60000) + " min)" });
+  }
+  const durationMs = Number.isFinite(declaredDurationMs) && declaredDurationMs > 0
+    ? Math.max(1000, declaredDurationMs)
+    : fallbackDurationMs;
+  const sttEstimate = (durationMs / 60000) * +(process.env.STT_PRICE_PER_MIN || 0.006);
   const sttHold = budgetLedger.reserve(sttEstimate, budget, "stt-openai");
   if (!sttHold.ok) return res.status(402).json({ error: "budget insuffisant : transcription bloquée avant envoi" });
   try {
@@ -454,7 +465,7 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     });
     if (!r.ok) { const t = await r.text(); budgetLedger.release(sttHold.id); return res.status(502).json({ error: "OpenAI STT : " + t.slice(0, 300) }); }
     const j = await r.json();
-    // Coût estimé : ~0,006 $/min ; on approxime la durée depuis la taille (opus ~16 ko/s).
+    // Le coût STT reste une estimation configurable ; la durée vient du MediaRecorder.
     budgetLedger.settle(sttHold.id, sttEstimate);
     res.json({ text: String(j.text || "").trim() });
   } catch (e) { budgetLedger.release(sttHold.id); res.status(502).json({ error: "STT échoué : " + e.message }); }
