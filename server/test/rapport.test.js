@@ -46,3 +46,22 @@ test("le rapport ne publie jamais de conversation ni de donnée KSP brute", () =
   assert.doesNotMatch(report, /secret/);
   assert.doesNotMatch(report, /messages|transcription|audio brut/i);
 });
+
+test("les indicateurs KSP exigent des données valides et un horodatage non futur", () => {
+  const report = rapport.build({
+    kspState: {
+      at: Date.now() + 60000,
+      data: {
+        save: {},
+        craft: [],
+        fleet: "pas une liste",
+        live: { available: "true" }
+      }
+    }
+  });
+  assert.match(report, /Connexion KSP : aucune donnée récente/);
+  assert.match(report, /Télémétrie kRPC : indisponible ou non configurée/);
+  assert.match(report, /Sauvegarde KSP détectée : non/);
+  assert.match(report, /Vaisseau en conception détecté : non/);
+  assert.match(report, /Plans de flotte détectés : 0/);
+});
