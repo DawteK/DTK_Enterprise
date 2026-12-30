@@ -736,3 +736,5 @@ body.dtk-office{min-height:100vh;overflow-x:hidden;background:#0c0e11}
 .life-actions button{border:1px solid var(--line2);border-radius:7px;padding:6px 9px;background:var(--panel);color:var(--ink);font:inherit;font-size:11px;cursor:pointer}
 .life-actions button:hover{border-color:var(--accent)}
 @media(max-width:620px){.life-initiative{align-items:flex-start;flex-direction:column}.life-actions{width:100%}}
+
+.life-disclaimer{margin:8px 0 10px;padding:8px 10px;border-left:2px solid var(--warn);background:var(--panel2);color:var(--dim);font-size:11px;line-height:1.45}
