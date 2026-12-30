@@ -291,8 +291,12 @@ namespace DTKEnterprise
 
         string LoadOrCreateToken()
         {
-            // Le jeton reste à côté de la DLL installée dans GameData/DTKEnterprise.
-            string directory = Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location);
+            // Le jeton est partagé via le dossier de données utilisateur, jamais dans Program Files.
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string directory = string.IsNullOrEmpty(appData)
+                ? Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location)
+                : Path.Combine(appData, "DTK Enterprise", "donnees");
+            Directory.CreateDirectory(directory);
             string tokenPath = Path.Combine(directory, "bridge.token");
             if (File.Exists(tokenPath))
             {
