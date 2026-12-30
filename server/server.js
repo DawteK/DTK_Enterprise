@@ -243,7 +243,7 @@ app.post("/api/rp", async (req, res) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
     const inputChars = system.length + mm.reduce((n, m) => n + (typeof m.content === "string" ? m.content.length : JSON.stringify(m.content || "").length), 0);
-    const estimate = ((inputChars / 4) / 1e6) * +(process.env.PRICE_IN || 0.8) + (maxt / 1e6) * +(process.env.PRICE_OUT || 4);
+    const estimate = (((inputChars / 4) * +(process.env.RP_INPUT_RESERVE_FACTOR || 1.5)) / 1e6) * +(process.env.PRICE_IN || 0.8) + (maxt / 1e6) * +(process.env.PRICE_OUT || 4);
     const hold = budgetLedger.reserve(estimate, budget, "anthropic-rp");
     if (!hold.ok) { const e = new Error("Budget insuffisant : transaction API bloquée avant envoi."); e.budgetBlocked = true; throw e; }
     let lastErr;
