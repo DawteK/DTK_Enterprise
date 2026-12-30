@@ -1,7 +1,5 @@
-- Les missions DTK sont des demandes d'investisseurs et de clients, toujours facultatives
-- Une première demande, modeste, ouvre les autres : laisse-la de côté et rien d'autre n'arrive
-- Chaque demande attend les vols, les pièces et le pas de tir qui la rendent possible
-- Six petites demandes pour le début de carrière
-- Une demande DTK acceptée ne doit plus prendre la place d'un contrat de ta carrière
-- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
-- Version d'essai : essayé avec un faux KSP, pas encore dans le vrai jeu
+- Toute l'équipe donne de vraies réponses détaillées à tes questions techniques, en tête-à-tête comme en réunion
+- Une phrase simple garde une réponse courte, et chaque métier raisonne à sa façon
+- Réglages, « Réflexion de l'équipe » : choisis qui répond aux questions difficiles, avec le coût affiché
+- Le rapport donne le temps de réponse de l'IA
+- Version d'essai : essayé avec une fausse IA, pas encore avec la vraie
