@@ -20,6 +20,7 @@ server/registre.json
 server/dossiers.json
 server/plans.json
 server/entreprise.json
+server/univers.json
 server/rpmem.json
 server/rpmem.json.migrated
 ksp-bridge/fly_pending.json

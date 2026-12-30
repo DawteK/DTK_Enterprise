@@ -60,6 +60,7 @@ reseau.onTrouble(t => rapport.note("Réseau", t));
 const immersion = require("./immersion"); // les mots de l'équipe : jamais ceux du jeu
 const simulation = require("./simulation"); // calcul des fusées, pour toute l'équipe
 const entreprise = require("./entreprise"); // parts de l'entreprise et contrats signés, les mêmes pour toute l'équipe
+const univers = require("./univers"); // ce que la conversation fait naître, les liens entre les gens et les histoires
 const plans = require("./plans"); // plans de fusées : dessinés par un ingénieur, construits par le directeur
 simulation.connect(setup.calcPort, () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null);
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
@@ -253,7 +254,7 @@ const OFFICE_LABEL = {
 };
 function officeTools() {
   return [
-    { name: "open_panel", description: "Ouvrir un dossier sur l'écran du bureau, pour le directeur : mission (profil du vol, journal), fusees (atelier et ses pièces disponibles, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble), carnet (tes notes et rappels), entreprise (parts de chacun et contrats signés), archives (copies des registres), personnel (qui fait quoi, embaucher, renvoyer).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "carnet", "entreprise", "aide", "archives"] } }, required: ["panel"] } },
+    { name: "open_panel", description: "Ouvrir un dossier sur l'écran du bureau, pour le directeur : mission (profil du vol, journal), fusees (atelier et ses pièces disponibles, hangar, flotte), finances (courbe des fonds), equipage (astronautes et équipe), bureau (vue d'ensemble), carnet (tes notes et rappels), entreprise (parts de chacun et contrats signés), univers (la vie de la maison), archives (copies des registres), personnel (qui fait quoi, embaucher, renvoyer).", input_schema: { type: "object", properties: { panel: { type: "string", enum: ["bureau", "mission", "fusees", "finances", "equipage", "personnel", "carnet", "entreprise", "univers", "aide", "archives"] } }, required: ["panel"] } },
     { name: "montrer_quetes", description: "Mettre en avant à l'écran les contrats en cours.", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "lire_tableau_de_bord", description: "Mettre en avant le tableau de bord de l'entreprise (fonds, science, flotte).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "journal", description: "Écrire une ligne dans le journal de bord de l'entreprise : seulement un fait réel, donné par le directeur ou par les relevés.", input_schema: { type: "object", properties: { texte: { type: "string" } }, required: ["texte"] } },
@@ -393,11 +394,13 @@ app.post("/api/rp", async (req, res) => {
   const others = people.filter(x => !here.includes(x.id) && !gone.includes(x.id)), page = carnet.shown(mem);
   const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff };
   const firm = { game: mem, me: p.id, said: recent.slice(-3).map(m => m.content).join(" "), director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
+  const sky = (freshData() || {}).live || {}, cut = !auto && !after && univers.cuts(mem, userText);
+  const life = { me: p.id, here, people: crew.people, said: firm.said, crew: ((freshData() || {}).save || {}).crew, busy: !!fly.pending() || !!(sky.vessel && /flying|sub_orbital|escaping|pre_launch/.test(sky.situation || "")), cut, start: !auto && !after && !p.visitor && !hard && free && !acte && !plan && !signed && !decided };
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   // Chacun ses outils. Équipe de vol : pilotage ; secrétaire : carnet et partie KSP ; tous : calcul de fusée, et question à un collègue absent.
   const tools = (p.visitor ? [] : isFlight ? (canFly ? fly.tools() : []) : officeTools()).concat(auto || after ? [] : askTool(others, secretary), secretary ? carnet.tools().concat(kspMod.tools(), fly.tools(), equipe.tools(crew), equipe.visitTool()) : [], auto ? [] : simulation.tools().concat(after ? [] : plans.tools(p).concat(entreprise.tools())));
-  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
+  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (auto ? "" : univers.inject(mem, life)) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, p.id === "noemie");
   const world = kspInject() + factsInject() + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
@@ -436,11 +439,11 @@ app.post("/api/rp", async (req, res) => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
     if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: (secretary ? "(message du directeur, porté par la secrétaire) " : "(question de " + presence.first(p) + ", ton collègue, " + (p.role || "de l'équipe") + ") ") + text };
-    const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, firm) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
+    const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
     const alone = { head: sysFor(to, ctx, deep), system: sys, tools: own };
     let r = await callAPI(ask, alone);
     if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to) || "Outil inconnu.") }))) }), alone);
-    const answer = rp(dossier.strip(presence.strip(textOf(r))));
+    const answer = rp(univers.strip(dossier.strip(presence.strip(textOf(r)))));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
     return { ok: true, msg: presence.first(to) + " a répondu : « " + answer + " »" };
@@ -502,8 +505,8 @@ app.post("/api/rp", async (req, res) => {
     if (moves.in.length) act("présence", who(moves.in) + " : appelé pour venir dans le bureau", true);
     if (moves.out.length) act("présence", who(moves.out) + " : sorti du bureau à la demande du directeur", true);
     if (!auto) dossier.keep(mem, p.id, before + "\n" + reply);
-    if (!auto) entreprise.told(mem, p.id);
-    const clean = t => dossier.strip(presence.strip(t));
+    if (!auto) { entreprise.told(mem, p.id); univers.keep(mem, life, before + "\n" + reply); }
+    const clean = t => univers.strip(dossier.strip(presence.strip(t)));
     reply = rp(dialogue.join(clean(before), clean(reply))) || (moves.out.length ? "Bien, monsieur le directeur." : "Tout de suite, monsieur le directeur.");
     if (team) reply = meeting.own(reply, p, people) || (after ? "" : presence.first(p) + " : Bien, monsieur le directeur.");
     if (mark && mark.unknown.length && !moves.in.length) reply += " Ah, pardon : je ne trouve personne de ce nom en poste.";
@@ -519,6 +522,11 @@ app.get("/api/equipe/taches", (req, res) => res.json({ taches: Object.fromEntrie
 app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 
+// L'univers : ambiance, histoire en cours, et ce que la conversation a fait naître.
+app.get("/api/univers", (req, res) => res.json(univers.view(req.query.game)));
+app.post("/api/univers/ambiance", (req, res) => { const b = req.body || {}; res.json({ ok: univers.mood(b.game, b.id) }); });
+app.post("/api/univers/couper", (req, res) => res.json({ ok: univers.cut((req.body || {}).game) }));
+app.post("/api/univers/retirer", (req, res) => { const b = req.body || {}; univers.remove(b.game, b.id); res.json({ ok: true }); });
 // Parts de l'entreprise et contrats signés, avec celui qui attend une signature.
 app.get("/api/entreprise", (req, res) => res.json(entreprise.view(req.query.game, { director: req.query.director, people: staff().people.map(p => p.id === "noemie" && req.query.secretary ? Object.assign({}, p, { name: String(req.query.secretary).slice(0, 40) }) : p) })));
 app.post("/api/entreprise/confirm", (req, res) => res.json(Object.assign(entreprise.confirm((req.body || {}).id || "?", "bouton"), { action: entreprise.status() })));
@@ -545,7 +553,7 @@ app.post("/api/rp/forget", (req, res) => {
   const b = req.body || {};
   store.clearMemory(b.company || "", b.character || "");
   dossier.forget(b.company, b.character);
-  if (!b.character) { registre.forget(b.company); plans.forget(b.company); entreprise.forget(b.company); } // la partie entière est supprimée
+  if (!b.character) { registre.forget(b.company); plans.forget(b.company); entreprise.forget(b.company); univers.forget(b.company); } // la partie entière est supprimée
   res.json({ ok: true });
 });
 

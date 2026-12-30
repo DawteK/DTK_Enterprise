@@ -91,8 +91,9 @@ function told(game, id) {
 }
 // Tout est gardé, mais l'IA ne lit que l'utile : les dernières décisions, et les plus anciennes dont il est question.
 const words = t => plain(t).split(" ").filter(w => w.length > 4).map(w => w.slice(0, 6));
-function useful(l, text) {
-  const said = new Set(words(text)), old = l.slice(0, -5).map((a, i) => ({ i, n: new Set(words(a.label + " " + a.clauses.join(" ")).filter(w => said.has(w))).size })).filter(x => x.n).sort((a, b) => b.n - a.n || b.i - a.i).slice(0, 5).sort((a, b) => a.i - b.i);
+const deal = a => a.label + " " + a.clauses.join(" ");
+function useful(l, text, of = deal) {
+  const said = new Set(words(text)), old = l.slice(0, -5).map((a, i) => ({ i, n: new Set(words(of(a)).filter(w => said.has(w))).size })).filter(x => x.n).sort((a, b) => b.n - a.n || b.i - a.i).slice(0, 5).sort((a, b) => a.i - b.i);
   return old.map(x => l[x.i]).concat(l.slice(-5));
 }
 // c.me : celui qui parle, c.said : ce qui vient de se dire. canWrite : il peut rédiger dans cette réponse.

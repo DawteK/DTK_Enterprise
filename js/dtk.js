@@ -331,6 +331,21 @@ async function openFirm(){
     ${f.actes.length?`<ul class="carnet">${f.actes.map(x=>`<li><div><b>${esc(x.label)}, signé le ${day(x.at)}</b><p>${x.clauses.map(esc).join("<br>")}</p></div></li>`).join("")}</ul>`:`<p class="note big">Aucun contrat signé pour l'instant.</p>`}`,"staffCard");
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
 }
+/* ===== ambiance, histoire en cours et mémoire de l'univers (server/univers.js) ===== */
+async function openLife(){
+  let v=null; try{ v=await (await fetch("/api/univers?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json(); }catch(e){}
+  if(!v||!v.choix) return toast("Le programme DTK ne répond pas.","bad");
+  const say={calme:"Aucune histoire ne commence d'elle-même.",vivante:"De temps en temps, quelqu'un a quelque chose sur le cœur.",explosive:"Souvent, et la zone grise s'invite : chantage, enveloppe, fronde."};
+  const post=async(what,b)=>{ await fetch("/api/univers/"+what,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({game:S.mem||""},b))}).catch(()=>{}); openLife(); };
+  openModal(`<div class="panHead"><div><h2>Vie de la maison</h2><p>Tout ce que tu inventes en parlant existe ici, et l'équipe s'en souvient. ${v.reputation?`Dans les couloirs, tu es <b>${esc(v.reputation)}</b>.`:""}</p></div><div class="headBtns"><button class="rpbtn" data-a="close">Fermer</button></div></div>
+    <div class="moods" role="group" aria-label="Ambiance">${v.choix.map(c=>`<button class="rpbtn" data-mood="${esc(c.id)}" aria-pressed="${c.id===v.ambiance}">${esc(c.name)}</button>`).join("")}<span>${say[v.ambiance]||""}</span></div>
+    ${v.histoire?`<div class="story"><div><b>En ce moment : ${esc(v.histoire.titre)}</b><p>${esc(v.histoire.ou)}</p></div><button class="rpbtn" data-a="cut">Couper cette histoire</button></div>`:""}
+    ${v.faits.length?`<ul class="carnet">${v.faits.map(f=>`<li><div><b>${new Date(f.at).toLocaleDateString("fr-CH",{day:"2-digit",month:"2-digit"})}${f.secret?", entre vous":""}</b><p>${esc(f.text)}</p></div><button class="rpbtn" data-del="${esc(f.id)}">Retirer</button></li>`).join("")}</ul>`:`<p class="note big">Rien encore. Invente un lieu, une tradition, une rumeur : elle apparaîtra ici.</p>`}`,"staffCard");
+  $("card").querySelector('[data-a="close"]').onclick=closeModal;
+  const c=$("card").querySelector('[data-a="cut"]'); if(c) c.onclick=()=>post("couper");
+  $("card").querySelectorAll("[data-mood]").forEach(b=>b.onclick=()=>post("ambiance",{id:b.dataset.mood}));
+  $("card").querySelectorAll("[data-del]").forEach(b=>b.onclick=()=>post("retirer",{id:b.dataset.del}));
+}
 // Un rappel échu : elle le dit de vive voix, même si elle avait quitté la pièce.
 setInterval(async()=>{
   if(!S.id||rpBusy||rpThinking||rpStarting||rpMoves||window.DTK_TTS.speaking()) return;
@@ -772,6 +787,7 @@ function rpDoActions(actions){
       else if(p==="personnel") openStaff();
       else if(p==="carnet") openCarnet();
       else if(p==="entreprise") openFirm();
+      else if(p==="univers") openLife();
       else if(p==="aide") openAide();
       else if(p==="archives") openSaveMenu();
     }
@@ -887,6 +903,7 @@ $("t-rp").onclick=rpPicker;
 $("t-aide").onclick=openAide;
 $("t-carnet").onclick=openCarnet;
 $("t-firm").onclick=openFirm;
+$("t-life").onclick=openLife;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
 $("t-recit").onclick=()=>{ const on=!window.DTK_TTS.told(); window.DTK_TTS.setTold(on); render(); toast(on?"Les gestes en italique sont racontés à voix basse.":"Les gestes en italique restent écrits.","ok"); };
 $("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };
