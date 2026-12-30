@@ -1,5 +1,5 @@
-- Le micro tient mieux quand KSP tourne, et ta phrase est gardée si la connexion tombe
-- Noémie répond plus vite : sa voix part dès sa première phrase
-- Tu peux lui couper la parole en parlant (réglable dans le Menu)
-- Réglages : écoute toutes les voix féminines avec la même phrase, puis choisis
-- Version d'essai : essayé avec de faux services, pas encore avec un vrai micro ni dans le vrai KSP
+- Après une action, Noémie ne dit plus deux fois la même chose
+- Elle enchaîne ses phrases sans trou, et en réunion chacun répond sans attente
+- La mise en scène en italique est racontée à mi-voix, réglable dans le Menu (Mise en scène)
+- Dans le Menu, « Lui couper la parole » s'appelle maintenant « L'interrompre »
+- Version d'essai : essayé avec une fausse IA et de fausses voix, pas encore avec les vraies ni dans le vrai KSP
