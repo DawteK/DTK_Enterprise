@@ -1,7 +1,6 @@
-- Ce que tu inventes en parlant est gardé : gens, lieux, habitudes, secrets. L'équipe s'en souvient
-- Chaque employé se fait une opinion de toi et des autres, selon ce qui se passe
-- De petites histoires commencent dans les moments calmes, jamais pendant un vol
-- Menu, Vie de la maison : règle l'ambiance (calme, vivante ou explosive), coupe une histoire, ou raconte ton passé
-- Si un astronaute meurt en mission, l'équipe le vit avec toi
+- Ton équipe a maintenant une ville, des rivaux, une presse et des voisins : Menu, Vie de la maison, Découvrir le monde
+- Chaque employé a sa vie et ses secrets, à découvrir en gagnant sa confiance
+- De nouvelles histoires, dont la suite dépend de tes choix
+- Tu peux charger ton propre univers depuis un fichier, ou couper ce monde
 - Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
 - Version d'essai : essayé avec une fausse IA, pas encore avec la vraie ni dans le vrai jeu
