@@ -78,10 +78,13 @@ def _load_token():
 
 def _call(path, payload=None, timeout=3):
     data = json.dumps(payload).encode("utf-8") if payload is not None else None
+    headers = {"Content-Type": "application/json"}
+    if path != "/ping":
+        headers["Authorization"] = "Bearer " + _load_token()
     req = urllib.request.Request(
         BASE + path,
         data=data,
-        headers={"Content-Type": "application/json"},
+        headers=headers,
         method="POST" if data is not None else "GET",
     )
     with urllib.request.urlopen(req, timeout=timeout) as r:
