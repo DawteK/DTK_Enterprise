@@ -1,5 +1,4 @@
-- Après une action, Noémie ne dit plus deux fois la même chose
-- Elle enchaîne ses phrases sans trou, et en réunion chacun répond sans attente
-- La mise en scène en italique est racontée à mi-voix, réglable dans le Menu (Mise en scène)
-- Dans le Menu, « Lui couper la parole » s'appelle maintenant « L'interrompre »
+- La mise en scène est plus détaillée quand quelque chose change : une entrée, une nouvelle, une émotion
+- Elle est racontée en entier, et les répliques ne s'allongent pas
+- Pendant un vol ou pour une question pratique, la réponse passe d'abord, sans mise en scène
 - Version d'essai : essayé avec une fausse IA et de fausses voix, pas encore avec les vraies ni dans le vrai KSP
