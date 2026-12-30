@@ -1,0 +1,64 @@
+"use strict";
+// Comptabilité et réservations de budget DTK. Opérations synchrones : atomiques
+// dans le processus Node unique utilisé par le serveur local.
+const fs = require("fs");
+const path = require("path");
+const dir = __dirname;
+const usagePath = path.join(dir, "usage.json");
+const pendingPath = path.join(dir, "usage-pending.json");
+const month = () => new Date().toISOString().slice(0, 7);
+const read = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return fallback; } };
+const write = (file, value) => {
+  const tmp = file + ".tmp";
+  fs.writeFileSync(tmp, JSON.stringify(value, null, 2), "utf8");
+  fs.renameSync(tmp, file);
+};
+const num = v => Number.isFinite(Number(v)) && Number(v) >= 0 ? Number(v) : 0;
+function usage(){ return read(usagePath, {}); }
+function pending(){
+  const p = read(pendingPath, {});
+  const now = Date.now();
+  let changed = false;
+  for (const [id, item] of Object.entries(p)) {
+    if (!item || now - Number(item.at || 0) > 30 * 60 * 1000) { delete p[id]; changed = true; }
+  }
+  if (changed) write(pendingPath, p);
+  return p;
+}
+function spent(){ return num(usage()[month()]); }
+function reserved(){ return Object.values(pending()).reduce((sum, x) => sum + num(x.amount), 0); }
+function state(budget){
+  const s = spent(), r = reserved(), limit = num(budget);
+  return { month: month(), spent: s, reserved: r, available: Math.max(0, limit - s - r), budget: limit, remaining: Math.max(0, limit - s - r) };
+}
+function reserve(amount, budget, kind){
+  amount = num(amount);
+  const p = pending(), u = usage(), current = num(u[month()]);
+  const held = Object.values(p).reduce((sum, x) => sum + num(x.amount), 0);
+  const limit = num(budget);
+  if (current + held + amount > limit) return { ok:false, state:state(limit) };
+  const id = "r-" + process.pid + "-" + Date.now() + "-" + Math.random().toString(36).slice(2, 9);
+  p[id] = { amount, at:Date.now(), month:month(), kind:String(kind || "api").slice(0,40) };
+  write(pendingPath, p);
+  return { ok:true, id, reserved:amount, state:state(limit) };
+}
+function settle(id, actual){
+  const p = pending(), item = p[id];
+  if (!item) return false;
+  delete p[id]; write(pendingPath, p);
+  const u = usage(), m = item.month || month();
+  u[m] = num(u[m]) + num(actual);
+  write(usagePath, u);
+  return true;
+}
+function release(id){
+  const p = pending();
+  if (!p[id]) return false;
+  delete p[id]; write(pendingPath, p); return true;
+}
+function add(actual){
+  const u = usage(), m = month();
+  u[m] = num(u[m]) + num(actual);
+  write(usagePath, u);
+}
+module.exports = { spent, reserved, state, reserve, settle, release, add };
