@@ -27,6 +27,50 @@ test("memory merges rolling browser history without duplicating turns", () => {
   } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
 });
 
+
+test("memory merge preserves server-only proactive turns without duplicating stale browser history", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-proactive-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const store = require("./store");
+      store.init();
+      const old = [
+        {role:"user",content:"Bonjour"},
+        {role:"assistant",content:"Bienvenue"},
+        {role:"user",content:"Comment va le projet ?"},
+        {role:"assistant",content:"Il avance."}
+      ];
+      const withProactive = old.concat([{role:"assistant",content:"Alerte : nouveau contrat KSP."}]);
+      const browserNext = old.concat([{role:"user",content:"Montre-moi le contrat."}]);
+      const merged = store.mergeMessages(withProactive, browserNext);
+      assert.deepEqual(merged, withProactive.concat([{role:"user",content:"Montre-moi le contrat."}]));
+      const repeatedSnapshot = store.mergeMessages(merged, browserNext);
+      assert.deepEqual(repeatedSnapshot, merged);
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "proactive history merge failed");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
+test("memory merge appends a genuinely new sequence when there is no overlap", () => {
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-new-session-"));
+  try {
+    fs.copyFileSync(path.join(__dirname, "..", "store.js"), path.join(tmp, "store.js"));
+    const script = `
+      const assert = require("node:assert/strict");
+      const store = require("./store");
+      store.init();
+      const previous = [{role:"user",content:"Ancienne session"},{role:"assistant",content:"Réponse ancienne"}];
+      const incoming = [{role:"user",content:"Nouvelle session"}];
+      assert.deepEqual(store.mergeMessages(previous, incoming), previous.concat(incoming));
+    `;
+    const run = spawnSync(process.execPath, ["-e", script], { cwd: tmp, encoding: "utf8" });
+    assert.equal(run.status, 0, run.stderr || "new session merge failed");
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+});
+
 test("memory stores only explicit remember requests and supports deleting a fact", () => {
   const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-memory-"));
   try {
