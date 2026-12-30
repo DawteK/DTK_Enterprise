@@ -200,6 +200,21 @@ function buildMemoryContext(company, character) {
   return block;
 }
 
+function deleteFact(company, character, id) {
+  const co = String(company || ""), ch = String(character || ""), key = _k(co, ch);
+  const factId = String(id || "").slice(0, 64);
+  if (!factId) return false;
+  if (mode === "sqlite") {
+    return db.prepare("DELETE FROM rp_facts WHERE company=? AND character=? AND id=?").run(co, ch, factId).changes > 0;
+  }
+  const list = _loadFacts()[key] || [];
+  const next = list.filter(item => item.id !== factId);
+  if (next.length === list.length) return false;
+  factsCache[key] = next;
+  _saveFacts();
+  return true;
+}
+
 function clearMemory(company, character) {
   const co = String(company || ""), ch = String(character || "");
   if (mode === "sqlite") {
