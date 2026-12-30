@@ -145,11 +145,18 @@ function mergeMessages(previous, incoming) {
 }
 
 function classifyFact(text) {
-  if (/\b(?:souviens[- ]toi|rappelle[- ]toi|à retenir|a retenir|mémorise|memorise|n'oublie pas)\b/i.test(text)) return "consigne";
-  if (/\b(?:je préfère|je prefere|j'aime|j’aime|je n'aime pas|je n’aime pas|je déteste|je deteste|je veux que tu|mon objectif est|pour moi)\b/i.test(text)) return "préférence";
-  if (/\b(?:j'ai décidé|j’ai décidé|nous avons décidé|on a décidé|décision prise|c'est décidé|c’est décidé)\b/i.test(text)) return "décision";
-  if (/\b(?:je m'engage|je m’engage|je te promets|je promets|nous nous engageons)\b/i.test(text)) return "engagement";
-  return null;
+  // Aucune mémorisation implicite des conversations ordinaires.
+  // Le directeur doit exprimer clairement une demande de mémorisation.
+  const explicit = /\\b(?:souviens[- ]toi|rappelle[- ]toi|à retenir|a retenir|mémorise|memorise|n'oublie pas|ne l'oublie pas)\\b/i.test(text);
+  if (!explicit) return null;
+
+  // On n'enregistre jamais de credentials ou secrets même si la phrase contient un marqueur.
+  if (/\\b(?:mot de passe|password|clé api|api key|token secret|code pin|numéro de carte|numero de carte)\\b/i.test(text)) return null;
+
+  if (/\\b(?:je préfère|je prefere|j'aime|j’aime|je n'aime pas|je n’aime pas|je déteste|je deteste)\\b/i.test(text)) return "préférence";
+  if (/\\b(?:j'ai décidé|j’ai décidé|nous avons décidé|on a décidé|décision prise|c'est décidé|c’est décidé)\\b/i.test(text)) return "décision";
+  if (/\\b(?:je m'engage|je m’engage|je te promets|je promets|nous nous engageons)\\b/i.test(text)) return "engagement";
+  return "consigne";
 }
 
 function rememberFacts(company, character, messages) {
