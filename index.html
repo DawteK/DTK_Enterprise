@@ -3,62 +3,76 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DTK Enterprise — carrière spatiale KSP</title>
-<meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — pilote des quêtes DTK calées sur l'état réel des contrats KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
-
+<title>DTK Enterprise — Direction générale</title>
+<meta name="description" content="Console de direction DTK Enterprise, connectée à Kerbal Space Program.">
 <link rel="stylesheet" href="css/dtk.css">
 </head>
 <body>
 <div id="stars"></div>
-<div class="wrap" id="app">
+<div class="app-shell" id="app">
+  <aside class="sidebar" aria-label="Navigation principale">
+    <div class="brand">
+      <div class="logo" id="logo" title="DTK">DTK</div>
+      <div class="brand-copy"><strong>DTK Enterprise</strong><span>Direction générale</span></div>
+    </div>
+    <div class="side-label">ESPACE DE TRAVAIL</div>
+    <nav class="side-nav">
+      <a class="nav-item active" href="#dashboard" aria-current="page"><span class="nav-mark">▦</span>Vue d'ensemble</a>
+      <button class="nav-item" id="t-staff" type="button"><span class="nav-mark">♙</span>Personnel</button>
+      <button class="nav-item" id="t-rp" type="button"><span class="nav-mark">▤</span>Communications</button>
+      <div class="nav-separator"></div>
+      <div class="side-label">PROGRAMME SPATIAL</div>
+      <a class="nav-item active-context" href="#kspLive"><span class="nav-mark">⌁</span>Opérations KSP</a>
+      <a class="nav-item active-context" href="#questBox"><span class="nav-mark">◎</span>Missions & objectifs</a>
+    </nav>
+    <div class="sidebar-bottom">
+      <button class="nav-item" id="t-aide" type="button"><span class="nav-mark">?</span>Aide & documentation</button>
+      <div class="connection-note"><span class="connection-dot"></span><span>Synchronisation KSP<br><small>État affiché dans le tableau de bord</small></span></div>
+    </div>
+  </aside>
 
-<div class="topbar">
-  <div class="logo" id="logo" title="DTK">DTK</div>
-  <div style="flex:1">
-    <h1 id="coName">DTK Enterprise</h1>
-    <div class="sub muted" id="coSub">Direction générale — Esteban</div>
-    <div class="phasePill" id="phasePill">Programme spatial</div>
-  </div>
-</div>
+  <main class="app-main" id="dashboard">
+    <header class="main-header">
+      <div class="header-title">
+        <div class="eyebrow">CONSOLE DE PILOTAGE</div>
+        <h1 id="coName">DTK Enterprise</h1>
+        <div class="sub muted" id="coSub">Direction générale</div>
+        <div class="phasePill" id="phasePill">Programme spatial</div>
+      </div>
+      <div class="header-actions tools" aria-label="Paramètres rapides">
+        <button class="tool" id="t-voix" type="button">Voix : off</button>
+        <button class="tool" id="t-son" type="button">Son : on</button>
+      </div>
+    </header>
 
-<div class="tools">
-  <button class="tool" id="t-staff">Personnel</button>
-  <button class="tool" id="t-rp">Équipe</button>
-  <button class="tool" id="t-aide">Aide</button>
-  <button class="tool" id="t-voix">Voix : off</button>
-  <button class="tool" id="t-son">Son : on</button>
-</div>
+    <div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.</span></div>
 
-<div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.</span></div>
+    <div class="dashboard-heading">
+      <div><div class="eyebrow">SITUATION GÉNÉRALE</div><h2>Vue d'ensemble</h2></div>
+      <div class="dashboard-meta">Données opérationnelles · Actualisation automatique</div>
+    </div>
 
-<div class="dtkSetup" id="dtkSetup" hidden></div>
+    <div class="dtkSetup" id="dtkSetup" hidden></div>
+    <section class="secBox" id="secBox" aria-label="Secrétariat"></section>
+    <section class="kspLive" id="kspLive" hidden aria-label="Données Kerbal Space Program"></section>
+    <section class="questBox" id="questBox" aria-label="Missions et objectifs"></section>
 
-<!-- Secrétaire : interface vocale, à égalité avec le tableau de bord -->
-<section class="secBox" id="secBox"></section>
+    <section class="board" aria-labelledby="logHeading">
+      <h3 id="logHeading">Journal de bord</h3>
+      <div class="log" id="log"></div>
+    </section>
 
-<!-- Tableau de bord RÉEL (alimenté par KSP via le pont) -->
-<section class="kspLive" id="kspLive" hidden></section>
-
-<!-- Quêtes DTK : pilotées par l'état réel des contrats KSP -->
-<section class="questBox" id="questBox"></section>
-
-<div class="board">
-  <h3>Journal de bord</h3>
-  <div class="log" id="log"></div>
-</div>
-
-<div class="footer">
-  <span class="faint" style="font-size:11px;flex:1">Sauvegarde auto · tout vient de ta vraie partie KSP</span>
-  <button class="ghost" id="savemenu">Sauvegarde</button>
-  <button class="ghost" id="reset">Nouvelle partie</button>
+    <footer class="footer">
+      <span class="faint footer-note">Sauvegarde automatique · données de la partie</span>
+      <button class="ghost" id="savemenu" type="button">Sauvegarde</button>
+      <button class="ghost" id="reset" type="button">Nouvelle partie</button>
+    </footer>
+  </main>
 </div>
 
 <div class="modal" id="modal"><div class="card" id="card"></div></div>
-
 <div id="toasts"></div>
 <canvas id="confetti"></canvas>
-
-</div>
 
 <script src="js/tts.js"></script>
 <script src="js/cloud.js"></script>
