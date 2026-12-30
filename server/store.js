@@ -140,35 +140,30 @@ function mergeMessages(previous, incoming) {
   if (!a.length) return b.slice(-MAX_MESSAGES);
   if (!b.length) return a.slice(-MAX_MESSAGES);
 
-  // Un message isolé est généralement une notification proactive ou une nouvelle
-  // requête. Ne le déduplique que s'il est déjà le dernier tour serveur.
-  if (b.length === 1) {
-    if (messageKey(a[a.length - 1]) === messageKey(b[0])) return a.slice(-MAX_MESSAGES);
-    return a.concat(b).slice(-MAX_MESSAGES);
+  const ka = a.map(messageKey), kb = b.map(messageKey);
+  // Les messages reçus du navigateur sont un instantané ordonné qui se termine
+  // par les nouveaux tours. Cherche son plus long préfixe déjà présent dans
+  // l'historique serveur, en autorisant les alertes serveur intercalées.
+  // Cette stratégie conserve aussi un nouveau message identique à un ancien :
+  // on apparie d'abord les occurrences dans leur ordre chronologique.
+  let cursor = 0, overlap = 0;
+  for (let j = 0; j < kb.length; j++) {
+    let found = -1;
+    for (let i = cursor; i < ka.length; i++) {
+      if (ka[i] === kb[j]) { found = i; break; }
+    }
+    if (found < 0) break;
+    cursor = found + 1;
+    overlap++;
   }
 
-  // Le navigateur peut renvoyer une copie ancienne (p.ex. avant une alerte proactive
-  // ajoutée côté serveur). Une simple comparaison suffixe/préfixe duplique alors
-  // l'historique. LCS détecte les tours déjà présents même si des tours serveur se
-  // sont intercalés, puis n'ajoute que les messages réellement nouveaux.
-  const ka = a.map(messageKey), kb = b.map(messageKey);
-  const rows = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
-  for (let i = 1; i <= a.length; i++) {
-    for (let j = 1; j <= b.length; j++) {
-      rows[i][j] = ka[i - 1] === kb[j - 1]
-        ? rows[i - 1][j - 1] + 1
-        : Math.max(rows[i - 1][j], rows[i][j - 1]);
-    }
+  // Une seule correspondance est trop ambiguë pour dédupliquer un nouvel
+  // échange (p.ex. le directeur répète « Bonjour » dans une nouvelle session).
+  if (overlap < 2) {
+    if (ka[ka.length - 1] === kb[0]) return a.concat(b.slice(1)).slice(-MAX_MESSAGES);
+    return a.concat(b).slice(-MAX_MESSAGES);
   }
-  const matched = new Uint8Array(b.length);
-  let i = a.length, j = b.length;
-  while (i > 0 && j > 0) {
-    if (ka[i - 1] === kb[j - 1]) { matched[j - 1] = 1; i--; j--; }
-    else if (rows[i - 1][j] >= rows[i][j - 1]) i--;
-    else j--;
-  }
-  const additions = b.filter((_, index) => !matched[index]);
-  return a.concat(additions).slice(-MAX_MESSAGES);
+  return a.concat(b.slice(overlap)).slice(-MAX_MESSAGES);
 }
 
 function classifyFact(text) {
