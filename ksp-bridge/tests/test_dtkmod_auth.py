@@ -39,6 +39,25 @@ class KspTokenTests(unittest.TestCase):
             os.environ["DTK_KSP_TOKEN_FILE"] = path
             self.assertEqual(dtkmod._load_token(), "b" * 64)
 
+    def test_token_file_is_resolved_from_dtk_data_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = os.path.join(tmp, "bridge.token")
+            with open(path, "w", encoding="utf-8") as stream:
+                stream.write("f" * 64)
+            os.environ["DTK_DATA_DIR"] = tmp
+            with patch.object(dtkmod, "CONFIG_PATH", os.path.join(tmp, "missing.ini")):
+                self.assertEqual(dtkmod._load_token(), "f" * 64)
+
+    def test_token_file_is_resolved_from_default_appdata_directory(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            data_dir = os.path.join(tmp, "DTK Enterprise", "donnees")
+            os.makedirs(data_dir)
+            with open(os.path.join(data_dir, "bridge.token"), "w", encoding="utf-8") as stream:
+                stream.write("1" * 64)
+            os.environ["APPDATA"] = tmp
+            with patch.object(dtkmod, "CONFIG_PATH", os.path.join(tmp, "missing.ini")):
+                self.assertEqual(dtkmod._load_token(), "1" * 64)
+
     def test_token_file_is_resolved_from_configured_ksp_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = os.path.join(tmp, "KSP")
