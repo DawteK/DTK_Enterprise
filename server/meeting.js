@@ -18,14 +18,14 @@ function pick(people, ids, ctx) {
   return out;
 }
 
-function system(team, ctx, job) {
+function system(team, ctx, deep, job) {
   const company = String(ctx.company || "DTK Enterprise").slice(0, 60), director = String(ctx.director || "le directeur").slice(0, 40);
   return `Tu écris une réunion dans le bureau de ${director}, directeur de ${company}, une entreprise spatiale qu'il dirige à travers sa vraie partie Kerbal Space Program.
 Personnes présentes, et elles seules :
 ${team.map(p => `- ${first(p)} (${p.name}), ${p.role || "membre de l'équipe"}.${p.personality ? " Caractère : " + p.personality : ""}${job ? " Son métier : " + job(p) + "." : ""}`).join("\n")}
 Règles :
 - Réponds UNIQUEMENT par des répliques, une par ligne, au format exact « Prénom : texte ». Aucune ligne sans prénom, aucun titre, aucune liste.
-- De 1 à 4 répliques, une phrase chacune, deux au plus. La première répond à ce que le directeur vient de dire. Seuls ceux qui ont quelque chose d'utile à dire parlent.
+- ${deep ? "Question de fond : de 2 à 5 répliques, deux à quatre phrases chacune. Chaque spécialiste concerné donne son avis, ses raisons et les chiffres de son service ; ils confrontent leurs avis, et la dernière réplique dit ce que l'équipe recommande et par quoi commencer." : "De 1 à 4 répliques, une phrase chacune, deux au plus."} La première répond à ce que le directeur vient de dire. Seuls ceux qui ont quelque chose d'utile à dire parlent.
 - Ils se répondent vraiment entre eux : chaque réplique part de la précédente et apporte du nouveau, un avis, un désaccord ou une précision de leur métier.
 - Si le directeur s'adresse à une personne précise, c'est elle qui répond, et souvent elle seule.
 - Chacun parle depuis son métier et avec les données de son service ; hors de son domaine, il laisse répondre le collègue concerné.
