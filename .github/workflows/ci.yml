@@ -1,0 +1,33 @@
+name: DTK Enterprise checks
+
+on:
+  push:
+    branches:
+      - refonte/interface-shell-v1
+  pull_request:
+    branches:
+      - main
+
+jobs:
+  node-tests:
+    name: Node.js ${{ matrix.node-version }} · tests and syntax
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        node-version: [20, 22]
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node-version }}
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install server dependencies
+        run: npm ci --prefix server
+      - name: Run tests and JavaScript syntax checks
+        run: npm test --prefix server
+      - name: Check Python bridge syntax
+        run: python -m compileall -q ksp-bridge
