@@ -9,13 +9,22 @@ test("le rapport décrit l'état technique sans inclure le contenu de la partie"
     kspState: {
       at: Date.now(),
       summary: "NOM_DE_PARTIE_CONFIDENTIEL — texte libre",
-      data: { save: { crew: [{ name: "Kerbal privé" }] } }
+      data: {
+        save: { crew: [{ name: "Kerbal privé" }] },
+        craft: { ship: "Vaisseau confidentiel" },
+        fleet: [{ ship: "Autre vaisseau privé" }],
+        live: { available: true, vessel: "Nom du vaisseau privé" }
+      }
     }
   });
   assert.match(report, /Rapport de diagnostic DTK/);
   assert.match(report, /Version : 0\.10\.0/);
   assert.match(report, /Connexion KSP : données reçues récemment/);
-  assert.doesNotMatch(report, /NOM_DE_PARTIE_CONFIDENTIEL|Kerbal privé|texte libre/);
+  assert.match(report, /Télémétrie kRPC : disponible/);
+  assert.match(report, /Sauvegarde KSP détectée : oui/);
+  assert.match(report, /Vaisseau en conception détecté : oui/);
+  assert.match(report, /Plans de flotte détectés : 1/);
+  assert.doesNotMatch(report, /NOM_DE_PARTIE_CONFIDENTIEL|Kerbal privé|texte libre|Vaisseau confidentiel|Autre vaisseau privé|Nom du vaisseau privé/);
   assert.match(report, /Aucun contenu de conversation, audio, clé API/);
 });
 
