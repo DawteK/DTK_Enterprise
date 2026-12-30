@@ -55,6 +55,8 @@ const voice = require("./voice"); // voix et micro OpenAI
 const reseau = require("./reseau"); // appels vers Claude et OpenAI, qui tiennent pendant que KSP tourne
 const CLAUDE = process.env.ANTHROPIC_BASE || "https://api.anthropic.com";
 reseau.onTrouble(t => rapport.note("Réseau", t));
+const simulation = require("./simulation"); // calcul des fusées, pour toute l'équipe
+simulation.connect(setup.calcPort);
 const reprise = require("./reprise"); // application Windows : reprendre les parties gardées par le navigateur
 const moments = require("./moments"); // événements de vol et de contrat récents
 const modInstall = require("./modinstall"); // application Windows : le mod DTK se pose tout seul dans KSP
@@ -349,16 +351,16 @@ app.post("/api/rp", async (req, res) => {
   registre.open(mem);
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
-  const tools = team && !secretary ? null : isFlight ? (canFly ? fly.tools() : null) : officeTools().concat(secretary ? carnet.tools().concat(transmitTool(others)) : [], canWrite ? kspMod.tools() : []); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  const own = team && !secretary ? [] : isFlight ? (canFly ? fly.tools() : []) : officeTools().concat(secretary ? carnet.tools().concat(transmitTool(others)) : [], canWrite ? kspMod.tools() : []), tools = own.concat(auto ? [] : simulation.tools()); // tout le monde : calcul de fusée ; équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) : "") + (team ? "" : lastMeeting(mem, p)) + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, here.includes("noemie"));
-  const world = kspInject() + factsInject() + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (asked.in.length || asked.out.length ? "" : dialogue.rest(msgs))) + dialogue.RULES;
+  const world = kspInject() + factsInject() + (auto ? "" : simulation.inject(mem)) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (asked.in.length || asked.out.length ? "" : dialogue.rest(msgs))) + dialogue.RULES;
   const system = team ? meeting.system(team, ctx, deep, x => roles.domain(x) + (deep ? ". Consigne pour ce rôle : " + roles.craft(x) : "") + (roles.facts(x, now, info) ? ". Données de son service : " + roles.facts(x, now, info) : "")) + scene + world + (secretary ? officeInject(canWrite) : "") + last
     : sysFor(p, ctx, deep) + roles.inject(p, now, people, info) + scene + world + (isFlight ? PILOT + fly.inject(canFly) : officeInject(canWrite)) + last;
   const callAPI = async (mm, alone) => {
     const q = modele.request(model, alone ? 600 : maxt), t0 = Date.now();
-    Object.assign(q.body, { system: alone || system, messages: mm }, tools && !alone ? { tools } : {});
+    Object.assign(q.body, { system: alone || system, messages: mm }, alone ? { tools: simulation.tools() } : tools.length ? { tools } : {});
     const r = await reseau.call(CLAUDE + "/v1/messages", { headers: Object.assign({ "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, q.headers), body: JSON.stringify(q.body) });
     const j = r.json();
     if (j.usage) { addSpent(modele.price(j.model || model, j.usage)); modele.timed(j.model || model, Date.now() - t0); }
@@ -370,7 +372,9 @@ app.post("/api/rp", async (req, res) => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
     if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: "(message du directeur, porté par la secrétaire) " + text };
-    const r = await callAPI(kept.slice(-6).concat(line), sysFor(to, ctx, deep) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES);
+    const sys = sysFor(to, ctx, deep) + roles.inject(to, now, people, info) + roles.scale(now) + kspInject() + factsInject() + simulation.inject(mem) + "\n\n[On t'apporte un message du directeur, qui n'est pas là. Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES, ask = kept.slice(-6).concat(line);
+    let r = await callAPI(ask, sys);
+    if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: (await simulation.run(t.name, t.input, { game: mem })).text }))) }), sys);
     const answer = presence.strip(textOf(r));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
@@ -379,18 +383,23 @@ app.post("/api/rp", async (req, res) => {
   try {
     let before = "", j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
-    // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
+    // Un tour d'outil, sauf pour les calculs de fusée : un spécialiste peut vouloir en comparer d'autres. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
     // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
     const actions = [], act = (kind, label, ok, result) => registre.put({ kind, label, status: ok ? "done" : "failed", result });
     let modMsg = "";
     if (j.stop_reason === "max_tokens" && (j.content || []).some(c => c.type === "tool_use")) return res.status(502).json({ error: "réponse coupée avant la fin, rien n'a été fait : redemande" });
-    if (j.stop_reason === "tool_use") {
-      before = textOf(j); // dit avant d'agir : souvent la réponse à une partie de sa demande, à ne pas perdre
+    let mm = msgs; const show = [];
+    for (let turn = 0; j.stop_reason === "tool_use" && turn < 3; turn++) {
+      before = (before + " " + textOf(j)).trim(); // dit avant d'agir : souvent la réponse à une partie de sa demande, à ne pas perdre
       const tus = (j.content || []).filter(c => c.type === "tool_use");
       const toolResults = [];
       for (const t of tus) {
         const i = t.input || {}; let content;
-        if (canWrite && kspMod.TOOL_NAMES.has(t.name)) content = modMsg = await kspMod.toolRun(t.name, i, modCtx);
+        if (simulation.NAMES.includes(t.name)) {
+          const r = await simulation.run(t.name, i, { game: mem }); content = r.text;
+          if (r.view) show.push(r.view);
+        } else if (turn) content = "Pas fait : les autres outils s'utilisent au premier tour. Réponds-lui maintenant.";
+        else if (canWrite && kspMod.TOOL_NAMES.has(t.name)) content = modMsg = await kspMod.toolRun(t.name, i, modCtx);
         else if (secretary && carnet.NAMES.has(t.name)) {
           const r = carnet.run(mem, t.name, i, page); content = modMsg = r.msg;
           if (r.ok) act("carnet", r.msg, true); else act("carnet", "Carnet, demande « " + t.name + " »", false, r.msg);
@@ -403,12 +412,13 @@ app.post("/api/rp", async (req, res) => {
         } else content = canFly ? (modMsg = fly.toolRun(t.name, i, modCtx)) : "Impossible : ce n'est pas une demande du directeur.";
         toolResults.push({ type: "tool_result", tool_use_id: t.id, content });
       }
-      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before), deep) }) : toolResults }]);
-      j = await callAPI(mm2);
+      mm = mm.concat([{ role: "assistant", content: j.content }, { role: "user", content: before.trim() ? toolResults.concat({ type: "text", text: dialogue.SAID(presence.strip(before), deep) }) : toolResults }]);
+      j = await callAPI(mm);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     }
+    if (show.length) actions.push({ name: "montrer_simulation", input: { etudes: show.slice(-3) } });
     let reply = j.stop_reason === "max_tokens" ? dialogue.whole(textOf(j)) : textOf(j);
-    if (!reply.trim() && (modMsg || !before.trim())) reply = modMsg ? modMsg : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
+    if (!reply.trim() && (modMsg || !before.trim())) reply = modMsg ? modMsg : show.length ? "Le calcul est à l'écran, monsieur le directeur." : actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     const mark = auto ? null : presence.tags(before + "\n" + reply, team ? "" : character, people);
     const moves = mark ? presence.merge(asked, mark, here) : { out: [], in: [] }, who = ids => ids.map(id => presence.first(people.find(x => x.id === id))).join(", ");
     if (moves.in.length) act("présence", who(moves.in) + " : appelé pour venir dans le bureau", true);

@@ -83,6 +83,11 @@ def read_craft(path, index=None, rss=False):
         return summary(f.read(), index, rss)
 
 
+def ship_name(root):
+    """Les plans livrés avec KSP portent « #autoLOC_501228 //#autoLOC_501228 = Kerbal 1 »."""
+    return re.sub(r"^#autoLOC_\d+\s*//\s*#autoLOC_\d+\s*=\s*", "", root.get("ship") or "") or "Vaisseau sans nom"
+
+
 def part_nodes(root):
     parts = root.get("PART", [])
     return [parts] if isinstance(parts, dict) else parts
@@ -103,7 +108,7 @@ def summary(text, index=None, rss=False):
             try: resources[r["name"]] = resources.get(r["name"], 0.0) + float(r["amount"])
             except (KeyError, ValueError): pass
     info = lambda b: index.get(b) or {}
-    out = {"ship": root.get("ship", "Vaisseau sans nom"), "version": root.get("version", "?"),
+    out = {"ship": ship_name(root), "version": root.get("version", "?"),
            "part_count": sum(counts.values()), "stages": (max(stages) + 1) if stages else None, "resources": resources,
            "parts": [{"name": b, "title": info(b).get("title", b), "category": info(b).get("category", ""), "count": n,
                       "mass": info(b).get("mass"), "maxThrust": info(b).get("maxThrust")} for b, n in counts.items()]}

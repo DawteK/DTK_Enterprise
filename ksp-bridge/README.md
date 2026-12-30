@@ -38,6 +38,10 @@ masses et poussées — stock **et** mods type RO/RP-1 :
 python bridge.py index --gamedata "C:\...\Kerbal Space Program\GameData"
 ```
 
+L'index lit d'abord `GameData/ModuleManager.ConfigCache` : les pièces telles que KSP les charge, mods compris.
+`simulateur.py` s'en sert pour calculer masse, delta-v, poussée et altitude. La traînée vient de `PartDatabase.cfg` et
+`Physics.cfg`, que KSP écrit dans son dossier. Non calculés : tuyaux de carburant, réacteurs, vol penché.
+
 ## Utilisation
 
 - **Voir l'état courant une fois :**

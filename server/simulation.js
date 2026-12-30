@@ -1,0 +1,35 @@
+"use strict";
+/*
+ Le calcul des fusées, ouvert à toute l'équipe. Le pont KSP calcule (ksp-bridge/etude.py) avec les vraies pièces de
+ la partie ; ici on lui passe la demande et on garde le dernier résultat, pour que tout le monde cite les mêmes chiffres.
+*/
+const NAME = "simuler_fusee", NAMES = [NAME], KEEP = 30 * 60 * 1000;
+const PONT = process.env.DTK_PONT || "";
+let port = () => 0, last = null; // { game, text, at }
+const tools = () => [{
+  name: NAME,
+  description: "Étudier une fusée avec les vraies pièces de sa partie : fiches (masse, carburant, poussée, impulsion, prix), masse totale, delta-v par étage, poussée par rapport au poids, altitude estimée d'un tir vertical, espace ou orbite possible, ce qui manque et quoi changer. Sert aussi à lire la fiche d'une seule pièce, à comparer (un appel par version) et à lire la fusée ouverte dans KSP. Ne modifie rien dans le jeu.",
+  input_schema: { type: "object", properties: {
+    pieces: { type: "array", description: "Ce qu'il a cité, de haut en bas, séparateurs compris. N'ajoute rien qu'il n'a pas dit. Reprends les pièces déjà citées dans la conversation si la question les prolonge.", items: { type: "object", properties: {
+      nom: { type: "string", description: "Nom le plus probable dans KSP, le micro déforme souvent les références : « RT-5 », « capsule Mk1 », « LV-T45 », « FL-T400 », « parachute »." },
+      nombre: { type: "integer" },
+      cote: { type: "boolean", description: "Vrai si la pièce est accrochée sur les côtés, comme des propulseurs d'appoint." } }, required: ["nom"] } },
+    fusee: { type: "string", description: "Sans « pieces » : nom d'un plan enregistré, ou vide pour la fusée ouverte en ce moment dans KSP." },
+    objectif_km: { type: "number", description: "Altitude visée, s'il en a donné une." } }, required: [] }
+}];
+// contexte : { game }. Rend { text, view } : le texte pour l'IA, la vue pour l'écran (action « montrer_simulation »).
+async function run(name, input, { game } = {}) {
+  if (!NAMES.includes(name)) return { text: "Outil inconnu." };
+  const p = port(), i = input || {};
+  if (!p) return { text: "Calcul impossible : le lien avec KSP n'est pas démarré. Aucun chiffre à donner de mémoire." };
+  try {
+    const r = await fetch("http://127.0.0.1:" + p + "/etude", { method: "POST", headers: { "content-type": "application/json", "x-dtk-pont": PONT }, body: JSON.stringify({ pieces: i.pieces, fusee: i.fusee, objectif_km: i.objectif_km }), signal: AbortSignal.timeout(12000) });
+    if (!r.ok) throw new Error("réponse " + r.status);
+    const j = await r.json();
+    if (j.view) last = { game: String(game || ""), text: j.text, at: Date.now() };
+    return { text: String(j.text || ""), view: j.view };
+  } catch (e) { console.error("erreur de calcul de fusée : " + e.message); return { text: "Le calcul n'a pas abouti. Aucun chiffre à donner de mémoire : le dire simplement." }; }
+}
+const RULE = "\n\n[FUSÉES : toute l'équipe a le même outil, " + NAME + ". Dès qu'il parle d'une pièce ou d'une fusée à construire, à comparer ou à lancer, utilise-le, puis explique ses résultats selon ton métier : d'abord si ça marche ou non, ensuite les chiffres qui comptent, arrondis, et quoi changer. Une altitude est une estimation, dis-le. Aucun chiffre de pièce ou de fusée ne vient de ta mémoire.";
+const inject = game => RULE + (last && last.game === String(game || "") && Date.now() - last.at < KEEP ? " Dernière étude faite, à reprendre telle quelle si on parle de la même fusée, à refaire sinon : " + last.text.replace(/[\[\]]/g, " ").replace(/\s+/g, " ").slice(0, 2500) : "") + "]";
+module.exports = { NAMES, tools, run, inject, connect: f => { port = f; } };

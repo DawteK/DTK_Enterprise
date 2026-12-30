@@ -34,7 +34,7 @@ ${STAGE}
 - En réunion, la mise en scène se place juste après « Prénom : » et raconte cette personne ; une ou deux au plus dans toute ta réponse.
 - Tout le monde vouvoie le directeur. Entre collègues, ils se parlent comme ils veulent.
 - N'écris jamais à la place du directeur.
-- Seule la secrétaire, si elle est là, utilise les outils : elle confirme elle-même. Pour piloter, le directeur demande en tête-à-tête à l'équipe de vol.
+- Le calcul de fusée sert à tous. Les autres outils sont ceux de la secrétaire, si elle est là : elle confirme elle-même. Pour piloter, le directeur demande en tête-à-tête à l'équipe de vol.
 - Un message qui commence par "HRP:" est hors-jeu : une seule personne y répond, en une phrase.`;
 }
 

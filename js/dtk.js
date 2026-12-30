@@ -709,6 +709,7 @@ function rpDoActions(actions){
     }
     else if(a.name==="recruter"){ const p=hrRecruit(); result=p.name+", "+p.role+", a rejoint l'équipe."; toast(p.name+" embauché(e) ✓","ok"); render(); }
     else if(a.name==="journal"){ if(inp.texte){ logAdd("info",String(inp.texte).slice(0,400)); save(); renderLog(); } }
+    else if(a.name==="montrer_simulation") window.DTK_BUREAU.simulation(inp.etudes);
     else if(a.name==="montrer_quetes")window.DTK_BUREAU.open("mission");
     else if(a.name==="lire_tableau_de_bord")window.DTK_BUREAU.open("bureau");
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }

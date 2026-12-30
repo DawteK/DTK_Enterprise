@@ -19,6 +19,7 @@ Au démarrage de KSP, le mod ouvre un petit serveur **local** `http://127.0.0.1:
 |-------|----------------|
 | `GET /ping` | vérifie que le mod tourne |
 | `GET /state` | lit l'état réel : `funds`, `science`, `reputation`, `vessels`, mode, sauvegarde |
+| `GET /vessel` | lit la fusée ouverte au hangar ou en vol : pièces, masse, delta-v par étage affiché par KSP |
 | `POST /funds` `{"delta": 25000, "reason": "..."}` | `Funding.Instance.AddFunds` (Carrière) |
 | `POST /science` `{"delta": 12}` | `ResearchAndDevelopment.Instance.AddScience` |
 | `POST /reputation` `{"delta": 3}` | `Reputation.Instance.AddReputation` (Carrière) |

@@ -49,6 +49,9 @@ KSP ──persistent.sfs──┐
 
 - **Lecture** : `ksp-bridge/save.py` (fonds, science, réputation, vaisseaux, crew, contrats),
   `live.py` (vol en direct via kRPC, tous les vaisseaux, carte), `craft.py` (fusée en cours).
+- **Le calcul des fusées** se fait à la demande : l'IA appelle `simuler_fusee` (`server/simulation.js`), le serveur
+  interroge le pont sur un port local tiré au démarrage, `etude.py` reconnaît les pièces et `simulateur.py` calcule
+  masse, delta-v, poussée et altitude. L'IA explique, elle ne calcule jamais.
 - **Le pont pousse l'état à chaque tour** (~6 s) vers `server/ /api/ksp`, pour que le HUD reste
   « en direct » même quand rien ne bouge.
 - **Le serveur préserve la dernière flotte connue** quand une notification arrive à vide.

@@ -185,7 +185,7 @@ def stages(items, world, dens):
     f, g, out = Flight(items, dens), world["mu"] / world["R"] ** 2, []
     while True:
         m0, dv, t = f.mass(), 0.0, 0.0
-        row = {"mass": m0, "asl": f.thrust(1.0), "vac": f.thrust(0.0), "engines": [(e["n"], e["p"]["title"]) for e in f.on]}
+        row = {"mass": m0, "asl": f.thrust(1.0), "vac": f.thrust(0.0), "engines": [(sum(e["n"] for e in f.on if e["p"]["title"] == t), t) for t in dict.fromkeys(e["p"]["title"] for e in f.on)]}
         while f.on and not f.spent():
             dt, F, m = f.until(), f.thrust(0.0), f.mass()
             f.burn(dt)
@@ -242,7 +242,7 @@ def study(items, rss, dens=None, aero=None):
            "stages": st, "dv": sum(s["dv"] for s in st), "world": world["name"], "rss": bool(rss), "aero": bool(aero and faces(items))}
     if st:
         lo, hi = (climb(items, world, dens, Drag(aero, k, c)) for k, c in zip(MARGIN, CD))
-        out.update(alt=[lo["alt"], hi["alt"]], vmax=[lo["vmax"], hi["vmax"]], gmax=hi["gmax"], burnout=lo["burnout"], track=lo["track"], track_hi=hi["track"], lifts=lo["lift"] is not None,
+        out.update(alt=[None if r["alt"] is None else round(r["alt"]) for r in (lo, hi)], vmax=[lo["vmax"], hi["vmax"]], gmax=hi["gmax"], burnout=lo["burnout"], track=lo["track"], track_hi=hi["track"], lifts=lo["lift"] is not None,
                    space=reach(lo["alt"], hi["alt"], world["top"]), orbit=out["dv"] >= world["orbit"])
     return out
 

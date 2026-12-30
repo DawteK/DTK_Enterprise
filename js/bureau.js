@@ -148,7 +148,7 @@
   const short=n=>String(n).replace(/\s+(Solid Fuel Booster|Liquid Fuel (Engine|Booster)|Liquid Engine)$/i,"");
   function drawWorkshop(d,on){
     const box=$("workshop"), top=$("shopHead"), w=on&&d.atelier;
-    $("shopTabs").hidden=!on; if(!on) tab($("v-fusees"),"atelier");
+    $("shopTabs").hidden=!on; if(!on&&!studies.length) tab($("v-fusees"),"atelier");
     if(!w){ put(top,head("Fusées",on?"Tes plans et tes vaisseaux, lus dans KSP.":off())); return put(box,on?`<p class="note big">La liste de tes pièces se prépare à partir de ton jeu. La première lecture peut prendre une minute.</p>`:""); }
     const cats=(w.cats||[]).slice(0,6).map(([c,k])=>`${esc(c)} ${k}`).join(", ");
     const sub=`${nf(w.total)} pièces disponibles dans ta partie${cats?" : "+cats:""}.`;
@@ -157,8 +157,9 @@
     const free=w.rockets.filter(r=>!r.locked), sel=w.rockets.find(r=>r.engine===pickRocket)||free[free.length-1]||w.rockets[0];
     const g=goal(current(d),d), max=Math.max(...w.rockets.map(r=>r.dv),g?g.need:0)*1.06, H=sel.h*60+100, step=sel.h>9?5:1, half=Math.max(110,H*.3);
     let lines=""; for(let m=0;m*60<=H;m+=step) lines+=`M${-half} ${16-m*60}L${half} ${16-m*60}`;
-    const ok=!g||sel.dv>=g.need;
-    const verdict=!g?(sel.locked?"À débloquer en recherche.":"Disponible dans ta partie."):ok?(sel.locked?"Assez puissante sur le papier, à débloquer en recherche.":"Assez puissante sur le papier."):`Trop juste pour la mission : il manque au moins ${nf(g.need-sel.dv)} m/s.`;
+    // Un saut se juge sur l'altitude simulée avec l'air de la partie ; une orbite, sur la vitesse à gagner.
+    const jump=g&&g.kind==="jump"&&Array.isArray(sel.alt)?sel.alt:null, tops=(k,m)=>jump[k]==null||jump[k]>=m*1000, ok=!g||(jump?tops(1,g.km):sel.dv>=g.need);
+    const verdict=!g?(sel.locked?"À débloquer en recherche.":"Disponible dans ta partie."):ok?(jump&&!tops(0,g.km)?"Juste pour la mission : sans marge.":"Assez puissante sur le papier"+(sel.locked?", à débloquer en recherche.":".")):jump?`Trop juste pour la mission : sommet estimé à ${kmt(jump[1])} au mieux.`:`Trop juste pour la mission : il manque au moins ${nf(g.need-sel.dv)} m/s.`;
     const part=(n,x,lock)=>`<li><span>${esc(n)}${x?` <span>${esc(x)}</span>`:""}</span><b class="${lock?"hot":"good"}">${lock?"À débloquer":"Disponible"}</b></li>`;
     const redraw=put(box,`<div class="shop">
       <svg class="model" role="img" aria-label="Maquette de la fusée ${esc(sel.engine)}, ${nd(sel.h)} mètres sans la capsule" viewBox="${-half} ${-H-20} ${2*half} ${H+44}" preserveAspectRatio="xMidYMax meet"><path d="${lines}" stroke="#2c3e46" stroke-width="${half/110}"/>${DTK_ART.rocket(sel)}</svg>
@@ -168,10 +169,39 @@
         ${g?`<p class="note">Trait blanc : ${nf(g.need)} m/s, ${g.text}.</p>`:""}
         <p class="verdict ${ok&&!sel.locked?"good":"hot"}">${verdict}</p>
         <ul class="partList">${part(w.pod,"")}${part(w.chute,"")}${sel.tank?part(sel.tank,sel.tanks>1?"× "+sel.tanks:""):""}${part(short(sel.engine),nf(sel.thrust)+" kN",sel.locked)}</ul>
-        <p class="note">${nd(sel.mass,2)} t, poussée ${nd(sel.twr)} fois son poids. Dessin indicatif, un trait tous les ${step} m.</p>
+        <p class="note">${nd(sel.mass,2)} t, poussée ${nd(sel.twr)} fois son poids${sel.alt?`, sommet estimé ${sel.alt[1]==null?"très haut":kmt(sel.alt[0])+" à "+kmt(sel.alt[1])}`:""}. Dessin indicatif, un trait tous les ${step} m.</p>
       </div></div>`);
     if(redraw) box.querySelectorAll("[data-i]").forEach(b=>b.onclick=()=>{ pickRocket=w.rockets[+b.dataset.i].engine; drawWorkshop(d,on); const n=box.querySelector('[aria-pressed="true"]'); if(n) n.focus(); });
   }
+
+  /* ----- la simulation : ce que l'équipe vient de calculer avec ses vraies pièces (ksp-bridge/etude.py) ----- */
+  let studies=[], pickStudy=0;
+  const kmt=m=>m==null?"sans retombée":nd(m/1000,m<1e5?1:0)+" km";
+  function climbChart(s){
+    const W=540,H=226,L=46,R=8,T=14,B=26, hi=s.track_hi, lo=s.track, tMax=Math.max(hi[hi.length-1][0],lo[lo.length-1][0],1);
+    const peak=Math.max(...hi.map(p=>p[1]),...lo.map(p=>p[1]),1), marks=[[s.air,"limite de l'espace, "+nd(s.air/1000,0)+" km","#7fa3b0"]].concat(s.goal?[[s.goal*1000,"objectif, "+nd(s.goal,0)+" km","#e8b27c"]]:[]).filter(m=>m[0]<=peak*2.2);
+    const raw=Math.max(peak,...marks.map(m=>m[0]))*1.08/4, p10=Math.pow(10,Math.floor(Math.log10(raw))), st=[1,2,2.5,5,10].map(k=>k*p10).find(k=>k>=raw), top=st*4;
+    const x=t=>L+(W-L-R)*t/tMax, y=h=>T+(H-T-B)*(1-Math.min(h,top)/top), path=t=>"M"+t.map(p=>x(p[0]).toFixed(1)+" "+y(p[1]).toFixed(1)).join("L");
+    const grid=[0,1,2,3,4].map(k=>`<path d="M${L} ${y(k*st)}H${W-R}" stroke="#26343a"/><text x="${L-10}" y="${y(k*st)+5}" text-anchor="end">${nd(k*st/1000,1)}</text>`).join("");
+    return `<div class="curve"><svg role="img" aria-label="Altitude pendant la montée, jusqu'à ${kmt(s.alt[0])} au moins" viewBox="0 0 ${W} ${H}"><g font-size="14" fill="#b9cacb">${grid}<text x="${L}" y="${H-4}">décollage</text><text x="${W-R}" y="${H-4}" text-anchor="end">${nf(tMax)} s</text></g>
+      <path d="${path(hi)}L${path(lo.slice().reverse()).slice(1)}Z" fill="#e8b27c" fill-opacity=".16"/><path d="${path(hi)}" fill="none" stroke="#e8b27c" stroke-width="2.5"/><path d="${path(lo)}" fill="none" stroke="#e8b27c" stroke-width="2.5" stroke-dasharray="6 6"/>
+      ${marks.map(m=>`<path d="M${L} ${y(m[0])}H${W-R}" stroke="${m[2]}" stroke-width="2" stroke-dasharray="3 8"/><text x="${L+10}" y="${y(m[0])-7}" font-size="14" font-weight="600" fill="${m[2]}">${m[1]}</text>`).join("")}</svg></div>`;
+  }
+  function drawStudy(){
+    const box=$("study"), s=studies[pickStudy]; if(!s) return put(box,`<p class="note big">Demande à Noémie ou à un ingénieur ce que donnerait une fusée, par exemple une capsule Mk1 sur un RT-5. Son étude s'affichera ici.</p>`);
+    const g=s.goal?(s.alt&&(s.alt[0]==null||s.alt[0]>=s.goal*1000)?"oui":s.alt&&(s.alt[1]==null||s.alt[1]>=s.goal*1000)?"limite":"non"):s.space, what=s.goal?`${nd(s.goal,0)} km`:"l'espace";
+    const orbit=s.dv>=s.orbit, verdict=!s.stages.length||!s.lifts?["hot","Elle ne décolle pas."]:orbit?["good","Assez de delta-v pour l'orbite, avec un vol bien piloté."]:g==="oui"?["good",`Elle atteint ${what}, selon l'estimation.`]:g==="limite"?["hot",`Pour ${what}, c'est juste : sans marge.`]:["hot",`Elle n'atteint pas ${what}.`];
+    const f=(t,v)=>`<div><dt>${t}</dt><dd>${v}</dd></div>`, curve=s.lifts&&s.track.length>1&&s.track_hi.length>1;
+    const redraw=put(box,`<div class="studyHead"><h3 class="secHead">${esc(short(s.title))}</h3>${studies.length>1?`<div class="tabs">${studies.map((x,i)=>`<button data-s="${i}" aria-pressed="${i===pickStudy}">Version ${i+1}</button>`).join("")}</div>`:""}</div>
+      <p class="verdict ${verdict[0]}">${verdict[1]}</p>
+      <dl class="facts">${f("Masse au départ",nd(s.mass,2)+" t")}${f("Delta-v",nf(s.dv)+" m/s")}${s.stages.length?f("Poussée au départ",nd(s.stages[0].twr)+" fois son poids"):""}${s.alt&&s.lifts?f("Sommet estimé",s.alt[1]==null?kmt(s.alt[0]):kmt(s.alt[0])+" à "+kmt(s.alt[1])):""}</dl>
+      <div class="${curve?"study":""}">${curve?climbChart(s):""}<div>
+      ${s.stages.length>1?`<ul class="partList">${s.stages.map((x,i)=>`<li><span>Étage ${i+1} <span>${esc(x.engines.map(e=>(e[0]>1?e[0]+" × ":"")+short(e[1])).join(", "))}</span></span><b>${nf(x.dv)} m/s</b></li>`).join("")}</ul>`:""}
+      <ul class="partList">${s.parts.slice(0,8).map(p=>`<li><span>${esc(short(p[0]))}${p[1]>1?` <span>× ${p[1]}</span>`:""}</span><b>${nd(p[2],2)} t</b></li>`).join("")}</ul>${s.parts.length>8?`<p class="note">Et ${s.parts.length-8} autres sortes de pièces.</p>`:""}
+      ${curve?`<p class="note">Altitude en km. Trait plein : vol parfaitement droit. Pointillé : vol moins propre. La hauteur est estimée, la masse et le delta-v sont calculés.</p>`:""}${s.notes.map(x=>`<p class="note">${esc(x)}</p>`).join("")}</div></div>`);
+    if(redraw) box.querySelectorAll("[data-s]").forEach(b=>b.onclick=()=>{ pickStudy=+b.dataset.s; drawStudy(); });
+  }
+  function simulation(l){ if(!Array.isArray(l)||!l.length) return; studies=l; pickStudy=l.length-1; open("fusees"); tab($("v-fusees"),"etude"); }
 
   /* ----- les finances : la courbe se remplit au fil de la partie ----- */
   async function loadHist(d){
@@ -234,10 +264,10 @@
     seats(present);
     drawStrip(d,on);
     if(view==="mission") drawMission(d,on);
-    else if(view==="fusees") drawWorkshop(d,on);
+    else if(view==="fusees"){ drawWorkshop(d,on); drawStudy(); }
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
-  window.DTK_BUREAU={open,close,refresh,seats,leave,speaking};
+  window.DTK_BUREAU={simulation,open,close,refresh,seats,leave,speaking};
   wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
 })();

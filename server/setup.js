@@ -98,7 +98,7 @@ function setChoice(patch) { Object.assign(choice, patch); fs.writeFileSync(CHOIC
 let bridge = null; // { at, root, error, current, saves:[{name,title,mode,at,born}] } publié par le pont
 function setBridge(b) {
   b = b || {};
-  bridge = { at: Date.now(), root: String(b.root || ""), error: String(b.error || ""), current: String(b.current || ""), saves: Array.isArray(b.saves) ? b.saves.slice(0, 100) : [] };
+  bridge = { at: Date.now(), root: String(b.root || ""), error: String(b.error || ""), current: String(b.current || ""), saves: Array.isArray(b.saves) ? b.saves.slice(0, 100) : [], calc: Number.isInteger(b.calc) && b.calc > 0 && b.calc < 65536 ? b.calc : 0 };
 }
 const bridgeOn = () => !!bridge && Date.now() - bridge.at < 45000;
 const saves = () => ({ bridge: bridgeOn(), root: bridge ? bridge.root : "", error: bridge ? bridge.error : "", current: bridge ? bridge.current : "", saves: bridge ? bridge.saves : [], save: choice.save });
@@ -133,4 +133,5 @@ function fresh(name) {
   setChoice({ renamed: r, fresh: Object.assign({}, choice.fresh, { [name]: Date.now() }) });
   return true;
 }
-module.exports = { fresh, envSet, setKey, githubStart, githubPoll, choice: () => choice, setChoice, setBridge, bridgeOn, saves, expected, link, renamed, okName };
+const calcPort = () => bridgeOn() ? bridge.calc : 0; // là où le pont répond aux calculs de fusée
+module.exports = { calcPort, fresh, envSet, setKey, githubStart, githubPoll, choice: () => choice, setChoice, setBridge, bridgeOn, saves, expected, link, renamed, okName };

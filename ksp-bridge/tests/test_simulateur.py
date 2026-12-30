@@ -1,0 +1,105 @@
+"""Pièces, calcul et réponses du bureau d'études. Les pièces d'essai sont écrites ici, aucune ne vient du jeu."""
+import json, math, os, sys, tempfile, unittest, urllib.error, urllib.request
+sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
+import bridge, craft, etude, partsindex, simulateur as sim
+from test_atelier import CFG, part
+
+CFG = CFG.replace(" CrewCapacity = 1", " CrewCapacity = 1\n MODULE { name = ModuleCommand }")
+EXTRA = (part("stackDecoupler", "TD-12 Decoupler", "Coupling", 0.04, " MODULE { name = ModuleDecouple }")
+         + part("fuelTank", "FL-T400 Fuel Tank", "FuelTank", 0.25, " RESOURCE { name = LiquidFuel\n amount = 180\n maxAmount = 180 }\n RESOURCE { name = Oxidizer\n amount = 220\n maxAmount = 220 }")
+         + part("liquidEngine2", 'LV-T45 "Swivel" Liquid Fuel Engine', "Engine", 1.5, """ MODULE { name = ModuleEngines
+  maxThrust = 215
+  PROPELLANT { name = LiquidFuel
+   ratio = 0.9 }
+  PROPELLANT { name = Oxidizer
+   ratio = 1.1 }
+  atmosphereCurve {
+   key = 0 320
+   key = 1 250
+  } }"""))
+RES = "".join("RESOURCE_DEFINITION\n{\n name = %s\n density = %s\n}\n" % r for r in (("SolidFuel", .0075), ("LiquidFuel", .005), ("Oxidizer", .005)))
+P = lambda *names: [{"nom": n} for n in names]
+
+
+class Etude(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        cls.tmp = tempfile.TemporaryDirectory(); cls.gd = os.path.join(cls.tmp.name, "GameData"); os.mkdir(cls.gd)
+        cls.write("a.cfg", CFG + EXTRA + RES); cls.index = cls.build()
+
+    @classmethod
+    def tearDownClass(cls): cls.tmp.cleanup()
+
+    @classmethod
+    def write(cls, name, text):
+        with open(os.path.join(cls.gd, name), "w", encoding="utf-8") as f: f.write(text)
+
+    @classmethod
+    def build(cls): return partsindex.build_index(cls.gd, os.path.join(cls.tmp.name, "i.json"))[0]
+
+    def ctx(self, **k): return dict({"index": self.index, "rss": True, "unlocked": None, "funds": 25000, "rockets": [], "plan": lambda w: None}, **k)
+
+    def test_masse_et_delta_v(self):
+        """Mk1, parachute et RT-5 : la formule de Tsiolkovski refaite à la main."""
+        v = etude.study({"pieces": P("parachute", "capsule Mk1", "propulseur RT5")}, self.ctx())["view"]
+        full = .84 + .1 + .45 + 140 * .0075; dry = full - 140 * .0075
+        self.assertAlmostEqual(v["mass"], full, 3); self.assertAlmostEqual(v["dv"], 165 * 9.80665 * math.log(full / dry), 0)
+        self.assertAlmostEqual(v["stages"][0]["twr"], 192 * 100 / 165 / full / 9.81, 1)
+        self.assertLess(v["alt"][0], v["alt"][1]); self.assertEqual((v["air"], v["space"], v["lifts"]), (140000, "non", True))
+        self.assertGreater(len(v["track"]), 5)
+
+    def test_etages(self):
+        """Le séparateur lâche l'étage du bas avant que celui du haut s'allume."""
+        up = ("capsule Mk1", "FL-T400", "LV-T45"); s = etude.study({"pieces": P(*up, "TD-12", "RT-10")}, self.ctx())["view"]
+        self.assertEqual([x["engines"][0][1][:4] for x in s["stages"]], ["RT-1", "LV-T"])
+        m = .84 + .25 + 2 + 1.5
+        self.assertAlmostEqual(s["stages"][1]["dv"], 320 * 9.80665 * math.log(m / (m - 2)), 0)
+        self.assertAlmostEqual(s["dv"], sum(x["dv"] for x in s["stages"]), 3)
+
+    def test_noms(self):
+        for said, name in (("RT5", "solidBooster.sm.v2"), ("RT 10", "solidBooster.v2"), ("le Hammer", "solidBooster.v2"), ("capsule MK1", "mk1pod.v2"), ("FL T 400", "fuelTank"), ("LVT45", "liquidEngine2"), ("parachute", "parachuteSingle")):
+            self.assertEqual((etude.find(said, self.index)[0] or "").replace("_", "."), name, said)
+        for said in ("machin", "RT-99"): self.assertIsNone(etude.find(said, self.index)[0], said)
+
+    def test_reponse_honnete(self):
+        r = etude.study({"pieces": P("capsule Mk1", "RT-5", "bidule XZ")}, self.ctx(unlocked={"mk1pod.v2"}))["text"]
+        for x in ("NON RECONNU", "bidule XZ", "ESTIMÉ", "PARACHUTE", "PAS encore débloqué", "leurs fichiers"): self.assertIn(x, r)
+        self.assertNotIn("view", etude.study({"pieces": P("bidule XZ")}, self.ctx()))
+        self.assertIn("Aucun chiffre", etude.study({"pieces": P("RT-5")}, self.ctx(index=None))["text"])
+        self.assertIn("Aucune fusée ouverte", etude.study({}, self.ctx())["text"])
+
+    def test_valeurs_du_jeu_et_francais(self):
+        """Module Manager a allégé le RT-5 et retiré le RT-10 : c'est ce que KSP charge qui compte."""
+        text = CFG.split("PART\n{\n name = solidBooster_v2")[0].replace("mass = 0.45", "mass = 0.30").replace("title = #autoLOC_1 //#autoLOC_1 = Mk1 Command Pod", "title = #loc_mk1 //#loc_mk1 = Mk1 Command Pod")
+        try:
+            self.write("ModuleManager.ConfigCache", "".join("UrlConfig\n{\n parentUrl = x\n PART" + p + "}\n" for p in text.split("PART")[1:]))
+            self.write("fr.cfg", "Localization\n{\n fr-fr\n {\n  #loc_mk1 = Capsule de commande Mk1\n }\n}\n")
+            i = self.build()
+        finally:
+            for f in ("ModuleManager.ConfigCache", "fr.cfg"): os.remove(os.path.join(self.gd, f))
+        self.assertEqual((i["_src"], i["solidBooster.sm.v2"]["mass"], "solidBooster.v2" in i, i["mk1pod.v2"]["title"]), ("jeu", .3, False, "Capsule de commande Mk1"))
+        self.assertEqual(etude.find("mk1 command pod", i)[0].replace("_", "."), "mk1pod.v2")
+
+    def test_nom_de_plan(self):
+        self.assertEqual(craft.ship_name({"ship": "#autoLOC_501228 //#autoLOC_501228 = Kerbal 1"}), "Kerbal 1")
+        self.assertEqual(craft.ship_name({"ship": "Ma fusée"}), "Ma fusée")
+
+    def test_service_local(self):
+        """Il ne répond qu'au serveur DTK : ni sans le mot de passe, ni à un site web."""
+        old, real = os.environ.get("DTK_PONT"), bridge.study
+        os.environ["DTK_PONT"] = "mot"; bridge.study = lambda cfg, req: {"text": req["fusee"]}
+        def ask(**h):
+            q = urllib.request.Request("http://127.0.0.1:%d/etude" % bridge._calc["port"], json.dumps({"fusee": "é"}).encode(), dict({"Content-Type": "application/json"}, **h))
+            try:
+                with urllib.request.build_opener(urllib.request.ProxyHandler({})).open(q, timeout=5) as r: return json.load(r)["text"]
+            except urllib.error.HTTPError as e: e.close(); return e.code
+        try:
+            bridge.serve_calc(None)
+            self.assertEqual([ask(), ask(**{"X-DTK-Pont": "mot"}), ask(**{"X-DTK-Pont": "mot", "Origin": "http://site"})], [403, "é", 403])
+        finally:
+            bridge.study = real
+            os.environ.pop("DTK_PONT") if old is None else os.environ.update(DTK_PONT=old)
+
+
+if __name__ == "__main__":
+    unittest.main()

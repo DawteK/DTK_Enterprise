@@ -240,7 +240,7 @@ def _workshop(s, index, root):
     if key != _shop["key"]:
         rss = questsmod.has_rss(root)
         w = ateliermod.workshop(None if parts is None else set(parts), index, rss)
-        if w: w["rss"] = rss
+        if w: w.update(rss=rss, known=sum("title" in p for k, p in index.items() if k[0] != "_" and "_" not in k), exact=index.get("_src") == "jeu", aero=bool(index.get("_aero")))
         _shop.update(key=key, val=w)
     return _shop["val"]
 
@@ -272,7 +272,7 @@ def open_plan(cfg, which, index):
     if not text and not game: return None
     root = craftmod.parse_confignode(text) if text else {}
     items, unknown = simulateur.craft_items(craftmod.part_nodes(root), index) if text else ([], [])
-    return {"name": root.get("ship") or name, "where": where, "items": items, "unknown": unknown, "game": game}
+    return {"name": craftmod.ship_name(root) if text else name, "where": where, "items": items, "unknown": unknown, "game": game}
 
 
 def study(cfg, req):
