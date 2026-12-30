@@ -26,7 +26,10 @@ def _load_token():
     """Lit le jeton créé par le mod dans GameData/DTKEnterprise/bridge.token."""
     token = os.environ.get("DTK_KSP_TOKEN")
     if token:
-        return token.strip()
+        token = token.strip()
+        if len(token) != 64:
+            raise RuntimeError("jeton KSP invalide")
+        return token
 
     token_path = os.environ.get("DTK_KSP_TOKEN_FILE")
     if not token_path:
