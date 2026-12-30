@@ -1,6 +1,5 @@
-- Les contrats de ta carrière KSP passent en premier dans DTK, avec leurs étapes
-- Les missions DTK sont facultatives : trois au plus à la fois, sans pénalité, et sans double emploi avec le jeu
-- Au Centre de contrôle, les missions DTK pas encore débloquées ne s'affichent plus
-- Avec Real Solar System, les textes du jeu disent « la Terre » et « la Lune »
-- Ferme KSP avant la mise à jour, puis relance-le : le mod DTK change aussi
-- Version d'essai : essayé avec un faux KSP, pas encore dans le vrai jeu
+- Conversations plus naturelles : l'équipe suit mieux le fil, se répète moins et s'arrête quand elle a répondu
+- Elle se souvient d'échanges plus anciens et de la dernière réunion
+- Noémie peut proposer un changement de fonds pendant une réunion, toujours avec ton accord
+- La mise en scène est plus rare
+- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore avec la vraie Noémie
