@@ -147,15 +147,13 @@ function mergeMessages(previous, incoming) {
 function classifyFact(text) {
   // Aucune mémorisation implicite des conversations ordinaires.
   // Le directeur doit exprimer clairement une demande de mémorisation.
-  const explicit = /\\b(?:souviens[- ]toi|rappelle[- ]toi|à retenir|a retenir|mémorise|memorise|n'oublie pas|ne l'oublie pas)\\b/i.test(text);
+  const explicit = /\b(?:souviens[- ]toi|rappelle[- ]toi|à retenir|a retenir|mémorise|memorise|n'oublie pas|ne l'oublie pas)\b/i.test(text);
   if (!explicit) return null;
-
   // On n'enregistre jamais de credentials ou secrets même si la phrase contient un marqueur.
-  if (/\\b(?:mot de passe|password|clé api|api key|token secret|code pin|numéro de carte|numero de carte)\\b/i.test(text)) return null;
-
-  if (/\\b(?:je préfère|je prefere|j'aime|j’aime|je n'aime pas|je n’aime pas|je déteste|je deteste)\\b/i.test(text)) return "préférence";
-  if (/\\b(?:j'ai décidé|j’ai décidé|nous avons décidé|on a décidé|décision prise|c'est décidé|c’est décidé)\\b/i.test(text)) return "décision";
-  if (/\\b(?:je m'engage|je m’engage|je te promets|je promets|nous nous engageons)\\b/i.test(text)) return "engagement";
+  if (/\b(?:mot de passe|password|clé api|api key|token secret|code pin|numéro de carte|numero de carte)\b/i.test(text)) return null;
+  if (/\b(?:je préfère|je prefere|j'aime|j’aime|je n'aime pas|je n’aime pas|je déteste|je deteste)\b/i.test(text)) return "préférence";
+  if (/\b(?:j'ai décidé|j’ai décidé|nous avons décidé|on a décidé|décision prise|c'est décidé|c’est décidé)\b/i.test(text)) return "décision";
+  if (/\b(?:je m'engage|je m’engage|je te promets|je promets|nous nous engageons)\b/i.test(text)) return "engagement";
   return "consigne";
 }
 
