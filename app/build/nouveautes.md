@@ -1,6 +1,6 @@
-- Nouveau panneau Réseau : tes relais, les engins reliés ou coupés et la couverture de la planète, calculés sur ta partie
-- DTK Télécom : des villes se connectent et des abonnés arrivent quand la couverture grandit, sans jamais toucher à ta caisse
-- La couverture ne tient compte ni du relief, ni de la portée des antennes
-- Au premier lancement, la relecture des pièces peut prendre une minute
+- Mission, onglet Vols : chaque vol a son nom, sa date, sa fiche et ses étapes, avec les records et les premières de l'entreprise
+- Ton équipe raconte tes vrais vols. Un vol annulé par un retour en arrière disparaît du journal
+- Carrière déjà commencée : indique une fois combien de fusées avaient décollé avant, et les vols reçoivent leur numéro
+- Le journal s'écrit pendant que tu joues, avec kRPC et le mod DTK actifs dans KSP
 - Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
 - Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu
