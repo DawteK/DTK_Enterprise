@@ -26,7 +26,7 @@ const logFile = n => path.join(DATA, "journaux", n + ".log");
 function log(name, d) { try { fs.appendFileSync(logFile(name), d); } catch (e) {} }
 
 function childEnv(extra) {
-  const env = Object.assign({}, process.env, { DTK_APP: "1", DTK_DATA_DIR: DATA, DTK_CHOICE_FILE: path.join(DATA, "ksp_choice.json"), DTK_ENV_FILE: path.join(DATA, ".env"), PORT: String(PORT), DTK_SERVER: "http://127.0.0.1:" + PORT, DTK_PONT: PONT }, extra);
+  const env = Object.assign({}, process.env, { DTK_APP: "1", DTK_DATA_DIR: DATA, DTK_CHOICE_FILE: path.join(DATA, "ksp_choice.json"), DTK_CONFIG_FILE: path.join(DATA, "config.ini"), DTK_ENV_FILE: path.join(DATA, ".env"), PORT: String(PORT), DTK_SERVER: "http://127.0.0.1:" + PORT, DTK_PONT: PONT }, extra);
   delete env.PYTHONHOME; delete env.PYTHONPATH; // un autre Python installé ne doit pas se mêler au nôtre
   return env;
 }
