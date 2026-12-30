@@ -39,6 +39,13 @@ def _load_token():
     cfg = configparser.ConfigParser()
     cfg.read(CONFIG_PATH, encoding="utf-8")
     token_path = os.environ.get("DTK_KSP_TOKEN_FILE") or cfg.get("ksp", "token_file", fallback="").strip()
+    if not token_path:
+        data_dir = os.environ.get("DTK_DATA_DIR")
+        appdata = os.environ.get("APPDATA")
+        candidates = [os.path.join(data_dir, "bridge.token")] if data_dir else []
+        if appdata:
+            candidates.append(os.path.join(appdata, "DTK Enterprise", "donnees", "bridge.token"))
+        token_path = next((path for path in candidates if os.path.isfile(path)), "")
     root = os.environ.get("KSP_ROOT") or cfg.get("ksp", "ksp_root", fallback="").strip()
 
     # L'écran d'accueil DTK mémorise l'installation choisie, même si config.ini est vide.
