@@ -2,7 +2,7 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const EventEmitter = require("node:events");
-const { generateRealtimeSpeech, pcm16ToWav, SAMPLE_RATE } = require("../realtime-tts");
+const { generateRealtimeSpeech, pcm16ToWav, realtimeUsageCost, SAMPLE_RATE } = require("../realtime-tts");
 
 class FakeWebSocket extends EventEmitter {
   static instances = [];
@@ -42,8 +42,17 @@ test("Realtime speech uses requested voice, sends text, and returns a valid PCM 
   assert.equal(ws.sent[2].type, "response.create");
   const pcm = Buffer.from([0, 0, 1, 0, 255, 127, 0, 128]);
   ws.event({ type: "response.output_audio.delta", delta: pcm.toString("base64") });
-  ws.event({ type: "response.done", response: { status: "completed" } });
-  const wav = await pending;
+  ws.event({ type: "response.done", response: {
+    status: "completed",
+    usage: {
+      input_tokens: 10, output_tokens: 100,
+      input_token_details: { text_tokens: 10, audio_tokens: 0, cached_tokens: 0, cached_tokens_details: { text_tokens: 0, audio_tokens: 0 } },
+      output_token_details: { text_tokens: 0, audio_tokens: 100 }
+    }
+  } });
+  const generated = await pending;
+  const wav = generated.audio;
+  assert.ok(Math.abs(realtimeUsageCost(generated.usage) - 0.002006) < 1e-12);
   assert.equal(wav.toString("ascii", 0, 4), "RIFF");
   assert.equal(wav.toString("ascii", 8, 12), "WAVE");
   assert.equal(wav.readUInt32LE(24), SAMPLE_RATE);
@@ -74,4 +83,19 @@ test("Realtime speech rejects API errors and incomplete audio", async () => {
 test("PCM WAV conversion rejects empty or odd-length audio", () => {
   assert.throws(() => pcm16ToWav(Buffer.alloc(0)), /vide/i);
   assert.throws(() => pcm16ToWav(Buffer.from([0])), /incomplet/i);
+});
+
+
+test("Realtime TTS billing separates cached text and generated audio token rates", () => {
+  const cost = realtimeUsageCost({
+    input_tokens: 100, output_tokens: 50,
+    input_token_details: {
+      text_tokens: 100, audio_tokens: 0, cached_tokens: 40,
+      cached_tokens_details: { text_tokens: 40, audio_tokens: 0 }
+    },
+    output_token_details: { text_tokens: 10, audio_tokens: 40 }
+  });
+  const expected = ((60 * 0.60) + (40 * 0.06) + (10 * 2.40) + (40 * 20.00)) / 1e6;
+  assert.ok(Math.abs(cost - expected) < 1e-12);
+  assert.equal(realtimeUsageCost(null), null);
 });
