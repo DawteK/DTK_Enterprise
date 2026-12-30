@@ -166,6 +166,14 @@ function mergeMessages(previous, incoming) {
   return a.concat(b.slice(overlap)).slice(-MAX_MESSAGES);
 }
 
+// Réconcilie et persiste immédiatement les messages reçus, avant tout appel réseau payant.
+// Ainsi, une panne de l'API ne fait pas disparaître le dernier message du directeur.
+function persistIncoming(company, character, incoming) {
+  const merged = mergeMessages(getMemory(company, character), incoming);
+  setMemory(company, character, merged);
+  return merged;
+}
+
 function classifyFact(text) {
   // Aucune mémorisation implicite des conversations ordinaires.
   // Le directeur doit exprimer clairement une demande de mémorisation.
@@ -260,4 +268,4 @@ function getMemoryStats(company, character) {
   return { messages: getMemory(company, character).length, facts: facts.length, backend: mode };
 }
 
-module.exports = { init, getMemory, setMemory, mergeMessages, rememberFacts, getFacts, buildMemoryContext, deleteFact, clearMemory, getMemoryStats, backend: () => mode };
+module.exports = { init, getMemory, setMemory, mergeMessages, persistIncoming, rememberFacts, getFacts, buildMemoryContext, deleteFact, clearMemory, getMemoryStats, backend: () => mode };
