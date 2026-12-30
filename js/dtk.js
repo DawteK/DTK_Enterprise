@@ -239,7 +239,7 @@ function render(){
   $("logo").textContent=(cn.replace(/[^A-Za-zÀ-ÿ ]/g,'').split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join('')||"DTK").slice(0,3);
   const pp=$("phasePill"); if(pp) pp.textContent=phaseText();
   $("t-son").textContent="Son : "+(S.sfx?"on":"off");
-  { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"on":"off"); }
+  { const vb=$("t-voix"); if(vb) vb.textContent="Voix IA : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"on":"off"); }
   renderSec();
   renderQuests();
   renderLog();
