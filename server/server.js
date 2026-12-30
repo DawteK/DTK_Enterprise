@@ -16,6 +16,7 @@ const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
+const events = require("./events"); // journal événementiel persistant
 const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -78,7 +79,12 @@ app.post("/api/ksp", (req, res) => {
   // et on ne rafraîchit que le résumé + l'horodatage. Le HUD reste alimenté.
   const prev = (kspState && kspState.data) || {};
   const nd = (b.data && Object.keys(b.data).length) ? b.data : prev;
-  kspState = { summary: String(b.summary || "").slice(0, 4000), data: nd, at: Date.now() };
+  const summary = String(b.summary || "").slice(0, 4000);
+  const changed = !!summary && summary !== (kspState && kspState.summary);
+  kspState = { summary, data: nd, at: Date.now() };
+  if (changed) {
+    try { events.record({ type: "ksp", source: "ksp-bridge", title: "Mise à jour de la situation KSP", detail: summary.slice(0, 500) }); } catch (e) {}
+  }
   res.json({ ok: true });
 });
 app.get("/api/ksp", (req, res) => res.json(kspState || { summary: "", at: 0 }));
@@ -259,6 +265,7 @@ app.post("/api/rp", async (req, res) => {
     if (!reply.trim()) reply = actions.length ? "C'est fait, monsieur le directeur." : "Bien reçu, monsieur le directeur."; // garde-fou : jamais de réplique vide
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { store.setMemory(company, character, msgs.concat([{ role: "assistant", content: reply }])); } catch (e) {}
+    try { events.record({ type: "rp", source: "employee", title: "Échange avec " + p.name, detail: "Conversation avec " + (director || "le directeur") + " — " + (p.dept || "Équipe") + "." }); } catch (e) {}
     res.json({ reply, actions });
   } catch (e) { res.status(502).json({ error: "appel API échoué : " + e.message }); }
 });
@@ -379,6 +386,12 @@ app.post("/api/stt", express.raw({ type: () => true, limit: "25mb" }), async (re
     addSpent((buf.length / (16000 * 60)) * +(process.env.STT_PRICE_PER_MIN || 0.006));
     res.json({ text: String(j.text || "").trim() });
   } catch (e) { res.status(502).json({ error: "STT échoué : " + e.message }); }
+});
+
+// ---- Journal d’entreprise : lecture seule côté interface ----
+app.get("/api/events", (req, res) => {
+  res.set("Cache-Control", "no-store");
+  res.json({ events: events.list(req.query.limit) });
 });
 
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
