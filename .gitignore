@@ -28,3 +28,4 @@ ksp-bridge/fly_pending.json
 # Rapport de diagnostic et dépôt Git local (données privées)
 server/rapport.json
 server/rapports-git/
+server/rapport.json.tmp
