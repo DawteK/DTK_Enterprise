@@ -1,7 +1,7 @@
 "use strict";
 /*
- Du texte écrit au texte DIT. Les gestes entre *astérisques* deviennent une indication de jeu pour la voix,
- jamais des mots lus ; unités, sigles et nombres sont écrits comme on les prononce.
+ Du texte écrit au texte DIT. Les gestes entre *astérisques* deviennent une indication de jeu pour la voix ;
+ la page demande aussi leur récit à part (stage), à la troisième personne. Unités, sigles et nombres sont écrits comme on les prononce.
 */
 const VERB = /^(se |s'|me |m')?(sourit|rit|soupire|rougit|hésite|toussote|acquiesce|grimace|réfléchit|souris|ris|soupire|rougis|sourire|rire|soupir|silence|pause)$/i;
 function split(text) {
@@ -59,4 +59,14 @@ function style(role, p) {
     (p.cues.length ? " Jeu pour cette réplique, à faire entendre sans jamais le dire : " + p.cues.join(" ; ").slice(0, 300) + "." : "") +
     (known.length ? " Prononciation : " + known.join(", ") + "." : "");
 }
-module.exports = { prepare, style };
+// Mise en scène racontée : « Sourit, un peu surprise » se dit « Elle sourit, un peu surprise. »
+const ACTS = /^(?:(?:se|s'|ne|n'|vous|lui|y) ?)*(sourit|rit|soupire|rougit|hésite|toussote|tousse|acquiesce|grimace|réfléchit|hoche|hausse|lève|baisse|penche|incline|secoue|tend|prend|pose|repose|ouvre|ferme|referme|feuillette|consulte|regarde|jette|fixe|observe|vérifie|note|griffonne|écrit|tapote|tape|ajuste|remet|replace|range|sort|entre|avance|approche|recule|redresse|assied|assoit|lisse|croise|décroise|plisse|fronce|cligne|marque|respire|inspire|expire|souffle|murmure|chuchote|rigole|éclate|retient|glisse|tourne|retourne|détourne|serre|frappe|applaudit|montre|désigne|pointe|arrive|vient|va|reste|semble|paraît|a|est|fait|reprend|continue|attend|écoute|salue|pince|mord|passe|frotte|gratte|raccroche|décroche|pivote|adosse|appuie|relit|parcourt|saisit|attrape|dépose|apporte|rassemble|sursaute|frissonne|rayonne|esquisse|laisse|garde|perd|cherche|compte|relève|boit|avale|adresse|adoucit|détend|raidit|racle|éclaircit)(?![\p{L}'’])/iu;
+function stage(text, woman) {
+  let t = String(text || "").replace(/[*]/g, "").replace(/’/g, "'").trim().replace(/^[\s,.;:–—-]+/, "");
+  if (ACTS.test(t)) t = (woman ? "Elle " : "Il ") + t[0].toLowerCase() + t.slice(1);
+  t = oral(t); if (!t) return "";
+  return t[0].toUpperCase() + t.slice(1) + (/[.!?…]$/.test(t) ? "" : ".");
+}
+const TELL = "Récit d'une mise en scène, comme dans un livre audio : une seule phrase courte, dite à mi-voix, douce, posée et complice, un peu plus basse et plus feutrée qu'une réplique. Tu racontes ce que fait le personnage, tu ne joues pas sa réplique. Français de France, débit naturel, sans silence au début ni à la fin.";
+const FOLLOW = " Cette phrase continue une réplique déjà commencée : enchaîne dans le même élan, même énergie et même hauteur de voix, sans reprendre un ton d'ouverture.";
+module.exports = { prepare, style, stage, TELL, FOLLOW };

@@ -50,7 +50,7 @@ GitHub Actions (`application-windows.yml`) refait tout sur un vrai Windows, inst
 - `app/electron-builder.yml` est une liste blanche : un nouveau dossier ou type de fichier n'entre pas tout seul dans l'application.
 - Voix OpenAI : `gpt-4o-mini-tts` s'arrête le 2027-01-06, `whisper-1` le 2027-02-26. `server/voice.js` gère la suite.
 - Appels vers Claude et OpenAI : passer par `server/reseau.js`, pas par `fetch`, qui abandonne une adresse au bout de 250 ms et finit en « fetch failed » quand KSP charge l'ordinateur.
-- Micro : `js/micro.js` écoute, `server/test/vocal.test.js` en vérifie les seuils. Toute réplique à voix haute passe par `rpSay` (`js/dtk.js`), qui permet de lui couper la parole. Le rapport donne les délais réels, étape par étape : les lire avant de changer la vitesse.
+- Micro : `js/micro.js` écoute, `server/test/vocal.test.js` en vérifie les seuils. Toute réplique à voix haute passe par `rpSay` (`js/dtk.js`), qui permet de lui couper la parole. `js/tts.js` pose les phrases bout à bout, sans les blancs de la synthèse, et fait raconter à mi-voix le texte entre *astérisques* (`stage` dans `server/speech.js`). Le rapport donne les délais réels, étape par étape : les lire avant de changer la vitesse.
 - La voix utilise le WebSocket intégré à Node 22 : pas de dépendance npm nouvelle dans `server/`, car un `git pull` puis `play.bat` ne les réinstalle pas.
 - Aucune fenêtre de console visible : `windowsHide` pour tout programme lancé.
 

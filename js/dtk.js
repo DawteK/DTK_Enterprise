@@ -212,7 +212,8 @@ function render(){
   $("coSub").textContent="Direction : "+(S.director||"Directeur");
   $("logo").textContent=(cn.replace(/[^A-Za-zÀ-ÿ ]/g,'').split(/\s+/).filter(Boolean).slice(0,3).map(w=>w[0].toUpperCase()).join('')||"DTK").slice(0,3);
   $("t-son").textContent="Bruitages : "+(S.sfx?"activés":"coupés");
-  $("t-couper").textContent="Lui couper la parole : "+(rpCutOn()?"activé":"désactivé");
+  $("t-recit").textContent="Mise en scène : "+(window.DTK_TTS.told()?"racontée":"muette");
+  $("t-couper").textContent="L'interrompre : "+(rpCutOn()?"oui":"non");
   { const vb=$("t-voix"); if(vb) vb.textContent="Voix : "+((window.DTK_TTS&&window.DTK_TTS.enabled())?"activée":"coupée"); }
   renderSec();
   renderQuests();
@@ -485,10 +486,11 @@ function rpGuard(playing){
   try{ window.DTK_MICRO.guard(rpEars(playing)); }catch(e){}
 }
 // Une réplique à voix haute, interruptible ; done() si elle est allée au bout.
+const rpGender=role=>role==="secretary"&&S.secretary?S.secretary.gender:undefined;
 function rpSay(text,role,done){
   let on=true;
   if(!rpListening&&!rpBusy) window.DTK_MICRO.stop();
-  window.DTK_TTS.speak(text,role,()=>{ on=false; if(rpListening||rpBusy) return; done(); },()=>{ rpTimes(); rpGuard(()=>on); });
+  window.DTK_TTS.speak(text,role,()=>{ on=false; if(rpListening||rpBusy) return; done(); },()=>{ rpTimes(); rpGuard(()=>on); },rpGender(role));
 }
 // Où part le temps entre la fin de sa phrase et la voix : seulement des durées, pour le rapport.
 function rpTimes(){
@@ -603,7 +605,9 @@ function rpSpeakTeam(reply,done){
     if(!l || !rpChar || rpChar.id!=="reunion" || rpListening){ window.DTK_BUREAU.speaking(null); if(!l) done(); return; }   // il a pris la parole : on se tait
     if(!window.DTK_TTS || !window.DTK_TTS.enabled()) return next();
     window.DTK_BUREAU.speaking(l.id);
-    rpSay(l.t, l.id==="noemie"?"secretary":(l.id||"secretary"), next);
+    const role=x=>x.id==="noemie"?"secretary":(x.id||"secretary");
+    rpSay(l.t, role(l), ()=>lines[i]?setTimeout(next,250):next());   // une respiration avant que l'autre prenne la parole
+    if(lines[i]) window.DTK_TTS.prepare(lines[i].t, role(lines[i]), rpGender(role(lines[i])));   // la suivante se prépare pendant celle-ci
   })();
 }
 function rpMeet(){
@@ -810,6 +814,7 @@ $("t-rp").onclick=rpPicker;
 $("t-aide").onclick=openAide;
 $("t-carnet").onclick=openCarnet;
 $("t-son").onclick=()=>{ S.sfx=!S.sfx; if(S.sfx)beep(660,.12,"sine"); save(); render(); };
+$("t-recit").onclick=()=>{ const on=!window.DTK_TTS.told(); window.DTK_TTS.setTold(on); render(); toast(on?"Les gestes en italique sont racontés à voix basse.":"Les gestes en italique restent écrits.","ok"); };
 $("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
