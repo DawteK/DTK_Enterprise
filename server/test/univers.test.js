@@ -60,7 +60,9 @@ test("la vie d'un employé avance par chapitres ; coupée, elle ne revient plus"
 });
 test("un univers chargé complète sans effacer, et ne ressort que si on en parle", () => {
   const pack = { patron: "J'ai vendu des glaces.", faits: ["Le banquier Pons a refusé son premier prêt", "[secret] La villa a des volets bleus"], histoires: [{ t: "Le banquier revient", s: "Pons est à l'accueil avec {avec}", r: "s'il le reçoit, il s'excuse" }, { t: "vide" }] };
-  u.tell("c", "Ma vraie histoire."); assert.deepEqual(u.load("c", pack), { ok: true, faits: 2, histoires: 1 }); assert.deepEqual(u.load("c", pack), { ok: true, faits: 0, histoires: 0 });
+  u.tell("c", "Ma vraie histoire."); assert.deepEqual(u.load("c", pack), { ok: true, faits: 2, histoires: 1 }); assert.deepEqual(u.load("c", pack), { ok: true, faits: 2, histoires: 1 }); assert.equal(u.view("c").faits.length, 2);
   assert.equal(u.view("c").patron, "Ma vraie histoire."); assert.doesNotMatch(u.inject("c", c("helene")), /Pons/); assert.match(u.inject("c", c("helene", { said: "Et ce banquier ?" })), /Pons a refusé/);
+  say("c", "helene", "[fait : on a planté un pommier]"); u.load("c", { nom: "A", faits: ["Le hangar est loué"] }); u.load("c", { nom: "B", faits: ["Le port est gelé"] }); u.load("c", { nom: "A", faits: ["Le hangar est acheté"] });
+  assert.deepEqual(u.view("c").faits.map(f => f.text).sort(), ["Le hangar est acheté", "Le port est gelé", "On a planté un pommier"], "une nouvelle version remplace la sienne, et elle seule");
   for (const bad of [null, {}, [], { faits: "x" }, { histoires: [null] }]) assert.equal(u.load("c", bad).ok, false);
 });
