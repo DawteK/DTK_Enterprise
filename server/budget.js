@@ -6,6 +6,7 @@ const path = require("path");
 const dir = __dirname;
 const usagePath = path.join(dir, "usage.json");
 const pendingPath = path.join(dir, "usage-pending.json");
+const ledgerPath = path.join(dir, "usage-ledger.json");
 const month = () => new Date().toISOString().slice(0, 7);
 const read = (file, fallback) => { try { return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) { return fallback; } };
 const write = (file, value) => {
@@ -29,7 +30,19 @@ function spent(){ return num(usage()[month()]); }
 function reserved(){ return Object.values(pending()).reduce((sum, x) => sum + num(x.amount), 0); }
 function state(budget){
   const s = spent(), r = reserved(), limit = num(budget);
-  return { month: month(), spent: s, reserved: r, available: Math.max(0, limit - s - r), budget: limit, remaining: Math.max(0, limit - s - r) };
+  const ledger = read(ledgerPath, []);
+  const monthItems = ledger.filter(x => x && x.month === month() && x.status === "settled");
+  const byKind = {};
+  for (const item of monthItems) {
+    const kind = item.kind || "api";
+    byKind[kind] = (byKind[kind] || 0) + 1;
+  }
+  return { month: month(), spent: s, reserved: r, available: Math.max(0, limit - s - r), budget: limit, remaining: Math.max(0, limit - s - r), transactions: monthItems.length, transactionsByKind: byKind };
+}
+function record(item){
+  const ledger = read(ledgerPath, []);
+  ledger.push(Object.assign({ at:Date.now() }, item));
+  write(ledgerPath, ledger.slice(-1000));
 }
 function reserve(amount, budget, kind){
   amount = num(amount);
@@ -49,12 +62,15 @@ function settle(id, actual){
   const u = usage(), m = item.month || month();
   u[m] = num(u[m]) + num(actual);
   write(usagePath, u);
+  record({ month:m, kind:item.kind, status:"settled", amount:num(actual) });
   return true;
 }
 function release(id){
   const p = pending();
   if (!p[id]) return false;
-  delete p[id]; write(pendingPath, p); return true;
+  const item = p[id]; delete p[id]; write(pendingPath, p);
+  record({ month:item.month || month(), kind:item.kind, status:"released", amount:0 });
+  return true;
 }
 function add(actual){
   const u = usage(), m = month();
