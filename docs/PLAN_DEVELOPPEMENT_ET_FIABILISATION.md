@@ -175,3 +175,6 @@ Chaque lot doit être livré en modifications petites et traçables, avec vérif
 - [ ] Essai micro réel : courte phrase, enregistrement long, annulation et budget presque épuisé.
 - [ ] Vérifier sur une copie de sauvegarde KSP le flux de connexion et les données de vol.
 - [ ] Compiler le mod C# avec les DLL d'une installation KSP cible et effectuer un test en jeu ; ce mod garde son numéro de version indépendant.
+
+- [x] Restreindre l'API locale aux origines de l'interface DTK et supprimer le CORS global permissif ; pont Python sans en-tête Origin préservé.
+- [x] Ajouter des tests unitaires de la politique d'origine locale.
