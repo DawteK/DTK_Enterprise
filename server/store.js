@@ -139,19 +139,36 @@ function mergeMessages(previous, incoming) {
   const b = Array.isArray(incoming) ? incoming : [];
   if (!a.length) return b.slice(-MAX_MESSAGES);
   if (!b.length) return a.slice(-MAX_MESSAGES);
-  const ka = a.map(messageKey), kb = b.map(messageKey);
-  let overlap = 0;
-  const max = Math.min(ka.length, kb.length);
-  for (let size = max; size > 0; size--) {
-    let same = true;
-    for (let i = 0; i < size; i++) {
-      if (ka[ka.length - size + i] !== kb[i]) { same = false; break; }
-    }
-    if (same) { overlap = size; break; }
+
+  // Un message isolé est généralement une notification proactive ou une nouvelle
+  // requête. Ne le déduplique que s'il est déjà le dernier tour serveur.
+  if (b.length === 1) {
+    if (messageKey(a[a.length - 1]) === messageKey(b[0])) return a.slice(-MAX_MESSAGES);
+    return a.concat(b).slice(-MAX_MESSAGES);
   }
-  // Si le navigateur ne possède aucun tour commun (nouvelle session locale), ne jette
-  // pas l'historique serveur : ajoute la nouvelle séquence après lui.
-  return a.concat(b.slice(overlap)).slice(-MAX_MESSAGES);
+
+  // Le navigateur peut renvoyer une copie ancienne (p.ex. avant une alerte proactive
+  // ajoutée côté serveur). Une simple comparaison suffixe/préfixe duplique alors
+  // l'historique. LCS détecte les tours déjà présents même si des tours serveur se
+  // sont intercalés, puis n'ajoute que les messages réellement nouveaux.
+  const ka = a.map(messageKey), kb = b.map(messageKey);
+  const rows = Array.from({ length: a.length + 1 }, () => new Uint16Array(b.length + 1));
+  for (let i = 1; i <= a.length; i++) {
+    for (let j = 1; j <= b.length; j++) {
+      rows[i][j] = ka[i - 1] === kb[j - 1]
+        ? rows[i - 1][j - 1] + 1
+        : Math.max(rows[i - 1][j], rows[i][j - 1]);
+    }
+  }
+  const matched = new Uint8Array(b.length);
+  let i = a.length, j = b.length;
+  while (i > 0 && j > 0) {
+    if (ka[i - 1] === kb[j - 1]) { matched[j - 1] = 1; i--; j--; }
+    else if (rows[i - 1][j] >= rows[i][j - 1]) i--;
+    else j--;
+  }
+  const additions = b.filter((_, index) => !matched[index]);
+  return a.concat(additions).slice(-MAX_MESSAGES);
 }
 
 function classifyFact(text) {
