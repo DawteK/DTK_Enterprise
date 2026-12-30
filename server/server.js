@@ -33,6 +33,7 @@ const store = require("./store"); // mémoire des personnages (SQLite si dispo, 
 const events = require("./events"); // journal événementiel persistant
 const life = require("./life"); // simulation persistante de la vie interne
 const budgetLedger = require("./budget"); // réservations et comptabilité des transactions externes
+const { generateRealtimeSpeech } = require("./realtime-tts"); // synthèse vocale Realtime OpenAI
 const originGuard = require("./origin-guard"); // refuse les appels de navigateur cross-origin
 const STORE_BACKEND = store.init();
 
@@ -367,38 +368,35 @@ app.post("/api/rp/forget", (req, res) => {
   res.json({ ok: true });
 });
 
-// ---- Voix de synthèse (TTS) : chaque joueur avec SA propre clé, fournisseur au choix ----
-// Une voix distincte par personnage (role = id du perso, ou "secretary" pour la secrétaire).
-// Voix OpenAI dispo : alloy, ash, ballad, coral, echo, fable, onyx, nova, sage, shimmer, verse.
-// Max 2 voix par sexe : féminines = coral, shimmer ; masculines = onyx, ash.
+// ---- Voix de synthèse (TTS) : chaque personnage a sa voix dédiée ----
+// Voix disponibles dans Realtime : alloy, ash, ballad, coral, echo, sage,
+// shimmer, verse, marin, cedar. La secrétaire utilise shimmer (voix féminine).
 const VOICE_OPENAI = {
-  secretary: "nova", noemie: "nova",
-  helene: "shimmer", lea: "coral", sofia: "shimmer", clara: "coral",
-  yara: "shimmer", priya: "coral", ingrid: "shimmer", amara: "coral",
-  dimitri: "onyx", rafael: "ash", soren: "onyx", marco: "ash",
-  viktor: "onyx", tomas: "ash", julien: "onyx",
+  secretary: "shimmer", noemie: "shimmer",
+  helene: "coral", lea: "shimmer", sofia: "coral", clara: "shimmer",
+  yara: "coral", priya: "shimmer", ingrid: "coral", amara: "shimmer",
+  dimitri: "ash", rafael: "verse", soren: "ash", marco: "verse",
+  viktor: "ash", tomas: "verse", julien: "ash",
 };
-// Ton/consigne par personnage (OpenAI gpt-4o-mini-tts). Une base soignée pour un rendu
-// fluide et agréable, + une touche de personnalité par perso.
 const VOICE_BASE = "Parle un français de France naturel et fluide, avec une diction claire et chaleureuse, un débit posé et régulier, une intonation vivante mais sobre. Articule proprement, respire naturellement, enchaîne les phrases en douceur comme une vraie personne en conversation — rien de robotique, de haché ni de précipité.";
 const VOICE_STYLE = {
-  secretary: VOICE_BASE + " Secrétaire de direction : accueillante et posée, un sourire discret dans la voix, très professionnelle.",
-  noemie:    VOICE_BASE + " Secrétaire de direction : accueillante et posée, un sourire discret dans la voix, très professionnelle.",
-  rafael:    VOICE_BASE + " Ingénieur passionné : énergie contenue, franc et direct, l'enthousiasme monte quand la fusée décolle.",
-  dimitri:   VOICE_BASE + " Calme, technique et rassurant, voix légèrement grave, phrasé maîtrisé.",
-  helene:    VOICE_BASE + " Posée et élégante, assurance tranquille, autorité douce.",
-  sofia:     VOICE_BASE + " Vive et précise, dynamique, réactive sans jamais s'emballer.",
-  yara:      VOICE_BASE + " Douce et attentive, bienveillante, ton apaisant.",
-  marco:     VOICE_BASE + " Sérieux et carré (sécurité) : voix ferme, claire, posée.",
+  secretary: VOICE_BASE + " Tu es une secrétaire de direction. Voix féminine, accueillante, posée et chaleureuse, sourire discret, diction élégante et très professionnelle.",
+  noemie: VOICE_BASE + " Tu es une secrétaire de direction. Voix féminine, accueillante, posée et chaleureuse, sourire discret, diction élégante et très professionnelle.",
+  rafael: VOICE_BASE + " Ingénieur passionné : énergie contenue, franc et direct, l'enthousiasme monte quand la fusée décolle.",
+  dimitri: VOICE_BASE + " Calme, technique et rassurant, voix grave, phrasé maîtrisé.",
+  helene: VOICE_BASE + " Posée et élégante, assurance tranquille, autorité douce.",
+  sofia: VOICE_BASE + " Vive et précise, dynamique, réactive sans jamais s'emballer.",
+  yara: VOICE_BASE + " Douce et attentive, bienveillante, ton apaisant.",
+  marco: VOICE_BASE + " Sérieux et carré (sécurité) : voix ferme, claire, posée.",
 };
 function ttsVoice(role) {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
   const up = String(role || "").toUpperCase().replace(/[^A-Z0-9]/g, "_");
   if (prov === "openai") {
-    return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "coral";
+    return process.env["VOICE_" + up + "_OPENAI"] || VOICE_OPENAI[role] || process.env.VOICE_DEFAULT_OPENAI || "shimmer";
   }
   if (prov === "elevenlabs") {
-    return process.env["VOICE_" + up + "_11"] || process.env.VOICE_SECRETARY_11 || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
+    return process.env["VOICE_" + up + "_11"] || (role === "secretary" || role === "noemie" ? process.env.VOICE_SECRETARY_11 : "") || process.env.VOICE_DEFAULT_11 || "21m00Tcm4TlvDq8ikWAM";
   }
   return null;
 }
@@ -422,17 +420,14 @@ app.post("/api/tts", async (req, res) => {
     if (prov === "openai") {
       const key = process.env.OPENAI_API_KEY;
       if (!key) { budgetLedger.release(ttsHold.id); return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" }); }
-      const r = await fetch("https://api.openai.com/v1/audio/speech", {
-        method: "POST",
-        headers: { "content-type": "application/json", "authorization": "Bearer " + key },
-        body: JSON.stringify({
-          model: process.env.TTS_MODEL_OPENAI || "gpt-4o-mini-tts",
-          input: text, voice, response_format: "mp3",
-          instructions: ttsStyle(role)
-        })
+      audio = await generateRealtimeSpeech({
+        apiKey: key,
+        text,
+        voice,
+        model: process.env.TTS_MODEL_OPENAI || "gpt-realtime-2.1-mini",
+        instructions: ttsStyle(role),
+        timeoutMs: Number(process.env.TTS_TIMEOUT_MS) >= 5000 ? Math.min(120000, Number(process.env.TTS_TIMEOUT_MS)) : 45000
       });
-      if (!r.ok) { const t = await r.text(); budgetLedger.release(ttsHold.id); return res.status(502).json({ error: "OpenAI TTS : " + t.slice(0, 300) }); }
-      audio = Buffer.from(await r.arrayBuffer());
     } else {
       const key = process.env.ELEVENLABS_API_KEY;
       if (!key) { budgetLedger.release(ttsHold.id); return res.status(400).json({ error: "ELEVENLABS_API_KEY absente dans server/.env" }); }
@@ -445,7 +440,7 @@ app.post("/api/tts", async (req, res) => {
       audio = Buffer.from(await r.arrayBuffer());
     }
     budgetLedger.settle(ttsHold.id, ttsEstimate);
-    res.set("Content-Type", "audio/mpeg");
+    res.set("Content-Type", prov === "openai" ? "audio/wav" : "audio/mpeg");
     res.send(audio);
   } catch (e) { budgetLedger.release(ttsHold.id); res.status(502).json({ error: "TTS échoué : " + e.message }); }
 });
