@@ -24,24 +24,18 @@ def node(p, side):
     return at.get(side) or next((at[k] for k in sorted(at) if k.startswith(side)), None)
 
 
-def widths(p, side):
-    """Les diamètres possibles à ce bout de la pièce. Le profil décrit le corps, la taille du point d'attache décrit ce bout : une capsule
-    de 1,25 m finit en 0,625 m sans que son profil le dise toujours. Les deux sources sont acceptées, la plus précise d'abord."""
+def width(p, side):
+    """Le diamètre à ce bout de la pièce. La taille du point d'attache le donne quand le profil la confirme ; sinon le profil décide,
+    car KSP écrit parfois 1 par défaut (le bouclier de 0,625 m). Une capsule finit souvent plus étroite que son profil ne le dit."""
     prof = [sim.WIDTH[x] for x in p.get("prof") or [] if x in sim.WIDTH]
     at = node(p, side)
     d = DIAM.get(at[3]) if at and at[3] is not None else None
-    if d is None: return prof
-    if d in prof or not prof or p.get("cmd"): return [d] + [x for x in prof if x != d]
-    return prof + [d]
-
-
-def width(p, side):
-    return next(iter(widths(p, side)), None)
+    return d if d and (d in prof or not prof or p.get("cmd")) else prof[0] if prof else None
 
 
 def joins(p, side, d):
     """Ce bout de la pièce est-il au diamètre d ?"""
-    return any(abs(x - d) < .01 for x in widths(p, side))
+    return abs((width(p, side) or 0) - d) < .01
 
 
 def span(p):
@@ -68,7 +62,7 @@ def fits(up, low):
     if not node(up, "bottom"): return f"{up['title']} n'a pas de point d'attache en bas"
     if not node(low, "top"): return f"{low['title']} n'a pas de point d'attache en haut"
     a, b = width(up, "bottom"), width(low, "top")
-    if a and b and not any(joins(low, "top", x) for x in widths(up, "bottom")): return f"{up['title']} mesure {n(a, 3).rstrip('0')} m en bas et {low['title']} {n(b, 3).rstrip('0')} m en haut"
+    if a and b and not joins(low, "top", a): return f"{up['title']} mesure {n(a, 3).rstrip('0')} m en bas et {low['title']} {n(b, 3).rstrip('0')} m en haut"
     return ""
 
 
@@ -146,7 +140,7 @@ def check(pile, placed, s, ctx, crew):
     if cap: no(s["mass"] <= cap[0] and height <= cap[1], f"Le pas de tir accepte {cap[0]} t et {cap[1]} m.", f"Trop lourde ou trop haute pour le pas de tir ({cap[0]} t et {cap[1]} m au plus).")
     cap = LIMITS.get(ctx.get("vab"))
     if cap: no(parts <= cap[2], f"{parts} pièces, sur {cap[2]} permises.", f"{parts} pièces, le hangar en accepte {cap[2]}.")
-    if crew: no(any(x["p"].get("chute") for x in pile), "Un parachute ramène l'équipage.", "Aucun parachute pour l'équipage.")
+    if crew: no(any(x["p"].get("chute") and not x["p"].get("drogue") for x in pile), "Un parachute ramène l'équipage.", "Aucun parachute capable de poser l'équipage : un parachute de freinage ne suffit pas.")
     motors = [k for k, x in enumerate(pile) if x["p"].get("isp")]
     no(all(any(y["p"].get("dec") for y in pile[a:b]) for a, b in zip(motors, motors[1:])), "Un séparateur se trouve entre deux moteurs." if len(motors) > 1 else "Un seul moteur à allumer.", "Deux moteurs sans séparateur entre eux.")
     twr = s["stages"][0]["twr"] if s["stages"] else 0
@@ -189,7 +183,7 @@ def options(ctx, crew, orbit):
     """Toutes les fusées droites possibles : [{pile, dv, cost}], de la moins chère à la plus chère."""
     parts, dens, world = _all(ctx), ctx["index"].get("_dens") or {}, sim.WORLDS[bool(ctx["rss"])]
     two = lambda p: node(p, "top") and node(p, "bottom")
-    kind = lambda k: [x for x in parts if shape(x["p"]) == k]
+    kind = lambda k: [x for x in parts if shape(x["p"]) == k and not x["p"].get("drogue")]
     heads = sorted((x for x in kind("capsule" if crew else "sonde") if node(x["p"], "bottom") and (not crew or x["p"].get("crew", 0) >= crew)), key=lambda x: sim.wet(x["p"], dens))
     out, why = [], ""
     if not heads: return [], "aucune capsule assez grande n'est disponible" if crew else "aucune sonde n'est disponible : il faudrait un équipage"
@@ -207,21 +201,23 @@ def options(ctx, crew, orbit):
         solids = [x for x in top(kind("poudre")) if (x["p"].get("res") or {}).get("SolidFuel")]
         liquids = [x for x in top(kind("moteur")) if set(x["p"]["fuel"]) == {"LiquidFuel", "Oxidizer"}]
         base = ([chute] if chute else []) + [head] + ([shield] if shield else []) + ([dec] if dec else [])
-        lows = [[x] for x in solids] + [[dict(t, n=k), e] for e in liquids for t in tanks for k in range(1, 7)]
+        wet = [[dict(t, n=k), e] for e in liquids for t in tanks for k in range(1, 7)]
+        lows, last = [[x] for x in solids] + wet, wet if orbit else [[x] for x in solids] + wet     # une orbite se finit au sommet : il faut un moteur qui se rallume, pas de la poudre
         def rate(pile):
             st = sim.stages(_items(pile), world, dens)
             if not st or st[0]["twr"] < MIN_TWR or any(x["twr_vac"] < MIN_TWR_UP for x in st[1:]): return None
             return {"pile": pile, "dv": sum(x["dv"] for x in st), "cost": cost(pile), "twr": st[0]["twr"], "count": sum(x.get("n", 1) for x in pile)}
-        one = [r for r in (rate(base + l) for l in lows) if r]
+        one = [r for r in (rate(base + l) for l in last) if r]
         out += one
         if dec:       # un second étage, qui s'allume en altitude : une tuyère large n'y gêne personne
             ups = []
-            for l in lows:
+            for l in last:
                 if not node(l[-1]["p"], "bottom") or fits(l[-1]["p"], dec["p"]): continue
                 st = sim.stages(_items(base + l), world, dens)
                 if st and st[0]["twr_vac"] >= MIN_TWR_UP: ups.append({"l": l, "dv": st[0]["dv"], "cost": cost(l)})
             for u in _keep(ups, 10): out += [r for r in (rate(base + u["l"] + [dec] + l) for l in lows) if r]
-        if not one and not why: why = "aucun moteur disponible ne fait décoller cette capsule"
+        if orbit and not wet: why = why or "il faut un réservoir et un moteur à ergols liquides, qui se rallume au sommet ; la poudre seule ne suffit pas"
+        if not one and not out and not why: why = "aucun moteur disponible ne fait décoller cette capsule"
     return sorted(out, key=lambda r: (r["cost"] + 25 * r["count"], -r["dv"])), why
 
 
@@ -296,8 +292,8 @@ def imposed(req, ctx, crew):
     pile = [{k: x[k] for k in ("name", "p", "n")} for x in got if shape(x["p"]) != "aileron"]
     head = next((k for k, x in enumerate(pile) if x["p"].get("cmd")), None)
     if head is None: return None, notes, "il manque une capsule ou une sonde"
-    if pile[head]["p"].get("crew") and not any(x["p"].get("chute") for x in pile):
-        c = min((x for x in _all(ctx) if x["p"].get("chute") and node(x["p"], "bottom") and node(pile[0]["p"], "top") and not fits(x["p"], pile[0]["p"])), key=lambda x: x["p"]["mass"], default=None)
+    if pile[head]["p"].get("crew") and not any(x["p"].get("chute") and not x["p"].get("drogue") for x in pile):
+        c = min((x for x in _all(ctx) if x["p"].get("chute") and not x["p"].get("drogue") and node(x["p"], "bottom") and node(pile[0]["p"], "top") and not fits(x["p"], pile[0]["p"])), key=lambda x: x["p"]["mass"], default=None)
         if c: pile.insert(0, c); notes.append(f"{c['p']['title']} ajouté : il manquait un parachute.")
     pile.sort(key=lambda x: 0 if x["p"].get("chute") else 1)      # le parachute coiffe toujours la pile
     bad = [w for a, b in zip(pile, pile[1:]) for w in [fits(a["p"], b["p"])] if w]
@@ -389,6 +385,7 @@ def plan(req, ctx):
         bad = [c for g, c in t["checks"] if g == "non"]
         if bad: return {"text": "AUCUN PLAN dessiné, cette fusée ne passe pas les contrôles : " + " ".join(bad) + " Dire pourquoi et proposer de la modifier."}
         if orbit and t["s"]["gain"] < world["orbit"]: notes.insert(0, f"Pas assez de delta-v pour l'orbite : {n(t['s']['gain'])} m/s, air compris, sur {n(world['orbit'])}.")
+        elif orbit and "SolidFuel" in next(x for x in t["pile"] if x["p"].get("isp"))["p"]["fuel"]: notes.insert(0, "Orbite NON garantie : le dernier moteur est à poudre, il ne se rallume pas au sommet.")
         elif goal and _low(t["s"]) < goal * 1000: notes.insert(0, f"Objectif de {n(goal)} km NON garanti avec ces pièces.")
     else:
         if not goal and not orbit: return {"text": "AUCUN PLAN : il manque l'objectif. Demander au directeur quelle altitude il vise, ou s'il veut une orbite."}

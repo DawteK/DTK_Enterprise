@@ -288,10 +288,11 @@ def craft_items(parts, index):
         k, drop, grp, side = todo.pop()
         p, raw = info[k], ids[k]
         num = lambda key, d: _float(raw.get(key), d)
-        if p and p.get("dec") and str(raw.get("stg_on", "True")) != "False":
+        dec = p and (p.get("dec") or p.get("dec_off"))
+        if dec and str(raw.get("stg_on", "True")) != "False":
             s, grp = num("istg", -1), k
             if s >= 0 and (drop is None or s > drop): drop = s      # la première coupure sur le chemin emporte tout le reste
-            side = side or p["dec"] == "cote"
+            side = side or dec == "cote"
         if p:
             engine = next((m for m in aslist(raw.get("MODULE")) if str(m.get("name", "")).startswith("ModuleEngines")), {})
             res = {r.get("name"): _float(r.get("amount"), 0) for r in aslist(raw.get("RESOURCE"))}

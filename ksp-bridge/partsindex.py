@@ -9,7 +9,7 @@ Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
 import json, os, re
 
-VERSION = 4   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
+VERSION = 5   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
 CACHE = "ModuleManager.ConfigCache"
 _WANT = ("PART", "RESOURCE_DEFINITION", "Localization")
 _BRACE = re.compile(r"([{}])")
@@ -105,8 +105,12 @@ def _entry(p, words):
         if m.get("stageSeparationMotor", "").lower() == "true": out["sepmotor"] = True
     if "isp" in out: out.pop("air", None)
     if "ModuleParachute" in names or "RealChuteModule" in names: out["chute"] = True
+    drag = [m.num("fullyDeployedDrag") for m in mods if m.get("name") == "ModuleParachute"]
+    if drag and None not in drag and max(drag) < 300: out["drogue"] = True      # il freine de haut, il ne pose pas (170 et 100, contre 500 pour les autres)
     if "ModuleCommand" in names: out["cmd"] = True
-    if "ModuleDecouple" in names: out["dec"] = "pile"
+    # Un bouclier sait aussi se larguer, mais cette étape est coupée d'origine : ce n'est pas un séparateur.
+    cut = next((m for m in mods if m.get("name") == "ModuleDecouple"), None)
+    if cut: out["dec" if cut.get("stagingEnabled", "").lower() != "false" else "dec_off"] = "pile"
     if "ModuleAnchoredDecoupler" in names: out["dec"] = "cote"
     if "LaunchClamp" in names: out["clamp"] = True
     if any(n in _VARY for n in names): out["vary"] = True
@@ -125,8 +129,13 @@ def _entry(p, words):
 def _geometry(p, out):
     """Les points d'attache, en mètres depuis l'origine de la pièce : position écrite × scale × rescaleFactor (1,25 par défaut).
     Règle vérifiée au millimètre sur des vaisseaux enregistrés par KSP (tests/test_plans.py)."""
-    k, nodes = p.num("scale", 1.0) * p.num("rescaleFactor", 1.25), {}
-    for key, v in p.v.items():
+    k, nodes, look = p.num("scale", 1.0) * p.num("rescaleFactor", 1.25), {}, {}
+    for m in p.all("MODULE"):          # l'aspect d'origine d'une pièce peut déplacer ses points : c'est celui qui sort de l'atelier
+        if m.get("name") != "ModulePartVariants": continue
+        forms = m.all("VARIANT")
+        form = next((v for v in forms if v.get("name") == m.get("baseVariant")), forms[0] if forms else None)
+        for x in form.all("NODES") if form else []: look.update(x.v)
+    for key, v in {**p.v, **look}.items():
         if not key.startswith("node_stack_") and key != "node_attach": continue
         try: x = [float(n) for n in v.split(",")]
         except ValueError: continue
