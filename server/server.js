@@ -377,7 +377,7 @@ app.post("/api/tts", async (req, res) => {
     let audio;
     if (prov === "openai") {
       const key = process.env.OPENAI_API_KEY;
-      if (!key) return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" });
+      if (!key) { budgetLedger.release(ttsHold.id); return res.status(400).json({ error: "OPENAI_API_KEY absente dans server/.env" }); }
       const r = await fetch("https://api.openai.com/v1/audio/speech", {
         method: "POST",
         headers: { "content-type": "application/json", "authorization": "Bearer " + key },
@@ -391,7 +391,7 @@ app.post("/api/tts", async (req, res) => {
       audio = Buffer.from(await r.arrayBuffer());
     } else {
       const key = process.env.ELEVENLABS_API_KEY;
-      if (!key) return res.status(400).json({ error: "ELEVENLABS_API_KEY absente dans server/.env" });
+      if (!key) { budgetLedger.release(ttsHold.id); return res.status(400).json({ error: "ELEVENLABS_API_KEY absente dans server/.env" }); }
       const r = await fetch("https://api.elevenlabs.io/v1/text-to-speech/" + encodeURIComponent(voice) + "?output_format=mp3_44100_128", {
         method: "POST",
         headers: { "content-type": "application/json", "xi-api-key": key },
