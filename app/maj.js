@@ -12,15 +12,15 @@ function start({ version, feed, log, tell }) {
   const set = p => { s = Object.assign({}, s, p); tell(s); };
   tell(s);
   const { autoUpdater: u } = require("electron-updater");
-  u.logger = null; u.autoDownload = false; u.autoInstallOnAppQuit = false; u.allowPrerelease = true; u.allowDowngrade = false;
+  u.logger = null; u.autoDownload = true; u.autoInstallOnAppQuit = true; u.allowPrerelease = true; u.allowDowngrade = false;
   if (feed) u.setFeedURL({ provider: "generic", url: feed });
   u.on("update-available", i => set({ etat: "dispo", nouvelle: i.version, notes: lines(i.releaseNotes), erreur: "" }));
   u.on("update-not-available", () => set({ etat: "a-jour", nouvelle: "", notes: [], erreur: "" }));
   u.on("download-progress", p => set({ etat: "telecharge", pct: Math.round(p.percent) }));
-  u.on("update-downloaded", () => { set({ etat: "installe", pct: 100 }); setTimeout(() => u.quitAndInstall(true, true), 1200); });   // le temps que la page l'affiche
-  const failed = e => { log(new Date().toISOString() + " " + String((e && e.stack) || e).slice(0, 1500) + "\n"); };
+  u.on("update-downloaded", () => { set({ etat: "prete", pct: 100, erreur: "" }); });
+  const failed = e => { log(new Date().toISOString() + " " + String((e && e.stack) || e).slice(0, 1500) + "\n"); if (["dispo", "telecharge"].includes(s.etat)) set({ etat: "erreur", erreur: "Le téléchargement ou la vérification de la mise à jour a échoué. La version actuelle reste intacte ; tu peux réessayer." }); };
   u.on("error", failed);
-  const busy = () => ["cherche", "telecharge", "installe"].includes(s.etat);
+  const busy = () => ["cherche", "dispo", "telecharge", "prete", "installe"].includes(s.etat);
   // quiet : recherche automatique, un échec (pas d'internet, rien de publié) ne dérange personne.
   async function check(quiet) {
     if (busy()) return;
@@ -33,10 +33,15 @@ function start({ version, feed, log, tell }) {
     }
   }
   async function install() {
-    if (s.etat !== "dispo" && !(s.etat === "erreur" && s.nouvelle)) return;
+    if (s.etat === "prete") {
+      set({ etat: "installe" });
+      setTimeout(() => u.quitAndInstall(true, true), 300);
+      return;
+    }
+    if (s.etat !== "erreur" || !s.nouvelle) return;
     set({ etat: "telecharge", pct: 0, erreur: "" });
     try { await u.downloadUpdate(); }
-    catch (e) { set({ etat: "erreur", erreur: "Le téléchargement n'a pas abouti. Rien n'a changé : tu peux réessayer." }); }
+    catch (e) { set({ etat: "erreur", erreur: "Le téléchargement ou la vérification n'a pas abouti. La version actuelle reste intacte ; tu peux réessayer." }); }
   }
   check(true);
   setInterval(() => { if (s.etat !== "dispo") check(true); }, SOON).unref();
