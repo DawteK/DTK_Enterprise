@@ -69,7 +69,7 @@ function intent(text, here, people) {
     const p = plain(o); if (!p) continue;
     if (/\breste(z|nt)?\b/.test(p) && !NO.test(p) && !LEAVE.test(p)) { ids(o).forEach(id => stay.add(id)); continue; }
     if (NOT_NOW.test(p) || NO.test(p)) continue;
-    if (LEAVE.test(p) && !(THING.test(p) && !/\b(sortez|partez|sors|laissez? nous|laissez? moi)\b/.test(p))) {
+    if (LEAVE.test(p) && !(THING.test(p) && !/\b(laissez? nous|laissez? moi)\b/.test(p))) {
       const st = p.match(STAY), kept = st ? ids(st[2]) : [];
       kept.forEach(id => { stay.add(id); if (!here.includes(id)) inn.add(id); });
       const rest = st ? p.slice(0, st.index) : p;
