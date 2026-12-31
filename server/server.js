@@ -387,7 +387,7 @@ const textOf = j => (j.content || []).filter(c => c.type === "text").map(c => c.
 const freshData = () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null;
 app.post("/api/rp", async (req, res) => {
   try {
-  const { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
+  let { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
   const ctx = { director, company, secretaryName, secretaryGender };
   let people = colleagues((req.body || {}).colleagues, ctx);
   const said = String(((messages || []).slice(-1)[0] || {}).content || "");
@@ -395,13 +395,27 @@ app.post("/api/rp", async (req, res) => {
   if (character === "vide") return res.json({ reply: "", actions: [], moves: { out: [], in: presence.find(said, people).slice(0, presence.MAX) } });
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
-  const team = character === "reunion" ? meeting.pick(people, req.body.people, ctx) : null;   // chacun son appel
-  if (team && team.length < 2) return res.status(400).json({ error: "il faut au moins deux personnes pour une réunion" });
-  const here = team ? team.map(x => x.id) : [character];
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   const recent = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
   const userText = (recent.filter(m => m.role === "user").pop() || {}).content || "", auto = /^\s*\[/.test(userText);
+  // Routage métier : Noémie ne répond pas à la place du spécialiste.
+  if (character === "noemie" && !auto) {
+    const named = presence.find(userText, people).filter(id => id !== "noemie");
+    let target = named.length === 1 ? named[0] : null;
+    if (!named.length) {
+      const ranked = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal).map(x => ({ id: x.id, score: roles.about(x, presence.plain(userText)) })).filter(x => x.score > 0).sort((x, y) => y.score - x.score);
+      if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score)) target = ranked[0].id;
+      else if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
+        const choices = ranked.filter(x => x.score === ranked[0].score).slice(0, 3).map(x => presence.first(people.find(p => p.id === x.id)));
+        return res.json({ reply: "Pour te répondre correctement, tu souhaites parler à " + choices.join(" ou ") + " ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
+      }
+    }
+    if (target) character = target;
+  }
+  const team = character === "reunion" ? meeting.pick(people, req.body.people, ctx) : null;
+  if (team && team.length < 2) return res.status(400).json({ error: "il faut au moins deux personnes pour une réunion" });
+  const here = team ? team.map(x => x.id) : [character];
   const hard = !auto && dialogue.deep(recent), warm = !auto && !hard && dialogue.life(recent), wish = auto ? { out: [], in: [], full: [] } : presence.intent(userText, here, people);
   // Un oui (ou un non) juste après la proposition de la secrétaire : le serveur l'applique, elle l'annonce.
   const mem = game || company, free = !auto && !kspMod.pending() && !fly.pending(), acte = free && !equipe.pending(mem) && entreprise.pending(mem), plan = free && !entreprise.pending(mem) && here.includes("noemie") && equipe.pending(mem), actions = [];
@@ -602,7 +616,7 @@ app.post("/api/rp", async (req, res) => {
     if (mark && mark.unknown.length && !moves.in.length) reply += " Ah, pardon : je ne trouve personne de ce nom en poste.";
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
     try { if (after) addLine(mem, reply); else remember(mem, character, messages, reply, team && here); } catch (e) {}
-    res.json({ reply, actions, moves: { out: moves.out, in: moves.in }, next: next.map(x => x.id) });
+    res.json({ reply, character: p.id, actions, moves: { out: moves.out, in: moves.in }, next: next.map(x => x.id) });
   } catch (e) { res.status(502).json({ error: e.network ? e.message : "appel API échoué : " + e.message, detail: e.detail }); }
 });
 
