@@ -7,7 +7,7 @@ telles que le jeu les charge, modifications des mods comprises. Sans ce fichier,
 La traînée vient de deux fichiers du jeu : PartDatabase.cfg (forme de chaque pièce) et Physics.cfg.
 Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
-import json, os, re
+import json, os, re, time
 
 VERSION = 7   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
 CACHE = "ModuleManager.ConfigCache"
@@ -237,14 +237,21 @@ def mod_inventory(gamedata):
     }
 
 
-def signature(gamedata):
-    """Change quand les configurations chargées ou les manifestes de mods changent."""
+_manifest_cache = {"root": None, "at": 0.0, "value": ""}
+
+
+def _manifest_signature(gamedata, force=False):
+    """Parcourt les manifestes au plus toutes les 30 secondes, pas à chaque lecture KSP."""
+    now = time.monotonic()
+    root = os.path.abspath(gamedata)
+    if not force and _manifest_cache["root"] == root and now - _manifest_cache["at"] < 30:
+        return _manifest_cache["value"]
     versions = []
     try:
-        for root, _dirs, files in os.walk(gamedata):
+        for folder, _dirs, files in os.walk(gamedata):
             for fn in files:
                 if fn.lower().endswith(".version"):
-                    path = os.path.join(root, fn)
+                    path = os.path.join(folder, fn)
                     try:
                         st = os.stat(path)
                         rel = os.path.relpath(path, gamedata).replace("\\", "/")
@@ -253,7 +260,14 @@ def signature(gamedata):
                         continue
     except OSError:
         return ""
-    version_sig = "|".join(sorted(versions))
+    value = "|".join(sorted(versions))
+    _manifest_cache.update(root=root, at=now, value=value)
+    return value
+
+
+def signature(gamedata):
+    """Change quand les configurations chargées ou les manifestes de mods changent."""
+    version_sig = _manifest_signature(gamedata)
     try:
         st = os.stat(os.path.join(gamedata, CACHE))
         return "cache:%d:%d|versions:%s" % (st.st_mtime_ns, st.st_size, version_sig)
