@@ -880,6 +880,7 @@ function rpView(){
     <div class="rpwrite" id="rpwrite"${voiceKey&&!writing?" hidden":""}><textarea id="rpin" aria-label="Ton message" placeholder="Écris ici. Entrée pour envoyer, HRP: pour une remarque hors-jeu."></textarea><button class="rpbtn" data-a="send">Envoyer</button></div>
     <div class="rpfoot">
       <button class="rplink" data-a="writetoggle">Écrire</button>
+      <button class="rplink" data-a="minimize" aria-label="Réduire la conversation">Réduire</button>
       <button class="rplink" data-a="full" aria-expanded="${rpFull}">${rpFull?"Réduire":"Toute la conversation"}</button>
       <button class="rplink" data-a="back">${meet?"Changer les présents":"Changer de personne"}</button>
       ${rpFull&&rpChar.id==="noemie"?'<button class="rplink" data-a="rename">Renommer</button>':''}
@@ -892,6 +893,7 @@ function rpView(){
   const on=(a,f)=>{ const b=C.querySelector('[data-a="'+a+'"]'); if(b) b.onclick=f; };
   on("meet",()=>meet||empty?rpTalkTo("noemie"):rpMeet());
   on("full",()=>{ rpFull=!rpFull; rpView(); });
+  on("minimize",()=>rpCollapse());
   on("rename",()=>{ secEditName=secName(); secEditGender=(S.secretary&&S.secretary.gender)||"f"; secEditing=true; rpCollapse(); });
   on("back",()=>{ rpStopListen(); rpHands=false; rpPicker(); });
   on("forget",rpAskForget);
