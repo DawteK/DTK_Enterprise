@@ -110,6 +110,25 @@ test("Hélène consulte le scientifique en fuséologie et Noémie coordonne les 
   assert.match(h, /connaissances techniques fondamentales sur les pièces.*partagées par tous/);
 });
 
+test("routage : un employé ne reçoit pas l'historique privé de Noémie", async () => {
+  calls = []; ai = [say("Je vous écoute.")];
+  const j = await rp("noemie", [
+    { role: "user", content: "Noémie, garde cette information confidentielle : SECRET_NOEMIE_4821." },
+    { role: "assistant", content: "C'est noté." },
+    { role: "user", content: "Dimitri, explique-moi la poussée des moteurs." }
+  ]);
+  assert.equal(j.character, "dimitri");
+  assert.doesNotMatch(JSON.stringify(calls[0].messages), /SECRET_NOEMIE_4821/);
+  assert.match(JSON.stringify(calls[0].messages), /poussée des moteurs/);
+});
+test("routage : deux employés nommés déclenchent une clarification", async () => {
+  calls = [];
+  const j = await rp("noemie", [{ role: "user", content: "Dimitri et Hélène, donnez-moi votre avis." }]);
+  assert.equal(j.character, "noemie");
+  assert.equal(j.clarification, true);
+  assert.match(j.reply, /Dimitri.*Hélène|Hélène.*Dimitri/);
+  assert.equal(calls.length, 0);
+});
 test("routage : Noémie passe les questions métier au bon employé et conserve le bon historique", async () => {
   calls = []; ai = [say("Je vais laisser Dimitri vous répondre.")];
   const named = await rp("noemie", [{ role: "user", content: "Dimitri, explique-moi le fonctionnement des moteurs." }]);
