@@ -114,7 +114,7 @@
     pan.querySelectorAll("[data-pane]").forEach(x=>{ x.hidden=x.dataset.pane!==name; });
     pan.scrollTop=0;
   }
-  const head=(t,sub)=>`<div class="panHead"><div><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close>Fermer</button></div>`;
+  const head=(t,sub)=>`<div class="panHead"><div class="panTitle"><span class="panEyebrow">DTK ENTERPRISE · CENTRE DE CONTRÔLE</span><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close aria-label="Revenir au bureau">Retour au bureau</button></div>`;
   const off=()=>window.DTK_LOADING.waiting()?"Lecture de ta partie KSP…":"KSP n'est pas connecté. Lance le jeu et ouvre ta partie : tout se remplira ici.";
 
   /* ----- la mission : le contrat choisi, sinon le premier de la liste ----- */
