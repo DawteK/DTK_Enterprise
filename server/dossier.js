@@ -23,6 +23,7 @@ function keep(game, id, text) {
 function submit(game, id, index, summary) {
   const l = items(game, id), it = l[index - 1];
   if (!it || it.kind !== "tache" || it.status === "validated" || it.status === "submitted") return false;
+  if (!it.id) it.id = crypto.randomUUID(); // migration douce des anciennes tâches déjà enregistrées
   it.status = "submitted"; it.submittedAt = Date.now(); it.result = String(summary || "").trim().slice(0, 500);
   put(game, id, l); return true;
 }
