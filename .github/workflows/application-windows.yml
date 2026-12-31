@@ -1,4 +1,5 @@
-# Construit l'installateur Windows, l'installe sur un vrai Windows et joue un essai complet.
+# CI Windows hébergée : construit et installe l'application, puis exécute des tests de régression avec KSP et données synthétiques.
+# Le test d'acceptation avec le vrai KSP et la vraie sauvegarde du joueur se lance localement : app/build/ESSAI_KSP_REEL.md.
 # L'installateur est gardé 30 jours avec le résultat. Une version d'essai publique n'est créée que si le message
 # de l'envoi contient [publier], et seulement après la réussite de tous les essais.
 name: Application Windows
@@ -45,11 +46,11 @@ jobs:
           Get-ChildItem "$env:USERPROFILE\Desktop\*.lnk" | ForEach-Object Name
           "EXE=$exe" | Out-File $env:GITHUB_ENV -Append
           Get-Item "app\dist\*.exe" | Select-Object Name, Length
-      - name: Essai complet
+      - name: Régression complète (KSP synthétique et données de test)
         run: node app/build/essai.js "$EXE"
         shell: bash
         env: { CAPTURES: captures, ESSAI_CKAN: "1" }
-      - name: Installer par-dessus, application ouverte
+      - name: Réinstallation (profil de test synthétique)
         shell: pwsh
         run: |
           $env:DTK_TEST = "1"; $data = "$env:APPDATA\DTK Enterprise\donnees"
@@ -64,7 +65,7 @@ jobs:
         working-directory: app
         run: npx electron-builder --win nsis --x64 --publish never "-c.extraMetadata.version=99.0.0" "-c.directories.output=dist-essai"
         env: { CSC_IDENTITY_AUTO_DISCOVERY: "false" }
-      - name: Essai d'une vraie mise à jour
+      - name: Essai de mise à jour simulée (version 99.0.0)
         shell: bash
         run: node app/build/essai-maj.js "$EXE" app/dist-essai
         env: { CAPTURES: captures }
