@@ -18,6 +18,20 @@ npm --prefix app run python
 npm --prefix app run dist
 ```
 
+## Tester une mise à jour avant publication
+
+Chaque pull request destinée à `claude/application-windows` déclenche maintenant le workflow Windows complet, sans publier de version et sans remplacer la version publique.
+
+Après la réussite du workflow, télécharge l'artefact `DTK-Test-<SHA>` depuis **GitHub → Pull requests → la PR → Checks → Application Windows → Summary → Artifacts**. Il contient l'installateur Windows produit par ce commit. L'artefact est conservé 30 jours.
+
+Avant un essai sur ton ordinateur habituel, ferme DTK et copie le dossier de données :
+`%APPDATA%\DTK Enterprise\donnees`.
+L'installation d'essai utilise le même emplacement d'application et retrouve donc ces données ; cette copie permet de les restaurer si nécessaire. Pour un essai sans risque sur ta partie principale, utilise de préférence une sauvegarde KSP distincte.
+
+Après installation, démarre KSP et DTK sur la même sauvegarde, puis exécute le contrôle réel en lecture seule décrit dans [ESSAI_KSP_REEL.md](build/ESSAI_KSP_REEL.md). Ce contrôle local n'est pas remplacé par les tests synthétiques de GitHub Actions.
+
+Une PR ne crée jamais de préversion publique. La publication reste réservée à un envoi volontaire sur la branche de travail avec `[publier]`, et uniquement après succès du workflow.
+
 ## Le mod compilé
 
 `build/mod-ksp/DTKEnterprise.dll` est compilé depuis `mod/src`. Après chaque changement C#, lance `..\mod\build.ps1 -KspManaged "<KSP>\KSP_x64_Data\Managed"` depuis la racine du dépôt. Le script synchronise la DLL et écrit son manifeste de compilation. `build/python.js` vérifie le hash de la DLL, les sources et les deux fichiers `.version` avant tout packaging : un EXE ne peut donc plus embarquer silencieusement une DLL périmée.
