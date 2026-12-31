@@ -458,3 +458,6 @@ dialog.maj .rapTxt{ max-height:44vh; overflow:auto; margin:14px 0 0; padding:14p
 /* Activité quotidienne : état de présence, localisation de travail et horaires indicatifs. */
 .employeeLocation{font-size:11px;color:var(--accent)}.employeeSummary>div:nth-child(2) strong{color:var(--good,var(--accent))}
 @media(max-width:640px){.employeeSummary{flex-wrap:wrap;gap:10px}.employeeSummary p{flex-basis:100%}}
+
+.employeeScheduleLabel{font-size:10px;color:var(--dim);letter-spacing:.02em}
+.employeeSchedule{font-size:10px;padding:4px 7px;border:1px solid var(--line2);border-radius:6px;background:transparent;color:var(--dim)}
