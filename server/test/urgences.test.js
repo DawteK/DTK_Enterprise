@@ -9,7 +9,7 @@ const voiceMod = require("../voice");
 
 let fake, f, dir, base, srv, port;
 let ai = [], calls = {}, rt = {};           // ai : réponses successives de Claude ; rt : comportement de la voix
-const post = async (p, b) => { const r = await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.json(); };
+const post = async (p, b) => { const r = await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); const j = await r.json(); if (p === "/api/rp" && !r.ok) throw new Error("/api/rp " + r.status + ": " + (j.error || JSON.stringify(j))); return j; };
 const get = async p => (await fetch(base + p)).json();
 const use = (...names) => ({ stop_reason: "tool_use", content: names.map((n, i) => ({ type: "tool_use", id: "t" + i, name: n, input: n === "propose_flight" ? { action: "ascent", altitude_km: 120 } : {} })) });
 const say = t => ({ stop_reason: "end_turn", content: [{ type: "text", text: t }] });
