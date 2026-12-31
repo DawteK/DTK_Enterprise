@@ -54,13 +54,15 @@ function inject(person, data) {
   const cache = inventory.modulemanager_cache === true
     ? "ModuleManager.ConfigCache est présent ; ses configurations fusionnées sont la meilleure référence des pièces chargées."
     : "ModuleManager.ConfigCache n'est pas confirmé ; les fichiers .cfg ne prouvent pas à eux seuls la configuration finale chargée.";
-  const modContext = (mods && mods.length
-    ? "Mods identifiés par manifeste .version : " + mods.slice(0, 40).join(", ") + ". Cette liste peut être incomplète."
-    : "Aucun mod tiers n'est identifié par manifeste .version dans les relevés reçus.") +
-    (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache +
-    " N'infère jamais la présence d'un mod à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
+  const modContext = inventory.available === true
+    ? (mods && mods.length
+      ? "Mods identifiés par manifeste .version : " + mods.slice(0, 40).join(", ") + ". Cette liste peut être incomplète."
+      : "Aucun mod tiers n'est identifié par manifeste .version ; cela n'exclut pas les mods dépourvus de manifeste.")
+      + (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache
+    : "L'inventaire des mods n'a pas été reçu ou l'index des pièces est encore en construction : ne conclus rien sur les mods installés.";
+  const provenance = " N'infère jamais la présence d'un mod à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
   return "\n\n[CONNAISSANCES KSP 1 — SOCLE COMMUN À TOUT LE PERSONNEL : " +
-    COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext +
+    COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
     " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce/mod doivent être confirmés par les données de la version et de la partie en cours.]";
 }
 
