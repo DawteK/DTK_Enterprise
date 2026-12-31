@@ -64,7 +64,17 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
     radial-gradient(ellipse at 78% -10%,rgba(52,88,116,.15),transparent 44%),
     var(--bg);
 }
-#app>.scene{display:none!important}
+#app>.scene{
+  position:absolute!important;
+  inset:0!important;
+  z-index:0;
+  display:block!important;
+  overflow:hidden;
+  opacity:0;
+  pointer-events:none;
+  visibility:visible!important;
+  contain:layout paint;
+}
 #app .sidebar{
   grid-column:1;
   grid-row:1;
@@ -220,6 +230,7 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   grid-column:2;
   grid-row:1;
   position:relative;
+  z-index:1;
   display:grid;
   grid-template-rows:auto auto minmax(0,1fr);
   min-width:0;
