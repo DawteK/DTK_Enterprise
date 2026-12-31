@@ -238,12 +238,27 @@ def mod_inventory(gamedata):
 
 
 def signature(gamedata):
-    """Change quand il faut relire les pièces : cache de Module Manager réécrit, ou mod ajouté."""
+    """Change quand les configurations chargées ou les manifestes de mods changent."""
+    versions = []
+    try:
+        for root, _dirs, files in os.walk(gamedata):
+            for fn in files:
+                if fn.lower().endswith(".version"):
+                    path = os.path.join(root, fn)
+                    try:
+                        st = os.stat(path)
+                        rel = os.path.relpath(path, gamedata).replace("\\", "/")
+                        versions.append("%s:%d:%d" % (rel, st.st_mtime_ns, st.st_size))
+                    except OSError:
+                        continue
+    except OSError:
+        return ""
+    version_sig = "|".join(sorted(versions))
     try:
         st = os.stat(os.path.join(gamedata, CACHE))
-        return "cache:%d:%d" % (st.st_mtime, st.st_size)
+        return "cache:%d:%d|versions:%s" % (st.st_mtime_ns, st.st_size, version_sig)
     except OSError:
-        try: return "fichiers:" + ",".join(sorted(os.listdir(gamedata)))
+        try: return "fichiers:" + ",".join(sorted(os.listdir(gamedata))) + "|versions:" + version_sig
         except OSError: return ""
 
 
