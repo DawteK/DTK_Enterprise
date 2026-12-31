@@ -90,10 +90,38 @@ function scale(d) {
   if (r === false) return "\n\n[NOTRE PLANÈTE : Kerbin. L'atmosphère finit à 70 km, et l'orbite basse demande environ 3 400 m/s de Δv.]";
   return "\n\n[NOTRE PLANÈTE : mesures pas encore reçues. Ne donne ni altitude d'espace ni Δv d'orbite tant que tu ne la connais pas : dis qu'il faut vérifier.]";
 }
+function collaboration(p, people) {
+  const others = people.filter(x => x.id !== p.id && !x.visitor);
+  const describe = x => first(x) + " (" + (x.role || domain(x)) + " ; " + domain(x) + (x.skills && x.skills.length ? " ; compétences : " + x.skills.join(", ") : "") + ")";
+  const roster = others.map(describe).join(" ; ");
+  const norm = x => plain([x.id, x.role, x.dept, x.domaine, (x.skills || []).join(" ")].join(" ")).toLowerCase();
+  const expert = re => others.find(x => re.test(norm(x)));
+  const fus = expert(/fuseolog|scientifique.*fuse|science.*fuse|rocket science|ingenieur.*fuse/);
+  const propulsion = expert(/propulsion|moteur|ergol/), structure = expert(/structure|reservoir|etage/);
+  const trajectory = expert(/dynamique de vol|guidage|trajectoire|orbite/), recovery = expert(/recuperation|parachute|rentree/);
+  let routes = [];
+  if (p.id === "helene") {
+    if (fus) routes.push("analyse scientifique et fuséologie complète : " + first(fus));
+    if (propulsion) routes.push("moteurs, poussée et ergols : " + first(propulsion));
+    if (structure) routes.push("structures, réservoirs et étagement : " + first(structure));
+    if (trajectory) routes.push("trajectoire et performances orbitales : " + first(trajectory));
+    if (recovery) routes.push("récupération, parachutes et rentrée : " + first(recovery));
+  } else if (p.id === "noemie") {
+    routes.push("tu coordonnes les spécialistes utiles selon le besoin, tu leur transmets la demande du directeur et tu rapportes leurs réponses ; ne fais pas porter au directeur les démarches internes.");
+  } else {
+    if (p.id === "dimitri" && structure) routes.push("intégration mécanique et étagement : " + first(structure));
+    if (p.id === "sofia" && trajectory) routes.push("trajectoire et fenêtres de tir : " + first(trajectory));
+    if (p.id === "rafael" && fus) routes.push("analyse thermique et fuséologie : " + first(fus));
+  }
+  return "\\n\\n[TRAVAIL EN ÉQUIPE : vous formez une seule entreprise, pas des assistants isolés. Les connaissances techniques fondamentales sur les pièces, leur fonction, leur montage et les systèmes de fusée sont partagées par tous ; ton expertise personnelle reste plus profonde dans ton métier. Tu connais les compétences de tes collègues : " + roster + "." +
+    (routes.length ? " Pour cette fonction, sollicite en priorité : " + routes.join(" ; ") + "." : "") +
+    " Ne réponds pas au-delà de ta compétence quand un spécialiste peut fiabiliser la réponse. Si une question nécessite une expertise complémentaire, appelle réellement le collègue compétent avec l'outil transmettre, en lui donnant le contexte, les données et une question précise ; attends sa réponse, puis synthétise-la en indiquant qui a contribué. Ne te contente pas de dire au directeur de lui demander lui-même. Si le collègue doit examiner un élément ou participer à une discussion en personne, fais-le venir avec [entre Prénom]. Ne sollicite pas toute l'équipe : uniquement les métiers utiles, et seulement quand leur contribution apporte quelque chose. En cas de désaccord technique, expose les hypothèses et fais arbitrer le directeur.]";
+}
 function inject(p, d, people, c) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
-  return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
+  return "\\n\\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
     " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce qu'en disent les relevés et nomme le collègue qui en saurait plus, sans parler à sa place." +
-    (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]";
+    (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + collaboration(p, people) +
+    " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]";
 }
 module.exports = { inject, facts, domain, craft, about, scale, BASES };
