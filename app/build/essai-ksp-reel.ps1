@@ -87,7 +87,7 @@ foreach ($required in @(
 # Exiger l'application installée, pas la version de développement.
 $dtkProcesses = @(Get-CimInstance Win32_Process -Filter "Name='DTK Enterprise.exe'" | Where-Object { $_.ExecutablePath })
 if ($dtkProcesses.Count -eq 0) {
-    Stop-Test "DTK Enterprise.exe n'est pas lancé. Ouvre l'application installée 0.10.0."
+    Stop-Test "DTK Enterprise.exe n'est pas lancé. Ouvre l'application installée issue du paquet que tu veux valider."
 }
 $dtkExe = Full-Path $dtkProcesses[0].ExecutablePath
 $packagedDll = Join-Path (Split-Path -Parent $dtkExe) "resources\mod-ksp\mod\DTKEnterprise.dll"

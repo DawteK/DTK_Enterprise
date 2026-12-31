@@ -1,7 +1,7 @@
 "use strict";
 /*
  Mise à jour depuis les versions d'essai publiées sur GitHub (dépôt public).
- L'application cherche au lancement puis toutes les six heures et télécharge automatiquement. L'installation attend le clic du joueur.
+ L'application cherche au lancement puis toutes les six heures, télécharge automatiquement et installe la mise à jour à la fermeture de DTK. Le joueur peut aussi demander un redémarrage immédiat.
  L'installateur est vérifié (empreinte SHA-512) avant d'être lancé. Les données du joueur sont ailleurs : elles restent.
 */
 const SOON = 6 * 60 * 60 * 1000;
@@ -12,7 +12,7 @@ function start({ version, feed, log, tell }) {
   const set = p => { s = Object.assign({}, s, p); tell(s); };
   tell(s);
   const { autoUpdater: u } = require("electron-updater");
-  u.logger = null; u.autoDownload = true; u.autoInstallOnAppQuit = false; u.allowPrerelease = true; u.allowDowngrade = false;
+  u.logger = null; u.autoDownload = true; u.autoInstallOnAppQuit = true; u.allowPrerelease = true; u.allowDowngrade = false;
   if (feed) u.setFeedURL({ provider: "generic", url: feed });
   u.on("update-available", i => set({ etat: "dispo", nouvelle: i.version, notes: lines(i.releaseNotes), erreur: "" }));
   u.on("update-not-available", () => set({ etat: "a-jour", nouvelle: "", notes: [], erreur: "" }));

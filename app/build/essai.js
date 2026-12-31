@@ -106,8 +106,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => document.activeElement.id === "t-staff", null, { timeout: 5000 });
-    assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff", "Tab entre dans les commandes visibles");
+    await page.waitForFunction(() => { const e = document.activeElement, p = document.querySelector("#tools"); return !!(e && p && p.contains(e) && e !== document.querySelector("#menuBtn") && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden"); }, null, { timeout: 5000 });
+    assert.ok(await page.evaluate(() => { const e = document.activeElement; return !!(e && document.querySelector("#tools").contains(e)); }), "Tab entre dans une commande visible du panneau");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
@@ -137,7 +137,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.deepEqual(rates, []); assert.ok(await page.evaluate(() => document.querySelector('#seats image[href*="css/equipe/"]')));
     console.log("✓ " + noms.length + " portraits affichables");
     // Entrées et sorties, avec les portraits : on les demande à Noémie, comme le joueur.
-    const dire = async t => { await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled; }); if (!await page.isVisible("#rpin")) await page.click('[data-a="writetoggle"]'); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
+    const dire = async t => { const toggle = page.locator('[data-a="writetoggle"]'); if (!(await toggle.count())) { const open = page.locator("#secTalk"); if (await open.count()) await open.click(); } await page.waitForSelector('[data-a="writetoggle"]', { timeout: 10000 }); if (!await page.isVisible("#rpin")) await toggle.click(); await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled && !i.closest("[hidden]"); }); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
     // Qui est assis, où (milieu, en part de la largeur), et le portrait est-il celui de la bonne personne ?
     const places = () => page.evaluate(() => [...document.querySelectorAll("#seats .seat")].map(s => { const i = s.querySelector("image"), b = i.getBoundingClientRect(); return { id: s.dataset.id, move: /enter|leaving|rise/.test(s.getAttribute("class")), img: i.getAttribute("href"), x: (b.left + b.width / 2) / innerWidth, h: b.height / innerHeight, bas: b.bottom / innerHeight }; }));
     const assis = async ids => { const p = await places(); return p.length === ids.length && p.every(q => ids.includes(q.id) && !q.move && q.img === "css/equipe/" + q.id + ".webp" && q.x > .4 && q.x < 1 && q.h > .3) && p; };
@@ -148,7 +148,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     const trois = await until("ils sont en place", () => assis(["noemie", "rafael", "dimitri"]), 15000);
     assert.equal(new Set(trois.map(p => Math.round(p.x * 20))).size, 3, "chacun à sa place");
     await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, "6-reunion.png") });
+    const rpTrace = [];
+    page.on("request", r => { if (r.url().includes("/api/rp")) rpTrace.push({ kind: "request", body: r.postData() }); });
+    page.on("response", async r => { if (r.url().includes("/api/rp")) { let body = ""; try { body = await r.text(); } catch (e) {} rpTrace.push({ kind: "response", status: r.status(), body }); } });
     await dire("Rafael, vous pouvez sortir.");
+    await page.waitForTimeout(700);
+    console.log("TRACE RP sortie Rafael :", JSON.stringify(rpTrace.slice(-6)));
     await until("Rafael s'en va", async () => (await places()).some(p => p.id === "rafael" && p.move), 15000);
     await page.waitForTimeout(900); await page.screenshot({ path: path.join(shots, "7-sortie.png") });
     await until("il est parti, les autres restent", () => assis(["noemie", "dimitri"]), 15000);

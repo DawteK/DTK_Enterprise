@@ -9,7 +9,7 @@ const voiceMod = require("../voice");
 
 let fake, f, dir, base, srv, port;
 let ai = [], calls = {}, rt = {};           // ai : réponses successives de Claude ; rt : comportement de la voix
-const post = async (p, b) => { const r = await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.json(); };
+const post = async (p, b) => { const r = await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); const j = await r.json(); if (p === "/api/rp" && !r.ok) throw new Error("/api/rp " + r.status + ": " + (j.error || JSON.stringify(j))); return j; };
 const get = async p => (await fetch(base + p)).json();
 const use = (...names) => ({ stop_reason: "tool_use", content: names.map((n, i) => ({ type: "tool_use", id: "t" + i, name: n, input: n === "propose_flight" ? { action: "ascent", altitude_km: 120 } : {} })) });
 const say = t => ({ stop_reason: "end_turn", content: [{ type: "text", text: t }] });
@@ -81,6 +81,13 @@ before(async () => {
 after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 beforeEach(async () => { ai = []; calls = {}; rt = {}; await post("/api/ksp/saves", { root: "/k", saves: [], calc: fake.address().port }); });
 
+test("présence : une personne invitée en réunion peut ensuite quitter le bureau", async () => {
+  ai = [say("Bien.")];
+  const j = await post("/api/rp", { character: "reunion", people: ["noemie", "rafael", "dimitri"], messages: [{ role: "user", content: "Rafael, vous pouvez sortir." }], company: "C", game: "g" });
+  assert.deepEqual(j.moves.out, ["rafael"]);
+  assert.deepEqual(j.moves.in, []);
+  assert.equal(j.character, "rafael");
+});
 test("vol : l'IA ne peut pas proposer et lancer dans la même réponse", async () => {
   ai = [use("propose_flight", "confirm_flight"), say("ok")];
   await rp("rafael", "oui, vas-y, mets-nous en orbite");

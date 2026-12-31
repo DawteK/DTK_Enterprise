@@ -32,6 +32,7 @@ const LEAVE = new RegExp("\\b(" + [
   "va t en", "allez vous en", "va y tu peux", "filez?(?= |$)(?! moi| nous)", "laissez? nous(?! (voir|faire|le|la|les|un|une))", "laissez? moi(?= seule?\\b| tranquille| travailler|$)",
   "quittez? (la piece|la salle|la reunion|le bureau|mon bureau)", "retournez? (a|au|travailler|bosser)( ton| votre)?( poste| travail| bureau| atelier)?$",
   "(peux|pouvez|pourriez|pourrais|peut|peuvent|dois|devez|doit|doivent) (tu |vous )?(maintenant |tous |toutes )*" + GO + "(?! (sur|avec|du|d un|une|la fusee))",
+  "(tu |vous )+(peux|pouvez|pourrais|pourriez|dois|devez|peut|peuvent) (maintenant )*" + GO + "(?! (sur|avec|du|d un|une|la fusee))",
   "de " + GO, "(fais|faites|fait)( le| la| les)? (sortir|partir)", "raccompagn\\w*", "que \\w+( \\w+)? (sorte|parte|s en aille)", "vous etes libres?", "tu es libre"
 ].join("|") + ")");
 const ENTER = /\b((?<!\b(m|t|s|je) )(appell?e[rz]?|appeler)(?! (la|le|un|une) )|convoqu\w+|(fais|faites|faire)( le| la| les| moi)? (venir|entrer|monter)|(va|allez|aller) (me |nous )?chercher|amen\w+|ramen\w+|invit\w+|reuni(s|ssez|r)|rassembl\w+|(veux|voudrais|aimerais|souhaite) (voir|parler|une reunion)|de (venir|passer|nous rejoindre|me rejoindre|monter|entrer|revenir)|viens|venez|revien[st]|revenez|rejoins|rejoignez|entrez|organise\w* une reunion)\b/;
@@ -66,15 +67,34 @@ function intent(text, here, people) {
   const ids = t => find(t, people);
   for (const o of orders(text)) {
     const p = plain(o); if (!p) continue;
-    if (/\breste(z|nt)?\b/.test(p) && !NO.test(p) && !LEAVE.test(p)) { ids(o).forEach(id => stay.add(id)); continue; }
+    if (/\breste(z|nt)?\b/.test(p) && !NO.test(p) && !LEAVE.test(p)) {
+      const named = ids(o);
+      if (/\bles autres\b/.test(p)) here.filter(id => !out.has(id)).forEach(id => stay.add(id));
+      else named.forEach(id => stay.add(id));
+      continue;
+    }
     if (NOT_NOW.test(p) || NO.test(p)) continue;
-    if (LEAVE.test(p) && !(THING.test(p) && !/\b(sortez|partez|sors|laissez? nous|laissez? moi)\b/.test(p))) {
+    if (LEAVE.test(p) && !(THING.test(p) && !/\b(laissez? nous|laissez? moi)\b/.test(p))) {
       const st = p.match(STAY), kept = st ? ids(st[2]) : [];
       kept.forEach(id => { stay.add(id); if (!here.includes(id)) inn.add(id); });
       const rest = st ? p.slice(0, st.index) : p;
       let who = ids(DELEGATE.test(rest) ? after(rest, DELEGATE) : rest);
       const others = /\bles autres\b/.test(rest);
-      if (others || ALL.test(rest) || kept.length) { if (others) who.forEach(id => stay.add(id)); who = here.slice(); }
+      if (others) {
+        // Deux constructions distinctes :
+        // « Rafael, vous pouvez sortir, les autres restent » : Rafael sort.
+        // « Hélène reste, les autres peuvent partir » : tout le monde sauf Hélène sort.
+        const tail = rest.slice(rest.indexOf("les autres"));
+        const tailOrdersLeave = LEAVE.test(tail) && !/\b(reste|restent|restez)\b/.test(tail);
+        if (tailOrdersLeave) {
+          const beforeOthers = rest.slice(0, rest.indexOf("les autres"));
+          const namedStay = ids(beforeOthers);
+          namedStay.forEach(id => stay.add(id));
+          who = here.filter(id => !namedStay.includes(id));
+        } else if (who.length) {
+          here.filter(id => !who.includes(id)).forEach(id => stay.add(id));
+        } else who = here.slice();
+      } else if (ALL.test(rest) || kept.length) who = here.slice();
       else if (!who.length && !DELEGATE.test(rest)) {
         if (here.length === 1) who = here.slice();
         else if (/\b(sortez|partez|allez vous en|filez|vous pouvez|laissez? moi|vous etes libres?)\b/.test(rest)) who = here.slice();

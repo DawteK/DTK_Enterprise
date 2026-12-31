@@ -4,7 +4,7 @@ const test = require("node:test"), { before, after } = test, assert = require("n
 const { deep, DEEP, RULES, whole, join, history, rest, pause } = require("../dialogue");
 let fake, dir, srv, base, ai = [], calls = [];
 const say = (t, stop) => ({ stop_reason: stop || "end_turn", content: [{ type: "text", text: t }] });
-const rp = async (character, messages, more) => (await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages, company: "C", game: "d", colleagues: ["noemie", "helene", "dimitri"] }, more)) })).json();
+const rp = async (character, messages, more) => { const r = await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages, company: "C", game: "d", colleagues: ["noemie", "helene", "dimitri"] }, more)) }); const j = await r.json(); if (!r.ok && !(r.status === 502 && /Claude n.a pas voulu répondre/.test(j.error || ""))) throw new Error("/api/rp " + r.status + ": " + (j.error || JSON.stringify(j))); return j; };
 const talk = [{ role: "assistant", content: "Je peux faire venir Hélène." }, { role: "user", content: "Pourquoi vous la feriez venir ?" }];
 before(async () => {
   fake = http.createServer((q, r) => { let b = ""; q.on("data", x => b += x); q.on("end", () => { calls.push(JSON.parse(b)); r.end(JSON.stringify(ai.shift() || say("Bien."))); }); });
@@ -110,4 +110,40 @@ test("Hélène consulte le scientifique en fuséologie et Noémie coordonne les 
   assert.match(h, /connaissances techniques fondamentales sur les pièces.*partagées par tous/);
 });
 
+test("routage : un employé ne reçoit pas l'historique privé de Noémie", async () => {
+  calls = []; ai = [say("Je vous écoute.")];
+  const j = await rp("noemie", [
+    { role: "user", content: "Noémie, garde cette information confidentielle : SECRET_NOEMIE_4821." },
+    { role: "assistant", content: "C'est noté." },
+    { role: "user", content: "Dimitri, explique-moi la poussée des moteurs." }
+  ]);
+  assert.equal(j.character, "dimitri");
+  assert.doesNotMatch(JSON.stringify(calls[0].messages), /SECRET_NOEMIE_4821/);
+  assert.match(JSON.stringify(calls[0].messages), /poussée des moteurs/);
+});
+test("routage : deux employés nommés déclenchent une clarification", async () => {
+  calls = [];
+  const j = await rp("noemie", [{ role: "user", content: "Dimitri et Hélène, donnez-moi votre avis." }]);
+  assert.equal(j.character, "noemie");
+  assert.equal(j.clarification, true);
+  assert.match(j.reply, /Dimitri.*Hélène|Hélène.*Dimitri/);
+  assert.equal(calls.length, 0);
+});
+test("routage : Noémie passe les questions métier au bon employé et conserve le bon historique", async () => {
+  calls = []; ai = [say("Je vais laisser Dimitri vous répondre.")];
+  const named = await rp("noemie", [{ role: "user", content: "Dimitri, explique-moi le fonctionnement des moteurs." }]);
+  assert.equal(named.character, "dimitri");
+  assert.match(calls[0].system, /^Tu es Dimitri/);
+  assert.equal(named.reply, "Je vais laisser Dimitri vous répondre.");
+
+  calls = []; ai = [say("Pour la propulsion, je recommande le moteur adapté à la charge.")];
+  const inferred = await rp("noemie", [{ role: "user", content: "Quel moteur choisir ?" }]);
+  assert.equal(inferred.character, "dimitri");
+  assert.match(calls[0].system, /^Tu es Dimitri/);
+
+  calls = []; ai = [say("Bonjour, monsieur le directeur.")];
+  const general = await rp("noemie", [{ role: "user", content: "Bonjour Noémie." }]);
+  assert.equal(general.character, "noemie");
+  assert.match(calls[0].system, /^Tu es Noémie/);
+});
 test("une réponse refusée par Claude se dit clairement", async () => { ai = [{ stop_reason: "refusal", content: [] }]; assert.match((await rp("helene", talk)).error, /autrement/); });

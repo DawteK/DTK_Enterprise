@@ -6,7 +6,7 @@ let fake, dir, srv, base, ai = [], calls = [], crew = ["noemie", "helene", "dimi
 const say = t => ({ stop_reason: "end_turn", content: [{ type: "text", text: t }] });
 const use = (name, input) => ({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name, input }] });
 const post = async (p, b) => (await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json();
-const rp = (character, text, more) => { calls = []; return post("/api/rp", Object.assign({ character, messages: [{ role: "user", content: text }], company: "C", director: "Esteban", game: "a", secretaryName: "Natacha Roy", colleagues: crew }, more)); };
+const rp = async (character, text, more) => { calls = []; const r = await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages: [{ role: "user", content: text }], company: "C", director: "Esteban", game: "a", secretaryName: "Natacha Roy", colleagues: crew }, more)) }); const j = await r.json(); if (!r.ok) throw new Error("/api/rp " + r.status + ": " + (j.error || JSON.stringify(j))); return j; };
 const text = c => typeof c.system === "string" ? c.system : c.system.map(x => x.text).join(""), told = () => JSON.stringify(calls[1].messages.at(-1));
 const firm = async (game = "a") => (await fetch(base + "/api/entreprise?game=" + game + "&director=Esteban&secretary=Natacha%20Roy")).json();
 const DEAL = { objet: "Cession de 5 % des parts à Natacha", clauses: ["Esteban cède 5 % de l'entreprise à Natacha.", "Elle garde son poste."], parts: { a: "Natacha", pourcentage: 5 }, raison: "sa loyauté" };

@@ -24,7 +24,7 @@ Le script ne lance pas KSP, n'installe aucun mod, n'appelle aucune API d'écritu
 
 ## Procédure
 
-1. Lance DTK Enterprise 0.10.0.
+1. Lance DTK Enterprise, dans la version du paquet que tu veux valider.
 2. Lance ton installation habituelle de Kerbal Space Program.
 3. Charge la sauvegarde que tu veux tester.
 4. Vérifie que DTK suit exactement cette même sauvegarde.
