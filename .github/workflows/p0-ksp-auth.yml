@@ -20,5 +20,9 @@ jobs:
         run: python -m unittest discover -s ksp-bridge/tests -p "test_dtkmod_auth.py"
       - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
         with: { node-version: 24 }
+      - name: Tests du client Node vers le mod KSP
+        run: |
+          npm --prefix server ci
+          npm --prefix server test
       - name: Vérification syntaxique du lanceur Electron
         run: node --check app/main.js
