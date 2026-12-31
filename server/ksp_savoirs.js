@@ -32,7 +32,7 @@ const SPECIAL = {
   ingrid: "Qualité et sécurité : revue indépendante, modes de défaillance, marges, équipage, redondance, critères go/no-go et essais non habités. Signaler clairement les risques bloquants et les limites des calculs.",
   soren: "Charge utile et satellites : masse et intégration, instruments, antennes, batteries, panneaux, générateurs, contrôle d'attitude, orbite cible et contraintes de mission.",
   priya: "Télécommunications : antennes, puissance, portée, relais, ligne de vue, CommNet, couverture et disponibilité du contrôle selon la difficulté et les options de carrière.",
-  marco: "Données et mods : versions, installation, dépendances, ModuleManager, GameData et ModuleManager.ConfigCache. Distinguer données de la simulation, données du pont et données propres aux mods ; ne jamais supposer qu'une configuration est chargée sans preuve.",
+  marco: "Données et équipements additionnels : versions, installation, dépendances, ModuleManager, GameData et ModuleManager.ConfigCache. Distinguer données de la simulation, données du pont et données propres aux équipements additionnels ; ne jamais supposer qu'une configuration est chargée sans preuve.",
   lea: "Économie de carrière : coûts des pièces, bâtiments, contrats, récompenses, fonds, réputation, science et conséquences financières d'un échec. Vérifier les montants et les objectifs dans la sauvegarde.",
   sofia: "Préparation des opérations : assemblage, transfert au pas de tir, séquence d'étages, équipage, contrôle des systèmes et critères go/no-go avant lancement.",
   amara: "Direction de vol : télémétrie, états du véhicule, trajectoire, marges, décisions en temps réel, procédures d'abort et coordination du contrôle de mission.",
@@ -57,13 +57,13 @@ function inject(person, data) {
   const modContext = inventory.available === true
     ? (mods && mods.length
       ? "Équipements additionnels identifiés par manifeste .version : " + mods.slice(0, 40).join(", ") + ". Cette liste peut être incomplète."
-      : "Aucun équipement additionnel n'est identifié par manifeste .version ; cela n'exclut pas les mods dépourvus de manifeste.")
+      : "Aucun équipement additionnel n'est identifié par manifeste .version ; cela n'exclut pas les extensions dépourvues de manifeste.")
       + (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache
-    : "L'inventaire des mods n'a pas été reçu ou l'index des pièces est encore en construction : ne conclus rien sur les mods installés.";
+    : "L'inventaire des équipements additionnels n'a pas été reçu ou l'index des pièces est encore en construction : ne conclus rien sur les équipements additionnels installés.";
   const provenance = " N'infère jamais la présence d'un équipement additionnel à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
   return "\n\n[CONNAISSANCES DU CENTRE SPATIAL — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
-    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce/mod doivent être confirmés par les données de la version et de la partie en cours.]";
+    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et de la partie en cours.]";
 }
 
 module.exports = { COMMON, SPECIAL, inject };
