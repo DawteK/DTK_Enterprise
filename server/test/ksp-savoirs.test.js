@@ -38,9 +38,14 @@ test("les mods ne sont cités que s'ils sont présents dans les relevés", () =>
 test("les relevés de mods distinguent les manifestes et le cache chargé", () => {
   const prompt = savoirs.inject({ id: "marco" }, {
     mods: ["MechJeb2 2.14.3"],
-    mod_inventory: { official: ["KSP de base"], modulemanager_cache: true }
+    mod_inventory: { available: true, official: ["KSP de base"], modulemanager_cache: true }
   });
   assert.match(prompt, /MechJeb2 2.14.3/);
   assert.match(prompt, /ModuleManager.ConfigCache est présent/);
   assert.match(prompt, /KSP de base/);
+});
+
+test("un index absent ne permet pas d'affirmer qu'aucun mod n'est installé", () => {
+  const prompt = savoirs.inject({ id: "marco" }, { mod_inventory: { available: false } });
+  assert.match(prompt, /l'index des pièces est encore en construction/);
 });
