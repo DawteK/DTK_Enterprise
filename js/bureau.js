@@ -380,7 +380,7 @@
           <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus">${esc(status)}</span></span>
           <span class="employeeRole">${esc(role)}</span>
           <span class="employeeDept">${esc(department)}</span>
-          ${p.boss? `<span class="employeeMeta">Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}
+          ${p.boss&&seedById(p.boss)? `<span class="employeeMeta">Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}
           ${task?`<span class="employeeTask">${esc(task)}</span>`:""}
           ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span>${esc(x)}</span>`).join("")}</span>`:""}
         </span>
