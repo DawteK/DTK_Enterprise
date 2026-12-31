@@ -545,7 +545,17 @@ app.post("/api/rp", async (req, res) => {
 
 // L'équipe : qui fait quoi, et la proposition en attente.
 app.get("/api/equipe", (req, res) => res.json({ action: equipe.status() }));
-app.get("/api/equipe/taches", (req, res) => res.json({ taches: Object.fromEntries(staff().people.map(p => [p.id, equipe.work(req.query.game, p.id).map(x => x.text)]).filter(x => x[1].length)) }));
+app.get("/api/equipe/taches", (req, res) => {
+  const people = staff().people, game = req.query.game || "";
+  const details = Object.fromEntries(people.map(p => [p.id, equipe.work(game, p.id).map(x => ({ id: x.id, text: x.text, status: x.status || "assigned", result: x.result || "", submittedAt: x.submittedAt || null, review: x.review || "" }))]).filter(x => x[1].length));
+  res.json({ taches: Object.fromEntries(Object.entries(details).map(([id, list]) => [id, list.map(x => x.text)])), details });
+});
+app.post("/api/equipe/taches/review", (req, res) => {
+  const b = req.body || {}, game = String(b.game || ""), employee = String(b.employee || ""), task = String(b.task || "");
+  if (!employee || !task || typeof b.approved !== "boolean") return res.status(400).json({ ok: false, msg: "Données de validation incomplètes." });
+  const result = equipe.reviewTask({ game, people: staff().people }, employee, task, b.approved, b.note, "directeur");
+  res.status(result.ok ? 200 : 409).json(result);
+});
 app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 
