@@ -245,7 +245,7 @@
   function drawStudy(){
     const box=$("study"), s=studies[pickStudy]; window.DTK_STUDY_DATA=s||null; if(!s) return put(box,`<p class="note big">Demande à Noémie ou à un ingénieur ce que donnerait une fusée, par exemple une capsule Mk1 sur un RT-5. Son étude s'affichera ici.</p>`);
     const g=s.goal?(s.alt&&(s.alt[0]==null||s.alt[0]>=s.goal*1000)?"oui":s.alt&&(s.alt[1]==null||s.alt[1]>=s.goal*1000)?"limite":"non"):s.space, what=s.goal?`${nd(s.goal,0)} km`:"l'espace";
-    const orbit=s.dv>=s.orbit, verdict=!s.stages.length||!s.lifts?["hot","Elle ne décolle pas."]:orbit?["good","Assez de delta-v pour l'orbite, avec un vol bien piloté."]:g==="oui"?["good",`Elle atteint ${what}, selon l'estimation.`]:g==="limite"?["hot",`Pour ${what}, c'est juste : sans marge.`]:["hot",`Elle n'atteint pas ${what}.`];
+    const orbit=s.dv>=s.orbit, verdict=!s.stages.length||!s.lifts?["hot","Elle ne décolle pas."]:orbit?["hot","Budget de delta-v théorique suffisant, mais insertion orbitale non simulée."]:g==="oui"?["good",`Elle atteint ${what}, selon l'estimation.`]:g==="limite"?["hot",`Pour ${what}, c'est juste : sans marge.`]:["hot",`Elle n'atteint pas ${what}.`];
     const f=(t,v)=>`<div><dt>${t}</dt><dd>${v}</dd></div>`, curve=s.lifts&&s.track.length>1&&s.track_hi.length>1;
     const redraw=put(box,`<div class="studyHead"><h3 class="secHead">${esc(short(s.title))}</h3>${studies.length>1?`<div class="tabs">${studies.map((x,i)=>`<button data-s="${i}" aria-pressed="${i===pickStudy}">Version ${i+1}</button>`).join("")}</div>`:""}</div>
       <p class="verdict ${verdict[0]}">${verdict[1]}</p>
