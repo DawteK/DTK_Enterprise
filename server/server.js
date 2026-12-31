@@ -405,7 +405,7 @@ app.post("/api/rp", async (req, res) => {
     const normalized = presence.plain(userText).toLocaleLowerCase("fr");
     const direct = eligible.filter(x => {
       const first = presence.first(x).toLocaleLowerCase("fr");
-      return new RegExp("^\\s*" + first.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
+      return new RegExp("^\\s*" + first + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
     });
     let target = direct.length === 1 ? direct[0].id : null;
     if (direct.length > 1) {
