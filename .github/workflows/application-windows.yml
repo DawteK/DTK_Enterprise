@@ -106,11 +106,14 @@ jobs:
         run: |
           npx --prefix app asar list app/dist/win-unpacked/resources/app.asar | grep -v node_modules
           ls -A app/dist/win-unpacked/resources app/dist/win-unpacked/resources/ksp-bridge app/dist/win-unpacked/resources/mod-ksp/*
-      # Le fichier .exe tel quel, sans archive à décompresser. Seulement si l'essai a réussi.
+      # Le fichier .exe porte le SHA du commit : on peut identifier exactement la version testée.
+      - name: Préparer un installateur d'essai identifié par commit
+        shell: bash
+        run: cp app/dist/Installer-DTK-Enterprise.exe "app/dist/DTK-Test-${GITHUB_SHA}.exe"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           name: DTK-Test-${{ github.sha }}
-          path: app/dist/Installer-DTK-Enterprise.exe
+          path: app/dist/DTK-Test-${{ github.sha }}.exe
           archive: false
           retention-days: 30
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
