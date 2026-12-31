@@ -11,7 +11,7 @@ const expectedVersion = (() => {
   if (!process.env.DTK_APP) return "";
   try {
     const f = path.join(process.env.DTK_MOD_DIR || "", "mod", "DTKEnterprise.version");
-    const v = JSON.parse(fs.readFileSync(f, "utf8").replace(/^\\uFEFF/, "")).VERSION;
+    const v = JSON.parse(fs.readFileSync(f, "utf8").replace(/^\uFEFF/, "")).VERSION;
     if (![v.MAJOR, v.MINOR, v.PATCH].every(Number.isInteger)) return null;
     return [v.MAJOR, v.MINOR, v.PATCH].join(".");
   } catch (e) { return null; }
