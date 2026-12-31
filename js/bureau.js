@@ -199,7 +199,8 @@
     const redraw=put(box,`<div class="shop">
       <svg class="model" role="img" aria-label="Maquette de la fusée ${esc(sel.engine)}, ${nd(sel.h)} mètres sans la capsule" viewBox="${-half} ${-H-20} ${2*half} ${H+44}" preserveAspectRatio="xMidYMax meet"><path d="${lines}" stroke="#2c3e46" stroke-width="${half/110}"/>${DTK_ART.rocket(sel)}</svg>
       <div class="shopInfo">
-        <h3>Vitesse que chaque fusée peut gagner, en m/s</h3>
+        <h3>Comparatif de fusées d’essai — delta-v en m/s</h3>
+        <p class="note">Chaque barre représente une fusée différente, construite avec une capsule, un parachute, les réservoirs adaptés et un seul modèle de moteur. Ces valeurs ne s’additionnent pas : elles ne décrivent pas les étages de ta fusée actuelle. Pour analyser Noémie-1, ouvre l’onglet Simulation et demande l’analyse du vaisseau assemblé dans KSP.</p>
         <div class="bars"${g?` style="--n:${(g.need/max).toFixed(4)}"`:""}>${w.rockets.map((r,i)=>`<button data-i="${i}" aria-pressed="${r===sel}" title="${esc(r.engine)} : ${nf(r.dv)} m/s"><span class="bn">${esc(short(r.engine))}${r.locked?" <i>à débloquer</i>":""}</span><span class="bt"><span class="bf" style="width:${(r.dv/max*100).toFixed(1)}%"></span><b>${nf(r.dv)}</b></span></button>`).join("")}${g?'<span class="need" aria-hidden="true"></span>':""}</div>
         ${g?`<p class="note">Trait blanc : ${nf(g.need)} m/s, ${g.text}.</p>`:""}
         <p class="verdict ${ok&&!sel.locked?"good":"hot"}">${verdict}</p>
