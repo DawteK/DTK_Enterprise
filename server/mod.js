@@ -12,7 +12,7 @@ const MOD_URL = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
 function localModBase(value) {
   let u;
   try { u = new URL(value); } catch (_) { throw new Error("KSP_MOD_URL invalide : URL locale attendue."); }
-  const host = (u.hostname || "").toLowerCase().replace(/^\\[|\\]$/g, "");
+  const host = (u.hostname || "").toLowerCase().replace("[", "").replace("]", "");
   if (u.protocol !== "http:" || !["127.0.0.1", "::1", "localhost"].includes(host) ||
       u.username || u.password || u.search || u.hash || (u.pathname && u.pathname !== "/")) {
     throw new Error("KSP_MOD_URL refusée : le mod KSP doit rester accessible uniquement en local.");
