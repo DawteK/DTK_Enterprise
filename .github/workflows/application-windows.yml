@@ -25,6 +25,14 @@ jobs:
         with: { python-version: "3.12" }
       - run: npm --prefix server ci
       - run: npm --prefix app ci
+      - name: Vérifier la syntaxe du contrôle KSP réel
+        shell: pwsh
+        run: |
+          $tokens = $null
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile((Resolve-Path "app/build/essai-ksp-reel.ps1"), [ref]$tokens, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
+          Write-Host "Syntaxe PowerShell du contrôle KSP réel valide."
       - run: npm --prefix server test
       - run: npm --prefix app run python
       - run: app/build/ressources/python/python.exe -X utf8 -m unittest discover -s ksp-bridge/tests
