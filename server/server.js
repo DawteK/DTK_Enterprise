@@ -73,7 +73,19 @@ const lancement = require("./lancement"); // application Windows : préparer et 
 fly.setBlocked(() => !setup.bridgeOn() ? "le lien avec KSP n'est pas démarré (relance DTK)" : kspLink().open ? "KSP a ouvert une autre partie que celle de ce bureau" : kspLink().unlinked || kspLink().missing ? "ce bureau n'est relié à aucune sauvegarde KSP" : "");
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
-const wr = (f, o) => { try { fs.writeFileSync(f, JSON.stringify(o, null, 2)); } catch (e) {} };
+const wr = (f, o) => {
+  const tmp = f + ".tmp";
+  try {
+    fs.mkdirSync(path.dirname(f), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(o, null, 2));
+    fs.renameSync(tmp, f);
+    return true;
+  } catch (e) {
+    console.error("écriture impossible (" + path.basename(f) + ") : " + e.message);
+    try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+    return false;
+  }
+};
 const month = () => new Date().toISOString().slice(0, 7);
 
 // ---- Sauvegardes (par clé) ----
@@ -83,7 +95,9 @@ app.get("/api/save", (req, res) => {
 });
 app.post("/api/save", (req, res) => {
   const { key, data } = req.body || {}; if (!key) return res.status(400).json({ error: "clé requise" });
-  const db = rd(SAVES, {}); db[key] = data; wr(SAVES, db); res.json({ ok: true });
+  const db = rd(SAVES, {}); db[key] = data;
+  if (!wr(SAVES, db)) return res.status(500).json({ ok: false, error: "sauvegarde impossible" });
+  res.json({ ok: true });
 });
 
 reprise.routes(app);
@@ -99,11 +113,16 @@ function staff() {
   for (const id of Object.keys(local)) if (!db.people.some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
   return { people };
 }
-function saveStaff(f) { const local = rd(STAFF_LOCAL, {}); local[f.id] = Object.assign({}, local[f.id], f); wr(STAFF_LOCAL, local); }
+function saveStaff(f) {
+  const local = rd(STAFF_LOCAL, {});
+  local[f.id] = Object.assign({}, local[f.id], f);
+  return wr(STAFF_LOCAL, local);
+}
 app.get("/api/staff", (req, res) => res.json(staff()));
 app.post("/api/staff/:id", (req, res) => {
   const id = req.params.id;
-  saveStaff(Object.assign({}, req.body, { id })); res.json({ ok: true, people: staff().people.length });
+  if (!saveStaff(Object.assign({}, req.body, { id }))) return res.status(500).json({ ok: false, error: "personnel non enregistré" });
+  res.json({ ok: true, people: staff().people.length });
 });
 app.get("/api/competences", (req, res) => {
   const people = staff().people.filter(p => p.status !== "fired");
@@ -137,7 +156,7 @@ app.post("/api/game/enter", (req, res) => {
   const old = rd(STAFF_LOCAL, {}), local = {};
   if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
   for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
-  wr(STAFF_LOCAL, local);
+  if (!wr(STAFF_LOCAL, local)) return res.status(500).json({ ok: false, error: "personnel de la partie non enregistré" });
   setup.setChoice({ save, game: String(b.game || ""), mem: String(b.mem || b.game || "") });
   kspMod.expect(setup.expected());
   res.json({ ok: true });
