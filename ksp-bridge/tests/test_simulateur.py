@@ -75,7 +75,7 @@ class Etude(unittest.TestCase):
     def test_courbe_isp_valide(self):
         engine = partsindex.Node("MODULE")
         curve = partsindex.Node("atmosphereCurve")
-        curve.c.extend(["key = 1 250", "key = 0 320"])
+        curve.c.extend(["1 250", "0 320"])
         engine.c.append(curve)
         self.assertEqual(partsindex._curve(engine), [[0.0, 320.0], [1.0, 250.0]])
 
