@@ -206,7 +206,14 @@ def study(req, ctx):
     if s["stages"] and not s["orbit"] and not (goal and sim.reach(s["alt"][0], s["alt"][1], goal * 1000) == "oui"): out += _better(got, s, ctx, goal)
     out += notes + [source, _air(s)]
     title = " + ".join((f"{x['n']} × " if x["n"] > 1 else "") + x["p"]["title"] for x in got if x["p"].get("isp") or x["p"].get("cmd"))
-    return {"text": "\n".join(o for o in out if o), "view": view(title, s, [[x["p"]["title"], x["n"], sim.wet(x["p"], index.get("_dens") or {}) * x["n"]] for x in got], goal, notes)}
+    data = view(title, s, [[x["p"]["title"], x["n"], sim.wet(x["p"], index.get("_dens") or {}) * x["n"]] for x in got], goal, notes)
+    data["layout"] = []
+    for item in sim.stack(got):
+        p = item["p"]; resources = p.get("res") or {}
+        data["layout"].append({"title": p.get("title", "Pièce sans nom"), "count": item.get("n", 1), "mass": round(sim.wet(p, index.get("_dens") or {}, resources) * item.get("n", 1), 4), "side": bool(item.get("side")), "engine": bool(p.get("isp") or p.get("air") or p.get("engine_incomplete")), "command": bool(p.get("cmd")), "chute": bool(p.get("chute")), "resources": resources, "variant": bool(p.get("vary")), "air_breathing": bool(p.get("air")), "unknown_engine": bool(p.get("engine_incomplete"))})
+    data["layout_kind"] = "conceptual-stack"
+    data["layout_notice"] = "Assemblage conceptuel issu de la liste dictée ; aucune coordonnée KSP réelle n’est disponible."
+    return {"text": "\n".join(o for o in out if o), "view": data}
 
 
 def _chute(ctx):
@@ -263,18 +270,17 @@ def _open(which, ctx, goal, source):
     parts = sorted(([t, c, weight[t] * c] for t, c in count.items()), key=lambda x: -x[2])
     layout = []
     for i, item in enumerate(got["items"]):
-        p = item["p"]
-        resources = item.get("res") or p.get("res") or {}
-        layout.append({"id": i, "title": p.get("title", "Pièce sans nom"), "count": item.get("n", 1),
+        p = item["p"]; resources = item.get("res") or p.get("res") or {}
+        layout.append({"id": i, "instance": item.get("instance"), "title": p.get("title", "Pièce sans nom"), "count": item.get("n", 1),
                        "mass": round((sim.wet(p, ctx["index"].get("_dens") or {}, resources) + item.get("extra", 0)) * item.get("n", 1), 4),
-                       "side": bool(item.get("side")), "ign": item.get("ign"), "drop": item.get("drop"),
-                       "engine": bool(p.get("isp") or p.get("air") or p.get("engine_incomplete")),
-                       "command": bool(p.get("cmd")), "chute": bool(p.get("chute")),
+                       "side": bool(item.get("side")), "ign": item.get("ign"), "drop": item.get("drop"), "stage": item.get("stage", item.get("ign")),
+                       "engine": bool(p.get("isp") or p.get("air") or p.get("engine_incomplete")), "command": bool(p.get("cmd")), "chute": bool(p.get("chute")),
                        "resources": {str(k): round(float(v) * item.get("n", 1), 3) for k, v in resources.items()},
-                       "variant": bool(p.get("vary")), "unknown_engine": bool(p.get("engine_incomplete")),
-                       "air_breathing": bool(p.get("air"))})
+                       "variant": bool(p.get("vary")), "unknown_engine": bool(p.get("engine_incomplete")), "air_breathing": bool(p.get("air")),
+                       "position": item.get("position"), "rotation": item.get("rotation"), "attach_nodes": item.get("attach_nodes") or [],
+                       "surface_attach": item.get("surface_attach") or "", "links": item.get("links") or []})
     data = view(got["name"], s, parts, goal, notes)
     data["layout"] = layout
-    data["layout_kind"] = "attachment-order"
-    data["layout_notice"] = "Schéma d’inventaire selon l’ordre de parcours des attaches KSP. Les coordonnées géométriques exactes et les dimensions des pièces ne sont pas disponibles : les positions dessinées ne représentent pas un assemblage CAO."
+    data["layout_kind"] = "ksp-transforms" if any(x.get("position") for x in layout) else "attachment-order"
+    data["layout_notice"] = ("Positions et connexions issues du fichier KSP ; dimensions détaillées non disponibles." if data["layout_kind"] == "ksp-transforms" else "Schéma d’inventaire selon l’ordre de parcours des attaches KSP ; coordonnées géométriques indisponibles.")
     return {"text": "\n".join(o for o in out if o), "view": data}
