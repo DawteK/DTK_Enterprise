@@ -1642,3 +1642,251 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 @media(max-width:720px){
   #app .kspFleetPreview .kspFleetRows{grid-template-columns:1fr}
 }
+
+
+/* Données métier : progression des contrats et ressources financières. */
+#v-mission .missionDetailLayout{display:grid;gap:14px;min-width:0}
+#v-mission .missionProgress,
+#v-mission .missionObjectives,
+#v-mission .missionPlanChart,
+#v-mission .missionDetails,
+#v-finances .financeFocus{
+  min-width:0;
+  padding:15px 17px;
+  border:1px solid #293d51;
+  border-radius:10px;
+  background:linear-gradient(145deg,rgba(20,35,51,.94),rgba(15,27,40,.94));
+}
+#v-mission .missionProgressTop{
+  display:flex;
+  align-items:flex-end;
+  justify-content:space-between;
+  gap:14px;
+}
+#v-mission .missionProgressTop>div{display:grid;gap:3px}
+#v-mission .missionProgressLabel,
+#v-finances .financeEyebrow{
+  color:#8298aa;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.13em;
+}
+#v-mission .missionProgressTop b{
+  color:#edf3f7;
+  font-size:23px;
+  font-weight:780;
+  font-variant-numeric:tabular-nums;
+}
+#v-mission .missionProgressTop small{
+  color:#8fa3b3;
+  font-size:10px;
+}
+#v-mission .missionProgressTop>strong{
+  color:#e8b783;
+  font-size:20px;
+  font-variant-numeric:tabular-nums;
+}
+#v-mission .missionProgressTrack{
+  height:7px;
+  margin-top:12px;
+  overflow:hidden;
+  border-radius:8px;
+  background:#26394c;
+}
+#v-mission .missionProgressTrack i{
+  display:block;
+  height:100%;
+  border-radius:8px;
+  background:linear-gradient(90deg,#79aaae,#dfa66e);
+}
+#v-mission .missionProgressUnknown>div{display:grid;gap:5px}
+#v-mission .missionProgressUnknown b{color:#e8edf2;font-size:13px}
+#v-mission .missionProgressUnknown small{color:#91a5b5;font-size:10px}
+#v-mission .missionSectionTitle{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin:0 0 10px;
+}
+#v-mission .missionSectionTitle h3{
+  margin:0;
+  color:#e4edf3;
+  font-size:12px;
+  font-weight:760;
+}
+#v-mission .missionSectionTitle>span{
+  color:#8fa3b3;
+  font-size:9px;
+}
+#v-mission .missionSteps{
+  display:grid;
+  gap:0;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+#v-mission .missionSteps li{
+  display:grid;
+  grid-template-columns:20px minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding:10px 0;
+  border-top:1px solid rgba(129,157,180,.13);
+  color:#c9d5de;
+  font-size:11px;
+}
+#v-mission .missionStepIcon{
+  display:grid;
+  place-items:center;
+  width:18px;
+  height:18px;
+  border:1px solid #53687a;
+  border-radius:50%;
+  color:#8fa5b6;
+  font-size:10px;
+}
+#v-mission .missionSteps li.done .missionStepIcon{
+  border-color:rgba(118,195,161,.4);
+  background:rgba(118,195,161,.12);
+  color:#87ccaa;
+}
+#v-mission .missionSteps li.done>span:nth-child(2){
+  color:#8298a9;
+  text-decoration:line-through;
+}
+#v-mission .missionSteps li>b{
+  color:#8fa3b3;
+  font-size:9px;
+  font-weight:650;
+}
+#v-mission .missionSteps li.done>b{color:#80c7a5}
+#v-mission .missionMore{
+  margin:8px 0 0;
+  color:#8fa3b3;
+  font-size:9.5px;
+}
+#v-mission .missionPlanChart .plan{height:clamp(170px,28vh,250px)}
+#v-mission .missionDetails .missionMeta{
+  display:grid;
+  grid-template-columns:repeat(auto-fit,minmax(170px,1fr));
+  gap:8px;
+}
+#v-mission .missionMeta>div{
+  display:grid;
+  gap:5px;
+  min-width:0;
+  padding:10px;
+  border:1px solid rgba(129,157,180,.13);
+  border-radius:7px;
+  background:rgba(5,12,20,.2);
+}
+#v-mission .missionMeta span{color:#8298aa;font-size:9px}
+#v-mission .missionMeta b{
+  overflow:hidden;
+  color:#dce5ec;
+  font-size:10px;
+  text-overflow:ellipsis;
+}
+#v-mission .missionRewards{
+  display:flex;
+  flex-wrap:wrap;
+  gap:8px;
+  margin-top:10px;
+}
+#v-mission .missionRewards>span{
+  display:grid;
+  gap:3px;
+  min-width:110px;
+  padding:9px 11px;
+  border:1px solid rgba(223,166,110,.2);
+  border-radius:7px;
+  background:rgba(223,166,110,.07);
+}
+#v-mission .missionRewards b{color:#edc08d;font-size:13px}
+#v-mission .missionRewards small{color:#9babb8;font-size:9px}
+#v-mission .missionEmpty{
+  display:grid;
+  justify-items:start;
+  gap:7px;
+  min-height:180px;
+  align-content:center;
+  padding:23px;
+  border:1px dashed #3a5064;
+  border-radius:9px;
+  background:rgba(12,24,36,.3);
+}
+#v-mission .missionEmptyIcon{
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  border:1px solid rgba(223,166,110,.24);
+  border-radius:9px;
+  background:rgba(223,166,110,.1);
+  color:#e5b37b;
+  font-size:18px;
+}
+#v-mission .missionEmpty h3{margin:0;color:#e7edf2;font-size:14px}
+#v-mission .missionEmpty p{max-width:60ch;margin:0;color:#91a5b5;font-size:10.5px;line-height:1.5}
+#v-finances .financeOverview{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+  margin:0 0 14px;
+}
+#v-finances .financeMetric{
+  display:grid;
+  gap:6px;
+  min-width:0;
+  padding:14px 15px;
+  border:1px solid #293d51;
+  border-radius:9px;
+  background:linear-gradient(145deg,#182b3e,#111e2c);
+}
+#v-finances .financeMetric>span{
+  color:#8197a9;
+  font-size:9px;
+  font-weight:850;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+#v-finances .financeMetric>b{
+  overflow:hidden;
+  color:#edf3f7;
+  font-size:clamp(17px,2vw,24px);
+  font-weight:780;
+  font-variant-numeric:tabular-nums;
+  letter-spacing:-.03em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#v-finances .financeMetric:first-child>b{color:#efc18e}
+#v-finances .financeMetric>small{color:#8298a9;font-size:9px}
+#v-finances .financeFocus{margin-top:0}
+#v-finances .financeFocusTop{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:18px;
+}
+#v-finances .financeFocusTop h3{
+  margin:4px 0;
+  color:#e7eef3;
+  font-size:14px;
+  font-weight:750;
+}
+#v-finances .financeFocusTop p{margin:0;color:#8ea3b4;font-size:10px}
+#v-finances .financeCurrent{display:grid;gap:4px;text-align:right}
+#v-finances .financeCurrent span{color:#8599aa;font-size:9px}
+#v-finances .financeCurrent b{color:#f0c18f;font-size:18px;font-variant-numeric:tabular-nums}
+#v-finances .financeFacts{margin-top:12px;padding-top:9px;border-top:1px solid rgba(129,157,180,.13)}
+@media(max-width:720px){
+  #v-finances .financeOverview{grid-template-columns:1fr 1fr}
+  #v-finances .financeMetric:last-child:nth-child(odd){grid-column:1/-1}
+  #v-finances .financeFocusTop{flex-direction:column}
+  #v-finances .financeCurrent{text-align:left}
+  #v-mission .missionSteps li{grid-template-columns:20px minmax(0,1fr)}
+  #v-mission .missionSteps li>b{grid-column:2}
+}
