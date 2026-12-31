@@ -30,7 +30,8 @@ jobs:
         run: |
           node --check js/bureau.js
           node --check js/ksp.js
-          python -c "import ast, pathlib; ast.parse(pathlib.Path('ksp-bridge/bridge.py').read_text(encoding='utf-8')); print('Syntaxe Python du pont valide.')"
+          node --check js/rocket-inspector.js
+          python -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in ('ksp-bridge/bridge.py', 'ksp-bridge/etude.py', 'ksp-bridge/simulateur.py')]; print('Syntaxe Python du pont et de l’étude valide.')"
       - name: Vérifier la syntaxe du contrôle KSP réel
         shell: pwsh
         run: |
