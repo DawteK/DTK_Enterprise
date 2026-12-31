@@ -54,6 +54,6 @@ test("une DLL KSP ancienne est refusée, puis acceptée quand sa version corresp
   game.version = "0.6.0";
   s = await get("/api/status?refresh=1");
   assert.equal(s.modConnected, true);
-  assert.equal(s.mod, true);
+  assert.equal(s.mod, true, "État après actualisation de version : " + JSON.stringify({ modConnected: s.modConnected, mod: s.mod, modHint: s.modHint }));
   assert.equal(s.modHint, "");
 });
