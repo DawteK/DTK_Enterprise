@@ -45,9 +45,9 @@ function forget(game, id) { if (id) return items(game, id).length && put(game, i
 const KEEP = { avis: ", ton avis : ", tache: ", tâche confiée : ", souvenir: ", tu retiens : " };
 function inject(game, id, clerk) {
   const l = items(game, id);
-  return "\n\n[TON DOSSIER, que toi seul tiens : " + (l.map((x, i) => (i + 1) + ". " + new Date(x.at).toLocaleDateString("fr-CH", { day: "2-digit", month: "2-digit" }) + KEEP[x.kind] + x.text).join(" | ") || "vide") +
+  return "\n\n[TON DOSSIER, que toi seul tiens : " + (l.map((x, i) => (i + 1) + ". " + new Date(x.at).toLocaleDateString("fr-CH", { day: "2-digit", month: "2-digit" }) + KEEP[x.kind] + x.text + (x.kind === "tache" && x.status === "submitted" ? " [résultat soumis, en attente de vérification]" : x.kind === "tache" && x.status === "validated" ? " [travail validé]" : x.kind === "tache" && x.status === "in_progress" ? " [correction demandée]" : "")).join(" | ") || "vide") +
     ". Sers-t'en quand le sujet s'y prête, sans le réciter ; tiens-toi à tes avis, ou dis ce qui t'a fait changer. Quand il t'apprend une chose qui comptera encore dans un mois, sur lui, sur vous ou sur ses projets, termine par [retiens : une phrase courte]. Si tu prends position sur un choix qui compte, termine par [avis : une phrase courte]. " +
-    (clerk ? "Quand un point ne vaut plus, termine par [fini : son numéro]. Il ne voit pas ces marques.]"
-      : "S'il te confie un travail, termine par [confié : une phrase courte]. Quand un point est réglé, termine par [fini : son numéro]. Il ne voit pas ces marques. Tu n'avances pas entre deux conversations : n'annonce aucun progrès que les relevés ou un calcul ne montrent pas.]");
+    (clerk ? "Quand un employé t'a remis un résultat, tu peux le soumettre au directeur avec [fini : son numéro] ; cela ne vaut jamais validation. Il ne voit pas ces marques.]"
+      : "S'il te confie un travail, termine par [confié : une phrase courte]. Quand tu as un résultat à remettre, termine par [fini : son numéro] et donne un compte rendu concret juste avant. Cette marque soumet ton résultat ; elle ne valide pas le travail et ne donne aucun XP. Tu n'avances pas entre deux conversations : n'annonce aucun progrès que les relevés ou un calcul ne montrent pas.]");
 }
 module.exports = { items, add, remove, keep, submit, validate, strip, forget, inject };
