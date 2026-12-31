@@ -173,14 +173,34 @@
 <g font-size="22" font-weight="600" fill="#f3efe6"><text x="404" y="400" text-anchor="end">Décollage</text><text x="664" y="134">Accélérer ici pour rester en orbite</text><text x="550" y="520" text-anchor="middle" fill="#b9cacb">${body}</text></g></svg>`;
   function drawMission(d,on){
     const m=on?current(d):null;
-    if(!m) { const [t,sub]=noContract(d); put($("missionHead"),head(on?t:"Mission",on?sub:off())); return put($("missionPlan"),""); }
-    // Une fois accepté, le jeu donne ses étapes : elles remplacent le schéma. Ce qui reste à faire d'abord, six lignes au plus.
-    const todo=(m.steps||[]).slice().sort((a,b)=>a.done-b.done).slice(0,6), g=todo.length?null:goal(m,d), r=m.rewards||{}, rss=isRss(d);
-    const gain=[r.funds?"+ "+usd(r.funds):"",r.rep?"+ "+nf(r.rep)+" réputation":""].filter(Boolean).join(", ");
+    if(!m){
+      const [t,sub]=noContract(d);
+      put($("missionHead"),head(on?t:"Mission",on?sub:off()));
+      return put($("missionPlan"),'<section class="missionEmpty"><span class="missionEmptyIcon">◎</span><h3>Aucun contrat sélectionné</h3><p>Les contrats de ta carrière KSP et les missions facultatives de DTK apparaîtront ici. Accepte un contrat dans le Centre de contrôle de KSP pour commencer le suivi.</p></section>');
+    }
+    const steps=Array.isArray(m.steps)?m.steps:[];
+    const done=steps.filter(x=>!!x.done).length;
+    const total=steps.length;
+    const progress=total?Math.round(done/total*100):null;
+    const todo=steps.slice().sort((a,b)=>Number(!!a.done)-Number(!!b.done)).slice(0,6);
+    const omitted=Math.max(0,steps.length-todo.length);
+    const g=total?null:goal(m,d), r=m.rewards||{}, rss=isRss(d);
+    const rewards=[
+      r.funds!=null?'<span><b>'+usd(r.funds)+'</b><small>Fonds</small></span>':"",
+      r.rep!=null?'<span><b>+'+nf(r.rep)+'</b><small>Réputation</small></span>':"",
+      r.science!=null?'<span><b>+'+nf(r.science)+'</b><small>Science</small></span>':""
+    ].filter(Boolean).join("");
+    const progressHtml=total
+      ?'<section class="missionProgress"><div class="missionProgressTop"><div><span class="missionProgressLabel">OBJECTIFS DU CONTRAT</span><b>'+done+' / '+total+'</b><small>objectifs accomplis</small></div><strong>'+progress+' %</strong></div><div class="missionProgressTrack"><i style="width:'+progress+'%"></i></div></section>'
+      :'<section class="missionProgress missionProgressUnknown"><div><span class="missionProgressLabel">SUIVI DU CONTRAT</span><b>'+(m.state==="active"?"Accepté dans KSP":"À accepter dans KSP")+'</b><small>Les objectifs détaillés ne sont pas transmis par ce contrat.</small></div></section>';
+    const stepsHtml=todo.length
+      ?'<section class="missionObjectives"><div class="missionSectionTitle"><h3>Objectifs</h3><span>'+done+' terminés · '+(total-done)+' restants</span></div><ol class="missionSteps">'+todo.map(x=>'<li class="'+(x.done?"done":"")+'"><span class="missionStepIcon">'+(x.done?"✓":"○")+'</span><span>'+esc(x.title)+'</span><b>'+(x.done?"Terminé":"À accomplir")+'</b></li>').join("")+'</ol>'+(omitted?'<p class="missionMore">+'+omitted+' autres objectifs dans le contrat</p>':"")+'</section>'
+      :"";
+    const next=steps.find(x=>!x.done);
+    const chart=g?'<section class="missionPlanChart"><div class="missionSectionTitle"><h3>Profil de mission</h3><span>Estimation indicative</span></div><div class="plan">'+(g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin"))+'</div><p class="note">Le schéma représente l’objectif du contrat, pas un vol déjà effectué. Les performances finales dépendent de ton véhicule et de son pilotage.</p></section>':"";
+    const details='<section class="missionDetails"><div class="missionSectionTitle"><h3>Conditions et récompenses</h3><span>'+(m.optional?"Mission facultative":"Contrat de carrière")+'</span></div><div class="missionMeta"><div><span>Prochaine action</span><b>'+(next?esc(next.title):m.state==="active"?"Terminer le contrat dans KSP":"Accepter le contrat dans KSP")+'</b></div>'+(m.client?'<div><span>Donneur d’ordre</span><b>'+esc(m.client)+'</b></div>':"")+'<div><span>Statut</span><b class="'+(m.state==="active"?"good":"hot")+'">'+(m.state==="active"?"En cours":"À accepter")+'</b></div></div>'+(rewards?'<div class="missionRewards">'+rewards+'</div>':'<p class="note">Aucune récompense détaillée n’est fournie par les données de ce contrat.</p>')+'</section>';
     put($("missionHead"),head(esc(m.title),esc(m.objective||"")));
-    put($("missionPlan"),(g?`<div class="plan">${g.kind==="jump"?jumpChart(g.km,rss?140:70):orbitChart(rss?"la Terre":"Kerbin")}</div>`:"")+
-      (todo.length?`<ul class="steps">${todo.map(x=>`<li class="${x.done?"done":""}">${x.done?"Fait : ":""}${esc(x.title)}</li>`).join("")}</ul>`:"")+
-      `<dl class="facts">${gain?`<div><dt>Récompense</dt><dd>${gain}</dd></div>`:""}<div><dt>Prochaine étape</dt><dd class="hot">${m.state==="active"?"Le réussir dans KSP":"L'accepter dans KSP"}</dd></div>${m.optional?`<div><dt>Demandé par</dt><dd>${esc(m.client||"DTK")}, facultatif</dd></div>`:""}</dl>`);
+    put($("missionPlan"),'<div class="missionDetailLayout">'+progressHtml+stepsHtml+chart+details+'</div>');
   }
 
   /* ----- les vols : fiches, premières et bilan, tenus par le serveur (server/journal.js) ----- */
