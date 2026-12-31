@@ -18,6 +18,20 @@ npm --prefix app run python
 npm --prefix app run dist
 ```
 
+## Tester une mise à jour avant publication
+
+Chaque pull request destinée à `claude/application-windows` déclenche maintenant le workflow Windows complet, sans publier de version et sans remplacer la version publique.
+
+Après la réussite du workflow, télécharge le fichier `DTK-Test-<SHA>.exe` depuis **GitHub → Pull requests → la PR → Checks → Application Windows → Summary → Artifacts**. Le SHA dans le nom correspond exactement au commit testé. Le fichier est conservé 30 jours.
+
+Avant un essai sur ton ordinateur habituel, ferme DTK et KSP, puis copie le dossier complet :
+`%APPDATA%\DTK Enterprise`.
+Il contient les données persistantes de DTK et le stockage local de sa fenêtre. L'installation d'essai remplace les fichiers de l'application, mais réutilise ce profil ; garde cette copie pour pouvoir revenir à l'état précédent. En cas de retour arrière : réinstalle le dernier installateur validé, puis restaure le dossier sauvegardé pendant que DTK est fermé. Pour tester des actions qui modifient une carrière, utilise aussi une copie de ta sauvegarde KSP.
+
+Après installation, démarre KSP et DTK sur la même sauvegarde, puis exécute le contrôle réel en lecture seule décrit dans [ESSAI_KSP_REEL.md](build/ESSAI_KSP_REEL.md). Ce contrôle local n'est pas remplacé par les tests synthétiques de GitHub Actions.
+
+Une PR ne crée jamais de préversion publique. La publication reste réservée à un envoi volontaire sur la branche de travail avec `[publier]`, et uniquement après succès du workflow.
+
 ## Le mod compilé
 
 `build/mod-ksp/DTKEnterprise.dll` est compilé depuis `mod/src`. Après chaque changement C#, lance `..\mod\build.ps1 -KspManaged "<KSP>\KSP_x64_Data\Managed"` depuis la racine du dépôt. Le script synchronise la DLL et écrit son manifeste de compilation. `build/python.js` vérifie le hash de la DLL, les sources et les deux fichiers `.version` avant tout packaging : un EXE ne peut donc plus embarquer silencieusement une DLL périmée.

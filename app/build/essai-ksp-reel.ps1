@@ -6,6 +6,8 @@ param(
 )
 
 $ErrorActionPreference = "Stop"
+
+try { [Console]::OutputEncoding = [System.Text.UTF8Encoding]::new($false) } catch {}
 $Api = "http://127.0.0.1:8787"
 
 function Stop-Test([string]$Message) {
@@ -47,6 +49,7 @@ try {
     Stop-Test "ksp_choice.json est illisible : $($_.Exception.Message)"
 }
 
+if ($SaveName -in @("Nom exact de ta sauvegarde", "Nom exact de votre sauvegarde")) { $SaveName = "" }
 if ([string]::IsNullOrWhiteSpace($SaveName)) { $SaveName = [string]$choice.save }
 if ([string]::IsNullOrWhiteSpace($SaveName)) {
     Stop-Test "Aucune sauvegarde n'est sélectionnée dans DTK. Sélectionne ta vraie partie dans DTK, puis relance ce test."

@@ -105,12 +105,19 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
+    // Ne pas tabuler pendant que la transition CSS maintient encore le panneau à visibility:hidden.
+    await page.waitForFunction(() => {
+      const p = document.querySelector("#tools");
+      return p && getComputedStyle(p).visibility === "visible" && !p.inert && p.getAttribute("aria-hidden") === "false";
+    });
+    await page.screenshot({ path: path.join(shots, "4-menu-ouvert.png") });
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => document.activeElement.id === "t-staff");
     assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff", "Tab entre dans les commandes visibles");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
+    assert.equal(await page.locator("#rpin").count(), 1, "Échap ferme le menu sans fermer la conversation RP");
     // Un vol en direct et les calculs natifs de chaque étage transmis par le mod DTK.
     await page.route("**/api/ksp", async r => {
       const j = await (await r.fetch()).json();

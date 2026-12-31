@@ -88,12 +88,16 @@
   }
   function close(){ if($("tools").classList.contains("open")){ menu(false); return true; } if(view==="bureau") return false; open("bureau"); return true; }
   function menu(on){
-    const panel=$("tools"), wasOpen=panel.classList.contains("open");
+    const panel=$("tools"), trigger=$("menuBtn"), wasOpen=panel.classList.contains("open");
     panel.classList.toggle("open",on);
-    $("menuBtn").setAttribute("aria-expanded",String(on));
-    if(!on&&wasOpen&&panel.contains(document.activeElement)) $("menuBtn").focus();
+    trigger.setAttribute("aria-expanded",String(on));
+    if(!on&&wasOpen&&panel.contains(document.activeElement)) trigger.focus();
+    // visibility visuelle, arborescence d'accessibilité et tabulation doivent partager le même état.
+    panel.inert=!on;
+    panel.setAttribute("aria-hidden",String(!on));
   }
   function wire(){
+    menu(false); // initialise aussi inert/aria-hidden avant toute interaction.
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
     $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
     document.addEventListener("click",e=>{
