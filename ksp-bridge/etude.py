@@ -246,7 +246,7 @@ def _open(which, ctx, goal, source):
     if inventory: out.append("INVENTAIRE COMPLET DES PIÈCES RECONNUES, ordre de parcours des attaches du plan KSP : " + " ; ".join(inventory) + ".")
     if any(p.get("crew") for p in names) and not any(p.get("chute") for p in names): notes.append(_chute(ctx))
     if any(p.get("chute") for p in names): notes.append("Parachute(s) détecté(s) : masse prise en compte. Le déploiement, la vitesse d'ouverture et l'atterrissage ne sont pas simulés.")
-    thermal = [p for p in names if p.get("category") == "Thermal" or "ablator" in (p.get("res") or {}) or re.search(r"heat.?shield|bouclier thermique", (p.get("title", "") + " " + p.get("en", "")).lower())]
+    thermal = [p for p in names if p.get("shield") or p.get("category") == "Thermal" or "ablator" in (p.get("res") or {}) or re.search(r"heat.?shield|bouclier thermique", (p.get("title", "") + " " + p.get("en", "")).lower())]
     if thermal: notes.append("Bouclier thermique/ablateur détecté : masse et ablateur embarqué pris en compte. La chauffe de rentrée, l'ablation et la protection thermique ne sont pas simulées.")
     mechjeb = [p for p in names if "mechjeb" in (p.get("title", "") + " " + p.get("en", "")).lower()]
     if mechjeb: notes.append("Module MechJeb détecté : sa masse est prise en compte, mais ses fonctions de guidage et de pilotage automatique ne sont pas simulées.")
