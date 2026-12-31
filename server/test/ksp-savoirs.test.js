@@ -20,7 +20,7 @@ test("chaque spécialiste reçoit son domaine sans perdre le socle commun", () =
   assert.match(savoirs.inject({ id: "noemie" }, {}), /Coordination : comprendre le vocabulaire/);
   assert.match(savoirs.inject({ id: "sofia" }, {}), /Préparation des opérations/);
   assert.match(savoirs.inject({ id: "lea" }, {}), /Économie de carrière/);
-  assert.match(savoirs.inject({ id: "nouvelle_recrue" }, {}), /socle commun KSP 1 ci-dessus/);
+  assert.match(savoirs.inject({ id: "nouvelle_recrue" }, {}), /socle commun du simulateur spatial ci-dessus/);
 });
 
 test("le contexte métier injecte le socle commun à chaque employé", () => {
