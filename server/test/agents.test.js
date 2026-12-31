@@ -1,7 +1,7 @@
 "use strict";
 // Chaque employé est un agent ; la secrétaire répartit le travail, propose embauches et départs, le directeur valide.
 const test = require("node:test"), { before, after } = test, assert = require("node:assert/strict"), http = require("http"), fs = require("fs"), os = require("os"), path = require("path"), { spawn } = require("child_process");
-let fake, dir, srv, base, ai = [], calls = [], crew = ["noemie", "helene", "dimitri"];
+let fake, dir, srv, base, ai = [], calls = [], crew = ["noemie", "helene", "dimitri"], childLog = "";
 const say = t => ({ stop_reason: "end_turn", content: [{ type: "text", text: t }] });
 const use = (name, input) => ({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name, input }] });
 const post = async (p, b) => (await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json();
@@ -13,10 +13,13 @@ before(async () => {
   await new Promise(r => fake.listen(0, "127.0.0.1", r));
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-"));
   const port = 20000 + Math.floor(Math.random() * 20000); base = "http://127.0.0.1:" + port;
-  srv = spawn(process.execPath, ["server.js"], { cwd: path.join(__dirname, ".."), stdio: "ignore", env: { PATH: process.env.PATH, PORT: port, DTK_DATA_DIR: dir, ANTHROPIC_BASE: "http://127.0.0.1:" + fake.address().port, ANTHROPIC_API_KEY: "a", KSP_MOD_URL: "http://127.0.0.1:1" } });
+  srv = spawn(process.execPath, ["server.js"], { cwd: path.join(__dirname, ".."), stdio: ["ignore", "pipe", "pipe"], env: { PATH: process.env.PATH, PORT: port, DTK_DATA_DIR: dir, ANTHROPIC_BASE: "http://127.0.0.1:" + fake.address().port, ANTHROPIC_API_KEY: "a", KSP_MOD_URL: "http://127.0.0.1:1" } });
+  srv.stdout.on("data", b => childLog += b.toString());
+  srv.stderr.on("data", b => childLog += b.toString());
+  srv.on("exit", (code, signal) => { if (code !== 0 && !signal) childLog += `\\n[serveur quitté avec code ${code}]`; });
   for (let i = 0; i < 50; i++) { try { await fetch(base + "/api/status"); return; } catch (e) { await new Promise(r => setTimeout(r, 100)); } }
 });
-after(async () => { srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
+after(async () => { if (srv.exitCode === null && !srv.signalCode) srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); if (childLog) console.error("[DTK server child output]\\n" + childLog); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
 test("dossier : chacun garde ses avis et ses tâches, les marques ne se voient pas, et les autres n'en savent rien", async () => {
   ai = [say("Je m'en charge, et je suis contre le RT-10. [confié : choisir le moteur du premier étage] [avis : contre le RT-10, trop lourd]")];
