@@ -931,6 +931,23 @@ function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rp
 
 /* ===== câblage ===== */
 // Recharger la page coupe net voix, micro et réponses en cours : rien ne déborde sur la partie suivante.
+const menuBtn=$("menuBtn"), tools=$("tools");
+function closeTools(restore=true){
+  if(!tools||!menuBtn)return;
+  tools.classList.remove("open");
+  menuBtn.setAttribute("aria-expanded","false");
+  menuBtn.setAttribute("aria-label","Ouvrir le menu principal");
+  if(restore) menuBtn.focus();
+}
+if(menuBtn&&tools) menuBtn.onclick=()=>{
+  const open=!tools.classList.contains("open");
+  tools.classList.toggle("open",open);
+  menuBtn.setAttribute("aria-expanded",String(open));
+  menuBtn.setAttribute("aria-label",open?"Fermer le menu principal":"Ouvrir le menu principal");
+};
+document.addEventListener("click",e=>{
+  if(tools&&tools.classList.contains("open")&&!e.target.closest(".menu")) closeTools(false);
+});
 $("switch").onclick=()=>window.DTK_openSave("");
 // Retour à l'accueil ; avec un nom, il ouvre directement le bureau de cette sauvegarde KSP.
 window.DTK_openSave=name=>{ save(); try{ if(name) sessionStorage.setItem("dtk_open",name); }catch(e){} location.reload(); };
@@ -947,7 +964,7 @@ $("t-recit").onclick=()=>{ const on=!window.DTK_TTS.told(); window.DTK_TTS.setTo
 $("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(tools&&tools.classList.contains("open")) closeTools(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
 // Mode vocal automatique : le navigateur bloque micro+son tant qu'il n'y a eu aucune action.
 // Au tout premier geste, si l'accueil de la secrétaire est ouvert, on démarre l'écoute mains libres.
 let _voiceKicked=false;
