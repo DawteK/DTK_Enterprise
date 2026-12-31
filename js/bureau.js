@@ -102,8 +102,15 @@
     document.addEventListener("keydown",e=>{
       const panel=$("tools"), trigger=$("menuBtn");
       if(e.key==="Tab"&&!e.shiftKey&&document.activeElement===trigger&&panel.classList.contains("open")){
-        const first=panel.querySelector("button.tool:not(:disabled)");
-        if(first){ e.preventDefault(); first.focus(); }
+        const first=panel.querySelector("button.tool:not(:disabled):not([hidden])");
+        if(first){
+          e.preventDefault();
+          // Le panneau utilise une transition de visibilité : attendre qu'il soit réellement visible
+          // avant de déplacer le focus, sinon Chromium peut ignorer focus() pendant la transition.
+          const focusFirst=()=>{ if(panel.classList.contains("open")&&getComputedStyle(panel).visibility!=="hidden") first.focus(); };
+          if(getComputedStyle(panel).visibility==="hidden") setTimeout(focusFirst,250);
+          else focusFirst();
+        }
         return;
       }
       if(e.key==="Escape"&&panel.classList.contains("open")){
