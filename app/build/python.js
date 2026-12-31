@@ -29,9 +29,10 @@ const verifyMod = () => {
   const version = metadata.VERSION && [metadata.VERSION.MAJOR, metadata.VERSION.MINOR, metadata.VERSION.PATCH].join(".");
   const match = sourceText.match(/const\s+string\s+VERSION\s*=\s*"(\d+\.\d+\.\d+)"/);
   const dllHash = crypto.createHash("sha256").update(fs.readFileSync(dll)).digest("hex");
+  const normalized = file => fs.readFileSync(file, "utf8").replace(/^\\uFEFF/, "").replace(/\\r\\n?/g, "\\n");
   const inputHash = crypto.createHash("sha256")
-    .update(fs.readFileSync(sourcePath)).update(Buffer.from([0]))
-    .update(fs.readFileSync(projectPath)).update(Buffer.from([0])).digest("hex");
+    .update(normalized(sourcePath)).update(Buffer.from([0]))
+    .update(normalized(projectPath)).update(Buffer.from([0])).digest("hex");
   if (!match || match[1] !== version || manifest.version !== version) throw new Error("Versions C#, DTKEnterprise.version et manifeste différentes.");
   if (manifest.schema !== 1 || manifest.assembly !== "DTKEnterprise" || manifest.targetFramework !== "net472") throw new Error("Manifeste de compilation du mod invalide.");
   if (manifest.dllSha256 !== dllHash) throw new Error("DLL embarquée modifiée ou différente du dernier build : recompile avec mod/build.ps1.");
