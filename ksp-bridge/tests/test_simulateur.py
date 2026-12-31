@@ -56,6 +56,29 @@ class Etude(unittest.TestCase):
         self.assertAlmostEqual(s["stages"][1]["dv"], 320 * 9.80665 * math.log(m / (m - 2)), 0)
         self.assertAlmostEqual(s["dv"], sum(x["dv"] for x in s["stages"]), 3)
 
+    def test_moteur_incomplet_n_est_pas_confondu_avec_un_reacteur(self):
+        """Une courbe absente ne doit pas transformer silencieusement un moteur chimique en moteur atmosphérique."""
+        p = partsindex.Node("PART")
+        p.v.update(name="testEngine", title="Test Engine", mass="1")
+        m = partsindex.Node("MODULE")
+        m.v.update(name="ModuleEngines", maxThrust="100")
+        prop = partsindex.Node("PROPELLANT")
+        prop.v.update(name="LiquidFuel", ratio="1")
+        curve = partsindex.Node("atmosphereCurve")
+        curve.c.append("key = 0 300")
+        m.c.extend([prop, curve]); p.c.append(m)
+        entry = partsindex._entry(p, lambda value: value)
+        self.assertTrue(entry.get("engine_incomplete"))
+        self.assertFalse(entry.get("air"))
+        self.assertNotIn("isp", entry)
+
+    def test_courbe_isp_valide(self):
+        engine = partsindex.Node("MODULE")
+        curve = partsindex.Node("atmosphereCurve")
+        curve.c.extend(["key = 1 250", "key = 0 320"])
+        engine.c.append(curve)
+        self.assertEqual(partsindex._curve(engine), [[0.0, 320.0], [1.0, 250.0]])
+
     def test_noms(self):
         for said, name in (("RT5", "solidBooster.sm.v2"), ("RT 10", "solidBooster.v2"), ("le Hammer", "solidBooster.v2"), ("capsule MK1", "mk1pod.v2"), ("FL T 400", "fuelTank"), ("LVT45", "liquidEngine2"), ("parachute", "parachuteSingle")):
             self.assertEqual((etude.find(said, self.index)[0] or "").replace("_", "."), name, said)
