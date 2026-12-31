@@ -101,11 +101,11 @@ function collaboration(p, people) {
   const trajectory = expert(/dynamique de vol|guidage|trajectoire|orbite/), recovery = expert(/recuperation|parachute|rentree/);
   let routes = [];
   if (p.id === "helene") {
-    if (fus) routes.push("analyse scientifique et fuséologie complète : " + first(fus));
-    if (propulsion) routes.push("moteurs, poussée et ergols : " + first(propulsion));
-    if (structure) routes.push("structures, réservoirs et étagement : " + first(structure));
-    if (trajectory) routes.push("trajectoire et performances orbitales : " + first(trajectory));
-    if (recovery) routes.push("récupération, parachutes et rentrée : " + first(recovery));
+    if (fus) routes.push("analyse scientifique et fuséologie complète : " + (fus.name || first(fus)));
+    if (propulsion) routes.push("moteurs, poussée et ergols : " + (propulsion.name || first(propulsion)));
+    if (structure) routes.push("structures, réservoirs et étagement : " + (structure.name || first(structure)));
+    if (trajectory) routes.push("trajectoire et performances orbitales : " + (trajectory.name || first(trajectory)));
+    if (recovery) routes.push("récupération, parachutes et rentrée : " + (recovery.name || first(recovery)));
   } else if (p.id === "noemie") {
     routes.push("tu coordonnes les spécialistes utiles selon le besoin, tu leur transmets la demande du directeur et tu rapportes leurs réponses ; ne fais pas porter au directeur les démarches internes.");
   } else {
