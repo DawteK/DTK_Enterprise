@@ -101,9 +101,32 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
-    // Un vol en direct, avec les champs que ksp-bridge/live.py envoie vraiment.
-    await page.route("**/api/ksp", async r => { const j = await (await r.fetch()).json(); j.data.live = { available: true, vessel: "Kerbal X", situation: "orbiting", body: "Kerbin", altitude_m: 81234, apoapsis_m: 92000 }; await r.fulfill({ json: j }); });
-    await until("le vol en direct affiche altitude et apoapside", async () => /Kerbal X[\s\S]*81[^\n]*km d'altitude[\s\S]*Ap 92 km/.test(await page.evaluate(() => document.querySelector(".kspFlight").textContent)), 20000);
+    // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
+    await page.click("#menuBtn");
+    await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
+    assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff");
+    await page.keyboard.press("Escape");
+    assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
+    assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
+    // Un vol en direct et les calculs natifs de chaque étage transmis par le mod DTK.
+    await page.route("**/api/ksp", async r => {
+      const j = await (await r.fetch()).json();
+      j.data.live = { available: true, vessel: "Kerbal X", situation: "orbiting", body: "Kerbin",
+        altitude_m: 81234, speed_ms: 2240, apoapsis_m: 92000, periapsis_m: 78000,
+        mass_t: 12.3, thrust_kN: 250, met: 125, part_count: 20 };
+      j.data.vessel = { ok: true, folder: j.data.save_name, scene: "flight", name: "Kerbal X", mass: 12.3,
+        stages: [{ stage: 1, vac: 3200, asl: 2800, twr: 1.4, burn: 24 }] };
+      await r.fulfill({ json: j });
+    });
+    await until("le vol en direct affiche altitude et apoapside", async () => /Kerbal X[\s\S]*81[^\n]*km.{0,3}altitude[\s\S]*Ap 92 km/.test(await page.evaluate(() => document.querySelector(".kspFlight").textContent)), 20000);
+    await until("le HUD affiche les mesures détaillées", async () => {
+      const t = await page.locator(".kspTelemetry").textContent().catch(() => "");
+      return /Vitesse/.test(t) && /Périapside/.test(t) && /Poussée/.test(t) && /T\+125 s/.test(t);
+    }, 20000);
+    await until("le HUD affiche les performances par étage", async () => {
+      const t = await page.locator(".kspStage").textContent().catch(() => "");
+      return /Étage 1/.test(t) && /3[ ]?200 m\/s/.test(t) && /TWR/.test(t) && /24 s/.test(t);
+    }, 20000);
     await page.unroute("**/api/ksp");
     // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
     const noms = fs.readdirSync(path.join(root, "css", "equipe"));
