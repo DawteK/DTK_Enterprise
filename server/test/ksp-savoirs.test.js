@@ -2,9 +2,10 @@
 const test = require("node:test");
 const assert = require("node:assert/strict");
 const savoirs = require("../ksp_savoirs");
+const roles = require("../roles");
 
 test("le socle KSP 1 est partagé par tous les employés", () => {
-  for (const id of ["noemie", "helene", "dimitri", "clara", "lea", "sofia", "yara", "soren", "priya", "rafael", "ingrid", "amara", "marco", "esteban"]) {
+  for (const id of Object.keys(savoirs.SPECIAL)) {
     const prompt = savoirs.inject({ id }, {});
     assert.match(prompt, /SOCLE COMMUN À TOUT LE PERSONNEL/);
     assert.match(prompt, /VAB/);
@@ -16,8 +17,16 @@ test("le socle KSP 1 est partagé par tous les employés", () => {
 test("chaque spécialiste reçoit son domaine sans perdre le socle commun", () => {
   assert.match(savoirs.inject({ id: "dimitri" }, {}), /Propulsion : moteurs/);
   assert.match(savoirs.inject({ id: "yara" }, {}), /mécanique orbitale/);
-  assert.match(savoirs.inject({ id: "noemie" }, {}), /Coordination : comprendre le vocabulaire/);\n  assert.match(savoirs.inject({ id: "sofia" }, {}), /Préparation des opérations/);\n  assert.match(savoirs.inject({ id: "lea" }, {}), /Économie de carrière/);
+  assert.match(savoirs.inject({ id: "noemie" }, {}), /Coordination : comprendre le vocabulaire/);
+  assert.match(savoirs.inject({ id: "sofia" }, {}), /Préparation des opérations/);
+  assert.match(savoirs.inject({ id: "lea" }, {}), /Économie de carrière/);
   assert.match(savoirs.inject({ id: "nouvelle_recrue" }, {}), /socle commun KSP 1 ci-dessus/);
+});
+
+test("le contexte métier injecte le socle commun à chaque employé", () => {
+  for (const id of Object.keys(savoirs.SPECIAL)) {
+    assert.match(roles.inject({ id, role: id }, {}, [], {}, {}), /SOCLE COMMUN À TOUT LE PERSONNEL/);
+  }
 });
 
 test("les mods ne sont cités que s'ils sont présents dans les relevés", () => {
