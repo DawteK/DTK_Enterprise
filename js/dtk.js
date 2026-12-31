@@ -602,6 +602,9 @@ async function rpDoSend(txt){
     rpThinking=false; if(rpTurn) rpTurn.reponse=Date.now();
     if(r.ok && j && j.reply){
       if(!rpChar || rpChar.id!==who) return;   // on est passé à quelqu'un d'autre entre-temps : la réponse est gardée côté serveur
+      // Le serveur peut router une demande adressée à Noémie vers le spécialiste compétent.
+      const speaker=j.character||who;
+      if(speaker!==who && speaker!=="reunion"){ rpChar=rpOne(speaker); rpMsgs=rpLoad(speaker); rpHere=null; }
       const msg=rpTag({role:"assistant",content:j.reply}); rpMsgs.push(msg); rpSaveMsgs(rpChar.id); rpView();
       if(j.actions && j.actions.length) rpDoActions(j.actions);
       if(window.DTK_MOD) window.DTK_MOD.refresh();   // une proposition KSP a pu être faite, validée ou annulée
@@ -610,7 +613,7 @@ async function rpDoSend(txt){
       const mv=j.moves||{}, mine=rpMoves=(mv.out||[]).length||(mv.in||[]).length?{out:mv.out||[],in:mv.in||[],said:txt,reply:j.reply}:null;
       const then=()=>{ if(mine) mine.reply=msg.content; if(!mine) rearm(); else if(rpMoves===mine) setTimeout(()=>{ if(rpMoves===mine) rpSettle(false); },window.DTK_TTS&&window.DTK_TTS.enabled()?150:1800); };   // sans voix, le temps de lire
       if(who==="reunion") rpSpeakTeam(j.reply,then,rpFollow(msg,j.next));
-      else rpSay(j.reply, who==="noemie"?"secretary":who, then);
+      else rpSay(j.reply, rpChar.id==="noemie"?"secretary":rpChar.id, then);
       return;
     }
     else { rpError="Pas de réponse : "+String((j&&j.error)||"erreur inconnue").replace(/\.$/,"")+"."; }
