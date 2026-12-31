@@ -31,10 +31,10 @@ Le script ne lance pas KSP, n'installe aucun mod, n'appelle aucune API d'écritu
 5. Depuis le dépôt local, exécute PowerShell :
 
 ```powershell
-powershell -NoProfile -ExecutionPolicy Bypass -File ".\app\build\essai-ksp-reel.ps1" -KspRoot "C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program" -SaveName "Nom exact de ta sauvegarde"
+powershell -NoProfile -ExecutionPolicy Bypass -File ".\app\build\essai-ksp-reel.ps1" -KspRoot "C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program"
 ```
 
-Les paramètres `-KspRoot` et `-SaveName` sont facultatifs si le chemin et la sauvegarde sont déjà renseignés dans le fichier de choix de DTK. Pour un chemin de données DTK personnalisé, ajoute `-DataDirectory "CHEMIN\VERS\donnees"`.
+Le nom de sauvegarde est repris automatiquement depuis la sélection actuelle de DTK : il n'est donc pas nécessaire de passer `-SaveName`. Pour imposer un nom explicitement, ajoute `-SaveName "DTK_Enterprise"` en le remplaçant par le nom exact du dossier sous `KSP\saves`. Le paramètre `-KspRoot` peut aussi être omis si le chemin est déjà renseigné dans DTK. Pour un chemin de données DTK personnalisé, ajoute `-DataDirectory "CHEMIN\VERS\donnees"`.
 
 Le test exige que le mod DTK et kRPC soient réellement chargés dans KSP. Si le mod DTK vient d'être mis à jour, ferme KSP, laisse DTK synchroniser la DLL, puis relance le jeu et la sauvegarde avant de lancer le script.
 
