@@ -25,7 +25,7 @@ test("chaque spécialiste reçoit son domaine sans perdre le socle commun", () =
 
 test("le contexte métier injecte le socle commun à chaque employé", () => {
   for (const id of Object.keys(savoirs.SPECIAL)) {
-    assert.match(roles.inject({ id, role: id }, {}, [], {}, {}), /SOCLE COMMUN À TOUT LE PERSONNEL/);
+    assert.match(roles.inject({ id, role: id }, {}, [], {}, null), /SOCLE COMMUN À TOUT LE PERSONNEL/);
   }
 });
 
