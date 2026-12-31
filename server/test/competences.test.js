@@ -27,7 +27,9 @@ test("formation : prérequis, XP et délai anti-farm",()=>{
 });
 test("un collègue expérimenté peut encadrer une formation et gagne du XP de tutorat",()=>{
  const people=[{id:"dimitri",name:"Dimitri",status:"active"},{id:"helene",name:"Hélène",status:"active"}];
- skills.award("mentor","helene","propulsion",250,"expérience");
+ skills.award("mentor","helene","propulsion",100,"expérience 1");
+ skills.award("mentor","helene","propulsion",100,"expérience 2");
+ skills.award("mentor","helene","propulsion",50,"expérience 3");
  skills.award("mentor","dimitri","analyse",100,"bases");
  const r=skills.train("mentor","dimitri","propulsion",people);
  assert.equal(r.ok,true);assert.match(r.msg,/accompagnement de Hélène/);
