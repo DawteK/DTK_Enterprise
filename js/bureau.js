@@ -87,11 +87,24 @@
     refresh();
   }
   function close(){ if($("tools").classList.contains("open")){ menu(false); return true; } if(view==="bureau") return false; open("bureau"); return true; }
-  function menu(on){ $("tools").classList.toggle("open",on); $("menuBtn").setAttribute("aria-expanded",String(on)); }
+  function menu(on){
+    const panel=$("tools"), wasOpen=panel.classList.contains("open");
+    panel.classList.toggle("open",on);
+    $("menuBtn").setAttribute("aria-expanded",String(on));
+    if(!on&&wasOpen&&panel.contains(document.activeElement)) $("menuBtn").focus();
+  }
   function wire(){
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
     $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
-    document.addEventListener("click",e=>{ if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix):not(#t-couper):not(#t-recit)")) menu(false); });
+    document.addEventListener("click",e=>{
+      if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix):not(#t-couper):not(#t-recit)")) menu(false);
+    });
+    document.addEventListener("keydown",e=>{
+      if(e.key==="Escape"&&$("tools").classList.contains("open")){
+        e.preventDefault();
+        menu(false);
+      }
+    });
     document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.closest(".pan"),b.dataset.tab));
     $("crewStrip").onclick=()=>open("equipage");
     document.querySelectorAll(".pan").forEach(p=>p.addEventListener("click",e=>{ if(e.target.closest("[data-close]")) close(); }));
