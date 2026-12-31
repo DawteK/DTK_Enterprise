@@ -119,7 +119,7 @@ function collaboration(p, people) {
 }
 function inject(p, d, people, c, game) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
-  const growth = game ? competences.view(game, [p]).employees[0] : null;
+  const growth = game && !p.visitor ? competences.view(game, [p]).employees[0] : null;
   const progress = growth && growth.skills.length ? " Progression réelle : " + growth.skills.map(x => x.name + " niveau " + x.level + "/5 (" + x.xp + " XP)" + (x.unlocked ? "" : ", verrouillée")).join(" ; ") + ". Une tâche terminée ou une formation validée peut faire progresser tes compétences. Ne prétends jamais avoir un niveau que tu n'as pas." : "";
   return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
     " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce qu'en disent les relevés et nomme le collègue qui en saurait plus, sans parler à sa place." +
