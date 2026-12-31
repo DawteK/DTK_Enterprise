@@ -16,7 +16,7 @@ if ([string]::IsNullOrWhiteSpace($KspManaged)) {
     $default = "C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\KSP_x64_Data\Managed"
     if (Test-Path $default) { $KspManaged = $default }
 }
-if (-not (Test-Path (Join-Path $KspManaged "Assembly-CSharp.dll"))) {
+if ([string]::IsNullOrWhiteSpace($KspManaged) -or -not (Test-Path (Join-Path $KspManaged "Assembly-CSharp.dll"))) {
     throw "DLL KSP introuvables. Relance avec -KspManaged 'CHEMIN\KSP_x64_Data\Managed'. Aucun binaire n'a été remplacé."
 }
 foreach ($name in @("Assembly-CSharp.dll", "UnityEngine.dll", "UnityEngine.CoreModule.dll", "UnityEngine.UI.dll")) {
