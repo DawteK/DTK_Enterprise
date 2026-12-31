@@ -399,6 +399,7 @@ app.post("/api/rp", async (req, res) => {
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   let recent = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
   const userText = (recent.filter(m => m.role === "user").pop() || {}).content || "", auto = /^\s*\[/.test(userText);
+  let routed = false;
   // Routage métier : ne détourne pas les demandes de coordination que Noémie doit exécuter.
   if (character === "noemie" && !auto) {
     const eligible = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal && x.status !== "fired");
@@ -407,14 +408,19 @@ app.post("/api/rp", async (req, res) => {
       const first = presence.first(x).toLocaleLowerCase("fr");
       return new RegExp("^\\s*" + first + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
     });
+    const mentions = eligible.filter(x => {
+      const first = presence.first(x).toLocaleLowerCase("fr").replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\    let target = direct.length === 1 ? direct[0].id : null;");
+      return new RegExp("(?:^|\\\\W)" + first + "(?:$|\\\\W)", "i").test(normalized);
+    });
     let target = direct.length === 1 ? direct[0].id : null;
-    if (direct.length > 1) {
-      const choices = direct.slice(0, 4).map(x => presence.first(x));
+    if (mentions.length > 1) {
+      const choices = mentions.slice(0, 4).map(x => presence.first(x));
       return res.json({ reply: "Tu souhaites que " + choices.join(" ou ") + " te réponde ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
     }
     const coordination = /\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter)\b/i.test(normalized);
+    if (!target && mentions.length === 1 && !coordination) target = mentions[0].id;
     if (!target && !coordination) {
-      const ranked = eligible.map(x => ({ id: x.id, score: roles.about(x, normalized) })).filter(x => x.score >= 2).sort((x, y) => y.score - x.score);
+      const ranked = eligible.map(x => ({ id: x.id, score: roles.about(x, normalized) })).filter(x => x.score >= 1).sort((x, y) => y.score - x.score);
       if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score)) target = ranked[0].id;
       else if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
         const choices = ranked.filter(x => x.score === ranked[0].score).slice(0, 3).map(x => presence.first(eligible.find(p => p.id === x.id)));
@@ -422,6 +428,7 @@ app.post("/api/rp", async (req, res) => {
       }
     }
     if (target) {
+      routed = true;
       character = target;
       // L'employé retrouve son propre historique, jamais celui de Noémie.
       const own = store.getMemory(game || company, character);
