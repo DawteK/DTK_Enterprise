@@ -31,7 +31,7 @@ before(async () => {
     }
   });
   for (let i = 0; i < 60; i++) {
-    try { await get("/api/status"); return; }
+    try { await get("/api/status?refresh=1"); return; }
     catch (e) { await pause(100); }
   }
   throw new Error("Le serveur de test ne démarre pas.");
@@ -45,14 +45,14 @@ after(async () => {
 });
 
 test("une DLL KSP ancienne est refusée, puis acceptée quand sa version correspond à l'EXE", async () => {
-  let s = await get("/api/status");
+  let s = await get("/api/status?refresh=1");
   assert.equal(s.modConnected, true);
   assert.equal(s.mod, false);
   assert.match(s.modHint, /0\.5\.0.*0\.6\.0/);
   assert.match(s.modHint, /Ferme KSP.*Relance KSP/);
 
   game.version = "0.6.0";
-  s = await get("/api/status");
+  s = await get("/api/status?refresh=1");
   assert.equal(s.modConnected, true);
   assert.equal(s.mod, true);
   assert.equal(s.modHint, "");
