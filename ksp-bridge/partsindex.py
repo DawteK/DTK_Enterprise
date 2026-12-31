@@ -9,7 +9,7 @@ Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
 import json, os, re
 
-VERSION = 6   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
+VERSION = 7   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
 CACHE = "ModuleManager.ConfigCache"
 _WANT = ("PART", "RESOURCE_DEFINITION", "Localization")
 _BRACE = re.compile(r"([{}])")
@@ -194,6 +194,49 @@ def _cubes(text):
     return out, boxes
 
 
+def mod_inventory(gamedata):
+    """Mods identifiés uniquement par leurs manifestes .version ; les dossiers seuls ne prouvent rien."""
+    official = []
+    for folder, label in (("Squad", "KSP de base"), ("SquadExpansion", "Extensions officielles")):
+        if os.path.isdir(os.path.join(gamedata, folder)):
+            official.append(label)
+    identified, seen = [], set()
+    for root, _dirs, files in os.walk(gamedata):
+        for fn in files:
+            if not fn.lower().endswith(".version"):
+                continue
+            path = os.path.join(root, fn)
+            try:
+                with open(path, "r", encoding="utf-8-sig") as stream:
+                    meta = json.load(stream)
+            except (OSError, ValueError, TypeError):
+                continue
+            if not isinstance(meta, dict):
+                continue
+            name = str(meta.get("name") or meta.get("NAME") or "").strip()
+            version = meta.get("version") or meta.get("VERSION")
+            if isinstance(version, dict):
+                version = ".".join(str(version.get(k, 0)) for k in ("MAJOR", "MINOR", "PATCH"))
+            version = str(version).strip() if version is not None else ""
+            author = str(meta.get("author") or meta.get("AUTHOR") or "").strip()
+            if not name:
+                continue
+            key = (name.casefold(), version)
+            if key in seen:
+                continue
+            seen.add(key)
+            label = name + ((" " + version) if version else "")
+            identified.append({"name": name, "version": version, "author": author, "label": label})
+    identified.sort(key=lambda x: x["name"].casefold())
+    return {
+        "identified": [x["label"] for x in identified],
+        "details": identified,
+        "official": official,
+        "modulemanager_cache": os.path.isfile(os.path.join(gamedata, CACHE)),
+        "source": "manifestes .version ; les dossiers seuls ne sont pas déclarés comme mods",
+    }
+
+
 def signature(gamedata):
     """Change quand il faut relire les pièces : cache de Module Manager réécrit, ou mod ajouté."""
     try:
@@ -256,7 +299,7 @@ def build_index(gamedata_path, out="parts_index.json"):
         if name.replace("_", ".") in boxes: e["box"] = boxes[name.replace("_", ".")]
         # KSP remplace les '_' par '.' dans le nom interne du .craft ; on garde les deux
         index[name] = index[name.replace("_", ".")] = e
-    index.update(_v=VERSION, _sig=signature(gamedata_path), _dens=dens, _aero=_curves(_read(os.path.join(root, "Physics.cfg"))), _src="jeu" if sig.startswith("cache:") and not sig.endswith(":vide") else "fichiers")
+    index.update(_v=VERSION, _sig=signature(gamedata_path), _dens=dens, _aero=_curves(_read(os.path.join(root, "Physics.cfg"))), _src="jeu" if sig.startswith("cache:") and not sig.endswith(":vide") else "fichiers", _mods=mod_inventory(gamedata_path))
     with open(out + ".tmp", "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False)
     os.replace(out + ".tmp", out)   # jamais de fichier à moitié écrit pour qui le lit pendant ce temps
