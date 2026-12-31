@@ -11,7 +11,19 @@ let db = null;
 const all = () => { if (!db) { try { db = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) { db = {}; } } return db; };
 const key = (game, id) => String(game || "") + "\u0000" + id;
 const items = (game, id) => all()[key(game, id)] || [];
-function write() { try { fs.writeFileSync(FILE + ".tmp", JSON.stringify(db)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { console.error("dossiers non enregistrés : " + e.message); } }
+function write() {
+  const tmp = FILE + ".tmp";
+  try {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.renameSync(tmp, FILE);
+    return true;
+  } catch (e) {
+    console.error("dossiers non enregistrés : " + e.message);
+    try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+    return false;
+  }
+}
 const strip = t => String(t || "").replace(MARK, "").replace(/[ \t]{2,}/g, " ").trim();
 
 // Range les marques d'une réplique. Les numéros sont ceux que la personne avait sous les yeux.
