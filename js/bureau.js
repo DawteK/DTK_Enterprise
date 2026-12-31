@@ -368,8 +368,32 @@
   /* ----- les gens ----- */
   function drawPeople(d,on){
     const act=rosterActive();
-    if(put($("people"),head("Équipage",on?"Tes collègues au bureau et tes astronautes.":"Tes collègues au bureau. Les astronautes apparaîtront dès que KSP sera connecté.")+
-      `<h3 class="secHead">Au bureau <span>clique pour parler à quelqu'un</span></h3><div class="cards">${act.map(p=>`<button class="pcard" data-talk="${esc(p.id)}"><span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span>${esc(rpDisplayRole({id:p.id,r:p.role}))}</span></span></button>`).join("")}</div>`))
+    const detail=p=>{
+      const skills=Array.isArray(p.skills)?p.skills.filter(Boolean).slice(0,3):[];
+      const department=p.dept||p.department||"Service non renseigné";
+      const role=rpDisplayRole({id:p.id,r:p.role});
+      const status=p.visitor?"Intervenant extérieur":(p.boss?"Adjoint":"En poste");
+      const task=p.currentTask||p.task||"";
+      return `<button class="pcard employeeCard" data-talk="${esc(p.id)}" aria-label="Parler à ${esc(rpDisplayName({id:p.id,n:p.name}))}">
+        <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
+        <span class="employeeInfo">
+          <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus">${esc(status)}</span></span>
+          <span class="employeeRole">${esc(role)}</span>
+          <span class="employeeDept">${esc(department)}</span>
+          ${p.boss? `<span class="employeeMeta">Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}
+          ${task?`<span class="employeeTask">${esc(task)}</span>`:""}
+          ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span>${esc(x)}</span>`).join("")}</span>`:""}
+        </span>
+        <span class="employeeAction" aria-hidden="true">Parler <span>›</span></span>
+      </button>`;
+    };
+    const groups={Direction:[],Technique:[],Opérations:[],Autres:[]};
+    act.forEach(p=>{ const dept=p.dept||"Autres"; (groups[dept]?groups[dept]:groups.Autres).push(p); });
+    const sections=Object.entries(groups).filter(([,people])=>people.length).map(([name,people])=>
+      `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
+    const content=head("Équipe & personnel",on?"Les collègues présents dans l'entreprise. Les astronautes sont suivis séparément depuis KSP.":"Les collègues de l'entreprise. La connexion KSP permettra aussi de suivre les astronautes.")+
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><p>Chaque fiche représente un collègue avec son métier, son service et ses compétences. Sélectionne une personne pour ouvrir une conversation.</p></div>${sections}`;
+    if(put($("people"),content))
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
   }
   function drawStrip(d,on){
