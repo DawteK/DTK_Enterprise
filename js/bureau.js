@@ -374,7 +374,10 @@
     const box=$("money"), s=(on&&d.save)||{}; if(!on) return put(box,head("Finances",off()));
     loadHist(d);
     const i=s.funds!=null?1:2, name=i===1?"fonds":"science", amt=i===1?usd:nf, now=i===1?s.funds:s.science;
-    if(now==null) return put(box,head("Finances","Cette partie n'a ni fonds ni science : en Bac à sable, tout est gratuit."));
+    if(now==null){
+      return put(box,moneyHead(name,amt,now,null,null,null,"",s)+
+        '<p class="note">Aucune série historique n’est encore disponible pour cette ressource. Les autres indicateurs restent affichés lorsqu’ils existent dans la sauvegarde.</p>');
+    }
     const pts=hist.filter(p=>p[i]!=null).slice(-120), run=i===1?kspContracts(d).filter(q=>q.state==="active"&&(q.rewards||{}).funds):[], m=current(d),
       gain=run.length>1?run.reduce((t,q)=>t+q.rewards.funds,0):i===1&&m&&(m.rewards||{}).funds, ifok=run.length>1?`Si tes ${run.length} contrats en cours réussissent`:m?`Si « ${m.title} » réussit`:"", after=gain?now+gain:null;
     const diff=pts.length>1?now-pts[0][i]:null;
@@ -451,7 +454,7 @@
     loadCrewDirectory();
     const box=$("people"); if(!box) return;
     const staff=rosterStaff(), visitors=rosterActive().filter(p=>p.visitor);
-    const crew=(d&&d.save&&Array.isArray(d.save.crew))?d.save.crew:[];
+    const crew=(on&&d&&d.save&&Array.isArray(d.save.crew))?d.save.crew:[];
     const available=crew.filter(k=>!LOST[k.state]&&k.state!=="Assigned");
     const assigned=crew.filter(k=>!LOST[k.state]&&k.state==="Assigned");
     const missing=crew.filter(k=>!!LOST[k.state]);
