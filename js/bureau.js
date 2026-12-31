@@ -427,7 +427,7 @@
     const metric=(label,value,sub)=>`<article class="peopleMetric"><span>${label}</span><b>${value}</b><small>${sub||""}</small></article>`;
     const stats=crewPane==="staff"
       ?`<div class="peopleMetrics">${metric("Effectif",staff.length,"Employés en poste")}${metric("Travail suivi",crewDirectory.ready?allJobs:"—","Tâches listées par le système RH")}${metric("Expérience cumulée",crewDirectory.ready?xpLabel(totalXp):"—","XP enregistrés pour l'équipe")}</div>`
-      :`<div class="peopleMetrics">${metric("Astronautes",crew.length,"Entrées du roster KSP")}${metric("Disponibles",on?available.length:"—","Prêts à être affectés")}${metric("En mission",on?assigned.length:"—",missing.length?missing.length+" indisponible(s) / disparu(s)":"Aucun disparu enregistré")}</div>`;
+      :`<div class="peopleMetrics">${metric("Astronautes",on?crew.length:"—",on?"Entrées du roster KSP":"Connexion KSP requise")}${metric("Disponibles",on?available.length:"—","Prêts à être affectés")}${metric("En mission",on?assigned.length:"—",missing.length?missing.length+" indisponible(s) / disparu(s)":"Aucun disparu enregistré")}</div>`;
     const selected=staff.find(p=>p.id===selectedStaffId)||staff[0]||null;
     if(selected&&selected.id!==selectedStaffId) selectedStaffId=selected.id;
     const skillRecord=selected&&crewDirectory.skills.find(p=>p.id===selected.id);
