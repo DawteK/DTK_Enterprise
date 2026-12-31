@@ -306,7 +306,11 @@ def craft_items(parts, index):
             node, _, other = str(a).partition(",")
             m = re.match(r"\s*(.+?_\d+)(?:_-?[\d.]+\||\s*$)", other)      # « nom_numéro_x|y|z »
             if node.strip() == "top" and m: i["over"] = made.get(m.group(1))
-    return items, sorted({k.rsplit("_", 1)[0] for k in info if k and not info[k]})
+    unknown = {k.rsplit("_", 1)[0] for k in info if k and not info[k]}
+    # Ne jamais laisser une pièce du fichier .craft disparaître silencieusement du bilan :
+    # les éléments sans chemin d'attache depuis la capsule sont signalés et le calcul global est suspendu.
+    unknown.update("non reliée au vaisseau: " + k.rsplit("_", 1)[0] for k in info if k and k not in seen)
+    return items, sorted(unknown)
 
 
 def _float(x, d):
