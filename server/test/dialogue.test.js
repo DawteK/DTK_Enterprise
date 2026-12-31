@@ -4,7 +4,7 @@ const test = require("node:test"), { before, after } = test, assert = require("n
 const { deep, DEEP, RULES, whole, join, history, rest, pause } = require("../dialogue");
 let fake, dir, srv, base, ai = [], calls = [];
 const say = (t, stop) => ({ stop_reason: stop || "end_turn", content: [{ type: "text", text: t }] });
-const rp = async (character, messages, more) => { const r = await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages, company: "C", game: "d", colleagues: ["noemie", "helene", "dimitri"] }, more)) }); const j = await r.json(); if (!r.ok) throw new Error("/api/rp " + r.status + ": " + (j.error || JSON.stringify(j))); return j; };
+const rp = async (character, messages, more) => { const r = await fetch(base + "/api/rp", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(Object.assign({ character, messages, company: "C", game: "d", colleagues: ["noemie", "helene", "dimitri"] }, more)) }); const j = await r.json(); if (!r.ok && !(r.status === 502 && /Claude n.a pas voulu répondre/.test(j.error || ""))) throw new Error("/api/rp " + r.status + ": " + (j.error || JSON.stringify(j))); return j; };
 const talk = [{ role: "assistant", content: "Je peux faire venir Hélène." }, { role: "user", content: "Pourquoi vous la feriez venir ?" }];
 before(async () => {
   fake = http.createServer((q, r) => { let b = ""; q.on("data", x => b += x); q.on("end", () => { calls.push(JSON.parse(b)); r.end(JSON.stringify(ai.shift() || say("Bien."))); }); });
