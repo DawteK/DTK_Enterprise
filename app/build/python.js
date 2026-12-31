@@ -10,8 +10,37 @@ const path = require("path");
 
 const PY = "3.14.11", OUT = path.join(__dirname, "ressources"), PYDIR = path.join(OUT, "python"), ROOT = path.join(__dirname, "..", "..");
 const run = (c, a, o) => execFileSync(c, a, Object.assign({ stdio: "inherit" }, o));
+const verifyMod = () => {
+  const dir = path.join(__dirname, "mod-ksp");
+  const dll = path.join(dir, "DTKEnterprise.dll");
+  const manifestPath = path.join(dir, "DTKEnterprise.build.json");
+  const metadataPath = path.join(dir, "DTKEnterprise.version");
+  const sourcePath = path.join(ROOT, "mod", "src", "DTKEnterprise.cs");
+  const projectPath = path.join(ROOT, "mod", "DTKEnterprise.csproj");
+  const canonicalMetadataPath = path.join(ROOT, "mod", "GameData", "DTKEnterprise", "DTKEnterprise.version");
+  for (const f of [dll, manifestPath, metadataPath, sourcePath, projectPath, canonicalMetadataPath]) {
+    if (!fs.existsSync(f)) throw new Error("Mod KSP incomplet : fichier absent " + path.relative(ROOT, f) + ". Compile-le avec mod/build.ps1 avant de construire l'EXE.");
+  }
+  const manifest = JSON.parse(fs.readFileSync(manifestPath, "utf8").replace(/^\uFEFF/, ""));
+  const metadataBytes = fs.readFileSync(metadataPath);
+  if (!metadataBytes.equals(fs.readFileSync(canonicalMetadataPath))) throw new Error("Les deux fichiers DTKEnterprise.version ne sont pas identiques.");
+  const metadata = JSON.parse(metadataBytes.toString("utf8").replace(/^\uFEFF/, ""));
+  const sourceText = fs.readFileSync(sourcePath, "utf8");
+  const version = metadata.VERSION && [metadata.VERSION.MAJOR, metadata.VERSION.MINOR, metadata.VERSION.PATCH].join(".");
+  const match = sourceText.match(/const\s+string\s+VERSION\s*=\s*"(\d+\.\d+\.\d+)"/);
+  const dllHash = crypto.createHash("sha256").update(fs.readFileSync(dll)).digest("hex");
+  const inputHash = crypto.createHash("sha256")
+    .update(fs.readFileSync(sourcePath)).update(Buffer.from([0]))
+    .update(fs.readFileSync(projectPath)).update(Buffer.from([0])).digest("hex");
+  if (!match || match[1] !== version || manifest.version !== version) throw new Error("Versions C#, DTKEnterprise.version et manifeste différentes.");
+  if (manifest.schema !== 1 || manifest.assembly !== "DTKEnterprise" || manifest.targetFramework !== "net472") throw new Error("Manifeste de compilation du mod invalide.");
+  if (manifest.dllSha256 !== dllHash) throw new Error("DLL embarquée modifiée ou différente du dernier build : recompile avec mod/build.ps1.");
+  if (manifest.inputSha256 !== inputHash) throw new Error("Le code C# ou le projet a changé depuis la compilation de la DLL : exécute mod/build.ps1.");
+  console.log("Mod KSP vérifié : version " + version + ", SHA-256 " + dllHash);
+};
 
 (async () => {
+  verifyMod();
   fs.rmSync(OUT, { recursive: true, force: true }); fs.mkdirSync(OUT, { recursive: true });
   const zip = path.join(OUT, "python.zip"), tmp = path.join(OUT, "tmp");
   const r = await fetch(`https://api.nuget.org/v3-flatcontainer/python/${PY}/python.${PY}.nupkg`);
