@@ -13,7 +13,7 @@ let p = null;   // la seule proposition en attente
 
 const short = (t, n) => String(t || "").replace(/[\[\]]/g, " ").replace(/\s+/g, " ").trim().slice(0, n);
 const cap = n => Math.min(17, Math.max(2, parseInt(n, 10) || CAP));
-const work = (game, id) => dossier.items(game, id).filter(x => x.kind === "tache");
+const work = (game, id) => dossier.items(game, id).filter(x => x.kind === "tache" && x.status !== "validated");
 const pool = e => e.all.filter(x => x.id !== "esteban" && x.name && !x.kerbal && !x.recruit && x.status !== "fired" && !e.people.some(y => y.id === x.id));
 const note = status => registre.put({ id: p.id, kind: "équipe", label: p.label, reason: p.reason, status, result: p.result });
 function pending(game) {
