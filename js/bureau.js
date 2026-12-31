@@ -366,17 +366,19 @@
     `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
-  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{}};
+  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{},activity:null};
   async function drawPeople(d,on){
     const request=++peopleRequest, game=String(S.mem||"");
-    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{}}; }
+    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{},activity:null}; }
     try{
-      const [skillRes,taskRes]=await Promise.all([
+      const [skillRes,taskRes,activityRes]=await Promise.all([
         fetch("/api/competences?game="+encodeURIComponent(game),{cache:"no-store"}),
-        fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"})
+        fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"}),
+        fetch("/api/equipe/activites?game="+encodeURIComponent(game),{cache:"no-store"})
       ]);
       if(skillRes.ok){ const j=await skillRes.json(); peopleCache.skills=Array.isArray(j.employees)?j.employees:[]; }
       if(taskRes.ok){ const j=await taskRes.json(); peopleCache.tasks=j.taches&&typeof j.taches==="object"?j.taches:{}; }
+      if(activityRes.ok) peopleCache.activity=await activityRes.json();
     }catch(e){ /* le répertoire reste consultable si les données détaillées sont indisponibles */ }
     if(request!==peopleRequest||view!=="equipage") return;
     const act=rosterActive(), groups={Direction:[],Technique:[],Opérations:[],Autres:[]};
