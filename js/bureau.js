@@ -381,9 +381,9 @@
       if(activityRes.ok) peopleCache.activity=await activityRes.json();
     }catch(e){ /* le répertoire reste consultable si les données détaillées sont indisponibles */ }
     if(request!==peopleRequest||view!=="equipage") return;
-    const act=rosterActive(), groups={Direction:[],Technique:[],Opérations:[],Autres:[]};
+    const act=rosterActive(), groups={};
     const skillById=new Map(peopleCache.skills.map(x=>[x.id,x]));
-    act.forEach(p=>{ const dept=p.dept||"Autres"; (groups[dept]?groups[dept]:groups.Autres).push(p); });
+    act.forEach(p=>{ const dept=p.dept||p.department||"Autres"; (groups[dept]=groups[dept]||[]).push(p); });
     const detail=p=>{
       const profile=skillById.get(p.id), skills=(profile&&profile.skills||[]).filter(x=>x.level>0).sort((a,b)=>b.level-a.level||b.xp-a.xp).slice(0,3);
       const tasks=Array.isArray(peopleCache.tasks[p.id])?peopleCache.tasks[p.id]:[];
@@ -396,7 +396,7 @@
       return `<article class="employeeCard">
         <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
         <span class="employeeInfo">
-          <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus ${tasks.length?"working":"available"}">${esc(status)}</span></span>
+          <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus ${activity&&activity.status==="tache"?"working":"available"}">${esc(status)}</span></span>
           <span class="employeeRole">${esc(role)}</span>
           <span class="employeeDept">${esc(department)}</span>
           ${location?`<span class="employeeLocation">${esc(location)}</span>`:""}
@@ -411,7 +411,7 @@
       `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
     const activity=peopleCache.activity, counts=activity&&activity.counts||{};
     const content=head("Équipe & personnel",on?"Tes collègues en poste, leurs tâches et leur progression réelle.":"Tes collègues en poste et leur progression.")+
-      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${counts.tache||0}</strong><span>en activité</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p><b>${esc(activity?activity.shiftLabel:"Situation indisponible")}</b><br>Horaires indicatifs : ${esc(activity?activity.schedule:"—")}. Les activités sont déduites des tâches confiées ; aucune tâche ni progression n’est créée automatiquement.</p></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p>Les tâches viennent du dossier partagé. Les niveaux reflètent les XP enregistrés par la formation et les collaborations : aucune progression n'est inventée entre deux conversations.</p></div>${sections}`;
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${counts.tache||0}</strong><span>en activité</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p><b>${esc(activity?activity.shiftLabel:"Situation indisponible")}</b><br>Horaires indicatifs : ${esc(activity?activity.schedule:"—")}. Les activités sont déduites des tâches confiées ; aucune tâche ni progression n’est créée automatiquement.</p></div>${sections}`;
     if(put($("people"),content)){
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
       $("people").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>window.openSkillTree&&window.openSkillTree(b.dataset.skills));
