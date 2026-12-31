@@ -25,6 +25,14 @@ test("formation : prérequis, XP et délai anti-farm",()=>{
  const second=skills.train("training","dimitri","propulsion",people);
  assert.equal(second.ok,false);assert.match(second.msg,/Formation déjà suivie/);
 });
+test("un collègue expérimenté peut encadrer une formation et gagne du XP de tutorat",()=>{
+ const people=[{id:"dimitri",name:"Dimitri",status:"active"},{id:"helene",name:"Hélène",status:"active"}];
+ skills.award("mentor","helene","propulsion",250,"expérience");
+ skills.award("mentor","dimitri","analyse",100,"bases");
+ const r=skills.train("mentor","dimitri","propulsion",people);
+ assert.equal(r.ok,true);assert.match(r.msg,/accompagnement de Hélène/);
+ assert.equal(skills.view("mentor",people).employees.find(x=>x.id==="helene").skills.find(x=>x.id==="propulsion").xp,260);
+});
 test("employé absent ou compétence étrangère : aucune progression",()=>{
  assert.equal(skills.train("career","absent","analyse",[]).ok,false);
  assert.equal(skills.award("career","dimitri","finance",50).ok,false);
