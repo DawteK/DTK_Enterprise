@@ -44,8 +44,21 @@ test("tâches : confiées une seule fois, et la surcharge est signalée", async 
   for (const t of ["compter les boulons", "ranger le hangar", "peindre la tour"]) await give("Hélène", t);
   assert.match(await give("Hélène", "relire les manuels"), /5 tâches, c'est trop/);
   await rp("noemie", "Bonjour"); assert.match(calls[0].system, /SURCHARGE, 5 tâches/);
-  assert.match(await give("Hélène", "peindre la tour", "terminer"), /Tâche terminée/);
-  assert.equal((await (await fetch(base + "/api/equipe/taches?game=a")).json()).taches.helene.length, 4);
+  assert.doesNotMatch(calls[0].tools.find(t=>t.name==="confier").input_schema.properties.action.enum.join(" "), /terminer/);
+  ai = [say("J'ai terminé la peinture et vérifié les deux couches. [fini : 5]")];
+  await rp("helene", "Je remets mon travail.");
+  let tasks = (await (await fetch(base + "/api/equipe/taches?game=a")).json()).details.helene;
+  const submitted = tasks.find(t=>t.status==="submitted");
+  assert.ok(submitted, "le résultat doit être soumis, pas validé");
+  let skills = await (await fetch(base + "/api/competences?game=a")).json();
+  assert.equal(skills.employees.find(p=>p.id==="helene").skills.reduce((n,s)=>n+s.xp,0), 0, "aucun XP avant validation");
+  const review = await post("/api/equipe/taches/review", { game:"a", employee:"helene", task:submitted.id, approved:true, note:"Contrôle du directeur effectué." });
+  assert.equal(review.ok, true);
+  assert.match(review.msg, /Travail validé/);
+  tasks = (await (await fetch(base + "/api/equipe/taches?game=a")).json()).details.helene;
+  assert.equal(tasks.length, 4, "la tâche validée sort de la charge active");
+  skills = await (await fetch("/api/competences?game=a")).json();
+  assert.equal(skills.employees.find(p=>p.id==="helene").skills.reduce((n,s)=>n+s.xp,0), 30, "XP attribués une seule fois après validation");
 });
 test("embauche : doublon signalé, rien sans accord, puis un agent complet qui arrive", async () => {
   ai = [use("proposer_embauche", Object.assign({}, NEW, { proche_de: "les moteurs, la poussée, les ergols et les allumages" })), say("Dimitri s'en occupe déjà.")];
