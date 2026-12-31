@@ -49,7 +49,7 @@ function inject(person, data) {
   const modContext = mods && mods.length
     ? "Mods détectés dans les relevés : " + mods.slice(0, 40).join(", ") + ". Pour leurs mécaniques, utilise uniquement leurs configurations et données effectivement lues."
     : "Aucun inventaire fiable des mods n'est fourni dans ce contexte : ne prétends pas connaître les mods installés ni leurs pièces.";
-  return "\\n\\n[CONNAISSANCES KSP 1 — SOCLE COMMUN À TOUT LE PERSONNEL : " +
+  return "\n\n[CONNAISSANCES KSP 1 — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext +
     " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce/mod doivent être confirmés par les données de la version et de la partie en cours.]";
 }
