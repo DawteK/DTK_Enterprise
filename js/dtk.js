@@ -931,6 +931,9 @@ function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rp
 
 /* ===== câblage ===== */
 // Recharger la page coupe net voix, micro et réponses en cours : rien ne déborde sur la partie suivante.
+// API publique des écrans RH appelée par la vue Équipage du HUD.
+window.openStaff=openStaff;
+window.openSkillTree=openSkillTree;
 $("switch").onclick=()=>window.DTK_openSave("");
 // Retour à l'accueil ; avec un nom, il ouvre directement le bureau de cette sauvegarde KSP.
 window.DTK_openSave=name=>{ save(); try{ if(name) sessionStorage.setItem("dtk_open",name); }catch(e){} location.reload(); };
