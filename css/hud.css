@@ -252,6 +252,9 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   background:rgba(13,23,34,.94);
   backdrop-filter:blur(14px);
 }
+#app .topbar{grid-row:1}
+#app .linkWarn{grid-row:2}
+#app .stage{grid-row:3;min-height:0;height:100%}
 .workspace-heading{min-width:0}
 .workspace-kicker{
   margin-bottom:5px;
