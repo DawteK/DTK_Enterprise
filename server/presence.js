@@ -85,7 +85,7 @@ function intent(text, here, people) {
         // « Rafael, vous pouvez sortir, les autres restent » : Rafael sort.
         // « Hélène reste, les autres peuvent partir » : tout le monde sauf Hélène sort.
         const tail = rest.slice(rest.indexOf("les autres"));
-        const tailOrdersLeave = LEAVE.test(tail) && !/\\b(reste|restent|restez)\\b/.test(tail);
+        const tailOrdersLeave = LEAVE.test(tail) && !/\b(reste|restent|restez)\b/.test(tail);
         if (tailOrdersLeave) {
           const beforeOthers = rest.slice(0, rest.indexOf("les autres"));
           const namedStay = ids(beforeOthers);
