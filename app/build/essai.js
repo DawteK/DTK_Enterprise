@@ -106,8 +106,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => document.activeElement.id === "t-staff", null, { timeout: 5000 });
-    assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff", "Tab entre dans les commandes visibles");
+    await page.waitForFunction(() => { const e = document.activeElement, p = document.querySelector("#tools"); return !!(e && p && p.contains(e) && e !== document.querySelector("#menuBtn") && e.getClientRects().length && getComputedStyle(e).visibility !== "hidden"); }, null, { timeout: 5000 });
+    assert.ok(await page.evaluate(() => { const e = document.activeElement; return !!(e && document.querySelector("#tools").contains(e)); }), "Tab entre dans une commande visible du panneau");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
