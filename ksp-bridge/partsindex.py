@@ -197,7 +197,7 @@ def _cubes(text):
 def mod_inventory(gamedata):
     """Mods identifiés uniquement par leurs manifestes .version ; les dossiers seuls ne prouvent rien."""
     official = []
-    for folder, label in (("Squad", "KSP de base"), ("SquadExpansion", "Extensions officielles")):
+    for folder, label in (("Squad", "Contenu standard"), ("SquadExpansion", "Extensions officielles")):
         if os.path.isdir(os.path.join(gamedata, folder)):
             official.append(label)
     identified, seen = [], set()
