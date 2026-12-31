@@ -45,6 +45,7 @@ const registre = require("./registre"); // ce que l'équipe a vraiment fait, par
 const dossier = require("./dossier"); // avis et tâches, par employé
 const equipe = require("./equipe"); // répartition du travail, embauches et départs
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
+const competences = require("./competences"); // progression, formations et arbres de compétences
 const speech = require("./speech"); // du texte écrit au texte dit
 const carnet = require("./carnet"); // notes, comptes rendus et rappels de la secrétaire
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
@@ -103,6 +104,15 @@ app.get("/api/staff", (req, res) => res.json(staff()));
 app.post("/api/staff/:id", (req, res) => {
   const id = req.params.id;
   saveStaff(Object.assign({}, req.body, { id })); res.json({ ok: true, people: staff().people.length });
+});
+app.get("/api/competences", (req, res) => {
+  const people = staff().people.filter(p => p.status !== "fired");
+  res.json(competences.view(req.query.game || "", people));
+});
+app.post("/api/competences/train", (req, res) => {
+  const b = req.body || {}, people = staff().people;
+  const r = competences.train(String(b.game || ""), String(b.employee || ""), String(b.skill || ""), people);
+  res.status(r.ok ? 200 : 400).json(r);
 });
 
 // ---- Mise en route (clés, GitHub) et choix de la partie ----
