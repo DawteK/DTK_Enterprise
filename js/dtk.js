@@ -604,7 +604,7 @@ async function rpDoSend(txt){
       if(!rpChar || rpChar.id!==who) return;   // on est passé à quelqu'un d'autre entre-temps : la réponse est gardée côté serveur
       // Le serveur peut router une demande adressée à Noémie vers le spécialiste compétent.
       const speaker=j.character||who;
-      if(speaker!==who && speaker!=="reunion"){ rpChar=rpOne(speaker); rpMsgs=rpLoad(speaker); rpHere=null; }
+      if(speaker!==who && speaker!=="reunion"){ rpChar=rpOne(speaker); rpMsgs=rpLoad(speaker); rpMsgs.push(rpTag({role:"user",content:txt})); rpHere=null; }
       const msg=rpTag({role:"assistant",content:j.reply}); rpMsgs.push(msg); rpSaveMsgs(rpChar.id); rpView();
       if(j.actions && j.actions.length) rpDoActions(j.actions);
       if(window.DTK_MOD) window.DTK_MOD.refresh();   // une proposition KSP a pu être faite, validée ou annulée
