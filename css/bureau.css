@@ -246,3 +246,22 @@ dialog.maj .rapTxt{ max-height:44vh; overflow:auto; margin:14px 0 0; padding:14p
 .majV{ font-size:14px; color:var(--faint); }
 .majNote{ display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; margin:14px 0; padding:12px 16px; border-radius:12px; background:var(--panel2); }
 .tool[hidden]{ display:none; } .tool.hot{ color:var(--accent); font-weight:600; }
+
+
+/* Progression des employés */
+.skillOpen{display:inline-flex;align-items:center;gap:6px;margin-top:7px;padding:6px 10px;border:1px solid #526a70;border-radius:7px;background:#18262b;color:#d9e6e5;font:inherit;font-size:12px;cursor:pointer}
+.skillOpen:hover{background:#243b41;border-color:#8aaeb0}
+.skillModal{max-width:1000px}
+.skillLegend{display:flex;flex-wrap:wrap;gap:8px 22px;margin:8px 0 18px;color:var(--muted,#9caeae);font-size:12px}
+.skillGrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(230px,1fr));gap:10px;margin:10px 0 22px}
+.skillNode{min-width:0;padding:13px;border:1px solid #34494d;border-radius:10px;background:#111c20}
+.skillNode.locked{opacity:.62;border-style:dashed}
+.skillTop{display:flex;justify-content:space-between;gap:10px;align-items:center}
+.skillTop span{white-space:nowrap;color:#d7b58d;font-size:12px}
+.skillNode p{min-height:34px;margin:8px 0;color:#aebfbe;font-size:12px;line-height:1.45}
+.skillTrack{height:6px;overflow:hidden;border-radius:6px;background:#2b3b3e;margin:10px 0 5px}
+.skillTrack i{display:block;height:100%;background:linear-gradient(90deg,#6f9b9a,#d9b17c);border-radius:6px}
+.skillNode small{display:block;margin-top:5px;color:#91a5a4;font-size:11px}
+.skillNode button{margin-top:10px}
+.skillNode button:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:620px){.skillGrid{grid-template-columns:1fr}.skillLegend{display:block}.skillLegend span{display:block;margin:4px 0}}
