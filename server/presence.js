@@ -80,7 +80,12 @@ function intent(text, here, people) {
       const rest = st ? p.slice(0, st.index) : p;
       let who = ids(DELEGATE.test(rest) ? after(rest, DELEGATE) : rest);
       const others = /\bles autres\b/.test(rest);
-      if (others || ALL.test(rest) || kept.length) { if (others) who.forEach(id => stay.add(id)); who = here.slice(); }
+      if (others) {
+        // « Rafael, vous pouvez sortir, les autres restent » : la personne nommée
+        // sort ; « les autres » désigne explicitement tous les collègues sauf elle.
+        if (who.length) here.filter(id => !who.includes(id)).forEach(id => stay.add(id));
+        else who = here.slice();
+      } else if (ALL.test(rest) || kept.length) who = here.slice();
       else if (!who.length && !DELEGATE.test(rest)) {
         if (here.length === 1) who = here.slice();
         else if (/\b(sortez|partez|allez vous en|filez|vous pouvez|laissez? moi|vous etes libres?)\b/.test(rest)) who = here.slice();
