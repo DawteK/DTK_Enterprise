@@ -3,7 +3,7 @@
  Le métier de chacun dans l'entreprise, et ce que SA partie KSP en dit en ce moment.
  Aucun chiffre n'est écrit ici, sauf les ordres de grandeur d'échelle, choisis d'après la partie (réelle ou de base).
 */
-const { first, plain } = require("./presence"), telecom = require("./telecom");
+const { first, plain } = require("./presence"), telecom = require("./telecom"), competences = require("./competences");
 const nf = n => Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
 const nd = n => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const SIT = v => String(v.situation || "").toUpperCase().replace("PRE_LAUNCH", "PRELAUNCH");
