@@ -117,11 +117,13 @@ function collaboration(p, people) {
     (routes.length ? " Pour cette fonction, sollicite en priorité : " + routes.join(" ; ") + "." : "") +
     " Ne réponds pas au-delà de ta compétence quand un spécialiste peut fiabiliser la réponse. Si une question nécessite une expertise complémentaire, appelle réellement le collègue compétent avec l'outil transmettre, en lui donnant le contexte, les données et une question précise ; attends sa réponse, puis synthétise-la en indiquant qui a contribué. Ne te contente pas de dire au directeur de lui demander lui-même. Si le collègue doit examiner un élément ou participer à une discussion en personne, fais-le venir avec [entre Prénom]. Ne sollicite pas toute l'équipe : uniquement les métiers utiles, et seulement quand leur contribution apporte quelque chose. En cas de désaccord technique, expose les hypothèses et fais arbitrer le directeur.]";
 }
-function inject(p, d, people, c) {
+function inject(p, d, people, c, game) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
+  const growth = game ? competences.view(game, [p]).employees[0] : null;
+  const progress = growth && growth.skills.length ? " Progression réelle : " + growth.skills.map(x => x.name + " niveau " + x.level + "/5 (" + x.xp + " XP)" + (x.unlocked ? "" : ", verrouillée")).join(" ; ") + ". Une tâche terminée ou une formation validée peut faire progresser tes compétences. Ne prétends jamais avoir un niveau que tu n'as pas." : "";
   return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
     " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce qu'en disent les relevés et nomme le collègue qui en saurait plus, sans parler à sa place." +
-    (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + collaboration(p, people) +
+    (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + progress + collaboration(p, people) +
     " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]";
 }
 module.exports = { inject, facts, domain, craft, about, scale, BASES };
