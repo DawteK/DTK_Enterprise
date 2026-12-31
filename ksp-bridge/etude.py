@@ -114,7 +114,7 @@ def report(s, goal=None):
         out.append({"oui": f"Espace atteint : la limite est à {n(top / 1000)} km sur {world}.", "limite": f"Espace possible mais juste : la limite est à {n(top / 1000)} km sur {world}.",
                     "non": f"Espace NON atteint : la limite est à {n(top / 1000)} km sur {world}."}[s["space"]])
         need = sim.WORLDS[s["rss"]]["orbit"]
-        out.append(f"Orbite : il faut environ {n(need)} m/s sur {world}, elle en a {n(s['dv'])}. " + ("Suffisant sur le papier, avec un vol bien piloté." if s["orbit"] else f"Il en manque {n(need - s['dv'])}."))
+        out.append(f"Réserve de delta-v idéale : seuil indicatif d’environ {n(need)} m/s sur {world} ; la fusée en possède {n(s['dv'])}. " + ("Le budget théorique dépasse ce seuil, mais cela ne prouve pas qu’une orbite sera atteinte : les pertes et le pilotage ne sont pas simulés." if s["orbit"] else f"Le budget théorique est inférieur à ce seuil d’environ {n(need - s['dv'])} m/s. Une orbite est donc très improbable avec cette configuration."))
         if goal:
             ok = sim.reach(s["alt"][0], s["alt"][1], goal * 1000)
             out.append(f"Objectif {n(goal)} km : " + {"oui": "atteint selon l'estimation.", "limite": "juste, sans marge.", "non": "NON atteint."}[ok])
