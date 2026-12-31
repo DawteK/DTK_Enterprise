@@ -29,7 +29,7 @@ const verifyMod = () => {
   const version = metadata.VERSION && [metadata.VERSION.MAJOR, metadata.VERSION.MINOR, metadata.VERSION.PATCH].join(".");
   const match = sourceText.match(/const\s+string\s+VERSION\s*=\s*"(\d+\.\d+\.\d+)"/);
   const dllHash = crypto.createHash("sha256").update(fs.readFileSync(dll)).digest("hex");
-  const normalized = file => fs.readFileSync(file, "utf8").replace(/^\\uFEFF/, "").replace(/\\r\\n?/g, "\\n");
+  const normalized = file => fs.readFileSync(file, "utf8").replace(/^\uFEFF/, "").replace(/\r\n?/g, "\n");
   const inputHash = crypto.createHash("sha256")
     .update(normalized(sourcePath)).update(Buffer.from([0]))
     .update(normalized(projectPath)).update(Buffer.from([0])).digest("hex");
