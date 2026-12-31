@@ -412,7 +412,7 @@ app.post("/api/rp", async (req, res) => {
       const choices = direct.slice(0, 4).map(x => presence.first(x));
       return res.json({ reply: "Tu souhaites que " + choices.join(" ou ") + " te réponde ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
     }
-    const coordination = /\\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter)\\b/i.test(normalized);
+    const coordination = /\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter)\b/i.test(normalized);
     if (!target && !coordination) {
       const ranked = eligible.map(x => ({ id: x.id, score: roles.about(x, normalized) })).filter(x => x.score >= 2).sort((x, y) => y.score - x.score);
       if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score)) target = ranked[0].id;
