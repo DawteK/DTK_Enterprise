@@ -231,9 +231,25 @@ def _open(which, ctx, goal, source):
     if game and game.get("stages") and abs(sum(x["vac"] for x in game["stages"]) - s["dv"]) > 50 + s["dv"] * .05:
         notes.append("Notre calcul s'écarte de celui du hangar (tuyaux de carburant, réservoirs reliés ou mod) : l'altitude estimée est à prendre avec prudence.")
     out.append("CALCUL : " + " ".join(report(s, goal)))
-    if got.get("unknown"): notes.append("Pièces inconnues, pas comptées : " + ", ".join(got["unknown"][:5]) + ".")
+    if got.get("unknown"): notes.append("Pièces inconnues, non comptées : " + ", ".join(got["unknown"][:20]) + ". Les chiffres ne couvrent donc pas l'intégralité du vaisseau.")
     names = [i["p"] for i in got["items"]]
+    # Inventaire explicite : l'équipe doit voir chaque pièce du plan KSP, pas seulement les éléments propulsifs.
+    inventory = []
+    for i in got["items"]:
+        p = i["p"]
+        label = (f"{i.get('n', 1)} × " if i.get("n", 1) > 1 else "") + p.get("title", "Pièce sans nom")
+        details = []
+        if i.get("side"): details.append("montage latéral")
+        if i.get("ign") is not None: details.append("istg KSP " + str(i["ign"]))
+        if i.get("drop") is not None: details.append("larguée à l'étage " + str(i["drop"]))
+        inventory.append(label + ((" [" + ", ".join(details) + "]") if details else ""))
+    if inventory: out.append("INVENTAIRE COMPLET DES PIÈCES RECONNUES, ordre de parcours des attaches du plan KSP : " + " ; ".join(inventory) + ".")
     if any(p.get("crew") for p in names) and not any(p.get("chute") for p in names): notes.append(_chute(ctx))
+    if any(p.get("chute") for p in names): notes.append("Parachute(s) détecté(s) : masse prise en compte. Le déploiement, la vitesse d'ouverture et l'atterrissage ne sont pas simulés.")
+    thermal = [p for p in names if p.get("category") == "Thermal" or "ablator" in (p.get("res") or {}) or re.search(r"heat.?shield|bouclier thermique", (p.get("title", "") + " " + p.get("en", "")).lower())]
+    if thermal: notes.append("Bouclier thermique/ablateur détecté : masse et ablateur embarqué pris en compte. La chauffe de rentrée, l'ablation et la protection thermique ne sont pas simulées.")
+    mechjeb = [p for p in names if "mechjeb" in (p.get("title", "") + " " + p.get("en", "")).lower()]
+    if mechjeb: notes.append("Module MechJeb détecté : sa masse est prise en compte, mais ses fonctions de guidage et de pilotage automatique ne sont pas simulées.")
     count = {}
     for p in names: count[p["title"]] = count.get(p["title"], 0) + 1
     out += notes + [source, _air(s)]
