@@ -265,3 +265,66 @@ dialog.maj .rapTxt{ max-height:44vh; overflow:auto; margin:14px 0 0; padding:14p
 .skillNode button{margin-top:10px}
 .skillNode button:disabled{opacity:.35;cursor:not-allowed}
 @media(max-width:620px){.skillGrid{grid-template-columns:1fr}.skillLegend{display:block}.skillLegend span{display:block;margin:4px 0}}
+
+
+/* ===== Navigation et menu principal : hiérarchie, lisibilité et fenêtres étroites ===== */
+.topbar .nav{ align-items:center; gap:6px; min-width:0; }
+.topbar .nav button{ flex:0 0 auto; white-space:nowrap; }
+.topbar .nav button[aria-current="page"]{ box-shadow:0 0 0 1px rgba(232,178,124,.28) inset; }
+.menu .rpbtn:focus-visible,
+.nav button:focus-visible,
+.tools .tool:focus-visible{ outline:2px solid var(--accent); outline-offset:3px; }
+.tools{
+  width:min(300px,calc(100vw - 24px));
+  max-height:min(78vh,680px);
+  overflow-y:auto;
+  overscroll-behavior:contain;
+  padding:10px;
+  gap:8px;
+  border:1px solid var(--line2);
+  scrollbar-width:thin;
+}
+.toolGroup{ display:grid; gap:2px; min-width:0; }
+.toolGroup + .toolGroup{ border-top:1px solid var(--line); padding-top:8px; }
+.toolGroupTitle{
+  margin:0;
+  padding:5px 12px 4px;
+  color:var(--faint);
+  font-size:10px;
+  line-height:1.4;
+  font-weight:700;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+.tools .tool{
+  width:100%;
+  min-width:0;
+  min-height:40px;
+  border-radius:8px;
+  padding:7px 12px;
+  line-height:1.35;
+  text-align:left;
+}
+.tools .tool:hover{ background:var(--panel2); color:var(--ink); }
+.tools .tool[hidden]{ display:none; }
+@media(max-width:900px){
+  .topbar .nav{
+    order:3;
+    flex:1 1 100%;
+    width:100%;
+    margin:4px 0 0;
+    overflow-x:auto;
+    overflow-y:hidden;
+    flex-wrap:nowrap;
+    padding:2px 2px 7px;
+    scrollbar-width:thin;
+    -webkit-overflow-scrolling:touch;
+  }
+  .topbar .nav button{ flex:0 0 auto; }
+  .topbar .menu{ margin-left:auto; }
+}
+@media(max-width:560px){
+  .tools{ right:0; max-height:72vh; }
+  .toolGroupTitle{ padding-inline:10px; }
+  .tools .tool{ min-height:42px; font-size:14px; }
+}
