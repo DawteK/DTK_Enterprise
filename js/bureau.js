@@ -387,7 +387,7 @@
       const tasks=Array.isArray(peopleCache.tasks[p.id])?peopleCache.tasks[p.id]:[];
       const department=p.dept||p.department||"Service non renseigné";
       const role=rpDisplayRole({id:p.id,r:p.role});
-      const status=p.visitor?"Intervenant extérieur":tasks.length?"En activité":"Disponible";
+      const status=p.visitor?"Intervenant extérieur":tasks.length?"Tâches en cours":"Aucune tâche attribuée";
       const manager=p.boss&&seedById(p.boss);
       return `<article class="employeeCard">
         <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
@@ -402,10 +402,10 @@
         <span class="employeeActions"><button class="employeeTalk" data-talk="${esc(p.id)}">Parler <span>›</span></button>${p.visitor?"":`<button class="employeeSkill" data-skills="${esc(p.id)}">Compétences</button>`}</span>
       </article>`;
     };
-    const sections=Object.entries(groups).filter(([,people])=>people.length).map(([name,people])=>
+    const sections=Object.entries(groups).sort(([a],[b])=>a.localeCompare(b,"fr")).filter(([,people])=>people.length).map(([name,people])=>
       `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
     const content=head("Équipe & personnel",on?"Tes collègues en poste, leurs tâches et leur progression réelle.":"Tes collègues en poste et leur progression.")+
-      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p>Les tâches viennent du dossier partagé. Les niveaux reflètent les compétences réellement acquises : aucune progression n'est inventée entre deux conversations.</p></div>${sections}`;
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p>Les tâches viennent du dossier partagé. Les niveaux reflètent les XP enregistrés par la formation et les collaborations : aucune progression n'est inventée entre deux conversations.</p></div>${sections}`;
     if(put($("people"),content)){
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
       $("people").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>window.openSkillTree&&window.openSkillTree(b.dataset.skills));
