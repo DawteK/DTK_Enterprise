@@ -1,0 +1,27 @@
+"use strict";
+const test = require("node:test");
+const assert = require("node:assert/strict");
+const savoirs = require("../ksp_savoirs");
+
+test("le socle KSP 1 est partagé par tous les employés", () => {
+  for (const id of ["noemie", "dimitri", "clara", "yara", "rafael", "ingrid", "marco"]) {
+    const prompt = savoirs.inject({ id }, {});
+    assert.match(prompt, /SOCLE COMMUN À TOUT LE PERSONNEL/);
+    assert.match(prompt, /VAB/);
+    assert.match(prompt, /delta-v/i);
+    assert.match(prompt, /ne prétends pas connaître les mods installés/i);
+  }
+});
+
+test("chaque spécialiste reçoit son domaine sans perdre le socle commun", () => {
+  assert.match(savoirs.inject({ id: "dimitri" }, {}), /Propulsion : moteurs/);
+  assert.match(savoirs.inject({ id: "yara" }, {}), /mécanique orbitale/);
+  assert.match(savoirs.inject({ id: "noemie" }, {}), /Coordination : comprendre le vocabulaire/);
+  assert.match(savoirs.inject({ id: "nouvelle_recrue" }, {}), /socle commun KSP 1 ci-dessus/);
+});
+
+test("les mods ne sont cités que s'ils sont présents dans les relevés", () => {
+  const known = savoirs.inject({ id: "marco" }, { mods: ["ModuleManager", "MechJeb2"] });
+  assert.match(known, /ModuleManager, MechJeb2/);
+  assert.doesNotMatch(known, /Aucun inventaire fiable des mods/);
+});
