@@ -110,7 +110,7 @@
         e.preventDefault();
         menu(false);
       }
-    });
+    },true);
     document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.closest(".pan"),b.dataset.tab));
     $("crewStrip").onclick=()=>open("equipage");
     document.querySelectorAll(".pan").forEach(p=>p.addEventListener("click",e=>{ if(e.target.closest("[data-close]")) close(); }));
