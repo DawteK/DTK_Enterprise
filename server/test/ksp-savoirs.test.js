@@ -30,9 +30,12 @@ test("le contexte métier injecte le socle commun à chaque employé", () => {
 });
 
 test("les mods ne sont cités que s'ils sont présents dans les relevés", () => {
-  const known = savoirs.inject({ id: "marco" }, { mods: ["ModuleManager", "MechJeb2"] });
+  const known = savoirs.inject({ id: "marco" }, {
+    mods: ["ModuleManager", "MechJeb2"],
+    mod_inventory: { available: true, modulemanager_cache: true }
+  });
   assert.match(known, /ModuleManager, MechJeb2/);
-  assert.doesNotMatch(known, /Aucun inventaire fiable des mods/);
+  assert.match(known, /ModuleManager.ConfigCache est présent/);
 });
 
 test("les relevés de mods distinguent les manifestes et le cache chargé", () => {
