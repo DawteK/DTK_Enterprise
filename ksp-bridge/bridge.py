@@ -363,6 +363,7 @@ def build_state(cfg):
     mod_info = (index or {}).get("_mods") or {}
     data["mods"] = list(mod_info.get("identified") or [])
     data["mod_inventory"] = {
+        "available": "_mods" in (index or {}),
         "official": list(mod_info.get("official") or []),
         "identified_count": len(data["mods"]),
         "modulemanager_cache": bool(mod_info.get("modulemanager_cache")),
