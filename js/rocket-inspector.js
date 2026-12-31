@@ -16,6 +16,6 @@ panel.innerHTML='<div class="rocket-inspector-head"><strong>Inspection des pièc
 panel.querySelectorAll("[data-i]").forEach(el=>{const fn=()=>{selected=+el.dataset.i;last=null;render();};el.onclick=fn;el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fn();}};});
 panel.querySelectorAll("[data-zoom]").forEach(el=>el.onclick=()=>{zoom=Math.max(1,Math.min(2.5,zoom+(+el.dataset.zoom)*.25));last=null;render();});
 }
-const box=$("study");if(box)new MutationObserver(()=>{last=null;render();}).observe(box,{childList:true,subtree:true});
+
 window.setInterval(render,700);
 })();
