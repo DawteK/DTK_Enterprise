@@ -100,6 +100,15 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
+    // Le nouveau HUD doit être une véritable coque applicative, sans réafficher la scène illustrative.
+    assert.equal(await page.locator(".sidebar").count(), 1, "la navigation latérale existe");
+    assert.equal(await page.locator("#screenTitle").innerText(), "Vue d'ensemble", "le titre initial du HUD est correct");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#scene")).opacity), "0", "la scène historique n'est plus visible");
+    await page.click('#nav button[data-view="mission"]');
+    await page.waitForFunction(() => document.querySelector("#screenTitle").textContent === "Missions et contrats");
+    assert.equal(await page.locator('#nav button[data-view="mission"]').getAttribute("aria-current"), "page");
+    await page.click('#nav button[data-view="bureau"]');
+    await page.waitForFunction(() => document.querySelector("#screenTitle").textContent === "Vue d'ensemble");
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
     await page.click("#menuBtn");
