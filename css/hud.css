@@ -893,3 +893,706 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   *,*::before,*::after{scroll-behavior:auto!important;animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important}
 }
 @keyframes dtkFadeIn{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+
+
+/* ==========================================================================
+   Ergonomie V2 — cohérence des rubriques, dossiers RH et accueil de carrière
+   ========================================================================== */
+
+/* Les en-têtes de module sont déjà dans la barre supérieure.
+   Le contenu ne répète que le contexte utile, pas le nom de la page. */
+#app .moduleContext{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:18px;
+  margin:0 0 18px;
+  padding:0 0 15px;
+  border-bottom:1px solid rgba(133,160,181,.16);
+}
+#app .moduleContext:empty{display:none}
+#app .moduleContext h2{
+  margin:0;
+  color:#edf3f7;
+  font-size:22px;
+  font-weight:730;
+  letter-spacing:-.03em;
+}
+#app .moduleContext p{
+  max-width:80ch;
+  margin:0;
+  color:#91a5b6;
+  font-size:12px;
+  line-height:1.5;
+}
+
+/* Le roster KSP est intégré à la vue Équipage V2.
+   La source métier le conserve et continue de la mettre à jour. */
+#v-equipage>#kspCrew{display:none!important}
+#v-equipage>.fleetBox{display:none!important}
+#v-equipage>#people{width:100%;min-width:0}
+#v-equipage.pan{padding:22px 26px}
+#v-equipage .peopleDashboard{display:grid;gap:17px;min-width:0}
+#v-equipage .peopleTabs{
+  display:flex;
+  align-items:center;
+  gap:7px;
+  padding:4px;
+  border:1px solid rgba(128,157,181,.18);
+  border-radius:10px;
+  background:#0e1a27;
+}
+#v-equipage .peopleTabs button{
+  display:flex;
+  align-items:center;
+  justify-content:center;
+  gap:9px;
+  min-height:38px;
+  padding:0 14px;
+  border:1px solid transparent;
+  border-radius:7px;
+  background:transparent;
+  color:#9eb0bf;
+  font-size:11.5px;
+  font-weight:700;
+}
+#v-equipage .peopleTabs button span{
+  display:inline-grid;
+  place-items:center;
+  min-width:21px;
+  height:21px;
+  padding:0 5px;
+  border-radius:6px;
+  background:rgba(133,160,181,.12);
+  color:#c5d0d9;
+  font-size:10px;
+  font-variant-numeric:tabular-nums;
+}
+#v-equipage .peopleTabs button[aria-pressed="true"]{
+  border-color:rgba(223,166,110,.23);
+  background:rgba(223,166,110,.13);
+  color:#f0c18f;
+}
+#v-equipage .peopleTabs button[aria-pressed="true"] span{
+  background:rgba(223,166,110,.2);
+  color:#f0c18f;
+}
+#v-equipage .peopleMetrics{
+  display:grid;
+  grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:10px;
+}
+#v-equipage .peopleMetric{
+  display:grid;
+  gap:5px;
+  min-width:0;
+  padding:13px 15px;
+  border:1px solid rgba(128,157,181,.17);
+  border-radius:9px;
+  background:linear-gradient(145deg,#142334,#101c29);
+}
+#v-equipage .peopleMetric>span{
+  color:#8298aa;
+  font-size:9px;
+  font-weight:800;
+  letter-spacing:.1em;
+  text-transform:uppercase;
+}
+#v-equipage .peopleMetric>b{
+  overflow:hidden;
+  color:#edf3f7;
+  font-size:22px;
+  font-weight:750;
+  letter-spacing:-.035em;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+  font-variant-numeric:tabular-nums;
+}
+#v-equipage .peopleMetric>small{color:#8fa3b4;font-size:10px;line-height:1.4}
+#v-equipage .peopleWorkspace{
+  display:grid;
+  grid-template-columns:minmax(300px,.82fr) minmax(0,1.18fr);
+  align-items:start;
+  gap:15px;
+  min-width:0;
+}
+#v-equipage .peopleDirectory,
+#v-equipage .personProfile{
+  min-width:0;
+  border:1px solid #293d51;
+  border-radius:11px;
+  background:#111e2c;
+}
+#v-equipage .peopleDirectory{padding:15px}
+#v-equipage .peopleSectionTitle{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:10px;
+  margin:0 0 13px;
+}
+#v-equipage .peopleSectionTitle h3{
+  margin:0;
+  color:#e9eff4;
+  font-size:13px;
+  font-weight:750;
+}
+#v-equipage .peopleSectionTitle p{
+  margin:4px 0 0;
+  color:#8499ab;
+  font-size:10px;
+  line-height:1.45;
+}
+#v-equipage .peopleSectionTitle>span{
+  flex:none;
+  padding:4px 7px;
+  border:1px solid rgba(133,160,181,.2);
+  border-radius:6px;
+  color:#b1bfca;
+  font-size:10px;
+  font-variant-numeric:tabular-nums;
+}
+#v-equipage .peopleCards,
+#v-equipage .kerbalCards{display:grid;gap:7px}
+#v-equipage .personCard,
+#v-equipage .kerbalCard{
+  display:flex;
+  align-items:center;
+  gap:11px;
+  width:100%;
+  min-width:0;
+  min-height:69px;
+  padding:9px;
+  border:1px solid transparent;
+  border-radius:8px;
+  background:#18293b;
+  color:#e9eff4;
+  text-align:left;
+  transition:background .14s ease,border-color .14s ease,transform .14s ease;
+}
+#v-equipage .personCard:hover,
+#v-equipage .kerbalCard:hover{
+  border-color:#3b536a;
+  background:#1c3045;
+}
+#v-equipage .personCard[aria-pressed="true"],
+#v-equipage .kerbalCard[aria-pressed="true"]{
+  border-color:rgba(223,166,110,.52);
+  background:linear-gradient(100deg,rgba(223,166,110,.13),#1a2d40 68%);
+}
+#v-equipage .memberPortrait,
+#v-equipage .kerbalPortrait{
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:49px;
+  height:49px;
+  overflow:hidden;
+  border:1px solid rgba(132,161,184,.2);
+  border-radius:8px;
+  background:#253a4d;
+}
+#v-equipage .memberPortrait svg,
+#v-equipage .kerbalPortrait svg,
+#v-equipage .profilePortrait svg{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+}
+#v-equipage .memberBody,
+#v-equipage .kerbalBody{
+  display:grid;
+  gap:3px;
+  min-width:0;
+  flex:1;
+}
+#v-equipage .memberBody>b,
+#v-equipage .kerbalBody>b{
+  overflow:hidden;
+  color:#eef3f7;
+  font-size:11.5px;
+  font-weight:750;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#v-equipage .memberBody>span,
+#v-equipage .kerbalBody>span{
+  overflow:hidden;
+  color:#a2b3c1;
+  font-size:10px;
+  line-height:1.3;
+  text-overflow:ellipsis;
+}
+#v-equipage .memberBody>small{
+  color:#8196a8;
+  font-size:9px;
+}
+#v-equipage .memberBadges{display:flex;flex-wrap:wrap;gap:5px;margin-top:3px}
+#v-equipage .memberBadges i{
+  padding:3px 5px;
+  border:1px solid rgba(128,157,181,.16);
+  border-radius:5px;
+  color:#a8b7c3;
+  font-size:8.5px;
+  font-style:normal;
+  white-space:nowrap;
+}
+#v-equipage .memberChevron{color:#8197aa;font-size:19px}
+#v-equipage .personCard[aria-pressed="true"] .memberChevron{color:#e7b783}
+#v-equipage .visitorCard{opacity:.74;cursor:default}
+#v-equipage .peopleDirectoryActions{
+  display:flex;
+  justify-content:flex-end;
+  margin-top:12px;
+  padding-top:10px;
+  border-top:1px solid rgba(128,157,181,.14);
+}
+#v-equipage .peopleDirectoryActions .rpbtn,
+#v-equipage .profileActions .rpbtn{
+  min-height:34px;
+  padding:0 11px;
+  border:1px solid #344a5f;
+  border-radius:7px;
+  background:#192b3e;
+  color:#cbd7e0;
+  font-size:10px;
+}
+#v-equipage .profileActions .rpbtn.primary{
+  border-color:rgba(223,166,110,.35);
+  background:rgba(223,166,110,.15);
+  color:#f0c18f;
+}
+#v-equipage .personProfile{padding:17px}
+#v-equipage .profileIdentity{
+  display:flex;
+  align-items:center;
+  gap:13px;
+  padding-bottom:14px;
+  border-bottom:1px solid rgba(128,157,181,.16);
+}
+#v-equipage .profilePortrait{
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:68px;
+  height:68px;
+  overflow:hidden;
+  border:1px solid #3d5368;
+  border-radius:10px;
+  background:#263c50;
+}
+#v-equipage .profileEyebrow{
+  color:#8aa0b2;
+  font-size:8px;
+  font-weight:850;
+  letter-spacing:.14em;
+}
+#v-equipage .profileIdentity h3{
+  margin:4px 0 3px;
+  color:#f1f5f7;
+  font-size:18px;
+  font-weight:780;
+  letter-spacing:-.03em;
+}
+#v-equipage .profileIdentity p{margin:0;color:#9badbc;font-size:11px}
+#v-equipage .profileFacts{
+  display:grid;
+  grid-template-columns:repeat(2,minmax(0,1fr));
+  gap:1px;
+  margin:13px 0;
+  overflow:hidden;
+  border:1px solid rgba(128,157,181,.14);
+  border-radius:8px;
+  background:rgba(128,157,181,.12);
+}
+#v-equipage .profileFacts>div{
+  display:grid;
+  gap:4px;
+  min-width:0;
+  padding:10px 11px;
+  background:#142334;
+}
+#v-equipage .profileFacts span{
+  color:#8399aa;
+  font-size:9px;
+}
+#v-equipage .profileFacts b{
+  overflow:hidden;
+  color:#e1e9ef;
+  font-size:10.5px;
+  font-weight:700;
+  text-overflow:ellipsis;
+  white-space:nowrap;
+}
+#v-equipage .profileSection{margin-top:14px}
+#v-equipage .profileSectionTitle{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  margin-bottom:7px;
+}
+#v-equipage .profileSectionTitle h4{
+  margin:0;
+  color:#dce6ed;
+  font-size:11px;
+  font-weight:750;
+}
+#v-equipage .profileSectionTitle>span{
+  color:#8197a9;
+  font-size:9px;
+}
+#v-equipage .profileTasks{
+  display:grid;
+  gap:0;
+  margin:0;
+  padding:0;
+  list-style:none;
+}
+#v-equipage .profileTasks li{
+  padding:8px 10px;
+  border-top:1px solid rgba(128,157,181,.13);
+  color:#b5c3ce;
+  font-size:10.5px;
+  line-height:1.4;
+}
+#v-equipage .profileEmpty{
+  margin:0;
+  padding:10px;
+  border:1px dashed rgba(128,157,181,.2);
+  border-radius:7px;
+  color:#869bac;
+  font-size:10px;
+  line-height:1.45;
+}
+#v-equipage .skillHighlights{display:grid;gap:9px}
+#v-equipage .skillHighlight>div:first-child{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:12px;
+}
+#v-equipage .skillHighlight b{color:#cbd7e0;font-size:10px}
+#v-equipage .skillHighlight span{color:#8ea3b4;font-size:9px}
+#v-equipage .skillMiniTrack{
+  height:5px;
+  margin-top:5px;
+  overflow:hidden;
+  border-radius:5px;
+  background:#26394b;
+}
+#v-equipage .skillMiniTrack i{
+  display:block;
+  height:100%;
+  border-radius:5px;
+  background:linear-gradient(90deg,#729fb4,#dfa66e);
+}
+#v-equipage .profileActions{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin-top:15px;
+  padding-top:12px;
+  border-top:1px solid rgba(128,157,181,.16);
+}
+#v-equipage .kerbalBody>small{
+  width:max-content;
+  max-width:100%;
+  margin-top:2px;
+  font-size:9px;
+  font-weight:750;
+}
+#v-equipage .kerbalBody>small.ready{color:#80c9a6}
+#v-equipage .kerbalBody>small.away{color:#e4bc7c}
+#v-equipage .kerbalBody>small.lost{color:#d78989}
+#v-equipage .kerbalProfile .profileFootnote{
+  margin:13px 0 0;
+  padding:10px;
+  border-radius:7px;
+  background:rgba(128,157,181,.08);
+  color:#8ea3b4;
+  font-size:9px;
+  line-height:1.45;
+}
+#v-equipage .connectionEmpty{
+  display:grid;
+  justify-items:start;
+  gap:7px;
+  padding:24px;
+  border:1px dashed #3b5064;
+  border-radius:9px;
+  background:rgba(7,16,26,.2);
+}
+#v-equipage .connectionEmpty h3{margin:0;color:#e5edf2;font-size:13px}
+#v-equipage .connectionEmpty p{max-width:54ch;margin:0;color:#93a7b6;font-size:10.5px;line-height:1.5}
+#v-equipage .connectionEmpty .rpbtn{
+  min-height:33px;
+  margin-top:5px;
+  padding:0 11px;
+  border:1px solid #344a5f;
+  border-radius:7px;
+  background:#1a2b3e;
+  color:#d4dfe7;
+  font-size:10px;
+}
+#v-equipage .peopleNotice{
+  margin:0;
+  padding:9px 11px;
+  border:1px solid rgba(226,182,110,.2);
+  border-radius:7px;
+  background:rgba(226,182,110,.07);
+  color:#ddbd8d;
+  font-size:10px;
+}
+
+/* Accueil de lancement : deux zones identifiables, actions prioritaires visibles. */
+.ob.home>.ob-card{
+  width:min(1180px,96vw);
+  max-width:1180px;
+  max-height:94vh;
+  padding:clamp(20px,2.6vw,34px);
+  overflow:auto;
+  border-radius:15px;
+}
+.ob.home .startIntro{
+  display:flex;
+  align-items:center;
+  gap:15px;
+  margin:0 0 18px;
+  padding:0 0 17px;
+  border-bottom:1px solid rgba(130,158,181,.18);
+}
+.ob.home .startMark{
+  flex:none;
+  display:grid;
+  place-items:center;
+  width:48px;
+  height:48px;
+  border:1px solid rgba(223,166,110,.36);
+  border-radius:11px;
+  background:linear-gradient(145deg,#e2b27d,#b97949);
+  color:#17202a;
+  font-size:13px;
+  font-weight:900;
+}
+.ob.home .startIntroText{min-width:0;flex:1}
+.ob.home .startEyebrow{
+  display:block;
+  margin-bottom:4px;
+  color:#7f96a9;
+  font-size:8px;
+  font-weight:850;
+  letter-spacing:.15em;
+}
+.ob.home .hm-title{
+  margin:0;
+  color:#f2f6f8;
+  font-size:23px;
+  line-height:1.15;
+}
+.ob.home .hm-sub{margin:5px 0 0;color:#9cafbd;font-size:11px;line-height:1.45}
+.ob.home .startVersion{
+  flex:none;
+  color:#8298aa;
+  font-size:9px;
+  font-weight:700;
+}
+.ob.home .startStatusLine{
+  display:flex;
+  flex-wrap:wrap;
+  gap:7px;
+  margin:0 0 14px;
+}
+.ob.home .startStatus{
+  display:inline-flex;
+  align-items:center;
+  gap:6px;
+  padding:5px 8px;
+  border:1px solid #34495d;
+  border-radius:6px;
+  color:#9eafbd;
+  font-size:9px;
+  font-weight:700;
+}
+.ob.home .startStatus::before{
+  width:6px;
+  height:6px;
+  border-radius:50%;
+  background:#8093a3;
+  content:"";
+}
+.ob.home .startStatus.ok{border-color:rgba(118,195,161,.25);color:#9ed1b7}
+.ob.home .startStatus.ok::before{background:#76c3a1}
+.ob.home .startGrid{
+  display:grid;
+  grid-template-columns:minmax(0,1.16fr) minmax(330px,.84fr);
+  align-items:start;
+  gap:15px;
+}
+.ob.home .startCareers,
+.ob.home .startSetup{
+  min-width:0;
+  padding:16px;
+  border:1px solid #2b3f53;
+  border-radius:10px;
+  background:rgba(6,14,23,.24);
+}
+.ob.home .startPanelHead{
+  display:flex;
+  align-items:flex-start;
+  justify-content:space-between;
+  gap:12px;
+  margin:0 0 12px;
+}
+.ob.home .startPanelHead h2{
+  margin:0;
+  color:#eaf0f4;
+  font-size:14px;
+  font-weight:780;
+}
+.ob.home .startPanelHead p{
+  margin:4px 0 0;
+  color:#899eaf;
+  font-size:10px;
+  line-height:1.4;
+}
+.ob.home .startCount{
+  flex:none;
+  padding:4px 7px;
+  border:1px solid rgba(132,161,184,.17);
+  border-radius:5px;
+  color:#9eafbd;
+  font-size:9px;
+}
+.ob.home .startEmpty{
+  display:grid;
+  justify-items:start;
+  gap:9px;
+  min-height:250px;
+  align-content:center;
+  padding:22px;
+  border:1px dashed #3a5065;
+  border-radius:9px;
+  background:linear-gradient(145deg,rgba(28,46,64,.5),rgba(11,22,33,.35));
+}
+.ob.home .startEmptyIcon{
+  display:grid;
+  place-items:center;
+  width:34px;
+  height:34px;
+  border:1px solid rgba(223,166,110,.25);
+  border-radius:9px;
+  background:rgba(223,166,110,.1);
+  color:#e6b783;
+  font-size:17px;
+}
+.ob.home .startEmpty h3{margin:0;color:#e9eff3;font-size:15px}
+.ob.home .startEmpty p{max-width:54ch;margin:0;color:#9bafbd;font-size:10.5px;line-height:1.55}
+.ob.home .startEmpty .ob-next{
+  min-height:38px;
+  margin-top:3px;
+  padding:0 13px;
+  border:1px solid rgba(223,166,110,.4);
+  border-radius:7px;
+  background:rgba(223,166,110,.17);
+  color:#f0c18f;
+  font-size:10.5px;
+  font-weight:750;
+}
+.ob.home .startEmpty small{color:#7f94a6;font-size:9px;line-height:1.45}
+.ob.home .startSetup .hm-rows{display:grid;gap:6px}
+.ob.home .startSetup .hm-row{
+  display:grid;
+  grid-template-columns:20px minmax(0,1fr) auto;
+  align-items:center;
+  gap:9px;
+  min-width:0;
+  padding:9px;
+  border:1px solid rgba(130,158,181,.15);
+  border-radius:7px;
+  background:rgba(12,24,36,.6);
+}
+.ob.home .startSetup .hm-main{min-width:0;display:grid;gap:3px}
+.ob.home .startSetup .hm-main b{color:#e0e9ef;font-size:10.5px}
+.ob.home .startSetup .hm-main span{color:#8fa3b3;font-size:9px;line-height:1.4}
+.ob.home .startSetup .hm-btn{
+  min-height:29px;
+  padding:0 9px;
+  border:1px solid #3b5268;
+  border-radius:6px;
+  background:#1b2d40;
+  color:#d6e1e8;
+  font-size:9px;
+}
+.ob.home .startSetup .hm-row .su-ok,
+.ob.home .startSetup .hm-row .su-no{font-size:14px}
+.ob.home .startSetup .hm-gh{margin-top:10px}
+.ob.home .startSetup .hm-gh>ul.hm-rows{padding:0}
+.ob.home .startSetup .hm-field{margin-top:10px;padding:11px}
+.ob.home .startSetup .hm-field>label{color:#d6e1e8;font-size:10px}
+.ob.home .startSetup .hm-field p{font-size:9.5px;line-height:1.45}
+.ob.home .startSetup .hm-actions{gap:7px}
+.ob.home .startSetup .hm-text{font-size:9px}
+.ob.home .startCareerFooter{
+  display:flex;
+  align-items:center;
+  justify-content:space-between;
+  gap:10px;
+  margin-top:9px;
+  padding-top:9px;
+  border-top:1px solid rgba(130,158,181,.13);
+}
+.ob.home .startCareerFooter>span{color:#7e94a6;font-size:9px}
+.ob.home .startCareerFooter .hm-text{color:#d1a977;font-size:9.5px}
+.ob.home .startConnection{
+  display:flex;
+  align-items:center;
+  gap:10px;
+  padding:18px;
+  border:1px solid #334a5e;
+  border-radius:8px;
+  background:#142334;
+  color:#aebdca;
+  font-size:11px;
+}
+.ob.home .startAdult{max-width:700px}
+.ob.home .startNotice{padding:9px 11px;border:1px solid rgba(118,195,161,.22);border-radius:7px;background:rgba(118,195,161,.06)}
+.ob.home .hm-game{background:rgba(12,24,36,.55)}
+.ob.home .hm-play{min-height:69px}
+.ob.home .hm-t b{font-size:11.5px}
+.ob.home .hm-t span{font-size:9.5px;line-height:1.4}
+.ob.home .hm-go{min-height:31px;padding:0 10px;font-size:9.5px}
+.ob.home .hm-link{padding:10px;border:1px solid #344a60;border-radius:8px;background:#0d1926}
+.ob.home .hm-link label{font-size:9.5px;color:#c7d3dc}
+.ob.home .hm-link select{width:100%;margin:6px 0;padding:8px}
+.ob.home .hm-h{display:none}
+@media(max-width:850px){
+  .ob.home>.ob-card{width:min(720px,96vw)}
+  .ob.home .startGrid{grid-template-columns:1fr}
+  .ob.home .startEmpty{min-height:190px}
+}
+@media(max-width:520px){
+  .ob.home>.ob-card{padding:15px}
+  .ob.home .startIntro{align-items:flex-start}
+  .ob.home .startVersion{display:none}
+  .ob.home .startMark{width:39px;height:39px}
+  .ob.home .startCareers,.ob.home .startSetup{padding:11px}
+  .ob.home .startSetup .hm-row{grid-template-columns:18px minmax(0,1fr)}
+  .ob.home .startSetup .hm-btn{grid-column:2;justify-self:start}
+  .ob.home .startCareerFooter{align-items:flex-start;flex-direction:column}
+}
+@media(max-width:1380px){
+  #v-equipage .peopleWorkspace{grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr)}
+  #v-equipage .peopleMetric>b{font-size:19px}
+}
+@media(max-width:920px){
+  #v-equipage .peopleWorkspace{grid-template-columns:1fr}
+}
+@media(max-width:720px){
+  #v-equipage.pan{padding:13px}
+  #v-equipage .peopleMetrics{grid-template-columns:1fr 1fr}
+  #v-equipage .peopleMetric:last-child{grid-column:1/-1}
+  #v-equipage .profileFacts{grid-template-columns:1fr 1fr}
+  #v-equipage .peopleTabs button{flex:1;padding:0 8px;font-size:10px}
+  #v-equipage .profileActions .rpbtn{flex:1}
+}
