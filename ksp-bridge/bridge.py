@@ -408,6 +408,16 @@ def build_state(cfg):
         try: data["network"] = commnet.network(s.get("net"), net, index, owned(s, index, save_name)[0], rss)
         except Exception as e: data["network_note"] = str(e)[:100]
     data["live"] = l
+
+    # 4 bis) Fusée active : calcul des étages fourni par KSP via le mod natif DTK.
+    # On ne publie ces détails que si le jeu a bien chargé la sauvegarde suivie par ce bureau.
+    try:
+        active_vessel = dtkmod.vessel(timeout=2)
+        if active_vessel and (active_vessel.get("folder") or "").lower() == (save_name or "").lower():
+            data["vessel"] = active_vessel
+    except Exception as e:
+        data["vessel_note"] = str(e)[:100]
+
     lt = livemod.summary_fr(l)
     if lt:
         texts.append(lt)
