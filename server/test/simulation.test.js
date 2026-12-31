@@ -33,7 +33,12 @@ test("chaque employé a l'outil, le résultat va à l'IA et à l'écran, puis re
   for (const who of ["noemie", "helene", "dimitri", "lea"]) {
     calls = []; ai = [use(RT5), say("910 mètres par seconde.")];
     const j = await rp(who, "Capsule Mk1 et RT-5 ?");
-    assert.ok(has(calls[0]), who); assert.equal(j.reply, "910 mètres par seconde.");
+    assert.ok(has(calls[0]), who);
+    const rocketTool = calls[0].tools.find(t => t.name === "simuler_fusee");
+    assert.match(rocketTool.description, /fusée actuelle[\s\S]*fusee vide et sans fournir pieces/i);
+    assert.match(rocketTool.input_schema.properties.pieces.description, /fusée hypothétique[\s\S]*omettre pieces/i);
+    assert.match(rocketTool.input_schema.properties.fusee.description, /actuellement ouverte[\s\S]*chaque pièce réellement montée/i);
+    assert.equal(j.reply, "910 mètres par seconde.");
     assert.match(JSON.stringify(calls[1].messages), /delta-v 910/);
     assert.deepEqual(j.actions.map(a => [a.name, a.input.etudes.length]), [["montrer_simulation", 1]]);
   }
