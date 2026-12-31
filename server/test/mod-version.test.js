@@ -11,6 +11,10 @@ const get = async p => (await fetch(base + p)).json();
 
 before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-mod-version-"));
+  const data = path.join(root, "data");
+  fs.mkdirSync(data, { recursive: true });
+  const choice = path.join(data, "ksp_choice.json");
+  fs.writeFileSync(choice, JSON.stringify({ save: "Career" }));
   packaged = path.join(root, "package");
   fs.mkdirSync(path.join(packaged, "mod"), { recursive: true });
   fs.writeFileSync(path.join(packaged, "mod", "DTKEnterprise.version"), JSON.stringify({ VERSION: { MAJOR: 0, MINOR: 6, PATCH: 0 } }));
@@ -26,7 +30,7 @@ before(async () => {
     cwd: path.join(__dirname, ".."), stdio: "ignore",
     env: {
       PATH: process.env.PATH, SystemRoot: process.env.SystemRoot || "",
-      PORT: port, DTK_DATA_DIR: path.join(root, "data"), DTK_APP: "1",
+      PORT: port, DTK_DATA_DIR: data, DTK_CHOICE_FILE: choice, DTK_APP: "1",
       DTK_MOD_DIR: packaged, KSP_MOD_URL: "http://127.0.0.1:" + fake.address().port
     }
   });
