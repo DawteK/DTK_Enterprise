@@ -168,11 +168,12 @@ app.get("/api/status", async (req, res) => {
     bridge: setup.bridgeOn(),
     // « ksp » = la sauvegarde est lue, même jeu fermé. « live » = le jeu répond vraiment (kRPC).
     live: kspFresh && !!(kspState.data.live && kspState.data.live.available),
-    mod: mod.connected,
+    mod: mod.ready,
+    modConnected: mod.connected,
     link: kspLink(),
     app: !!process.env.DTK_APP,
     vault: !!process.env.DTK_CLES,
-    modHint: mod.connected ? "" : modInstall.message() || await modDiag.hint(setup.saves().root),
+    modHint: mod.ready ? (modInstall.clearMessage(), "") : mod.connected ? mod.note : modInstall.message() || mod.note || await modDiag.hint(setup.saves().root),
     game: await lancement.status(setup.saves().root),
     budget: +(process.env.MONTHLY_BUDGET || 50),
     spent: Math.round(spent() * 100) / 100
@@ -723,7 +724,7 @@ rapport.routes(app, async () => {
   await kspMod.refresh();
   const saves = setup.saves(), mod = kspMod.status();
   return { saves, mod, link: kspLink(), fly: fly.status(), data: kspState && kspState.data, at: kspState && kspState.at, model: modele.label(), plans: plans.summary(), vols: journal.summary(logKey()),
-    running: await modDiag.kspRunning(), game: await lancement.status(saves.root), hint: mod.connected ? "" : modInstall.message() || await modDiag.hint(saves.root) };
+    running: await modDiag.kspRunning(), game: await lancement.status(saves.root), hint: mod.ready ? (modInstall.clearMessage(), "") : mod.connected ? mod.note : modInstall.message() || mod.note || await modDiag.hint(saves.root) };
 }, require("./envoi"));
 
 // ---- Jeu statique (même origine : pas de CORS, pas de mixed-content) ----
