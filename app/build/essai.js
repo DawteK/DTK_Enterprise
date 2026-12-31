@@ -106,9 +106,6 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
     await page.keyboard.press("Tab");
-    const focusDebug = await page.evaluate(() => ({ active: document.activeElement && document.activeElement.id, tag: document.activeElement && document.activeElement.tagName, menuOpen: document.getElementById("tools").classList.contains("open"), menuDisplay: getComputedStyle(document.getElementById("tools")).display, staffDisplay: getComputedStyle(document.getElementById("t-staff")).display, staffDisabled: document.getElementById("t-staff").disabled }));
-    console.log("MENU FOCUS DEBUG", JSON.stringify(focusDebug));
-    await page.screenshot({ path: path.join(shots, "menu-focus.png") });
     await page.waitForFunction(() => document.activeElement.id === "t-staff", null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff", "Tab entre dans les commandes visibles");
     await page.keyboard.press("Escape");
