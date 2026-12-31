@@ -198,45 +198,74 @@ namespace DTKEnterprise
             HttpListenerRequest req = ctx.Request;
             string path = (req.Url.AbsolutePath ?? "").TrimEnd('/');
             string body = "";
-            if (req.HasEntityBody)
-                using (var r = new StreamReader(req.InputStream, Encoding.UTF8)) body = r.ReadToEnd();
+            bool tooLarge = false;
+            // Les commandes locales acceptent un petit JSON seulement : éviter qu'un client local
+            // bloque le thread HTTP en envoyant un corps arbitrairement volumineux.
+            if (req.HasEntityBody && req.HttpMethod == "POST")
+            {
+                if (req.ContentLength64 > 8192) tooLarge = true;
+                else
+                {
+                    using (var r = new StreamReader(req.InputStream, Encoding.UTF8))
+                    {
+                        char[] chunk = new char[1024];
+                        int count;
+                        StringBuilder content = new StringBuilder();
+                        while ((count = r.Read(chunk, 0, chunk.Length)) > 0)
+                        {
+                            if (content.Length + count > 8192) { tooLarge = true; break; }
+                            content.Append(chunk, 0, count);
+                        }
+                        if (!tooLarge) body = content.ToString();
+                    }
+                }
+            }
 
             string resp;
-            // Un navigateur envoie toujours Origin sur un POST : aucun site web ne doit pouvoir écrire ici.
+            int status = 200;
+            // Un navigateur envoie toujours Origin : aucun site web ne doit pouvoir appeler cette API.
             if (!string.IsNullOrEmpty(req.Headers["Origin"]))
             {
+                status = 403;
                 resp = "{\"error\":\"origine refusée\"}";
+            }
+            else if (tooLarge)
+            {
+                status = 413;
+                resp = "{\"error\":\"requête trop volumineuse\"}";
             }
             else if (path == "" || path == "/ping")
             {
-                resp = "{\"ok\":true,\"mod\":\"DTKEnterprise\",\"version\":\"" + VERSION + "\"}";
+                if (req.HttpMethod != "GET") { status = 405; resp = "{\"error\":\"méthode refusée\"}"; }
+                else resp = "{\"ok\":true,\"mod\":\"DTKEnterprise\",\"version\":\"" + VERSION + "\"}";
             }
-            else if (path == "/state")
+            else if (path == "/state" || path == "/vessel" || path == "/parts")
             {
-                Job j = Enqueue("state", 0, null, null);
-                resp = Wait(j);
-            }
-            else if (path == "/vessel")
-            {
-                resp = Wait(Enqueue("vessel", 0, null, null));
-            }
-            else if (path == "/parts")
-            {
-                resp = Wait(Enqueue("parts", 0, null, null));
+                if (req.HttpMethod != "GET") { status = 405; resp = "{\"error\":\"méthode refusée\"}"; }
+                else if (path == "/state") resp = Wait(Enqueue("state", 0, null, null));
+                else if (path == "/vessel") resp = Wait(Enqueue("vessel", 0, null, null));
+                else resp = Wait(Enqueue("parts", 0, null, null));
             }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
-                Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
-                resp = Wait(j);
+                if (req.HttpMethod != "POST") { status = 405; resp = "{\"error\":\"méthode refusée\"}"; }
+                else
+                {
+                    Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
+                    resp = Wait(j);
+                }
             }
             else
             {
+                status = 404;
                 resp = "{\"error\":\"endpoint inconnu\"}";
             }
 
             byte[] buf = Encoding.UTF8.GetBytes(resp);
+            ctx.Response.StatusCode = status;
+            if (status == 405) ctx.Response.Headers["Allow"] = path == "/funds" || path == "/science" || path == "/reputation" ? "POST" : "GET";
             ctx.Response.KeepAlive = false; // une connexion par demande : rien de périmé si KSP redémarre
-            ctx.Response.ContentType = "application/json";
+            ctx.Response.ContentType = "application/json; charset=utf-8";
             ctx.Response.ContentLength64 = buf.Length;
             ctx.Response.OutputStream.Write(buf, 0, buf.Length);
             ctx.Response.OutputStream.Close();
