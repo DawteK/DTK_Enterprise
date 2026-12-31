@@ -30,8 +30,6 @@ const SPECIAL = {
   yara: "Dynamique de vol et mécanique orbitale : gravité, vitesse orbitale, apoapside/périapside, inclinaison, manœuvres, circularisation, rendez-vous, docking, transferts et budgets delta-v par phase.",
   rafael: "Rentrée et récupération : trajectoire de rentrée, vitesse, angle, chauffage, boucliers et ablateur, parachutes, conditions de déploiement, atterrissage/amerrissage et récupération.",
   ingrid: "Qualité et sécurité : revue indépendante, modes de défaillance, marges, équipage, redondance, critères go/no-go et essais non habités. Signaler clairement les risques bloquants et les limites des calculs.",
-  amara: "Opérations de vol : préparation du lancement, chronologie, télémétrie, états du véhicule, marges, décisions en temps réel, abort et coordination de l'équipe de contrôle.",
-  sofia: "Opérations au sol : préparation VAB/SPH, pas de tir, vérifications pré-lancement, ordre des étages, équipage, météo/conditions atmosphériques simulées et critères go/no-go.",
   soren: "Charge utile et satellites : masse et intégration, instruments, antennes, batteries, panneaux, générateurs, contrôle d'attitude, orbite cible et contraintes de mission.",
   priya: "Télécommunications : antennes, puissance, portée, relais, ligne de vue, CommNet, couverture et disponibilité du contrôle selon la difficulté et les options de carrière.",
   marco: "Données et mods : versions, installation, dépendances, ModuleManager, GameData et ModuleManager.ConfigCache. Distinguer données du jeu, données du pont et données propres aux mods ; ne jamais supposer qu'une configuration est chargée sans preuve.",
