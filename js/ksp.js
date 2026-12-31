@@ -39,9 +39,11 @@
   }
   function ageTxt(){
     const s=Math.max(0,Math.round((Date.now()-KSP.at)/1000));
-    if(s<90) return "màj il y a "+s+" s";
-    return "màj il y a "+Math.round(s/60)+" min";
+    if(s<90) return "Mis à jour il y a "+s+" s";
+    return "Mis à jour il y a "+Math.round(s/60)+" min";
   }
+  const dec=(v,d=1)=>v==null||!Number.isFinite(Number(v))?"—":Number(v).toLocaleString("fr-CH",{maximumFractionDigits:d});
+  const metric=(label,value)=>`<div class="kspMetric"><span>${label}</span><b>${value}</b></div>`;
 
   function render(){
     const box=document.getElementById("kspLive"), fleetBox=document.getElementById("kspFleet"),
@@ -55,17 +57,46 @@
     if(save.science!=null)    fig.push(`<div class="fig"><span class="kl">Science</span><span class="kv">${nfmt(save.science)}</span></div>`);
     if(save.reputation!=null) fig.push(`<div class="fig"><span class="kl">Réputation</span><span class="kv">${nfmt(save.reputation)}</span></div>`);
 
+    // En-tête d'état : le pont peut lire la sauvegarde même lorsque kRPC est indisponible.
+    const liveBadge=live.available
+      ? '<span class="kspStatus live">Télémétrie en direct</span>'
+      : '<span class="kspStatus saved">Données de sauvegarde</span>';
+
     // Vol en cours (kRPC temps réel).
     let flight="";
     if(live.available && live.situation){
       const name=live.vessel || save.active_vessel || "Vaisseau actif";
       const bits=[sitFr(live.situation)];
       if(live.body) bits.push("autour de "+live.body);
-      if(live.altitude_m!=null) bits.push(nfmt(live.altitude_m/1000)+" km d'altitude");
-      if(live.apoapsis_m!=null) bits.push("Ap "+nfmt(live.apoapsis_m/1000)+" km");
-      flight=`<div class="kspFlight"><b>${esc(name)}</b> <span>${esc(bits.join(" · "))}</span></div>`;
+      flight=`<div class="kspFlightHead"><div><span class="kspEyebrow">Vaisseau actif</span><b>${esc(name)}</b></div><span class="kspSituation">${esc(bits.join(" · "))}</span></div>`;
     }
-    box.innerHTML=`<div class="figs">${fig.join("")}<span class="age">${ageTxt()}</span></div>${flight}`;
+    const telemetry=live.available?[
+      metric("Altitude",live.altitude_m==null?"—":dec(live.altitude_m/1000,2)+" km"),
+      metric("Vitesse",live.speed_ms==null?"—":dec(live.speed_ms,1)+" m/s"),
+      metric("Apoapside",live.apoapsis_m==null?"—":dec(live.apoapsis_m/1000,2)+" km"),
+      metric("Périapside",live.periapsis_m==null?"—":dec(live.periapsis_m/1000,2)+" km"),
+      metric("Masse",live.mass_t==null?"—":dec(live.mass_t,2)+" t"),
+      metric("Poussée",live.thrust_kN==null?"—":dec(live.thrust_kN,1)+" kN"),
+      metric("Temps de mission",live.met==null?"—":"T+"+dec(live.met,0)+" s"),
+      metric("Pièces",live.part_count==null?"—":nfmt(live.part_count))
+    ].join(""):"";
+    const active=d.vessel&&d.vessel.ok?d.vessel:null;
+    const stages=active&&Array.isArray(active.stages)?active.stages:[];
+    const stageHtml=stages.length?`<section class="kspStages" aria-label="Performances de chaque étage">
+      <div class="kspSubHead"><b>Performances par étage</b><span>Calculs natifs de KSP</span></div>
+      <div class="kspStageList">${stages.map(s=>`<article class="kspStage">
+        <b>Étage ${nfmt(s.stage)}</b>
+        <span>Δv vide <strong>${dec(s.vac,0)} m/s</strong></span>
+        <span>Δv mer <strong>${dec(s.asl,0)} m/s</strong></span>
+        <span>TWR <strong>${dec(s.twr,2)}</strong></span>
+        <span>Combustion <strong>${dec(s.burn,1)} s</strong></span>
+      </article>`).join("")}</div>
+    </section>`:"";
+    box.innerHTML=`<div class="kspHudHead"><div><span class="kspEyebrow">Centre de contrôle</span><b>État de la partie</b></div><div class="kspHudState">${liveBadge}<span class="age">${ageTxt()}</span></div></div>
+      <div class="figs">${fig.join("")}</div>
+      ${flight}
+      ${telemetry?'<div class="kspTelemetry" aria-label="Télémétrie du vaisseau">'+telemetry+'</div>':""}
+      ${stageHtml}`;
 
     // Flotte réelle : chaque vaisseau représenté (nom, type, situation, corps).
     const n=(v,un,pl)=>v+" "+(v>1?pl:un);
@@ -94,8 +125,9 @@
     const vl=(l.available && Array.isArray(l.vessels_all) && l.vessels_all.length)?l.vessels_all:(Array.isArray(s.vessels)?s.vessels:[]);
     const vs=vl.map(v=>(v.name||"")+":"+(v.situation||"")+":"+(v.body||"")).join("|");
     const q=JSON.stringify(d.quests||0)+(d.finished||[]).map(x=>x.at).join(",");
-    const fl=l.available?[l.situation,l.vessel,Math.round(l.altitude_m||0),Math.round(l.apoapsis_m||0)].join(":"):"";
-    return [JSON.stringify([d.network,d.telecom]),JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,fl].join("~");
+    const fl=l.available?[l.situation,l.vessel,Math.round(l.altitude_m||0),Math.round(l.speed_ms||0),Math.round(l.apoapsis_m||0),Math.round(l.periapsis_m||0),Math.round(l.mass_t||0),Math.round(l.thrust_kN||0),Math.round(l.met||0)].join(":"):"";
+    const stageSig=JSON.stringify((d.vessel&&d.vessel.stages)||[]);
+    return [JSON.stringify([d.network,d.telecom]),JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,fl,stageSig].join("~");
   }
   let lastSig=null, lastConn=null;
   let seq=0;
