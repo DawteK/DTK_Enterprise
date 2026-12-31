@@ -939,6 +939,12 @@ function closeTools(restore=true){
   menuBtn.setAttribute("aria-label","Ouvrir le menu principal");
   if(restore) menuBtn.focus();
 }
+document.addEventListener("keydown",e=>{
+  if(e.key==="Tab"&&!e.shiftKey&&document.activeElement===menuBtn&&tools&&tools.classList.contains("open")){
+    const first=tools.querySelector("button:not([disabled])");
+    if(first){e.preventDefault();first.focus();}
+  }
+},true);
 if(menuBtn&&tools) menuBtn.addEventListener("keydown",e=>{
   if(e.key==="Tab"&&!e.shiftKey&&tools.classList.contains("open")){
     const first=tools.querySelector("button:not([disabled])");
