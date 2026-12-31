@@ -48,10 +48,17 @@ function inject(person, data) {
   const id = String((person && (person.id || person.base)) || "").toLowerCase();
   const specialist = SPECIAL[id] || RECRUIT;
   const game = data && typeof data === "object" ? data : {};
-  const mods = game.mods && Array.isArray(game.mods) ? game.mods : null;
-  const modContext = mods && mods.length
-    ? "Mods détectés dans les relevés : " + mods.slice(0, 40).join(", ") + ". Pour leurs mécaniques, utilise uniquement leurs configurations et données effectivement lues."
-    : "Aucun inventaire fiable des mods n'est fourni dans ce contexte : ne prétends pas connaître les mods installés ni leurs pièces.";
+  const mods = Array.isArray(game.mods) ? game.mods : null;
+  const inventory = game.mod_inventory && typeof game.mod_inventory === "object" ? game.mod_inventory : {};
+  const official = Array.isArray(inventory.official) ? inventory.official : [];
+  const cache = inventory.modulemanager_cache === true
+    ? "ModuleManager.ConfigCache est présent ; ses configurations fusionnées sont la meilleure référence des pièces chargées."
+    : "ModuleManager.ConfigCache n'est pas confirmé ; les fichiers .cfg ne prouvent pas à eux seuls la configuration finale chargée.";
+  const modContext = (mods && mods.length
+    ? "Mods identifiés par manifeste .version : " + mods.slice(0, 40).join(", ") + ". Cette liste peut être incomplète."
+    : "Aucun mod tiers n'est identifié par manifeste .version dans les relevés reçus.") +
+    (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache +
+    " N'infère jamais la présence d'un mod à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
   return "\n\n[CONNAISSANCES KSP 1 — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext +
     " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce/mod doivent être confirmés par les données de la version et de la partie en cours.]";
