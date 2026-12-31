@@ -6,7 +6,20 @@
 */
 const crypto = require("crypto"), fs = require("fs"), path = require("path");
 
-const BASE = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
+// Le mod KSP expose des commandes capables de modifier la partie : ne jamais
+// autoriser une URL distante, même si une variable d'environnement est mal configurée.
+const MOD_URL = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
+function localModBase(value) {
+  let u;
+  try { u = new URL(value); } catch (_) { throw new Error("KSP_MOD_URL invalide : URL locale attendue."); }
+  const host = (u.hostname || "").toLowerCase().replace(/^\\[|\\]$/g, "");
+  if (u.protocol !== "http:" || !["127.0.0.1", "::1", "localhost"].includes(host) ||
+      u.username || u.password || u.search || u.hash || (u.pathname && u.pathname !== "/")) {
+    throw new Error("KSP_MOD_URL refusée : le mod KSP doit rester accessible uniquement en local.");
+  }
+  return u.origin;
+}
+const BASE = localModBase(MOD_URL);
 const expectedVersion = (() => {
   if (!process.env.DTK_APP) return "";
   try {
