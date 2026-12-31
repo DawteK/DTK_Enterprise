@@ -91,10 +91,7 @@
     const panel=$("tools"), wasOpen=panel.classList.contains("open");
     panel.classList.toggle("open",on);
     $("menuBtn").setAttribute("aria-expanded",String(on));
-    if(on){
-      const first=panel.querySelector(".tool:not([hidden]):not(:disabled)");
-      if(first) setTimeout(()=>{ if(panel.classList.contains("open")&&first.isConnected) first.focus({preventScroll:true}); },250);
-    }else if(wasOpen&&panel.contains(document.activeElement)) $("menuBtn").focus();
+    if(!on&&wasOpen&&panel.contains(document.activeElement)) $("menuBtn").focus();
   }
   function wire(){
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
