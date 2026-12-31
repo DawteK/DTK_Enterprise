@@ -148,7 +148,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     const trois = await until("ils sont en place", () => assis(["noemie", "rafael", "dimitri"]), 15000);
     assert.equal(new Set(trois.map(p => Math.round(p.x * 20))).size, 3, "chacun à sa place");
     await page.waitForTimeout(300); await page.screenshot({ path: path.join(shots, "6-reunion.png") });
+    const rpTrace = [];
+    page.on("request", r => { if (r.url().includes("/api/rp")) rpTrace.push({ kind: "request", body: r.postData() }); });
+    page.on("response", async r => { if (r.url().includes("/api/rp")) { let body = ""; try { body = await r.text(); } catch (e) {} rpTrace.push({ kind: "response", status: r.status(), body }); } });
     await dire("Rafael, vous pouvez sortir.");
+    await page.waitForTimeout(700);
+    console.log("TRACE RP sortie Rafael :", JSON.stringify(rpTrace.slice(-6)));
     await until("Rafael s'en va", async () => (await places()).some(p => p.id === "rafael" && p.move), 15000);
     await page.waitForTimeout(900); await page.screenshot({ path: path.join(shots, "7-sortie.png") });
     await until("il est parti, les autres restent", () => assis(["noemie", "dimitri"]), 15000);
