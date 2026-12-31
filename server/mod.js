@@ -4,9 +4,18 @@
  Garde-fou : la secrétaire PROPOSE, le directeur VALIDE (bouton ou voix), le mod APPLIQUE.
  Une proposition ne s'applique qu'une fois, expire, et reste liée à la partie où elle est née.
 */
-const crypto = require("crypto");
+const crypto = require("crypto"), fs = require("fs"), path = require("path");
 
 const BASE = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
+const expectedVersion = (() => {
+  if (!process.env.DTK_APP) return "";
+  try {
+    const f = path.join(process.env.DTK_MOD_DIR || "", "mod", "DTKEnterprise.version");
+    const v = JSON.parse(fs.readFileSync(f, "utf8").replace(/^\\uFEFF/, "")).VERSION;
+    if (![v.MAJOR, v.MINOR, v.PATCH].every(Number.isInteger)) return null;
+    return [v.MAJOR, v.MINOR, v.PATCH].join(".");
+  } catch (e) { return null; }
+})();
 const TTL_MS = 10 * 60 * 1000;   // une proposition oubliée ne doit pas s'appliquer une heure plus tard
 const FRESH_MS = 15 * 1000;      // au-delà, on ne présente plus les chiffres du mod comme « en direct »
 // Mêmes plafonds que mod/src/DTKEnterprise.cs : le montant affiché doit être celui appliqué.
@@ -51,6 +60,17 @@ function refresh(force) {
     try {
       const s = await call("/state");
       connected = true;
+      if (process.env.DTK_APP && !expectedVersion) {
+        live = null; liveAt = 0; other = "";
+        note = "Le fichier de version du mod DTK manque dans l'application. Répare ou réinstalle DTK Enterprise.";
+        return;
+      }
+      if (expectedVersion && s && s.ok && String(s.version || "") !== expectedVersion) {
+        live = null; liveAt = 0; other = "";
+        const actual = String(s.version || "ancienne version sans numéro");
+        note = "Le mod chargé dans KSP est " + actual + " ; DTK attend " + expectedVersion + ". Ferme KSP : DTK synchronisera la DLL. Relance KSP ensuite.";
+        return;
+      }
       const doubt = s && s.ok ? mismatch(s) : "";
       if (doubt) { live = null; liveAt = 0; note = doubt; }
       else if (s && s.ok) { live = s; liveAt = Date.now(); note = ""; }
