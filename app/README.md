@@ -24,9 +24,9 @@ Chaque pull request destinée à `claude/application-windows` déclenche mainten
 
 Après la réussite du workflow, télécharge l'artefact `DTK-Test-<SHA>` depuis **GitHub → Pull requests → la PR → Checks → Application Windows → Summary → Artifacts**. Il contient l'installateur Windows produit par ce commit. L'artefact est conservé 30 jours.
 
-Avant un essai sur ton ordinateur habituel, ferme DTK et copie le dossier de données :
-`%APPDATA%\DTK Enterprise\donnees`.
-L'installation d'essai utilise le même emplacement d'application et retrouve donc ces données ; cette copie permet de les restaurer si nécessaire. Pour un essai sans risque sur ta partie principale, utilise de préférence une sauvegarde KSP distincte.
+Avant un essai sur ton ordinateur habituel, ferme DTK et KSP, puis copie le dossier complet :
+`%APPDATA%\DTK Enterprise`.
+Il contient les données persistantes de DTK et le stockage local de sa fenêtre. L'installation d'essai remplace les fichiers de l'application, mais réutilise ce profil ; garde cette copie pour pouvoir revenir à l'état précédent. En cas de retour arrière : réinstalle le dernier installateur validé, puis restaure le dossier sauvegardé pendant que DTK est fermé. Pour tester des actions qui modifient une carrière, utilise aussi une copie de ta sauvegarde KSP.
 
 Après installation, démarre KSP et DTK sur la même sauvegarde, puis exécute le contrôle réel en lecture seule décrit dans [ESSAI_KSP_REEL.md](build/ESSAI_KSP_REEL.md). Ce contrôle local n'est pas remplacé par les tests synthétiques de GitHub Actions.
 
