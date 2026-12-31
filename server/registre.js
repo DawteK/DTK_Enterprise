@@ -26,7 +26,17 @@ function all() {
 }
 const items = game => { const a = all(), k = String(game || ""); return Object.prototype.hasOwnProperty.call(a, k) ? a[k] : []; };
 function write() {
-  try { fs.writeFileSync(FILE + ".tmp", JSON.stringify(db)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { console.error("registre des actions non enregistré : " + e.message); }
+  const tmp = FILE + ".tmp";
+  try {
+    fs.mkdirSync(path.dirname(FILE), { recursive: true });
+    fs.writeFileSync(tmp, JSON.stringify(db));
+    fs.renameSync(tmp, FILE);
+    return true;
+  } catch (e) {
+    console.error("registre des actions non enregistré : " + e.message);
+    try { fs.rmSync(tmp, { force: true }); } catch (_) {}
+    return false;
+  }
 }
 const open = game => { current = String(game || ""); };   // la partie de ce bureau : une action lancée d'un bouton s'y inscrit
 const short = (t, n) => String(t || "").replace(/\[/g, "(").replace(/\]/g, ")").replace(/\s+/g, " ").trim().slice(0, n);
