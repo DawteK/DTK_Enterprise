@@ -80,6 +80,17 @@
   function open(v){
     if(!VIEWS.includes(v)) v="bureau";
     view=v; menu(false);
+    const pages={
+      bureau:["Vue d'ensemble","État de l'entreprise et de la carrière spatiale."],
+      mission:["Missions et contrats","Suivi des objectifs, des vols et du journal de bord."],
+      fusees:["Ingénierie et véhicules","Conception, simulation, plans et flotte spatiale."],
+      reseau:["Réseau spatial","Infrastructures, relais et couverture de communication."],
+      finances:["Finances","Ressources et situation financière de la carrière."],
+      equipage:["Équipage et personnel","Astronautes, employés et organisation des équipes."]
+    };
+    const meta=pages[v]||pages.bureau;
+    if($("screenTitle")) $("screenTitle").textContent=meta[0];
+    if($("screenSub")) $("screenSub").textContent=meta[1];
     VIEWS.forEach(x=>{ $("v-"+x).hidden=x!==v; });
     $("app").dataset.view=v;
     document.querySelectorAll("#nav button").forEach(b=>{ if(b.dataset.view===v) b.setAttribute("aria-current","page"); else b.removeAttribute("aria-current"); });
