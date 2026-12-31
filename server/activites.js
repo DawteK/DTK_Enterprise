@@ -40,7 +40,7 @@ function place(task,role){
  return "Bureau";
 }
 function state(date,config){
- const c=validate(config||DEFAULT).ok?config:DEFAULT,day=date.getDay(),hour=date.getHours()*60+date.getMinutes(),m=[c.start,c.lunch,c.resume,c.end].map(minutes);
+ const c=validate(config||DEFAULT).ok?(config||DEFAULT):DEFAULT,day=date.getDay(),hour=date.getHours()*60+date.getMinutes(),m=[c.start,c.lunch,c.resume,c.end].map(minutes);
  if(!c.days.includes(day))return {code:"repos",label:"Repos",window:"Jour non travaillé"};
  if(hour<m[0])return {code:"avant",label:"Avant prise de poste",window:c.start+"–"+c.lunch+" · "+c.resume+"–"+c.end};
  if(hour<m[1])return {code:"travail",label:"Matinée de travail",window:c.start+"–"+c.lunch};
