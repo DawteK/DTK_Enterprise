@@ -20,7 +20,7 @@ npm --prefix app run dist
 
 ## Le mod compilé
 
-`build/mod-ksp/DTKEnterprise.dll` est compilé depuis `mod/src`. Après un changement du mod, recompile-le (voir `mod/README.md`) et remplace la DLL et le `.version` ici, sinon l'application installe l'ancien.
+`build/mod-ksp/DTKEnterprise.dll` est compilé depuis `mod/src`. Après chaque changement C#, lance `..\mod\build.ps1 -KspManaged "<KSP>\KSP_x64_Data\Managed"` depuis la racine du dépôt. Le script synchronise la DLL et écrit son manifeste de compilation. `build/python.js` vérifie le hash de la DLL, les sources et les deux fichiers `.version` avant tout packaging : un EXE ne peut donc plus embarquer silencieusement une DLL périmée.
 
 ## Fichiers vérifiés
 
