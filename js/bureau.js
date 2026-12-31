@@ -400,6 +400,7 @@
           <span class="employeeRole">${esc(role)}</span>
           <span class="employeeDept">${esc(department)}</span>
           ${location?`<span class="employeeLocation">${esc(location)}</span>`:""}
+          ${activity&&activity.schedule?`<span class="employeeScheduleLabel">Horaires : ${esc(activity.schedule)}</span>`:""}
           ${manager?`<span class="employeeMeta">Sous la responsabilité de ${esc(first(manager.name))}</span>`:""}
           ${tasks.length?`<span class="employeeTask" title="${esc(tasks.join("; "))}">${tasks.length} tâche${tasks.length>1?"s":""} en cours · ${esc(tasks[0])}${tasks.length>1?"…":""}</span>`:""}
           ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span title="${esc(x.name)} · ${x.xp} XP">${esc(x.name)} · Niv. ${x.level}</span>`).join("")}</span>`:`<span class="employeeMeta">Compétences à développer</span>`}
