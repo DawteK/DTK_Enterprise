@@ -100,13 +100,6 @@
     menu(false); // initialise aussi inert/aria-hidden avant toute interaction.
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
     $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
-    $("menuBtn").addEventListener("keydown",e=>{
-      // Le menu reste ouvert sans déplacer le focus à l'ouverture, mais Tab entre dans ses commandes.
-      if(e.key==="Tab"&&!e.shiftKey&&$("tools").classList.contains("open")){
-        const first=$("tools").querySelector(".tool:not([hidden]):not(:disabled)");
-        if(first){ e.preventDefault(); first.focus(); }
-      }
-    });
     document.addEventListener("click",e=>{
       if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix):not(#t-couper):not(#t-recit)")) menu(false);
     });
