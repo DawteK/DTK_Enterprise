@@ -148,6 +148,8 @@ def build(pieces, ctx):
         if free is not None and name not in free:
             notes.append(f"{p['title']} : " + ("pas encore disponible à l'atelier, vérifié à l'instant." if ctx.get("sure") else "absent du dernier inventaire, qui peut être en retard. Ne pas dire qu'il ne l'a pas : le croire s'il affirme l'avoir. L'étude compte la pièce."))
         if p.get("vary"): notes.append(f"{p['title']} existe en plusieurs variantes : sa masse ou son carburant peut différer dans le hangar.")
+        if p.get("air"): notes.append(f"{p['title']} est un moteur atmosphérique : il est détecté, mais sa poussée dépend de l'air, de la vitesse et de l'admission. Il n'est pas inclus dans le calcul de delta-v ni dans le tir vertical.")
+        if p.get("engine_incomplete"): notes.append(f"{p['title']} est bien identifié comme moteur, mais sa courbe d'impulsion est absente ou invalide. Sa poussée et son delta-v ne sont pas calculés.")
     # Dictée de bas en haut : la capsule doit finir au-dessus des moteurs.
     pile = [x for x in got if not x["side"]]
     if pile and not pile[0]["p"].get("cmd") and pile[-1]["p"].get("cmd") and any(x["p"].get("isp") for x in pile[:-1]) and not pile[0]["p"].get("chute"): got.reverse()
@@ -204,7 +206,14 @@ def study(req, ctx):
     if s["stages"] and not s["orbit"] and not (goal and sim.reach(s["alt"][0], s["alt"][1], goal * 1000) == "oui"): out += _better(got, s, ctx, goal)
     out += notes + [source, _air(s)]
     title = " + ".join((f"{x['n']} × " if x["n"] > 1 else "") + x["p"]["title"] for x in got if x["p"].get("isp") or x["p"].get("cmd"))
-    return {"text": "\n".join(o for o in out if o), "view": view(title, s, [[x["p"]["title"], x["n"], sim.wet(x["p"], index.get("_dens") or {}) * x["n"]] for x in got], goal, notes)}
+    data = view(title, s, [[x["p"]["title"], x["n"], sim.wet(x["p"], index.get("_dens") or {}) * x["n"]] for x in got], goal, notes)
+    data["layout"] = []
+    for item in sim.stack(got):
+        p = item["p"]; resources = p.get("res") or {}
+        data["layout"].append({"title": p.get("title", "Pièce sans nom"), "count": item.get("n", 1), "mass": round(sim.wet(p, index.get("_dens") or {}, resources) * item.get("n", 1), 4), "side": bool(item.get("side")), "engine": bool(p.get("isp") or p.get("air") or p.get("engine_incomplete")), "command": bool(p.get("cmd")), "chute": bool(p.get("chute")), "resources": resources, "variant": bool(p.get("vary")), "air_breathing": bool(p.get("air")), "unknown_engine": bool(p.get("engine_incomplete"))})
+    data["layout_kind"] = "conceptual-stack"
+    data["layout_notice"] = "Assemblage conceptuel issu de la liste dictée ; aucune coordonnée KSP réelle n’est disponible."
+    return {"text": "\n".join(o for o in out if o), "view": data}
 
 
 def _chute(ctx):
@@ -233,6 +242,10 @@ def _open(which, ctx, goal, source):
     out.append("CALCUL : " + " ".join(report(s, goal)))
     if got.get("unknown"): notes.append("Pièces non comptées (inconnues du catalogue ou non reliées) : " + ", ".join(got["unknown"][:20]) + ". Les chiffres ne couvrent donc pas l'intégralité du vaisseau.")
     names = [i["p"] for i in got["items"]]
+    for p in names:
+        if p.get("vary"): notes.append(f"{p.get('title', 'Pièce')} : variante de réservoir, moteur ou configuration non résolue. Les chiffres utilisent la fiche de base et peuvent être faux pour la variante réellement montée.")
+        if p.get("air"): notes.append(f"{p.get('title', 'Moteur')} : moteur atmosphérique détecté, mais non simulé. La poussée dépend de l'admission d'air, de la vitesse et de l'altitude.")
+        if p.get("engine_incomplete"): notes.append(f"{p.get('title', 'Moteur')} : moteur détecté, mais courbe d'impulsion absente ou invalide ; performances exclues des calculs.")
     # Inventaire explicite : l'équipe doit voir chaque pièce du plan KSP, pas seulement les éléments propulsifs.
     inventory = []
     for i in got["items"]:
@@ -255,4 +268,19 @@ def _open(which, ctx, goal, source):
     out += notes + [source, _air(s)]
     weight = {p["title"]: sim.wet(p, ctx["index"].get("_dens") or {}) for p in names}
     parts = sorted(([t, c, weight[t] * c] for t, c in count.items()), key=lambda x: -x[2])
-    return {"text": "\n".join(o for o in out if o), "view": view(got["name"], s, parts, goal, notes)}
+    layout = []
+    for i, item in enumerate(got["items"]):
+        p = item["p"]; resources = item.get("res") or p.get("res") or {}
+        layout.append({"id": i, "instance": item.get("instance"), "title": p.get("title", "Pièce sans nom"), "count": item.get("n", 1),
+                       "mass": round((sim.wet(p, ctx["index"].get("_dens") or {}, resources) + item.get("extra", 0)) * item.get("n", 1), 4),
+                       "side": bool(item.get("side")), "ign": item.get("ign"), "drop": item.get("drop"), "stage": item.get("stage", item.get("ign")),
+                       "engine": bool(p.get("isp") or p.get("air") or p.get("engine_incomplete")), "command": bool(p.get("cmd")), "chute": bool(p.get("chute")),
+                       "resources": {str(k): round(float(v) * item.get("n", 1), 3) for k, v in resources.items()},
+                       "variant": bool(p.get("vary")), "unknown_engine": bool(p.get("engine_incomplete")), "air_breathing": bool(p.get("air")),
+                       "position": item.get("position"), "rotation": item.get("rotation"), "attach_nodes": item.get("attach_nodes") or [],
+                       "surface_attach": item.get("surface_attach") or "", "links": item.get("links") or []})
+    data = view(got["name"], s, parts, goal, notes)
+    data["layout"] = layout
+    data["layout_kind"] = "ksp-transforms" if any(x.get("position") for x in layout) else "attachment-order"
+    data["layout_notice"] = ("Positions et connexions issues du fichier KSP ; dimensions détaillées non disponibles." if data["layout_kind"] == "ksp-transforms" else "Schéma d’inventaire selon l’ordre de parcours des attaches KSP ; coordonnées géométriques indisponibles.")
+    return {"text": "\n".join(o for o in out if o), "view": data}

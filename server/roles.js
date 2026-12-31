@@ -13,7 +13,11 @@ const names = l => l.slice(0, 6).map(v => v.name).join(", ");
 const rockets = d => ((d.atelier || {}).rockets || []);
 // Altitude d'un tir vertical, estimée par le pont (ksp-bridge/simulateur.py) : [cas défavorable, cas favorable] en mètres.
 const top = a => a && a[0] != null && a[1] != null ? "sommet estimé " + nf(a[0] / 1000) + " à " + nf(a[1] / 1000) + " km" : "";
-const plan = d => d.craft && "plan ouvert « " + (d.craft.ship || "sans nom") + " » : " + [d.craft.part_count && d.craft.part_count + " pièces", d.craft.stages && d.craft.stages + " étages", d.craft.wet_mass_t && nd(d.craft.wet_mass_t) + " t", d.craft.twr_asl && "poussée/poids au sol " + nd(d.craft.twr_asl), d.craft.dv && "delta-v " + nf(d.craft.dv) + " m/s", top(d.craft.alt)].filter(Boolean).join(", ");
+const plan = d => {
+  const c = d.craft; if (!c) return "";
+  const parts = (c.parts || []).slice(0, 24).map(p => (p.count || 1) + " × " + (p.title || p.name) + (p.mass != null ? " (" + nd(p.mass) + " t/pièce" + ")" : "") + (p.maxThrust ? ", poussée max " + nf(p.maxThrust) + " kN" : "")).join("; ");
+  return "plan ouvert « " + (c.ship || "sans nom") + " » : " + [c.part_count && c.part_count + " pièces", c.stages && c.stages + " étages", c.wet_mass_t && nd(c.wet_mass_t) + " t", c.twr_asl && "poussée/poids au sol " + nd(c.twr_asl), c.dv && "delta-v " + nf(c.dv) + " m/s", top(c.alt), parts && "inventaire connu : " + parts].filter(Boolean).join(", ") + ((c.parts || []).length > 24 ? " ; inventaire tronqué pour le contexte" : "");
+};
 const flight = d => {
   const l = d.live || {}; if (!l.available) return "pas de liaison en direct avec un vol";
   if (!l.vessel) return "aucun vaisseau piloté en ce moment";

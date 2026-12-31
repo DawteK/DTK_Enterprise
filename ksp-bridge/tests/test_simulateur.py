@@ -56,6 +56,51 @@ class Etude(unittest.TestCase):
         self.assertAlmostEqual(s["stages"][1]["dv"], 320 * 9.80665 * math.log(m / (m - 2)), 0)
         self.assertAlmostEqual(s["dv"], sum(x["dv"] for x in s["stages"]), 3)
 
+    def test_moteur_incomplet_n_est_pas_confondu_avec_un_reacteur(self):
+        """Une courbe absente ne doit pas transformer silencieusement un moteur chimique en moteur atmosphérique."""
+        p = partsindex.Node("PART")
+        p.v.update(name="testEngine", title="Test Engine", mass="1")
+        m = partsindex.Node("MODULE")
+        m.v.update(name="ModuleEngines", maxThrust="100")
+        prop = partsindex.Node("PROPELLANT")
+        prop.v.update(name="LiquidFuel", ratio="1")
+        curve = partsindex.Node("atmosphereCurve")
+        curve.c.append("key = 0 300")
+        m.c.extend([prop, curve]); p.c.append(m)
+        entry = partsindex._entry(p, lambda value: value)
+        self.assertTrue(entry.get("engine_incomplete"))
+        self.assertFalse(entry.get("air"))
+        self.assertNotIn("isp", entry)
+
+    def test_courbe_isp_valide(self):
+        engine = partsindex.Node("MODULE")
+        curve = partsindex.Node("atmosphereCurve")
+        curve.c.extend(["1 250", "0 320"])
+        engine.c.append(curve)
+        self.assertEqual(partsindex._curve(engine), [[0.0, 320.0], [1.0, 250.0]])
+
+    def test_positions_ksp_transmises_a_l_inspection(self):
+        """Les coordonnées et attaches de chaque instance restent disponibles pour la vue technique."""
+        raw = [
+            {"part": "mk1pod.v2_123", "pos": "1.25, 2.5, -3", "rot": "0, 0, 0, 1",
+             "link": "fuelTank_456", "attN": "top,fuelTank_456_0|0|0", "istg": "0"},
+            {"part": "fuelTank_456", "pos": "1.25, 1.0, -3", "rot": "0, 0, 0, 1",
+             "link": "mk1pod.v2_123", "attN": "bottom,mk1pod.v2_123_0|0|0", "istg": "0"}
+        ]
+        items, unknown = sim.craft_items(raw, self.index)
+        self.assertFalse(unknown)
+        self.assertEqual(items[0]["position"], [1.25, 2.5, -3.0])
+        self.assertEqual(items[0]["rotation"], [0.0, 0.0, 0.0, 1.0])
+        self.assertEqual(items[0]["instance"], "mk1pod.v2_123")
+        self.assertEqual(items[0]["links"], ["fuelTank_456"])
+
+    def test_etude_conceptuelle_expose_un_inventaire(self):
+        """Une fusée décrite en langage naturel doit aussi disposer d’une fiche par composant."""
+        v = etude.study({"pieces": P("capsule Mk1", "parachute", "propulseur RT5")}, self.ctx())["view"]
+        self.assertEqual(v["layout_kind"], "conceptual-stack")
+        self.assertEqual(len(v["layout"]), 3)
+        self.assertTrue(any(x["command"] for x in v["layout"]))
+
     def test_noms(self):
         for said, name in (("RT5", "solidBooster.sm.v2"), ("RT 10", "solidBooster.v2"), ("le Hammer", "solidBooster.v2"), ("capsule MK1", "mk1pod.v2"), ("FL T 400", "fuelTank"), ("LVT45", "liquidEngine2"), ("parachute", "parachuteSingle")):
             self.assertEqual((etude.find(said, self.index)[0] or "").replace("_", "."), name, said)

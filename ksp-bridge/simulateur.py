@@ -296,8 +296,18 @@ def craft_items(parts, index):
         if p:
             engine = next((m for m in aslist(raw.get("MODULE")) if str(m.get("name", "")).startswith("ModuleEngines")), {})
             res = {r.get("name"): _float(r.get("amount"), 0) for r in aslist(raw.get("RESOURCE"))}
+            def vector(value, size):
+                try:
+                    values = [float(v.strip()) for v in str(value).split(",")]
+                    return values if len(values) == size else None
+                except (TypeError, ValueError):
+                    return None
+            links = [str(v) for v in aslist(raw.get("link")) if v]
+            att = [str(v) for v in aslist(raw.get("attN")) if v]
             items.append({"p": p, "n": 1, "ign": num("istg", 0), "drop": drop, "grp": grp, "side": side or not str(raw.get("attN", "")) and bool(raw.get("srfN")),
-                          "res": res or None, "extra": num("modMass", 0), "limit": _float(engine.get("thrustPercentage"), 100) / 100})
+                          "res": res or None, "extra": num("modMass", 0), "limit": _float(engine.get("thrustPercentage"), 100) / 100,
+                          "instance": k, "position": vector(raw.get("pos"), 3), "rotation": vector(raw.get("rot"), 4),
+                          "attach_nodes": att, "surface_attach": str(raw.get("srfN") or ""), "links": links, "stage": num("istg", 0)})
             made[k] = items[-1]
         for c in near[k]:
             if c not in seen: seen.add(c); todo.append((c, drop, grp, side))
