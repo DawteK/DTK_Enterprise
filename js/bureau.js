@@ -243,7 +243,7 @@
       ${marks.map(m=>`<path d="M${L} ${y(m[0])}H${W-R}" stroke="${m[2]}" stroke-width="2" stroke-dasharray="3 8"/><text x="${L+10}" y="${y(m[0])-7}" font-size="14" font-weight="600" fill="${m[2]}">${m[1]}</text>`).join("")}</svg></div>`;
   }
   function drawStudy(){
-    const box=$("study"), s=studies[pickStudy]; if(!s) return put(box,`<p class="note big">Demande à Noémie ou à un ingénieur ce que donnerait une fusée, par exemple une capsule Mk1 sur un RT-5. Son étude s'affichera ici.</p>`);
+    const box=$("study"), s=studies[pickStudy]; window.DTK_STUDY_DATA=s||null; if(!s) return put(box,`<p class="note big">Demande à Noémie ou à un ingénieur ce que donnerait une fusée, par exemple une capsule Mk1 sur un RT-5. Son étude s'affichera ici.</p>`);
     const g=s.goal?(s.alt&&(s.alt[0]==null||s.alt[0]>=s.goal*1000)?"oui":s.alt&&(s.alt[1]==null||s.alt[1]>=s.goal*1000)?"limite":"non"):s.space, what=s.goal?`${nd(s.goal,0)} km`:"l'espace";
     const orbit=s.dv>=s.orbit, verdict=!s.stages.length||!s.lifts?["hot","Elle ne décolle pas."]:orbit?["good","Assez de delta-v pour l'orbite, avec un vol bien piloté."]:g==="oui"?["good",`Elle atteint ${what}, selon l'estimation.`]:g==="limite"?["hot",`Pour ${what}, c'est juste : sans marge.`]:["hot",`Elle n'atteint pas ${what}.`];
     const f=(t,v)=>`<div><dt>${t}</dt><dd>${v}</dd></div>`, curve=s.lifts&&s.track.length>1&&s.track_hi.length>1;
