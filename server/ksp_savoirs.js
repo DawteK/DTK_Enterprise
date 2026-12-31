@@ -8,7 +8,7 @@
  */
 
 const COMMON = [
-  "Périmètre : Kerbal Space Program 1. Distingue toujours la version standard, les extensions officielles et les mods réellement détectés dans la partie. Ne suppose jamais qu'un mod est installé.",
+  "Périmètre : simulateur spatial standard. Distingue toujours la version standard, les extensions officielles et les équipements additionnels réellement détectés dans la partie. Ne suppose jamais qu'un équipement additionnel est installé.",
   "Construction : le VAB sert principalement aux fusées et le SPH aux avions et véhicules horizontaux. Une pièce doit être reliée à l'ensemble ; vérifie l'arbre d'attachement, les points de connexion, la symétrie, le centre de masse et l'ordre de séparation.",
   "Étagement : les numéros d'étage et les actions déclenchées doivent être vérifiés dans le plan réel. Un découpleur ne sépare que ce qui est attaché du bon côté ; un moteur peut être activé ou coupé par une action d'étage. Ne déduis jamais l'ordre à partir du seul nom des pièces.",
   "Propulsion : distingue poussée, masse, débit d'ergols et impulsion spécifique (ISP). L'ISP dépend notamment de l'atmosphère et du vide. Vérifie la compatibilité des ergols, l'alimentation, les réservoirs accessibles et les moteurs réellement actifs.",
@@ -42,7 +42,7 @@ const SPECIAL = {
   julien: "Réseaux et informatique : liaison entre le simulateur, le pont et le serveur, télémétrie, diagnostic de communication et intégrité des données.",
 };
 
-const RECRUIT = "Tu appliques le socle commun KSP 1 ci-dessus. Pour ton expertise personnelle, reste dans ton métier déclaré ; si ton poste ne correspond à aucun domaine spécialisé listé, tu maîtrises les bases et tu sollicites le collègue compétent pour l'analyse approfondie.";
+const RECRUIT = "Tu appliques le socle commun du simulateur spatial ci-dessus. Pour ton expertise personnelle, reste dans ton métier déclaré ; si ton poste ne correspond à aucun domaine spécialisé listé, tu maîtrises les bases et tu sollicites le collègue compétent pour l'analyse approfondie.";
 
 function inject(person, data) {
   const id = String((person && (person.id || person.base)) || "").toLowerCase();
@@ -56,11 +56,11 @@ function inject(person, data) {
     : "ModuleManager.ConfigCache n'est pas confirmé ; les fichiers .cfg ne prouvent pas à eux seuls la configuration finale chargée.";
   const modContext = inventory.available === true
     ? (mods && mods.length
-      ? "Mods identifiés par manifeste .version : " + mods.slice(0, 40).join(", ") + ". Cette liste peut être incomplète."
-      : "Aucun mod tiers n'est identifié par manifeste .version ; cela n'exclut pas les mods dépourvus de manifeste.")
+      ? "Équipements additionnels identifiés par manifeste .version : " + mods.slice(0, 40).join(", ") + ". Cette liste peut être incomplète."
+      : "Aucun équipement additionnel n'est identifié par manifeste .version ; cela n'exclut pas les mods dépourvus de manifeste.")
       + (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache
     : "L'inventaire des mods n'a pas été reçu ou l'index des pièces est encore en construction : ne conclus rien sur les mods installés.";
-  const provenance = " N'infère jamais la présence d'un mod à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
+  const provenance = " N'infère jamais la présence d'un équipement additionnel à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
   return "\n\n[CONNAISSANCES DU CENTRE SPATIAL — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
     " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce/mod doivent être confirmés par les données de la version et de la partie en cours.]";
