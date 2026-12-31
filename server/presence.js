@@ -81,10 +81,19 @@ function intent(text, here, people) {
       let who = ids(DELEGATE.test(rest) ? after(rest, DELEGATE) : rest);
       const others = /\bles autres\b/.test(rest);
       if (others) {
-        // « Rafael, vous pouvez sortir, les autres restent » : la personne nommée
-        // sort ; « les autres » désigne explicitement tous les collègues sauf elle.
-        if (who.length) here.filter(id => !who.includes(id)).forEach(id => stay.add(id));
-        else who = here.slice();
+        // Deux constructions distinctes :
+        // « Rafael, vous pouvez sortir, les autres restent » : Rafael sort.
+        // « Hélène reste, les autres peuvent partir » : tout le monde sauf Hélène sort.
+        const tail = rest.slice(rest.indexOf("les autres"));
+        const tailOrdersLeave = LEAVE.test(tail) && !/\\b(reste|restent|restez)\\b/.test(tail);
+        if (tailOrdersLeave) {
+          const beforeOthers = rest.slice(0, rest.indexOf("les autres"));
+          const namedStay = ids(beforeOthers);
+          namedStay.forEach(id => stay.add(id));
+          who = here.filter(id => !namedStay.includes(id));
+        } else if (who.length) {
+          here.filter(id => !who.includes(id)).forEach(id => stay.add(id));
+        } else who = here.slice();
       } else if (ALL.test(rest) || kept.length) who = here.slice();
       else if (!who.length && !DELEGATE.test(rest)) {
         if (here.length === 1) who = here.slice();
