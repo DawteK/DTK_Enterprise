@@ -466,7 +466,33 @@ app.post("/api/rp", async (req, res) => {
   const show = [], drawn = [], act = (kind, label, ok, result) => registre.put({ kind, label, status: ok ? "done" : "failed", result });
   let visitor = null, presents = null;   // l'ingénieur à qui la demande est passée, et qui vient en parler
   const study = async (t, who) => {
-    if (simulation.NAMES.includes(t.name)) { const r = await simulation.run(t.name, t.input, { game: mem }); if (r.view) show.push(r.view); return r.text; }
+    if (simulation.NAMES.includes(t.name)) {
+      const r = await simulation.run(t.name, t.input, { game: mem });
+      if (r.view) show.push(r.view);
+      // Une analyse complète demandée à la secrétaire devient une vraie revue interservices.
+      // Le calcul KSP reste la source commune ; les spécialistes interprètent chacun le même rapport.
+      if (p.id === "noemie" && !auto && /(analys|audit|bilan|diagnostic|vérifi|verifi|contrôle|controle)/i.test(userText) && r.text && !/calcul impossible|n'a pas abouti|aucune fusée au hangar/i.test(r.text)) {
+        const experts = [
+          ["helene", "architecture système et cohérence globale : vérifie l'intégration de la fusée et les contradictions entre domaines"],
+          ["dimitri", "propulsion : moteurs, poussée, ISP, ergols, alimentation, durée de combustion et limites moteur"],
+          ["clara", "structures et étagement : réservoirs, masses, séparateurs, ordre de montage, charges et intégrité de la pile"],
+          ["yara", "dynamique de vol : delta-v, TWR, trajectoire, marge orbitale et cohérence avec l'objectif de mission"],
+          ["rafael", "rentrée et récupération : parachutes, bouclier thermique, ablateur, masse de retour et éléments non simulés"],
+          ["ingrid", "fiabilité et sécurité : risques bloquants, modes de défaillance, équipage et vérifications indispensables"]
+        ];
+        const findings = [];
+        for (const [id, domain] of experts) {
+          const colleague = others.find(x => x.id === id);
+          if (!colleague) { findings.push({ name: id, status: "indisponible", text: "Spécialiste non disponible dans cette partie." }); continue; }
+          const question = "REVUE TECHNIQUE INTERSERVICES — " + domain + ".\\nTu reçois le rapport exact du calcul KSP ci-dessous. Analyse uniquement ton domaine. Vérifie la cohérence interne des chiffres et des conclusions, relève les risques, les hypothèses et les limites. Ne prétends pas avoir inspecté le véhicule toi-même, ne refais pas le calcul, n'invente aucune mesure et ne déclare pas une validation de sécurité. Si le rapport ne contient pas une donnée nécessaire, nomme-la explicitement. Réponds en quatre points maximum, avec les faits du rapport et ton avis clairement séparés.\\n\\nRAPPORT KSP :\\n" + r.text;
+          const result = await transmit({ prenom: presence.first(colleague), message: question });
+          findings.push({ name: presence.first(colleague), status: result.ok ? "consulté" : "échec", text: result.msg });
+        }
+        const review = findings.map(x => x.name + " [" + x.status + "] : " + x.text).join("\\n");
+        return r.text + "\\n\\nREVUE DES SPÉCIALISTES — avis séparés, non assimilés à des mesures KSP :\\n" + review + "\\n\\nSYNTHÈSE : distingue les données lues dans KSP, les calculs, les estimations et les limites. Toute donnée manquante reste explicitement non vérifiée.";
+      }
+      return r.text;
+    }
     if (t.name === plans.CHECK && plans.draws(who)) return (await plans.compare(mem)).text;
     if (t.name !== plans.MAKE) return null;
     const by = plans.draws(who) ? who : plans.author(crew.people);
@@ -483,7 +509,7 @@ app.post("/api/rp", async (req, res) => {
   };
   // La question part vraiment chez le collègue : c'est sa propre IA qui répond, avec son métier, sa mémoire et son dossier.
   const transmit = async i => {
-    const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
+    const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 12000);
     if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: (secretary ? "(message du directeur, porté par la secrétaire) " : "(question de " + presence.first(p) + ", ton collègue, " + (p.role || "de l'équipe") + ") ") + text };
     const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info, mem) + roles.scale(now) + kspInject() + factsInject(mem) + journal.inject(mem, firm.said + " " + text) + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
