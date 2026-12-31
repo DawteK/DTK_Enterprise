@@ -8,131 +8,39 @@
 
 <link rel="stylesheet" href="css/dtk.css">
 <link rel="stylesheet" href="css/bureau.css">
+<link rel="stylesheet" href="css/quality-fixes.css">
 </head>
 <body>
 <div class="wrap" id="app" data-view="bureau">
-<!-- Le décor : la pièce, l'équipe et les objets à ouvrir (js/bureau.js) -->
 <div class="scene" id="scene"></div>
-
 <header class="topbar">
   <button class="logo" id="logo" title="DTK">DTK</button>
   <div class="topId"><h1 id="coName">DTK Enterprise</h1><div class="sub muted" id="coSub"></div></div>
   <nav class="nav" id="nav" aria-label="Bureau">
-    <button data-view="bureau">Bureau</button>
-    <button data-view="mission">Mission</button>
-    <button data-view="fusees">Fusées</button>
-    <button data-view="reseau">Réseau</button>
-    <button data-view="finances">Finances</button>
-    <button data-view="equipage">Équipage</button>
+    <button data-view="bureau">Bureau</button><button data-view="mission">Mission</button><button data-view="fusees">Fusées</button><button data-view="reseau">Réseau</button><button data-view="finances">Finances</button><button data-view="equipage">Équipage</button>
   </nav>
   <div class="menu">
     <button class="rpbtn" id="menuBtn" aria-expanded="false" aria-controls="tools" aria-label="Ouvrir le menu principal">Menu</button>
     <div class="tools" id="tools" role="group" aria-label="Actions et préférences">
-      <section class="toolGroup" aria-label="Espace de travail">
-        <h2 class="toolGroupTitle">Espace de travail</h2>
-        <button class="tool" id="t-staff">Personnel</button>
-        <button class="tool" id="t-rp">Parler à quelqu'un</button>
-        <button class="tool" id="t-carnet">Carnet</button>
-        <button class="tool" id="t-firm">Parts et décisions</button>
-        <button class="tool" id="t-life">Vie de la maison</button>
-      </section>
-      <section class="toolGroup" aria-label="Préférences">
-        <h2 class="toolGroupTitle">Préférences</h2>
-        <button class="tool" id="t-voix">Voix : coupée</button>
-        <button class="tool" id="t-recit">Mise en scène : racontée</button>
-        <button class="tool" id="t-couper">L'interrompre : oui</button>
-        <button class="tool" id="t-son">Bruitages : activés</button>
-        <button class="tool" id="settings">Réglages</button>
-      </section>
-      <section class="toolGroup" aria-label="Partie et sauvegardes">
-        <h2 class="toolGroupTitle">Partie et sauvegardes</h2>
-        <button class="tool" id="savemenu">Sauvegarde</button>
-        <button class="tool" id="switch">Changer de partie</button>
-      </section>
-      <section class="toolGroup" aria-label="Aide et suivi">
-        <h2 class="toolGroupTitle">Aide et suivi</h2>
-        <button class="tool" id="t-aide">Aide</button>
-        <button class="tool" id="t-rapport" data-rap="open">Rapport</button>
-        <button class="tool" id="t-maj" hidden>Rechercher une mise à jour</button>
-      </section>
+      <section class="toolGroup" aria-label="Espace de travail"><h2 class="toolGroupTitle">Espace de travail</h2><button class="tool" id="t-staff">Personnel</button><button class="tool" id="t-rp">Parler à quelqu'un</button><button class="tool" id="t-carnet">Carnet</button><button class="tool" id="t-firm">Parts et décisions</button><button class="tool" id="t-life">Vie de la maison</button></section>
+      <section class="toolGroup" aria-label="Préférences"><h2 class="toolGroupTitle">Préférences</h2><button class="tool" id="t-voix">Voix : coupée</button><button class="tool" id="t-recit">Mise en scène : racontée</button><button class="tool" id="t-couper">L'interrompre : oui</button><button class="tool" id="t-son">Bruitages : activés</button><button class="tool" id="settings">Réglages</button></section>
+      <section class="toolGroup" aria-label="Partie et sauvegardes"><h2 class="toolGroupTitle">Partie et sauvegardes</h2><button class="tool" id="savemenu">Sauvegarde</button><button class="tool" id="switch">Changer de partie</button></section>
+      <section class="toolGroup" aria-label="Aide et suivi"><h2 class="toolGroupTitle">Aide et suivi</h2><button class="tool" id="t-aide">Aide</button><button class="tool" id="t-rapport" data-rap="open">Rapport</button><button class="tool" id="t-maj" hidden>Rechercher une mise à jour</button></section>
     </div>
   </div>
 </header>
-
-<!-- La partie ouverte dans KSP n'est pas celle de ce bureau : visible quel que soit le panneau -->
 <div class="linkWarn" id="kspLink" role="alert" hidden></div>
-
 <main class="stage">
-<!-- Vue d'ensemble : mission, fonds, équipage, lus dans KSP -->
-<section class="homeView" id="v-bureau" aria-label="Vue d'ensemble">
-  <div class="dtkSetup" id="dtkSetup" hidden></div>
-  <section class="mission" id="mission"></section>
-  <section class="kspLive" id="kspLive" hidden></section>
-  <button class="crewStrip" id="crewStrip" hidden></button>
-</section>
-
-<section class="pan" id="v-mission" aria-label="Mission" hidden>
-  <div id="missionHead"></div>
-  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="autres" aria-pressed="false">Autres contrats</button><button data-tab="vols" aria-pressed="false">Vols</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
-  <div data-pane="plan" id="missionPlan"></div>
-  <div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucun autre contrat pour l'instant.</p></div>
-  <div data-pane="vols" id="flights" hidden></div>
-  <div data-pane="journal" hidden><div class="log" id="log"></div></div>
-</section>
-<section class="pan" id="v-fusees" aria-label="Fusées" hidden>
-  <div id="shopHead"></div>
-  <div class="tabs" id="shopTabs" role="group" aria-label="Rubriques des fusées"><button data-tab="atelier" aria-pressed="true">Atelier</button><button data-tab="etude" aria-pressed="false">Simulation</button><button data-tab="plans" aria-pressed="false">Plans</button><button data-tab="hangar" aria-pressed="false">Hangar</button><button data-tab="flotte" aria-pressed="false">Flotte</button></div>
-  <div data-pane="atelier" id="workshop"></div>
-  <div data-pane="etude" id="study" hidden></div>
-  <div data-pane="plans" id="plans" hidden></div>
-  <div data-pane="hangar" hidden><section class="fleetBox" id="kspHangar" hidden></section></div>
-  <div data-pane="flotte" hidden><section class="fleetBox" id="kspFleet" hidden></section></div>
-</section>
-<section class="pan" id="v-reseau" aria-label="Réseau" hidden>
-  <div id="netHead"></div>
-  <div class="tabs" id="netTabs" role="group" aria-label="Rubriques du réseau"><button data-tab="carte" aria-pressed="true">Carte</button><button data-tab="telecom" aria-pressed="false">DTK Télécom</button></div>
-  <div data-pane="carte" id="netMap"></div>
-  <div data-pane="telecom" id="netTowns" hidden></div>
-</section>
+<section class="homeView" id="v-bureau" aria-label="Vue d'ensemble"><div class="dtkSetup" id="dtkSetup" hidden></div><section class="mission" id="mission"></section><section class="kspLive" id="kspLive" hidden></section><button class="crewStrip" id="crewStrip" hidden></button></section>
+<section class="pan" id="v-mission" aria-label="Mission" hidden><div id="missionHead"></div><div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="autres" aria-pressed="false">Autres contrats</button><button data-tab="vols" aria-pressed="false">Vols</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div><div data-pane="plan" id="missionPlan"></div><div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucun autre contrat pour l'instant.</p></div><div data-pane="vols" id="flights" hidden></div><div data-pane="journal" hidden><div class="log" id="log"></div></div></section>
+<section class="pan" id="v-fusees" aria-label="Fusées" hidden><div id="shopHead"></div><div class="tabs" id="shopTabs" role="group" aria-label="Rubriques des fusées"><button data-tab="atelier" aria-pressed="true">Atelier</button><button data-tab="etude" aria-pressed="false">Simulation</button><button data-tab="plans" aria-pressed="false">Plans</button><button data-tab="hangar" aria-pressed="false">Hangar</button><button data-tab="flotte" aria-pressed="false">Flotte</button></div><div data-pane="atelier" id="workshop"></div><div data-pane="etude" id="study" hidden></div><div data-pane="plans" id="plans" hidden></div><div data-pane="hangar" hidden><section class="fleetBox" id="kspHangar" hidden></section></div><div data-pane="flotte" hidden><section class="fleetBox" id="kspFleet" hidden></section></div></section>
+<section class="pan" id="v-reseau" aria-label="Réseau" hidden><div id="netHead"></div><div class="tabs" id="netTabs" role="group" aria-label="Rubriques du réseau"><button data-tab="carte" aria-pressed="true">Carte</button><button data-tab="telecom" aria-pressed="false">DTK Télécom</button></div><div data-pane="carte" id="netMap"></div><div data-pane="telecom" id="netTowns" hidden></div></section>
 <section class="pan" id="v-finances" aria-label="Finances" hidden><div id="money"></div></section>
-<section class="pan" id="v-equipage" aria-label="Équipage" hidden>
-  <div id="people"></div>
-  <section class="fleetBox" id="kspCrew" hidden></section>
-</section>
+<section class="pan" id="v-equipage" aria-label="Équipage" hidden><div id="people"></div><section class="fleetBox" id="kspCrew" hidden></section></section>
 </main>
-
-<div class="talk">
-<!-- Action proposée dans KSP : rien ne part sans validation -->
-<section class="kspAction" id="flyAction" aria-live="polite" hidden></section>
-<section class="kspAction" id="teamAction" aria-live="polite" hidden></section>
-<section class="kspAction" id="firmAction" aria-live="polite" hidden></section>
-<section class="kspAction" id="kspAction" aria-live="polite" hidden></section>
-<!-- Conversation : la secrétaire, un collègue ou une réunion -->
-<section class="secBox" id="secBox" aria-label="Conversation"></section>
+<div class="talk"><section class="kspAction" id="flyAction" aria-live="polite" hidden></section><section class="kspAction" id="teamAction" aria-live="polite" hidden></section><section class="kspAction" id="firmAction" aria-live="polite" hidden></section><section class="kspAction" id="kspAction" aria-live="polite" hidden></section><section class="secBox" id="secBox" aria-label="Conversation"></section></div>
+<div class="modal" id="modal"><div class="card" id="card"></div></div><div id="toasts"></div><canvas id="confetti"></canvas>
 </div>
-
-<div class="modal" id="modal"><div class="card" id="card"></div></div>
-
-<div id="toasts"></div>
-<canvas id="confetti"></canvas>
-
-</div>
-
-<script src="js/art.js"></script>
-<script src="js/bureau.js"></script>
-<script src="js/rocket-inspector.js"></script>
-<script src="js/tts.js"></script>
-<script src="js/micro.js"></script>
-<script src="js/cloud.js"></script>
-<script src="js/games.js"></script>
-<script src="js/onboarding.js"></script>
-<script src="js/rapport.js"></script>
-<script src="js/maj.js"></script>
-<script src="js/home.js"></script>
-<script src="js/loading.js"></script>
-<script src="js/setup.js"></script>
-<script src="js/ksp.js"></script>
-<script src="js/dtk.js"></script>
-<script src="js/mod.js"></script>
+<script src="js/art.js"></script><script src="js/bureau.js"></script><script src="js/rocket-inspector.js"></script><script src="js/tts.js"></script><script src="js/micro.js"></script><script src="js/cloud.js"></script><script src="js/games.js"></script><script src="js/onboarding.js"></script><script src="js/rapport.js"></script><script src="js/maj.js"></script><script src="js/home.js"></script><script src="js/loading.js"></script><script src="js/setup.js"></script><script src="js/ksp.js"></script><script src="js/dtk.js"></script><script src="js/mod.js"></script>
 </body>
 </html>
