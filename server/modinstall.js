@@ -123,9 +123,14 @@ function start(getRoot) {
   let busy = false;
   const tick = async () => {
     if (busy) return; busy = true;
-    try { const r = await sync(getRoot(), src); if (r === "copié") console.log("Mod DTK installé dans KSP"); msg = r === "copié" ? "" : r; } catch (e) {}
+    try {
+      const r = await sync(getRoot(), src);
+      if (r === "copié") { msg = "Le mod DTK a été mis à jour sur disque. Lance ou relance KSP pour le charger."; console.log(msg); }
+      else if (r) msg = r;
+    } catch (e) { msg = "Synchronisation du mod DTK impossible : " + (e.code || e.message); }
     busy = false;
   };
+  tick();
   setInterval(tick, 5000).unref();
 }
-module.exports = { genuine, sync, start, missing, needs, krpcVersion, krpcOff, cleanEnv, installMods, job: () => job, message: () => msg };
+module.exports = { genuine, sync, start, missing, needs, krpcVersion, krpcOff, cleanEnv, installMods, job: () => job, message: () => msg, clearMessage: () => { msg = ""; } };
