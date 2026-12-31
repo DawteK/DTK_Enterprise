@@ -32,3 +32,11 @@ test("une sortie différée ou refusée ne déplace personne", () => {
 test("sortir une fusée ne fait pas partir un employé", () => {
   assert.deepEqual(presence.intent("Rafael, sortez la fusée du hangar.", here, people).out, []);
 });
+
+test("sortie collective : la personne nommée reste, les autres partent", () => {
+  const team = [...people, { id: "helene", name: "Hélène Martin" }];
+  const present = ["noemie", "dimitri", "helene"];
+  const move = presence.intent("Hélène reste, les autres vous pouvez partir.", present, team);
+  assert.deepEqual(move.out, ["noemie", "dimitri"]);
+  assert.deepEqual(move.in, []);
+});
