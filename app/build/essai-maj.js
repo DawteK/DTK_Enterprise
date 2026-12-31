@@ -31,7 +31,7 @@ const lancer = async (feed, port) => {
     await page.waitForSelector(".majNote", { timeout: 30000 }); console.log("✓ l'accueil annonce la mise à jour");
     await page.screenshot({ path: path.join(shots, "maj-1-accueil.png") });
     await page.click('.majNote [data-maj="voir"]'); await page.waitForSelector('dialog.maj [data-maj="installer"]');
-    const texte = await page.innerText("dialog.maj"); assert.ok(texte.includes(cible), texte); assert.match(texte, /Ce qui change/); assert.ok(!/<|\*\*|undefined/.test(texte), texte);
+    const texte = await page.innerText("dialog.maj"); assert.ok(texte.includes(cible), texte); assert.match(texte, /Ce qui change/i); // le CSS affiche ce titre en capitales assert.ok(!/<|\*\*|undefined/.test(texte), texte);
     await page.screenshot({ path: path.join(shots, "maj-2-fenetre.png") }); console.log(texte);
     await page.click('dialog.maj [data-maj="installer"]');
     await until("la version " + cible + " s'est installée et rouverte toute seule", async () => (await version()) === cible, 240000);
