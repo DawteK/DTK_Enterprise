@@ -265,6 +265,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await dire("Noémie, vous pouvez sortir.");
     await until("Dimitri, resté seul, prend la place de face", async () => { const p = await assis(["dimitri"]); return p && Math.abs(p[0].x - seule[0].x) < .01 && Math.abs(p[0].h - seule[0].h) < .02; }, 20000);
     await page.screenshot({ path: path.join(shots, "8-dimitri-seul.png") });
+    // Une conversation ouverte peut être réduite sans perdre son historique.
+    assert.equal(await page.locator('#secBox [data-a="minimize"]').count(), 1);
+    await page.click('#secBox [data-a="minimize"]');
+    await page.waitForFunction(() => !document.querySelector("#secBox").classList.contains("talking"));
+    assert.equal(await page.locator("#secTalk").count(), 1, "l'assistant revient au format compact");
+    console.log("✓ conversation réductible, état compact conservé");
     // Le rapport de dépannage : lisible en entier, rien de privé, et envoyé seulement après un clic.
     await page.evaluate(() => document.getElementById("t-rapport").click());
     await page.waitForSelector("dialog.maj .rapTxt", { timeout: 20000 });
