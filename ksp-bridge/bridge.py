@@ -414,7 +414,16 @@ def build_state(cfg):
     try:
         active_vessel = dtkmod.vessel(timeout=2)
         if active_vessel and (active_vessel.get("folder") or "").lower() == (save_name or "").lower():
-            data["vessel"] = active_vessel
+            # Exposer seulement les champs utiles au HUD : le texte .craft complet reste traité à part.
+            data["vessel"] = {
+                "ok": True,
+                "folder": save_name,
+                "scene": active_vessel.get("scene"),
+                "name": active_vessel.get("name"),
+                "mass": active_vessel.get("mass"),
+                "landed": active_vessel.get("landed"),
+                "stages": active_vessel.get("stages") or [],
+            }
     except Exception as e:
         data["vessel_note"] = str(e)[:100]
 
