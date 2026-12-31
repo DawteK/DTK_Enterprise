@@ -1,0 +1,21 @@
+"use strict";
+(()=>{
+let selected=0, zoom=1, last=null;
+const $=id=>document.getElementById(id);
+const esc=s=>String(s==null?"":s).replace(/[&<>"\']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;","\"":"&quot;","\'":"&#39;"}[c]));
+const fmt=(n,d)=>n==null?"—":Number(n).toLocaleString("fr-CH",{maximumFractionDigits:d||2});
+function render(){
+const box=$("study"),data=window.DTK_STUDY_DATA,items=data&&Array.isArray(data.layout)?data.layout:[];
+if(!box||!items.length){if(box){const old=box.querySelector(".rocket-inspector");if(old)old.remove();}last=null;return;}
+if(last===data&&box.querySelector(".rocket-inspector"))return;last=data;selected=Math.min(selected,items.length-1);
+let panel=box.querySelector(".rocket-inspector");if(!panel){panel=document.createElement("section");panel.className="rocket-inspector";panel.setAttribute("aria-label","Inspection détaillée de la fusée");box.appendChild(panel);}
+const p=items[selected],h=items.length*43+28;
+let blocks="";items.forEach((x,i)=>{const y=14+i*43,side=!!x.side,w=side?82:164,xx=side?(i%2?198:20):78,fill=x.engine?"#805638":x.command?"#365f70":x.chute?"#48644e":"#34464d";blocks+='<g class="rocket-inspector-part" data-i="'+i+'" tabindex="0" role="button" aria-pressed="'+(i===selected)+'"><rect x="'+xx+'" y="'+y+'" width="'+w+'" height="32" rx="5" fill="'+fill+'"/><text x="'+(xx+w/2)+'" y="'+(y+20)+'" text-anchor="middle" font-size="10" fill="#f3efe6">'+esc(String(x.title).slice(0,24))+'</text></g>';});
+const res=Object.entries(p.resources||{}).map(([k,v])=>esc(k)+" : "+fmt(v,3)).join(" · ");
+panel.innerHTML='<div class="rocket-inspector-head"><strong>Inspection des pièces · '+items.length+' entrées</strong><div class="rocket-inspector-tools"><button type="button" data-zoom="-1">−</button><button type="button" data-zoom="1">+</button></div></div><div class="rocket-inspector-canvas"><svg viewBox="0 0 300 '+h+'" style="height:'+Math.min(500,h*zoom)+'px" role="group" aria-label="Schéma d’inventaire non géométrique"><path d="M160 8V'+(h-8)+'" stroke="#61747b" stroke-dasharray="4 5"/>'+blocks+'</svg></div><div class="rocket-inspector-detail"><strong>'+esc(p.title)+'</strong><span>'+(p.count||1)+' exemplaire(s) · '+fmt(p.mass,3)+' t</span><span>'+(p.side?"Montage latéral":"Montage principal")+(p.ign!=null?" · activation KSP "+esc(p.ign):"")+(p.drop!=null?" · largage KSP "+esc(p.drop):"") +'</span>'+(res?'<span>Ressources : '+res+'</span>':"")+(p.variant?'<span class="hot">Variante non résolue.</span>':"")+(p.air_breathing?'<span class="hot">Moteur atmosphérique non simulé.</span>':"")+(p.unknown_engine?'<span class="hot">Courbe moteur invalide ou absente.</span>':"")+'</div><p class="rocket-inspector-notice">'+esc(data.layout_notice||"Inventaire KSP.")+'</p>';
+panel.querySelectorAll("[data-i]").forEach(el=>{const fn=()=>{selected=+el.dataset.i;last=null;render();};el.onclick=fn;el.onkeydown=e=>{if(e.key==="Enter"||e.key===" "){e.preventDefault();fn();}};});
+panel.querySelectorAll("[data-zoom]").forEach(el=>el.onclick=()=>{zoom=Math.max(1,Math.min(2.5,zoom+(+el.dataset.zoom)*.25));last=null;render();});
+}
+const box=$("study");if(box)new MutationObserver(()=>{last=null;render();}).observe(box,{childList:true,subtree:true});
+window.setInterval(render,700);
+})();
