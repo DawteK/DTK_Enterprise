@@ -5,8 +5,26 @@
  Une proposition ne s'applique qu'une fois, expire, et reste liée à la partie où elle est née.
 */
 const crypto = require("crypto");
+const fs = require("fs");
+const path = require("path");
 
 const BASE = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
+
+// En application Windows, le mod C# stocke le jeton dans le dossier de données utilisateur.
+// Le mode développement reste utilisable sans KSP ; le mode packagé échoue fermé si le jeton manque.
+function loadBridgeToken() {
+  if (process.env.DTK_KSP_TOKEN) {
+    const token = String(process.env.DTK_KSP_TOKEN).trim();
+    if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error("Jeton KSP invalide.");
+    return token;
+  }
+  const dataDir = process.env.DTK_DATA_DIR ||
+    (process.env.APPDATA && path.join(process.env.APPDATA, "DTK Enterprise", "donnees"));
+  if (!dataDir) throw new Error("Dossier de données DTK introuvable pour l'authentification KSP.");
+  const token = fs.readFileSync(path.join(dataDir, "bridge.token"), "utf8").replace(/^\\uFEFF/, "").trim();
+  if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error("Jeton KSP absent ou invalide. Lance KSP avec le mod DTK installé.");
+  return token;
+}
 const TTL_MS = 10 * 60 * 1000;   // une proposition oubliée ne doit pas s'appliquer une heure plus tard
 const FRESH_MS = 15 * 1000;      // au-delà, on ne présente plus les chiffres du mod comme « en direct »
 // Mêmes plafonds que mod/src/DTKEnterprise.cs : le montant affiché doit être celui appliqué.
@@ -34,9 +52,11 @@ const change = (k, n) => signed(n) + (k.field === "funds" ? "\u00a0$" : " en " +
 const signed = n => (n > 0 ? "+" : "−") + fmt(Math.abs(n));
 
 async function call(path, payload) {
+  const headers = payload ? { "content-type": "application/json; charset=utf-8" } : {};
+  if (process.env.DTK_APP === "1") headers.Authorization = "Bearer " + loadBridgeToken();
   const r = await fetch(BASE + path, {
     method: payload ? "POST" : "GET",
-    headers: payload ? { "content-type": "application/json; charset=utf-8" } : {},
+    headers,
     body: payload ? JSON.stringify(payload) : undefined,
     signal: AbortSignal.timeout(5000)
   });
