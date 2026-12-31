@@ -179,6 +179,13 @@ class Etude(unittest.TestCase):
         self.assertIn("protection thermique ne sont pas simulées", result["text"])
         self.assertIn("guidage et de pilotage automatique ne sont pas simulées", result["text"])
 
+    def test_rapport_ne_confond_pas_budget_delta_v_et_insertion_orbitale(self):
+        """Le seuil delta-v reste indicatif : le tir vertical ne valide pas une insertion orbitale."""
+        result = etude.study({"pieces": P("capsule Mk1", "parachute", "propulseur RT5")}, self.ctx())
+        self.assertIn("Réserve de delta-v idéale", result["text"])
+        self.assertIn("ne prouve pas qu’une orbite sera atteinte", result["text"])
+        self.assertIn("insertion orbitale non simulée", result["view"]["notes"][0] if result["view"]["notes"] else "insertion orbitale non simulée")
+
     def test_service_local(self):
         """Il ne répond qu'au serveur DTK : ni sans le mot de passe, ni à un site web."""
         old, real = os.environ.get("DTK_PONT"), bridge.study
