@@ -1,0 +1,59 @@
+"use strict";
+// Le mod réellement chargé dans KSP doit être celui livré avec l'application.
+const { test, before, after } = require("node:test");
+const assert = require("node:assert/strict");
+const http = require("node:http"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
+const { spawn } = require("node:child_process");
+
+let root, packaged, game, fake, srv, base;
+const pause = ms => new Promise(r => setTimeout(r, ms));
+const get = async p => (await fetch(base + p)).json();
+
+before(async () => {
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-mod-version-"));
+  packaged = path.join(root, "package");
+  fs.mkdirSync(path.join(packaged, "mod"), { recursive: true });
+  fs.writeFileSync(path.join(packaged, "mod", "DTKEnterprise.version"), JSON.stringify({ VERSION: { MAJOR: 0, MINOR: 6, PATCH: 0 } }));
+  game = { version: "0.5.0" };
+  fake = http.createServer((req, res) => {
+    if (req.url === "/state") return res.end(JSON.stringify({ ok: true, mod: "DTKEnterprise", version: game.version, save: "Career", folder: "Career", funds: 1000, science: 10, reputation: 5 }));
+    res.statusCode = 404; res.end(JSON.stringify({ error: "not found" }));
+  });
+  await new Promise(r => fake.listen(0, "127.0.0.1", r));
+  const port = 23000 + Math.floor(Math.random() * 15000);
+  base = "http://127.0.0.1:" + port;
+  srv = spawn(process.execPath, ["server.js"], {
+    cwd: path.join(__dirname, ".."), stdio: "ignore",
+    env: {
+      PATH: process.env.PATH, SystemRoot: process.env.SystemRoot || "",
+      PORT: port, DTK_DATA_DIR: path.join(root, "data"), DTK_APP: "1",
+      DTK_MOD_DIR: packaged, KSP_MOD_URL: "http://127.0.0.1:" + fake.address().port
+    }
+  });
+  for (let i = 0; i < 60; i++) {
+    try { await get("/api/status"); return; }
+    catch (e) { await pause(100); }
+  }
+  throw new Error("Le serveur de test ne démarre pas.");
+});
+
+after(async () => {
+  if (srv && srv.exitCode === null && !srv.signalCode) srv.kill();
+  if (srv && srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r));
+  if (fake) { fake.closeAllConnections(); fake.close(); }
+  if (root) fs.rmSync(root, { recursive: true, force: true, maxRetries: 5 });
+});
+
+test("une DLL KSP ancienne est refusée, puis acceptée quand sa version correspond à l'EXE", async () => {
+  let s = await get("/api/status");
+  assert.equal(s.modConnected, true);
+  assert.equal(s.mod, false);
+  assert.match(s.modHint, /0\.5\.0.*0\.6\.0/);
+  assert.match(s.modHint, /Ferme KSP.*Relance KSP/);
+
+  game.version = "0.6.0";
+  s = await get("/api/status");
+  assert.equal(s.modConnected, true);
+  assert.equal(s.mod, true);
+  assert.equal(s.modHint, "");
+});
