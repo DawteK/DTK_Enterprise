@@ -412,12 +412,14 @@ app.post("/api/rp", async (req, res) => {
       const first = presence.plain(presence.first(x));
       return new RegExp("^\\s*" + first + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
     });
-    if (mentions.length > 1) {
+    let target = direct.length === 1 ? direct[0].id : null;
+    const coordination = /\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter|note|noter|rappelle|rappeler|ajoute|ajouter|retire|retirer|renvoie|renvoyer|licencie|licencier|engage|engager|embauche|embaucher|propose|proposer|valide|valider|annule|annuler|signe|signer|programme|programmer|ecris|ecrire|raye|rayer)\b/i.test(normalized);
+    // Plusieurs prénoms ne sont ambigus que pour une demande de réponse directe.
+    // Une coordination (« appelle Rafael et Dimitri ») reste à Noémie pour organiser leur arrivée.
+    if (mentions.length > 1 && !coordination) {
       const choices = mentions.slice(0, 4).map(x => presence.first(x));
       return res.json({ reply: "Tu souhaites que " + choices.join(" ou ") + " te réponde ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
     }
-    let target = direct.length === 1 ? direct[0].id : null;
-    const coordination = /\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter|note|noter|rappelle|rappeler|ajoute|ajouter|retire|retirer|renvoie|renvoyer|licencie|licencier|engage|engager|embauche|embaucher|propose|proposer|valide|valider|annule|annuler|signe|signer|programme|programmer|ecris|ecrire|raye|rayer)\b/i.test(normalized);
     if (!target && mentions.length === 1 && !coordination) target = mentions[0].id;
     if (!target && !coordination) {
       const ranked = eligible.map(x => ({ id: x.id, score: roles.about(x, normalized) })).filter(x => x.score >= 1).sort((x, y) => y.score - x.score);
