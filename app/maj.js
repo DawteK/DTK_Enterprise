@@ -1,7 +1,7 @@
 "use strict";
 /*
  Mise à jour depuis les versions d'essai publiées sur GitHub (dépôt public).
- L'application cherche au lancement puis toutes les six heures, prévient, et ne télécharge ni n'installe rien sans un clic.
+ L'application recherche automatiquement au lancement puis toutes les six heures. Si une version est publiée, elle la télécharge automatiquement, vérifie son empreinte SHA-512, puis l'installe à la fermeture de l'application.
  L'installateur est vérifié (empreinte SHA-512) avant d'être lancé. Les données du joueur sont ailleurs : elles restent.
 */
 const SOON = 6 * 60 * 60 * 1000;

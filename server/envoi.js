@@ -3,7 +3,7 @@
  Envoi automatique du rapport vers un dépôt GitHub PRIVÉ, avec Git déjà installé sur l'ordinateur.
  DTK ne voit et ne garde aucun jeton : c'est Git qui ouvre la page de connexion de GitHub, une seule fois.
  Coupé tant que le joueur ne l'a pas activé. Seul un compte invité dans ce dépôt peut y envoyer.
- Chaque ordinateur a sa branche (pc-xxxxxx) : lui seul y écrit, d'où l'envoi forcé sans danger pour les autres.
+ Chaque ordinateur a sa branche (pc-xxxxxx) : les envois sont non forcés ; un historique distant divergent doit être signalé, jamais écrasé.
 */
 const crypto = require("crypto");
 const fs = require("fs");
@@ -48,7 +48,7 @@ function send(ask) {
       fs.writeFileSync(path.join(DIR, "rapport.md"), text);
       await git(["add", "rapport.md"]);
       await git(["commit", "-q", "--allow-empty", "-m", "Rapport du " + new Date().toLocaleString("fr-CH", { hour12: false })]);
-      await git(["push", "-q", "--force", TO(), "HEAD:refs/heads/pc-" + cfg.id], ask);
+      await git(["push", "-q", TO(), "HEAD:refs/heads/pc-" + cfg.id], ask);
       last = { at: Date.now(), tried: last.tried, text: same(text), error: "" };
     } catch (e) { last.error = why(e); }
   })().finally(() => { busy = null; });

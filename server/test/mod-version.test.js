@@ -3,7 +3,7 @@
 const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
-const { spawn } = require("node:child_process");
+const { spawn, spawnSync } = require("node:child_process");
 
 let root, packaged, game, fake, srv, base;
 const pause = ms => new Promise(r => setTimeout(r, ms));
@@ -60,4 +60,21 @@ test("une DLL KSP ancienne est refusée, puis acceptée quand sa version corresp
   assert.equal(s.modConnected, true);
   assert.equal(s.mod, true, "État après actualisation de version : " + JSON.stringify({ modConnected: s.modConnected, mod: s.mod, modHint: s.modHint }));
   assert.equal(s.modHint, "");
+});
+
+test("le pont refuse toute adresse du mod KSP qui n'est pas loopback", () => {
+  const run = url => spawnSync(process.execPath, ["-e", "require('./mod')"], {
+    cwd: path.join(__dirname, ".."),
+    encoding: "utf8",
+    env: { ...process.env, KSP_MOD_URL: url }
+  });
+  const remote = run("http://192.168.1.20:8900");
+  assert.notEqual(remote.status, 0, "une adresse LAN ne doit jamais être contactée");
+  assert.match(remote.stderr, /Adresse du mod refusée/);
+  const https = run("https://127.0.0.1:8900");
+  assert.notEqual(https.status, 0, "le protocole inattendu doit être refusé");
+  const local = run("http://127.0.0.1:8900");
+  assert.equal(local.status, 0, local.stderr);
+  const ipv6 = run("http://[::1]:8900");
+  assert.equal(ipv6.status, 0, ipv6.stderr);
 });

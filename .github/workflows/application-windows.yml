@@ -5,7 +5,7 @@
 name: Application Windows
 on:
   push:
-    branches: [claude/application-windows]
+    branches: [claude/application-windows, fix/priority-diagnostics-and-accessibility]
   workflow_dispatch:
 permissions:
   contents: read
@@ -40,6 +40,12 @@ jobs:
           if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Error $_.Message }; exit 1 }
           Write-Host "Syntaxe PowerShell du contrôle KSP réel valide."
       - run: npm --prefix server test
+      # Exécuter les tests du pont avant le packaging : un manifeste C# périmé
+      # ne doit pas masquer les régressions Python indépendantes.
+      - name: Installer les dépendances de test du pont
+        run: python -m pip install --disable-pip-version-check -r ksp-bridge/requirements.txt
+      - name: Tests Python du pont (interpréteur CI)
+        run: python -X utf8 -m unittest discover -s ksp-bridge/tests
       - run: npm --prefix app run python
       - run: app/build/ressources/python/python.exe -X utf8 -m unittest discover -s ksp-bridge/tests
       - run: npm --prefix app run dist
