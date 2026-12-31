@@ -100,7 +100,13 @@
       if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix):not(#t-couper):not(#t-recit)")) menu(false);
     });
     document.addEventListener("keydown",e=>{
-      if(e.key==="Escape"&&$("tools").classList.contains("open")){
+      const panel=$("tools"), trigger=$("menuBtn");
+      if(e.key==="Tab"&&!e.shiftKey&&e.target===trigger&&panel.classList.contains("open")){
+        const first=panel.querySelector(".tool:not(:disabled)");
+        if(first){ e.preventDefault(); first.focus(); }
+        return;
+      }
+      if(e.key==="Escape"&&panel.classList.contains("open")){
         e.preventDefault();
         menu(false);
       }
