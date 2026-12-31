@@ -104,6 +104,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
+    await page.waitForFunction(() => document.activeElement.id === "t-staff");
     assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
