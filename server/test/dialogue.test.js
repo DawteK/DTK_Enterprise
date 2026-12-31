@@ -92,4 +92,22 @@ test("modèle : rien ne change sans son choix, l'expert ne sert qu'aux questions
   await rp("helene", q); assert.equal(Math.round((await get("/api/usage")).spent - spent), 12);
   await choose("rapide"); assert.equal((await get("/api/model")).current, "rapide");
 });
+test("Hélène consulte le scientifique en fuséologie et Noémie coordonne les spécialistes", () => {
+  const roles = require("../roles");
+  const helene = { id: "helene", name: "Hélène Vasseur", role: "Directrice technique", dept: "Technique", skills: ["Architecture de lanceurs"] };
+  const noemie = { id: "noemie", name: "Noémie Carron", role: "Secrétaire", dept: "Direction", skills: ["Coordination"] };
+  const scientist = { id: "luc", name: "Dr Luc Moreau", role: "Scientifique en fuséologie", dept: "Recherche", skills: ["Analyse des fusées", "Thermodynamique", "Aérodynamique"] };
+  const dimitri = { id: "dimitri", name: "Dimitri Rohan", role: "Chef propulsion", dept: "Propulsion", skills: ["Moteurs", "Ergols"] };
+  const h = roles.inject(helene, {}, [helene, scientist, dimitri], {});
+  assert.match(h, /analyse scientifique et fuséologie complète : Dr Luc Moreau/);
+  assert.match(h, /outil transmettre/);
+  assert.match(h, /données et une question précise/);
+  const n = roles.inject(noemie, {}, [noemie, helene, scientist, dimitri], {});
+  assert.match(n, /tu coordonnes les spécialistes utiles/);
+  assert.match(n, /tu leur transmets la demande du directeur/);
+  assert.match(n, /ne fais pas porter au directeur les démarches internes/);
+  assert.match(n, /outil transmettre/);
+  assert.match(h, /connaissances techniques fondamentales sur les pièces.*partagées par tous/);
+});
+
 test("une réponse refusée par Claude se dit clairement", async () => { ai = [{ stop_reason: "refusal", content: [] }]; assert.match((await rp("helene", talk)).error, /autrement/); });
