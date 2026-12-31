@@ -405,11 +405,11 @@ app.post("/api/rp", async (req, res) => {
     const eligible = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal && x.status !== "fired");
     const normalized = presence.plain(userText).toLocaleLowerCase("fr");
     const mentions = eligible.filter(x => {
-      const first = presence.first(x).toLocaleLowerCase("fr");
+      const first = presence.plain(presence.first(x));
       return new RegExp("(?:^|\\W)" + first + "(?:$|\\W)", "i").test(normalized);
     });
     const direct = eligible.filter(x => {
-      const first = presence.first(x).toLocaleLowerCase("fr");
+      const first = presence.plain(presence.first(x));
       return new RegExp("^\\s*" + first + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
     });
     if (mentions.length > 1) {
