@@ -148,6 +148,8 @@ def build(pieces, ctx):
         if free is not None and name not in free:
             notes.append(f"{p['title']} : " + ("pas encore disponible à l'atelier, vérifié à l'instant." if ctx.get("sure") else "absent du dernier inventaire, qui peut être en retard. Ne pas dire qu'il ne l'a pas : le croire s'il affirme l'avoir. L'étude compte la pièce."))
         if p.get("vary"): notes.append(f"{p['title']} existe en plusieurs variantes : sa masse ou son carburant peut différer dans le hangar.")
+        if p.get("air"): notes.append(f"{p['title']} est un moteur atmosphérique : il est détecté, mais sa poussée dépend de l'air, de la vitesse et de l'admission. Il n'est pas inclus dans le calcul de delta-v ni dans le tir vertical.")
+        if p.get("engine_incomplete"): notes.append(f"{p['title']} est bien identifié comme moteur, mais sa courbe d'impulsion est absente ou invalide. Sa poussée et son delta-v ne sont pas calculés.")
     # Dictée de bas en haut : la capsule doit finir au-dessus des moteurs.
     pile = [x for x in got if not x["side"]]
     if pile and not pile[0]["p"].get("cmd") and pile[-1]["p"].get("cmd") and any(x["p"].get("isp") for x in pile[:-1]) and not pile[0]["p"].get("chute"): got.reverse()
@@ -233,6 +235,10 @@ def _open(which, ctx, goal, source):
     out.append("CALCUL : " + " ".join(report(s, goal)))
     if got.get("unknown"): notes.append("Pièces non comptées (inconnues du catalogue ou non reliées) : " + ", ".join(got["unknown"][:20]) + ". Les chiffres ne couvrent donc pas l'intégralité du vaisseau.")
     names = [i["p"] for i in got["items"]]
+    for p in names:
+        if p.get("vary"): notes.append(f"{p.get('title', 'Pièce')} : variante de réservoir, moteur ou configuration non résolue. Les chiffres utilisent la fiche de base et peuvent être faux pour la variante réellement montée.")
+        if p.get("air"): notes.append(f"{p.get('title', 'Moteur')} : moteur atmosphérique détecté, mais non simulé. La poussée dépend de l'admission d'air, de la vitesse et de l'altitude.")
+        if p.get("engine_incomplete"): notes.append(f"{p.get('title', 'Moteur')} : moteur détecté, mais courbe d'impulsion absente ou invalide ; performances exclues des calculs.")
     # Inventaire explicite : l'équipe doit voir chaque pièce du plan KSP, pas seulement les éléments propulsifs.
     inventory = []
     for i in got["items"]:
