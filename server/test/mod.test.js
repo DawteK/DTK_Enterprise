@@ -3,10 +3,18 @@
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
-let srv, mod, game;
+let srv, mod, game, dataDir;
 before(async () => {
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-ksp-auth-"));
+  fs.writeFileSync(path.join(dataDir, "bridge.token"), "a".repeat(64), { mode: 0o600 });
+  process.env.DTK_APP = "1";
+  process.env.DTK_DATA_DIR = dataDir;
   srv = http.createServer((req, res) => {
+    if (req.headers.authorization !== "Bearer " + "a".repeat(64)) { res.writeHead(401); return res.end(JSON.stringify({ error: "authentification requise" })); }
     let b = ""; req.on("data", c => b += c).on("end", () => {
       const send = o => res.end(JSON.stringify(o));
       if (req.url === "/state") return send(game.stateError ? { error: game.stateError } : { ok: true, save: game.save, folder: game.folder, funds: game.funds, science: game.science, reputation: game.reputation });
@@ -22,7 +30,11 @@ before(async () => {
   process.env.KSP_MOD_URL = "http://127.0.0.1:" + srv.address().port;
   mod = require("../mod");
 });
-after(() => { srv.closeAllConnections(); srv.close(); });
+after(() => {
+  srv.closeAllConnections(); srv.close();
+  delete process.env.DTK_APP; delete process.env.DTK_DATA_DIR;
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
 beforeEach(() => { mod.cancel(); game = { save: "A", funds: 10000, science: 20, reputation: 5, writes: 0 }; });
 
 test("rien n'est écrit avant la validation, puis une seule fois", async () => {
