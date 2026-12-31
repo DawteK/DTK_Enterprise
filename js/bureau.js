@@ -110,7 +110,7 @@
         e.preventDefault();
         menu(false);
       }
-    });
+    },true);
     document.querySelectorAll("[data-tab]").forEach(b=>b.onclick=()=>tab(b.closest(".pan"),b.dataset.tab));
     $("crewStrip").onclick=()=>open("equipage");
     document.querySelectorAll(".pan").forEach(p=>p.addEventListener("click",e=>{ if(e.target.closest("[data-close]")) close(); }));
@@ -366,11 +366,57 @@
     `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
-  function drawPeople(d,on){
-    const act=rosterActive();
-    if(put($("people"),head("Équipage",on?"Tes collègues au bureau et tes astronautes.":"Tes collègues au bureau. Les astronautes apparaîtront dès que KSP sera connecté.")+
-      `<h3 class="secHead">Au bureau <span>clique pour parler à quelqu'un</span></h3><div class="cards">${act.map(p=>`<button class="pcard" data-talk="${esc(p.id)}"><span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span>${esc(rpDisplayRole({id:p.id,r:p.role}))}</span></span></button>`).join("")}</div>`))
+  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{},activity:null};
+  async function drawPeople(d,on){
+    const request=++peopleRequest, game=String(S.mem||"");
+    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{},activity:null}; }
+    try{
+      const [skillRes,taskRes,activityRes]=await Promise.all([
+        fetch("/api/competences?game="+encodeURIComponent(game),{cache:"no-store"}),
+        fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"}),
+        fetch("/api/equipe/activites?game="+encodeURIComponent(game),{cache:"no-store"})
+      ]);
+      if(skillRes.ok){ const j=await skillRes.json(); peopleCache.skills=Array.isArray(j.employees)?j.employees:[]; }
+      if(taskRes.ok){ const j=await taskRes.json(); peopleCache.tasks=j.taches&&typeof j.taches==="object"?j.taches:{}; }
+      if(activityRes.ok) peopleCache.activity=await activityRes.json();
+    }catch(e){ /* le répertoire reste consultable si les données détaillées sont indisponibles */ }
+    if(request!==peopleRequest||view!=="equipage") return;
+    const act=rosterActive(), groups={};
+    const skillById=new Map(peopleCache.skills.map(x=>[x.id,x]));
+    act.forEach(p=>{ const dept=p.dept||p.department||"Autres"; (groups[dept]=groups[dept]||[]).push(p); });
+    const detail=p=>{
+      const profile=skillById.get(p.id), skills=(profile&&profile.skills||[]).filter(x=>x.level>0).sort((a,b)=>b.level-a.level||b.xp-a.xp).slice(0,3);
+      const tasks=Array.isArray(peopleCache.tasks[p.id])?peopleCache.tasks[p.id]:[];
+      const department=p.dept||p.department||"Service non renseigné";
+      const role=rpDisplayRole({id:p.id,r:p.role});
+      const activity=(peopleCache.activity&&peopleCache.activity.employees||[]).find(x=>x.id===p.id);
+      const status=activity?activity.statusLabel:(p.visitor?"Intervenant extérieur":tasks.length?"Tâches attribuées":"Aucune tâche attribuée");
+      const location=activity&&activity.location?activity.location:"";
+      const manager=p.boss&&seedById(p.boss);
+      return `<article class="employeeCard">
+        <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
+        <span class="employeeInfo">
+          <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus ${activity&&activity.status==="tache"?"working":"available"}">${esc(status)}</span></span>
+          <span class="employeeRole">${esc(role)}</span>
+          <span class="employeeDept">${esc(department)}</span>
+          ${location?`<span class="employeeLocation">${esc(location)}</span>`:""}
+          ${activity&&activity.schedule?`<span class="employeeScheduleLabel">Horaires : ${esc(activity.schedule)}</span>`:""}
+          ${manager?`<span class="employeeMeta">Sous la responsabilité de ${esc(first(manager.name))}</span>`:""}
+          ${tasks.length?`<span class="employeeTask" title="${esc(tasks.join("; "))}">${tasks.length} tâche${tasks.length>1?"s":""} en cours · ${esc(tasks[0])}${tasks.length>1?"…":""}</span>`:""}
+          ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span title="${esc(x.name)} · ${x.xp} XP">${esc(x.name)} · Niv. ${x.level}</span>`).join("")}</span>`:`<span class="employeeMeta">Compétences à développer</span>`}
+        </span>
+        <span class="employeeActions"><button class="employeeTalk" data-talk="${esc(p.id)}">Parler <span>›</span></button>${p.visitor?"":`<button class="employeeSkill" data-skills="${esc(p.id)}">Compétences</button>`}</span>
+      </article>`;
+    };
+    const sections=Object.entries(groups).sort(([a],[b])=>a.localeCompare(b,"fr")).filter(([,people])=>people.length).map(([name,people])=>
+      `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
+    const activity=peopleCache.activity, counts=activity&&activity.counts||{};
+    const content=head("Équipe & personnel",on?"Tes collègues en poste, leurs tâches et leur progression réelle.":"Tes collègues en poste et leur progression.")+
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${counts.tache||0}</strong><span>en activité</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p><b>${esc(activity?activity.shiftLabel:"Situation indisponible")}</b><br>Horaires indicatifs : ${esc(activity?activity.schedule:"—")}. Les activités sont déduites des tâches confiées ; aucune tâche ni progression n’est créée automatiquement.</p></div>${sections}`;
+    if(put($("people"),content)){
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
+      $("people").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>window.openSkillTree&&window.openSkillTree(b.dataset.skills));
+    }
   }
   function drawStrip(d,on){
     const all=((d&&d.save&&d.save.crew)||[]).filter(k=>!LOST[k.state]), box=$("crewStrip"); box.hidden=!on||!all.length; if(box.hidden) return;
@@ -389,6 +435,7 @@
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
+  setInterval(()=>{ if(view==="equipage") drawPeople(kspData(),kspConnected()&&!!kspData()); },60000);
   window.DTK_BUREAU={simulation,showPlan,plan,open,close,refresh,seats,leave,speaking};
   wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
 })();

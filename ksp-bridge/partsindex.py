@@ -7,9 +7,9 @@ telles que le jeu les charge, modifications des mods comprises. Sans ce fichier,
 La traînée vient de deux fichiers du jeu : PartDatabase.cfg (forme de chaque pièce) et Physics.cfg.
 Résultat gardé dans parts_index.json, refait seulement quand la source change.
 """
-import json, os, re
+import json, os, re, time
 
-VERSION = 6   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
+VERSION = 7   # à augmenter quand on lit de nouveaux champs : l'index est alors reconstruit tout seul
 CACHE = "ModuleManager.ConfigCache"
 _WANT = ("PART", "RESOURCE_DEFINITION", "Localization")
 _BRACE = re.compile(r"([{}])")
@@ -194,13 +194,85 @@ def _cubes(text):
     return out, boxes
 
 
+def mod_inventory(gamedata):
+    """Mods identifiés uniquement par leurs manifestes .version ; les dossiers seuls ne prouvent rien."""
+    official = []
+    for folder, label in (("Squad", "Contenu standard"), ("SquadExpansion", "Extensions officielles")):
+        if os.path.isdir(os.path.join(gamedata, folder)):
+            official.append(label)
+    identified, seen = [], set()
+    for root, _dirs, files in os.walk(gamedata):
+        for fn in files:
+            if not fn.lower().endswith(".version"):
+                continue
+            path = os.path.join(root, fn)
+            try:
+                with open(path, "r", encoding="utf-8-sig") as stream:
+                    meta = json.load(stream)
+            except (OSError, ValueError, TypeError):
+                continue
+            if not isinstance(meta, dict):
+                continue
+            name = str(meta.get("name") or meta.get("NAME") or "").strip()
+            version = meta.get("version") or meta.get("VERSION")
+            if isinstance(version, dict):
+                version = ".".join(str(version.get(k, 0)) for k in ("MAJOR", "MINOR", "PATCH"))
+            version = str(version).strip() if version is not None else ""
+            author = str(meta.get("author") or meta.get("AUTHOR") or "").strip()
+            if not name:
+                continue
+            key = (name.casefold(), version)
+            if key in seen:
+                continue
+            seen.add(key)
+            label = name + ((" " + version) if version else "")
+            identified.append({"name": name, "version": version, "author": author, "label": label})
+    identified.sort(key=lambda x: x["name"].casefold())
+    return {
+        "identified": [x["label"] for x in identified],
+        "details": identified,
+        "official": official,
+        "modulemanager_cache": os.path.isfile(os.path.join(gamedata, CACHE)),
+        "source": "manifestes .version ; les dossiers seuls ne sont pas déclarés comme mods",
+    }
+
+
+_manifest_cache = {"root": None, "at": 0.0, "value": ""}
+
+
+def _manifest_signature(gamedata, force=False):
+    """Parcourt les manifestes au plus toutes les 30 secondes, pas à chaque lecture KSP."""
+    now = time.monotonic()
+    root = os.path.abspath(gamedata)
+    if not force and _manifest_cache["root"] == root and now - _manifest_cache["at"] < 30:
+        return _manifest_cache["value"]
+    versions = []
+    try:
+        for folder, _dirs, files in os.walk(gamedata):
+            for fn in files:
+                if fn.lower().endswith(".version"):
+                    path = os.path.join(folder, fn)
+                    try:
+                        st = os.stat(path)
+                        rel = os.path.relpath(path, gamedata).replace("\\", "/")
+                        versions.append("%s:%d:%d" % (rel, st.st_mtime_ns, st.st_size))
+                    except OSError:
+                        continue
+    except OSError:
+        return ""
+    value = "|".join(sorted(versions))
+    _manifest_cache.update(root=root, at=now, value=value)
+    return value
+
+
 def signature(gamedata):
-    """Change quand il faut relire les pièces : cache de Module Manager réécrit, ou mod ajouté."""
+    """Change quand les configurations chargées ou les manifestes de mods changent."""
+    version_sig = _manifest_signature(gamedata)
     try:
         st = os.stat(os.path.join(gamedata, CACHE))
-        return "cache:%d:%d" % (st.st_mtime, st.st_size)
+        return "cache:%d:%d|versions:%s" % (st.st_mtime_ns, st.st_size, version_sig)
     except OSError:
-        try: return "fichiers:" + ",".join(sorted(os.listdir(gamedata)))
+        try: return "fichiers:" + ",".join(sorted(os.listdir(gamedata))) + "|versions:" + version_sig
         except OSError: return ""
 
 
@@ -256,7 +328,7 @@ def build_index(gamedata_path, out="parts_index.json"):
         if name.replace("_", ".") in boxes: e["box"] = boxes[name.replace("_", ".")]
         # KSP remplace les '_' par '.' dans le nom interne du .craft ; on garde les deux
         index[name] = index[name.replace("_", ".")] = e
-    index.update(_v=VERSION, _sig=signature(gamedata_path), _dens=dens, _aero=_curves(_read(os.path.join(root, "Physics.cfg"))), _src="jeu" if sig.startswith("cache:") and not sig.endswith(":vide") else "fichiers")
+    index.update(_v=VERSION, _sig=signature(gamedata_path), _dens=dens, _aero=_curves(_read(os.path.join(root, "Physics.cfg"))), _src="jeu" if sig.startswith("cache:") and not sig.endswith(":vide") else "fichiers", _mods=mod_inventory(gamedata_path))
     with open(out + ".tmp", "w", encoding="utf-8") as f:
         json.dump(index, f, ensure_ascii=False)
     os.replace(out + ".tmp", out)   # jamais de fichier à moitié écrit pour qui le lit pendant ce temps

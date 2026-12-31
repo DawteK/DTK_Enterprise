@@ -46,6 +46,7 @@ const dossier = require("./dossier"); // avis et tâches, par employé
 const equipe = require("./equipe"); // répartition du travail, embauches et départs
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
 const competences = require("./competences"); // progression, formations et arbres de compétences
+const activites = require("./activites"); // horaires, situation quotidienne et lieux de travail
 const speech = require("./speech"); // du texte écrit au texte dit
 const carnet = require("./carnet"); // notes, comptes rendus et rappels de la secrétaire
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
@@ -441,7 +442,7 @@ app.post("/api/rp", async (req, res) => {
   const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff };
   const firm = { game: mem, me: p.id, said: recent.slice(-3).map(m => m.content).join(" "), director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
   const sky = (freshData() || {}).live || {}, cut = !auto && !after && univers.cuts(mem, userText);
-  const life = { me: p.id, here, people: crew.people, said: firm.said, crew: ((freshData() || {}).save || {}).crew, busy: !!fly.pending() || !!(sky.vessel && /flying|sub_orbital|escaping|pre_launch/.test(sky.situation || "")), cut, start: !auto && !after && !p.visitor && !hard && free && !acte && !plan && !signed && !decided };
+  const life = { me: p.id, here, people: crew.people, said: firm.said, crew: ((freshData() || {}).save || {}).crew, busy: !!fly.pending() || !!(sky.vessel && /flying|sub_orbital|escaping|pre_launch/.test(sky.situation || "")), work: activites.state(new Date(), activites.schedule(p.id)), cut, start: !auto && !after && !p.visitor && !hard && free && !acte && !plan && !signed && !decided };
   const now = freshData(), info = { history: store.getHistory(setup.choice().game), mod: kspMod.status().connected };
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   // Chacun ses outils. Équipe de vol : pilotage ; secrétaire : carnet et partie KSP ; tous : calcul de fusée, et question à un collègue absent.
@@ -452,9 +453,24 @@ app.post("/api/rp", async (req, res) => {
   const world = kspInject() + factsInject(mem) + journal.inject(mem, firm.said) + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
   const hrp = !auto && immersion.isOut(userText), rp = hrp ? String : immersion.rp;   // « HRP : » : hors du rôle, tout se dit tel quel
   const head = sysFor(p, ctx, deep), system = roles.inject(p, now, people, info, mem) + scene + world + (p.visitor ? "" : isFlight ? PILOT : officeInject(canWrite)) + (isFlight || secretary ? fly.inject(canFly) : "") + last + (hrp ? immersion.out((now ? "sauvegarde lue" : "sauvegarde pas lue") + ", " + (kspMod.status().note || "mod DTK connecté")) : "");
+  const translateToolDescriptions = list => list.map(tool => {
+    const copy = Object.assign({}, tool);
+    if (typeof copy.description === "string") copy.description = rp(copy.description);
+    if (copy.input_schema && typeof copy.input_schema === "object") {
+      const schema = value => {
+        if (Array.isArray(value)) return value.map(schema);
+        if (!value || typeof value !== "object") return value;
+        const out = {};
+        for (const [key, item] of Object.entries(value)) out[key] = key === "description" && typeof item === "string" ? rp(item) : schema(item);
+        return out;
+      };
+      copy.input_schema = schema(copy.input_schema);
+    }
+    return copy;
+  });
   const callAPI = async (mm, alone) => {
     const q = modele.request(model, alone ? 600 : maxt), t0 = Date.now();
-    Object.assign(q.body, modele.prompt(model, alone ? alone.tools : tools, rp(alone ? alone.head : head), rp(alone ? alone.system : system)), { messages: hrp ? mm : mm.map(immersion.read) });
+    Object.assign(q.body, modele.prompt(model, translateToolDescriptions(alone ? alone.tools : tools), rp(alone ? alone.head : head), rp(alone ? alone.system : system)), { messages: hrp ? mm : mm.map(immersion.read) });
     const r = await reseau.call(CLAUDE + "/v1/messages", { headers: Object.assign({ "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, q.headers), body: JSON.stringify(q.body) });
     const j = r.json();
     if (j.usage) { addSpent(modele.price(j.model || model, j.usage)); modele.timed(j.model || model, Date.now() - t0); }
@@ -464,8 +480,36 @@ app.post("/api/rp", async (req, res) => {
   // Études et plans : le même travail, demandé dans le bureau ou par un message. Rend le texte à lire, ou null si l'outil n'est pas de ceux-là.
   const show = [], drawn = [], act = (kind, label, ok, result) => registre.put({ kind, label, status: ok ? "done" : "failed", result });
   let visitor = null, presents = null;   // l'ingénieur à qui la demande est passée, et qui vient en parler
-  const study = async (t, who) => {
-    if (simulation.NAMES.includes(t.name)) { const r = await simulation.run(t.name, t.input, { game: mem }); if (r.view) show.push(r.view); return r.text; }
+  const study = async (t, who, allowReview = true) => {
+    if (simulation.NAMES.includes(t.name)) {
+      const r = await simulation.run(t.name, t.input, { game: mem });
+      if (r.view) show.push(r.view);
+      // Une analyse complète demandée à la secrétaire devient une vraie revue interservices.
+      // Le calcul KSP reste la source commune ; les spécialistes interprètent chacun le même rapport.
+      if (allowReview && p.id === "noemie" && !auto && /(analys|audit|bilan|diagnostic|vérifi|verifi|contrôle|controle)/i.test(userText) && r.text && !/calcul impossible|n'a pas abouti|aucune fusée au hangar/i.test(r.text)) {
+        const experts = [
+          ["helene", "architecture système et cohérence globale : vérifie l'intégration de la fusée et les contradictions entre domaines"],
+          ["dimitri", "propulsion : moteurs, poussée, ISP, ergols, alimentation, durée de combustion et limites moteur"],
+          ["clara", "structures et étagement : réservoirs, masses, séparateurs, ordre de montage, charges et intégrité de la pile"],
+          ["yara", "dynamique de vol : delta-v, TWR, trajectoire, marge orbitale et cohérence avec l'objectif de mission"],
+          ["rafael", "rentrée et récupération : parachutes, bouclier thermique, ablateur, masse de retour et éléments non simulés"],
+          ["ingrid", "fiabilité et sécurité : risques bloquants, modes de défaillance, équipage et vérifications indispensables"]
+        ];
+        if (/(charge utile|satellite|instrument|batterie|antenne|énergie|energie|sonde)/i.test(r.text))
+          experts.push(["soren", "systèmes embarqués et charge utile : alimentation électrique, batteries, instruments, masse et intégration"]);
+        const findings = [];
+        for (const [id, domain] of experts) {
+          const colleague = others.find(x => x.id === id);
+          if (!colleague) { findings.push({ name: id, status: "indisponible", text: "Spécialiste non disponible dans cette partie." }); continue; }
+          const question = "REVUE TECHNIQUE INTERSERVICES — " + domain + ".\nTu reçois le rapport exact du calcul KSP ci-dessous. Analyse uniquement ton domaine. Vérifie la cohérence interne des chiffres et des conclusions, relève les risques, les hypothèses et les limites. Ne prétends pas avoir inspecté le véhicule toi-même, ne refais pas le calcul, n'invente aucune mesure et ne déclare pas une validation de sécurité. Si le rapport ne contient pas une donnée nécessaire, nomme-la explicitement. Réponds en quatre points maximum, avec les faits du rapport et ton avis clairement séparés.\n\nRAPPORT KSP :\n" + r.text;
+          const result = await transmit({ prenom: presence.first(colleague), message: question });
+          findings.push({ name: presence.first(colleague), status: result.ok ? "consulté" : "échec", text: result.msg });
+        }
+        const review = findings.map(x => x.name + " [" + x.status + "] : " + x.text).join("\n");
+        return r.text + "\n\nREVUE DES SPÉCIALISTES — avis séparés, non assimilés à des mesures KSP :\n" + review + "\n\nSYNTHÈSE : distingue les données lues dans KSP, les calculs, les estimations et les limites. Toute donnée manquante reste explicitement non vérifiée.";
+      }
+      return r.text;
+    }
     if (t.name === plans.CHECK && plans.draws(who)) return (await plans.compare(mem)).text;
     if (t.name !== plans.MAKE) return null;
     const by = plans.draws(who) ? who : plans.author(crew.people);
@@ -482,13 +526,13 @@ app.post("/api/rp", async (req, res) => {
   };
   // La question part vraiment chez le collègue : c'est sa propre IA qui répond, avec son métier, sa mémoire et son dossier.
   const transmit = async i => {
-    const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 800);
+    const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 12000);
     if (!to || !text) return { ok: false, msg: "Le message n'est pas parti : destinataire ou message manquant." };
     const kept = store.getMemory(mem, to.id), line = { role: "user", content: (secretary ? "(message du directeur, porté par la secrétaire) " : "(question de " + presence.first(p) + ", ton collègue, " + (p.role || "de l'équipe") + ") ") + text };
     const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info, mem) + roles.scale(now) + kspInject() + factsInject(mem) + journal.inject(mem, firm.said + " " + text) + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
     const alone = { head: sysFor(to, ctx, deep), system: sys, tools: own };
     let r = await callAPI(ask, alone);
-    if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to) || "Outil inconnu.") }))) }), alone);
+    if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to, false) || "Outil inconnu.") }))) }), alone);
     const answer = rp(unmark(textOf(r)));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
@@ -565,6 +609,21 @@ app.post("/api/rp", async (req, res) => {
 // L'équipe : qui fait quoi, et la proposition en attente.
 app.get("/api/equipe", (req, res) => res.json({ action: equipe.status() }));
 app.get("/api/equipe/taches", (req, res) => res.json({ taches: Object.fromEntries(staff().people.map(p => [p.id, equipe.work(req.query.game, p.id).map(x => x.text)]).filter(x => x[1].length)) }));
+app.get("/api/equipe/activites", (req, res) => {
+  const people = staff().people.filter(p => p.status !== "fired" && p.name && !p.kerbal);
+  const tasks = Object.fromEntries(people.map(p => [p.id, equipe.work(req.query.game || "", p.id).map(x => x.text)]));
+  res.json(activites.view(people, tasks));
+});
+app.get("/api/equipe/horaires", (req, res) => {
+  const people = staff().people.filter(p => p.status !== "fired" && !p.visitor);
+  res.json({ horaires: Object.fromEntries(people.map(p => [p.id, activites.schedule(p.id)])) });
+});
+app.post("/api/equipe/horaires", (req, res) => {
+  const b = req.body || {}, person = staff().people.find(p => p.id === b.id && p.status !== "fired" && !p.visitor);
+  if (!person) return res.status(404).json({ ok: false, error: "Employé introuvable ou non éligible." });
+  const result = activites.set(b.id, b.schedule);
+  res.status(result.ok ? 200 : 400).json(result);
+});
 app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 

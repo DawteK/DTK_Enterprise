@@ -106,7 +106,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
     await page.keyboard.press("Tab");
-    await page.waitForFunction(() => document.activeElement.id === "t-staff");
+    await page.waitForFunction(() => document.activeElement.id === "t-staff", null, { timeout: 5000 });
     assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff", "Tab entre dans les commandes visibles");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
