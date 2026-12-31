@@ -40,18 +40,14 @@ $sourceVersion = $match.Groups[1].Value
 $metadataVersion = "$($metadata.VERSION.MAJOR).$($metadata.VERSION.MINOR).$($metadata.VERSION.PATCH)"
 if ($sourceVersion -ne $metadataVersion) { throw "Version C# $sourceVersion différente de DTKEnterprise.version $metadataVersion." }
 
-$combined = New-Object System.IO.MemoryStream
-foreach ($file in @($source, $project)) {
-    $bytes = [System.IO.File]::ReadAllBytes($file)
-    $combined.Write($bytes, 0, $bytes.Length)
-    $combined.WriteByte(0)
-}
+$sourceText = [System.IO.File]::ReadAllText($source).Replace("`r`n", "`n").Replace("`r", "`n")
+$projectText = [System.IO.File]::ReadAllText($project).Replace("`r`n", "`n").Replace("`r", "`n")
+$combinedText = $sourceText + [char]0 + $projectText + [char]0
 $sha = [System.Security.Cryptography.SHA256]::Create()
 try {
-    $inputHash = ([BitConverter]::ToString($sha.ComputeHash($combined.ToArray()))).Replace("-", "").ToLowerInvariant()
+    $inputHash = ([BitConverter]::ToString($sha.ComputeHash([System.Text.Encoding]::UTF8.GetBytes($combinedText)))).Replace("-", "").ToLowerInvariant()
 } finally {
     $sha.Dispose()
-    $combined.Dispose()
 }
 
 $manifest = [ordered]@{
