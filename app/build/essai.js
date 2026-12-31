@@ -117,6 +117,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
+    assert.equal(await page.locator("#rpin").count(), 1, "Échap ferme le menu sans fermer la conversation RP");
     // Un vol en direct et les calculs natifs de chaque étage transmis par le mod DTK.
     await page.route("**/api/ksp", async r => {
       const j = await (await r.fetch()).json();
