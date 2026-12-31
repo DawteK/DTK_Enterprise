@@ -17,15 +17,15 @@
     const go=l=>`<button class="ob-next" data-maj="installer">${l}</button>`;
     let b="";
     if(s.etat==="cherche") b=wait("Recherche d'une mise à jour…");
-    else if(s.etat==="dispo") b=`<p>La version ${h(s.nouvelle)} est prête. DTK se ferme, s'installe et se rouvre tout seul. Tes parties, tes clés et tes conversations sont gardées.</p>${notes()}<div class="hm-actions">${go("Mettre à jour")}${later}</div>`;
-    else if(s.etat==="telecharge") b=wait(`Téléchargement : ${s.pct||0} %`)+`<progress max="100" value="${s.pct||0}" aria-label="Téléchargement"></progress>`;
+    else if(s.etat==="dispo") b=`<p>La version ${h(s.nouvelle)} est disponible. Son téléchargement sécurisé démarre automatiquement ; tu peux continuer à travailler.</p>${notes()}${later}`;
+    else if(s.etat==="telecharge") b=wait(`Téléchargement automatique : ${s.pct||0} %`)+`<progress max="100" value="${s.pct||0}" aria-label="Téléchargement"></progress>${later}`;
     else if(s.etat==="installe") b=wait("Installation. DTK va se fermer, puis se rouvrir.");
-    else if(s.etat==="erreur") b=`<p class="hm-err" role="alert">${h(s.erreur)}</p><div class="hm-actions">${s.nouvelle?go("Réessayer"):'<button class="ob-next" data-maj="chercher">Réessayer</button>'}${shut}</div>`;
+    else if(s.etat==="prete") b=`<p>La mise à jour ${h(s.nouvelle)} a été téléchargée et vérifiée. Elle s'installera automatiquement à la fermeture de DTK.</p>${notes()}<div class="hm-actions">${go("Redémarrer maintenant")}${later}</div>`;
     else b=`<p role="status">${s.etat==="a-jour"?"Tu as la dernière version.":"Aucune mise à jour trouvée pour l'instant."}</p><div class="hm-actions"><button class="hm-btn" data-maj="chercher">Rechercher à nouveau</button>${shut}</div>`;
     return `<h2 class="hm-title">${s.etat==="dispo"?"Nouvelle version de DTK":"Mise à jour de DTK"}</h2><p class="majV">Version installée : ${h(s.version)} (essai)</p>${b}`;
   }
   function draw(){
-    if(btn){ btn.hidden=!s.version; btn.textContent=s.etat==="dispo"?"Installer la version "+s.nouvelle:"Rechercher une mise à jour"; btn.classList.toggle("hot",s.etat==="dispo"); }
+    if(btn){ btn.hidden=!s.version; btn.textContent=s.etat==="prete"?"Redémarrer pour mettre à jour":s.etat==="dispo"||s.etat==="telecharge"?"Téléchargement de la mise à jour":"Rechercher une mise à jour"; btn.classList.toggle("hot",s.etat==="prete"); }
     if(!open()) return;
     const t=html(); if(t!==last){ last=t; dlg.innerHTML=t; }
   }
@@ -42,7 +42,7 @@
   });
   if(btn) btn.onclick=()=>{ show(); if(s.etat!=="dispo") send("chercher"); };
   // Ligne affichée en haut de l'accueil.
-  const note=()=>s.etat==="dispo"?`<div class="majNote"><span><b>La version ${h(s.nouvelle)} est disponible.</b> Tes parties seront gardées.</span><button class="hm-btn" data-maj="voir">Voir et installer</button></div>`:"";
+  const note=()=>["dispo","telecharge","prete"].includes(s.etat)?`<div class="majNote"><span><b>${s.etat==="prete"?"La mise à jour "+h(s.nouvelle)+" est prête.":s.etat==="telecharge"?"Téléchargement de DTK : "+(s.pct||0)+" %":"La version "+h(s.nouvelle)+" est disponible. Téléchargement automatique."}</b> Tes données sont conservées.</span><button class="hm-btn" data-maj="voir">Voir</button></div>`:"";
   const foot=()=>s.version?`<p class="majV">DTK ${h(s.version)}, version d'essai. <button class="hm-text" data-maj="voir">Mise à jour</button></p>`:"";
   window.DTK_MAJ={note,foot};
   poll();
