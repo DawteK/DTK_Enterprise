@@ -25,7 +25,7 @@ const status = () => { pending(); return p && { id: p.id, status: p.status, labe
 function tools(e) {
   const here = e.people.filter(x => x.id !== "noemie" && !x.visitor).map(first), free = pool(e), str = (description, more) => Object.assign({ type: "string", description }, more);
   return [
-    { name: "confier", description: "Tenir la liste de qui fait quoi : confier une tâche du directeur à un employé, la clore, ou la retirer pour la donner à un autre. Choisis toi-même la bonne personne d'après les métiers s'il ne nomme personne.", input_schema: { type: "object", properties: { action: str("", { enum: ["confier", "terminer", "retirer"] }), prenom: str("", { enum: here }), tache: str("La tâche, en une phrase courte ; pour terminer ou retirer, reprends ses mots dans la liste.") }, required: ["action", "prenom", "tache"] } },
+    { name: "confier", description: "Tenir la liste de qui fait quoi : confier une tâche du directeur à un employé ou la retirer. Un employé soumet son résultat avec [fini : numéro] ; seul le directeur peut ensuite valider ou demander une correction. Choisis la bonne personne d'après les métiers s'il ne nomme personne.", input_schema: { type: "object", properties: { action: str("", { enum: ["confier", "retirer"] }), prenom: str("", { enum: here }), tache: str("La tâche, en une phrase courte ; pour terminer ou retirer, reprends ses mots dans la liste.") }, required: ["action", "prenom", "tache"] } },
     { name: "proposer_embauche", description: "Proposer d'engager quelqu'un. N'engage PERSONNE : une carte s'affiche et le directeur valide. Avant : si quelqu'un fait déjà ce travail, dis-lui qui, sans appeler cet outil. S'il manque l'essentiel, pose une seule question ; sinon imagine un profil crédible et propose." + (free.length ? " Candidats déjà connus, à préférer si le métier convient : " + free.map(x => first(x) + " (" + x.role + ")").join(", ") + "." : ""), input_schema: { type: "object", properties: Object.assign(free.length ? { candidat: str("Prénom d'un candidat déjà connu ; alors seul « raison » compte.", { enum: free.map(first) }) } : {}, {
       prenom: str("Prénom que personne ne porte déjà dans l'équipe."), nom: str("Nom de famille."), genre: str("", { enum: ["f", "h"] }), age: { type: "integer" },
       metier: str("Intitulé du poste."), proche_de: str("Le collègue dont le métier est le plus voisin : le nouveau lira les mêmes relevés. « aucun » si rien n'y ressemble.", { enum: Object.keys(roles.BASES).map(k => roles.BASES[k]).concat("aucun") }),
@@ -61,26 +61,35 @@ function assign(e, i) {
   const to = e.people.find(x => first(x) === i.prenom && x.id !== "noemie"), t = short(i.tache, 200), bare = s => plain(s).replace(/\b(le|la|les|l|de|des|du|d|un|une|et|a)\b/g, " ").split(/\s+/).filter(Boolean);
   if (!to || !t) return { ok: false, msg: "Rien n'est noté : employé ou tâche manquant." };
   const near = (id, t) => { const w = bare(t); return work(e.game, id).map(x => ({ x, n: w.filter(y => bare(x.text).includes(y)).length / (w.length || 1) })).filter(o => o.n >= .6).sort((a, b) => b.n - a.n).map(o => o.x)[0]; };
-  if (i.action !== "confier") {
+  if (i.action === "retirer") {
     const it = near(to.id, t); if (!it) return { ok: false, msg: first(to) + " n'a pas cette tâche dans la liste." };
     dossier.remove(e.game, to.id, it);
-    const trained = i.action === "terminer" ? (() => {
-      const text = plain(it.text).toLowerCase(), map = [
-        [/moteur|propulsion|ergol|allumage/, "propulsion"], [/reservoir|structure|etage|separation/, "structures"],
-        [/orbite|trajectoire|guidage|delta.?v/, "guidage"], [/tir|lancement|pas de tir|procedure/, "operations"],
-        [/satellite|instrument|charge utile|batterie/, "charge_utile"], [/antenne|reseau|radio|telecom/, "reseau"],
-        [/securite|risque|fiabilite|controle/, "securite"], [/budget|cout|finance|contrat/, "finance"],
-        [/recuperation|atterrissage|rentree/, "recuperation"], [/architecture|integration|systeme/, "architecture"]
-      ];
-      const match = map.find(([re, id]) => re.test(text) && competences.nodes(to.id).some(n => n.id === id));
-      const skill = match ? match[1] : (competences.nodes(to.id).some(n => n.id === "analyse") ? "analyse" : "communication");
-      return competences.award(e.game, to.id, skill, 30, "tâche terminée");
-    })() : null;
-    return { ok: true, msg: "Tâche " + (i.action === "terminer" ? "terminée" : "retirée") + " chez " + first(to) + " : " + it.text + (trained && trained.ok ? " — " + trained.msg : "") };
+    return { ok: true, msg: "Tâche retirée chez " + first(to) + " : " + it.text };
   }
   const who = e.people.find(x => near(x.id, t)); if (who) return { ok: false, msg: "Rien de changé : " + first(who) + " s'en occupe déjà (« " + near(who.id, t).text + " »). Dis-le au directeur." };
   dossier.add(e.game, to.id, "tache", t); const n = work(e.game, to.id).length;
   return { ok: true, msg: "Confié à " + first(to) + " : " + t + (n >= LOAD ? ". Il ou elle a maintenant " + n + " tâches, c'est trop : propose de répartir, ou un adjoint" : "") };
+}
+function reviewTask(e, employeeId, taskId, approved, note, reviewer) {
+  const employee = e.people.find(x => x.id === employeeId && !x.visitor && x.status !== "fired");
+  if (!employee) return { ok: false, msg: "Employé indisponible." };
+  const result = dossier.validate(e.game, employeeId, taskId, reviewer || "directeur", !!approved, note);
+  if (!result.ok) return result;
+  if (approved) {
+    const text = String(result.task.text || "").toLowerCase();
+    const map = [
+      [/moteur|propulsion|ergol|allumage/, "propulsion"], [/reservoir|structure|etage|separation/, "structures"],
+      [/orbite|trajectoire|guidage|delta.?v/, "guidage"], [/tir|lancement|pas de tir|procedure/, "operations"],
+      [/satellite|instrument|charge utile|batterie/, "charge_utile"], [/antenne|reseau|radio|telecom/, "reseau"],
+      [/securite|risque|fiabilite|controle/, "securite"], [/budget|cout|finance|contrat/, "finance"],
+      [/recuperation|atterrissage|rentree/, "recuperation"], [/architecture|integration|systeme/, "architecture"]
+    ];
+    const match = map.find(([re, id]) => re.test(text) && competences.nodes(employeeId).some(n => n.id === id));
+    const skill = match ? match[1] : (competences.nodes(employeeId).some(n => n.id === "analyse") ? "analyse" : "communication");
+    const xp = competences.award(e.game, employeeId, skill, 30, "travail vérifié et validé");
+    result.xp = xp; result.msg += xp.ok ? " — " + xp.msg : " — XP non attribués : " + xp.msg;
+  }
+  return result;
 }
 // Un notaire, une avocate, un banquier : quelqu'un de l'extérieur vient, fait son travail et repart. Il ne compte pas dans l'équipe,
 // et le même revient si on le rappelle. Rend { msg, fiche } ; sans fiche, personne ne vient.
@@ -119,7 +128,7 @@ function cancel(id) {
 
 // Le tableau de l'équipe, pour la secrétaire seule.
 function inject(e) {
-  const load = x => { const l = work(e.game, x.id), boss = e.people.find(y => y.id === x.boss); return first(x) + ", " + x.role + (boss ? ", adjoint de " + first(boss) : "") + " : " + (l.length ? l.map(t => t.text).join(" ; ") + (l.length >= LOAD ? " (SURCHARGE, " + l.length + " tâches)" : "") : "aucune tâche en cours"); };
+  const load = x => { const l = work(e.game, x.id), boss = e.people.find(y => y.id === x.boss); return first(x) + ", " + x.role + (boss ? ", adjoint de " + first(boss) : "") + " : " + (l.length ? l.map(t => t.text + (t.status === "submitted" ? " [RÉSULTAT À VÉRIFIER]" : t.status === "in_progress" ? " [À CORRIGER]" : "")).join(" ; ") + (l.length >= LOAD ? " (SURCHARGE, " + l.length + " tâches)" : "") : "aucune tâche en cours"); };
   const lost = e.all.filter(x => !e.people.some(y => y.id === x.id)).map(x => ({ x, l: work(e.game, x.id) })).filter(o => o.l.length);
   return "\n\n[ÉQUIPE, que tu gères pour le directeur : " + staffOf(e).length + " personnes en poste, toi comprise, " + e.cap + " au maximum. " + staffOf(e).filter(x => x.id !== "noemie").map(load).join(" | ") + "." +
     (lost.length ? " Sans titulaire, à redonner : " + lost.map(o => o.l.map(t => t.text).join(" ; ") + " (laissé par " + first(o.x) + ")").join(" | ") + "." : "") +
@@ -131,4 +140,4 @@ function rank(me, people) {
   const boss = people.find(x => x.id === me.boss), team = people.filter(x => x.boss === me.id);
   return boss || team.length ? "\n\n[HIÉRARCHIE : " + (boss ? "ton responsable est " + first(boss) + ", tu l'aides et tu le dis si tu n'es pas d'accord avec lui." : "") + (team.length ? " Tu as sous ta responsabilité : " + team.map(x => first(x) + " (" + roles.domain(x) + ")").join(", ") + "." : "") + "]" : "";
 }
-module.exports = { NAMES, VISIT, visitTool, visit, tools, run, pending, status, confirm, cancel, inject, rank, cap, work, CAP };
+module.exports = { NAMES, VISIT, visitTool, visit, tools, run, pending, status, confirm, cancel, inject, rank, cap, work, reviewTask, CAP };
