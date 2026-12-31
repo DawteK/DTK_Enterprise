@@ -947,7 +947,7 @@ $("t-recit").onclick=()=>{ const on=!window.DTK_TTS.told(); window.DTK_TTS.setTo
 $("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
 // Mode vocal automatique : le navigateur bloque micro+son tant qu'il n'y a eu aucune action.
 // Au tout premier geste, si l'accueil de la secrétaire est ouvert, on démarre l'écoute mains libres.
 let _voiceKicked=false;
