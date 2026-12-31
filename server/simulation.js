@@ -8,13 +8,13 @@ const PONT = process.env.DTK_PONT || "";
 let port = () => 0, state = () => null, last = null; // { game, text, at }
 const tools = () => [{
   name: NAME,
-  description: "Étudier une fusée avec les vraies pièces de l'entreprise, et vérifier si une pièce est disponible à l'atelier : fiches (masse, carburant, poussée, impulsion, prix), masse totale, delta-v par étage, poussée par rapport au poids, altitude estimée d'un tir vertical, espace ou orbite possible, ce qui manque et quoi changer. Sert aussi à lire la fiche d'une seule pièce, à comparer (un appel par version) et à lire la fusée ouverte au hangar. Ne modifie rien.",
+  description: "Étudier une fusée avec les vraies pièces de l'entreprise : masse, delta-v par étage, poussée/poids, altitude estimée, espace/orbite, sécurité et éléments manquants. IMPORTANT : si le directeur demande d'analyser sa fusée actuelle, celle qu'il vient d'assembler ou celle visible dans le VAB/SPH, lire obligatoirement le vaisseau ouvert dans KSP en appelant avec fusee vide et sans fournir pieces. Cela récupère le plan complet de KSP, y compris parachutes, boucliers thermiques, modules MechJeb, équipements, séparateurs et pièces ajoutées récemment, dans leur montage réel. Ne jamais reconstruire cette fusée à partir des seuls éléments cités dans la conversation. Utiliser pieces uniquement pour une conception hypothétique décrite explicitement par le directeur. Ne modifie rien.",
   input_schema: { type: "object", properties: {
-    pieces: { type: "array", description: "Ce qu'il a cité, de haut en bas, séparateurs compris. N'ajoute rien qu'il n'a pas dit. Reprends les pièces déjà citées dans la conversation si la question les prolonge.", items: { type: "object", properties: {
+    pieces: { type: "array", description: "Uniquement pour une fusée hypothétique que le directeur décrit explicitement pièce par pièce. Ne pas utiliser pour analyser la fusée déjà assemblée dans le VAB/SPH : dans ce cas, omettre pieces et utiliser fusee vide afin de lire le plan complet réel de KSP.", items: { type: "object", properties: {
       nom: { type: "string", description: "Nom le plus probable au catalogue, le micro déforme souvent les références : « RT-5 », « capsule Mk1 », « LV-T45 », « FL-T400 », « parachute »." },
       nombre: { type: "integer" },
       cote: { type: "boolean", description: "Vrai si la pièce est accrochée sur les côtés, comme des propulseurs d'appoint." } }, required: ["nom"] } },
-    fusee: { type: "string", description: "Sans « pieces » : nom d'un plan enregistré, ou vide pour la fusée ouverte en ce moment au hangar." },
+    fusee: { type: "string", description: "Nom d'un plan enregistré. Chaîne vide pour analyser la fusée actuellement ouverte dans le VAB/SPH ; dans ce cas, omettre impérativement pieces pour inclure chaque pièce réellement montée." },
     objectif_km: { type: "number", description: "Altitude visée, s'il en a donné une." } }, required: [] }
 }];
 // Une question au pont : il lit et calcule, sans rien changer dans le jeu. null : il n'est pas démarré.
@@ -35,7 +35,7 @@ async function run(name, input, { game } = {}) {
     return { text: String(j.text || ""), view: j.view };
   } catch (e) { console.error("erreur de calcul de fusée : " + e.message); return { text: "Le calcul n'a pas abouti. Aucun chiffre à donner de mémoire : le dire simplement." }; }
 }
-const RULE = "\n\n[FUSÉES : toute l'équipe a le même outil, " + NAME + ". Dès qu'il parle d'une pièce ou d'une fusée à construire, à comparer ou à lancer, utilise-le, puis explique ses résultats selon ton métier : d'abord si ça marche ou non, ensuite les chiffres qui comptent, arrondis, et quoi changer. Une altitude est une estimation, dis-le. Aucun chiffre de pièce ou de fusée ne vient de ta mémoire.";
+const RULE = "\n\n[FUSÉES : toute l'équipe a le même outil, " + NAME + ". Dès qu'il parle d'une pièce ou d'une fusée à construire, à comparer ou à lancer, utilise-le. RÈGLE PRIORITAIRE : s'il demande l'analyse de la fusée actuelle, assemblée ou visible dans le VAB/SPH, appelle l'outil avec fusee vide et SANS pieces. Le pont lit alors le .craft complet fourni par KSP ; ne déduis jamais la liste depuis les seuls éléments nommés dans la conversation. Cela doit inclure et inventorier chaque pièce dans l'ordre de montage, notamment parachutes, bouclier thermique/ablateur, boîtier ou module MechJeb, batteries, antennes, instruments, découpleurs, moteurs et réservoirs. Signale explicitement les pièces inconnues ou non reliées au lieu de les ignorer. Réserve pieces aux fusées hypothétiques décrites par le directeur. Explique ensuite les résultats selon ton métier : fonctionnement, chiffres, risques et changements. Une altitude est une estimation. Aucun chiffre ne vient de ta mémoire.";
 // L'inventaire, nom par nom : sans lui, l'IA prend « pas cité » pour « pas possédé ».
 function stock() {
   const a = (state() || {}).atelier; if (!a || !a.names) return "\n\n[ATELIER : inventaire des pièces pas encore lu. Ne dis d'aucune pièce que l'entreprise l'a ou ne l'a pas.]";
