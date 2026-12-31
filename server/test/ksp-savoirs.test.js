@@ -10,7 +10,7 @@ test("le socle KSP 1 est partagé par tous les employés", () => {
     assert.match(prompt, /SOCLE COMMUN À TOUT LE PERSONNEL/);
     assert.match(prompt, /VAB/);
     assert.match(prompt, /delta-v/i);
-    assert.match(prompt, /ne prétends pas connaître les mods installés/i);
+    assert.match(prompt, /N'infère jamais la présence d'un mod/i);
   }
 });
 
@@ -33,4 +33,14 @@ test("les mods ne sont cités que s'ils sont présents dans les relevés", () =>
   const known = savoirs.inject({ id: "marco" }, { mods: ["ModuleManager", "MechJeb2"] });
   assert.match(known, /ModuleManager, MechJeb2/);
   assert.doesNotMatch(known, /Aucun inventaire fiable des mods/);
+});
+
+test("les relevés de mods distinguent les manifestes et le cache chargé", () => {
+  const prompt = savoirs.inject({ id: "marco" }, {
+    mods: ["MechJeb2 2.14.3"],
+    mod_inventory: { official: ["KSP de base"], modulemanager_cache: true }
+  });
+  assert.match(prompt, /MechJeb2 2.14.3/);
+  assert.match(prompt, /ModuleManager.ConfigCache est présent/);
+  assert.match(prompt, /KSP de base/);
 });
