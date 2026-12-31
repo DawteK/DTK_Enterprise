@@ -88,14 +88,25 @@
   }
   function close(){ if($("tools").classList.contains("open")){ menu(false); return true; } if(view==="bureau") return false; open("bureau"); return true; }
   function menu(on){
-    const panel=$("tools"), wasOpen=panel.classList.contains("open");
+    const panel=$("tools"), trigger=$("menuBtn"), wasOpen=panel.classList.contains("open");
     panel.classList.toggle("open",on);
-    $("menuBtn").setAttribute("aria-expanded",String(on));
-    if(!on&&wasOpen&&panel.contains(document.activeElement)) $("menuBtn").focus();
+    trigger.setAttribute("aria-expanded",String(on));
+    if(!on&&wasOpen&&panel.contains(document.activeElement)) trigger.focus();
+    // visibility visuelle, arborescence d'accessibilité et tabulation doivent partager le même état.
+    panel.inert=!on;
+    panel.setAttribute("aria-hidden",String(!on));
   }
   function wire(){
+    menu(false); // initialise aussi inert/aria-hidden avant toute interaction.
     document.querySelectorAll("#nav button").forEach(b=>b.onclick=()=>open(b.dataset.view));
     $("menuBtn").onclick=()=>menu(!$("tools").classList.contains("open"));
+    $("menuBtn").addEventListener("keydown",e=>{
+      // Le menu reste ouvert sans déplacer le focus à l'ouverture, mais Tab entre dans ses commandes.
+      if(e.key==="Tab"&&!e.shiftKey&&$("tools").classList.contains("open")){
+        const first=$("tools").querySelector(".tool:not([hidden]):not(:disabled)");
+        if(first){ e.preventDefault(); first.focus(); }
+      }
+    });
     document.addEventListener("click",e=>{
       if(!e.target.closest(".menu")||e.target.closest(".tool:not(#t-son):not(#t-voix):not(#t-couper):not(#t-recit)")) menu(false);
     });
