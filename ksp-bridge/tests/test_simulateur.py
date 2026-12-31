@@ -106,6 +106,23 @@ class Etude(unittest.TestCase):
         self.assertEqual(craft.ship_name({"ship": "#autoLOC_501228 //#autoLOC_501228 = Kerbal 1"}), "Kerbal 1")
         self.assertEqual(craft.ship_name({"ship": "Ma fusée"}), "Ma fusée")
 
+    def test_analyse_fusee_complete_inventorie_les_equipements_non_propulsifs(self):
+        """Une analyse du plan KSP nomme aussi parachute, bouclier et module de pilotage."""
+        items = [
+            {"p": self.index["mk1pod.v2"], "n": 1, "ign": 0, "drop": None, "grp": 0, "side": False},
+            {"p": self.index["parachuteSingle"], "n": 1, "ign": 0, "drop": None, "grp": 0, "side": False},
+            {"p": {"title": "Heat Shield 1.25m", "mass": .2, "category": "Thermal", "res": {"Ablator": 100}}, "n": 1, "ign": 0, "drop": None, "grp": 0, "side": False},
+            {"p": {"title": "MechJeb AR202", "mass": .01, "category": "Control"}, "n": 1, "ign": 0, "drop": None, "grp": 0, "side": False},
+            {"p": self.index["solidBooster.sm.v2"], "n": 1, "ign": 0, "drop": None, "grp": 0, "side": False},
+        ]
+        plan = {"name": "Fusée complète", "where": "ouverte dans le hangar KSP", "items": items, "unknown": []}
+        result = etude.study({"fusee": ""}, self.ctx(plan=lambda _name: plan))
+        for name in ("Mk1 Command Pod", "Mk16 Parachute", "Heat Shield 1.25m", "MechJeb AR202", 'RT-5 "Flea"'):
+            self.assertIn(name, result["text"])
+        self.assertIn("Parachute(s) détecté(s)", result["text"])
+        self.assertIn("protection thermique ne sont pas simulées", result["text"])
+        self.assertIn("guidage et de pilotage automatique ne sont pas simulées", result["text"])
+
     def test_service_local(self):
         """Il ne répond qu'au serveur DTK : ni sans le mot de passe, ni à un site web."""
         old, real = os.environ.get("DTK_PONT"), bridge.study
