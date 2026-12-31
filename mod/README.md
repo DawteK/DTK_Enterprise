@@ -36,21 +36,22 @@ DTK acceptée ne compte pas parmi les contrats actifs, limités à deux en débu
 
 ---
 
-## Compiler (chez toi — le seul chemin fiable)
+## Compiler et synchroniser la DLL
 
-Un mod KSP se compile contre les DLL de **ton** install.
+La DLL doit être compilée contre les bibliothèques de **ton installation KSP**. Depuis la racine du dépôt, lance sous PowerShell :
 
-1. Installe le **.NET SDK** (`dotnet`) ou MSBuild/Mono.
-2. Repère tes DLL managées : `<KSP>/KSP_x64_Data/Managed/`.
-3. Compile :
+```powershell
+.\mod\build.ps1 -KspManaged "C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\KSP_x64_Data\Managed"
+```
 
-   ```bash
-   dotnet build mod/DTKEnterprise.csproj -c Release \
-     -p:KSPManaged="C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\KSP_x64_Data\Managed"
-   ```
+Le script :
+- compile `mod/src/DTKEnterprise.cs` en .NET Framework 4.7.2 ;
+- copie la DLL compilée dans `mod/GameData/DTKEnterprise` et `app/build/mod-ksp` ;
+- vérifie que les deux DLL sont identiques et que les versions C# / `.version` concordent ;
+- génère `app/build/mod-ksp/DTKEnterprise.build.json`, qui lie l'empreinte de la DLL au code source et au projet.
 
-   (ou renseigne une fois `KSPManaged` dans `DTKEnterprise.csproj`.)
-4. La DLL est copiée dans `mod/GameData/DTKEnterprise/DTKEnterprise.dll`.
+**Ne construis pas l'EXE après une modification C# tant que ce script n'a pas réussi.** Le packaging refuse désormais une DLL absente, périmée ou différente de celle compilée.
+
 
 ## Installer
 
