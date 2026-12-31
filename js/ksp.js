@@ -84,6 +84,19 @@
     ].join(""):"";
     const active=d.vessel&&d.vessel.ok?d.vessel:null;
     const stages=active&&Array.isArray(active.stages)?active.stages:[];
+    // Résumé de flotte dans le tableau de bord : uniquement les vaisseaux présents dans KSP.
+    const countN=(v,one,many)=>v+" "+(v>1?many:one);
+    const fleetSummary=[
+      countN(c.total,"vaisseau","vaisseaux"),
+      countN(c.orbit,"vaisseau en orbite","vaisseaux en orbite"),
+      countN(c.sats,"satellite","satellites")
+    ].join(" · ");
+    const fleetRows=c.vs.slice(0,5).map(v=>'<li><b>'+esc(v.name||"Vaisseau sans nom")+'</b><span>'+esc(sitFr(v.situation)||"Situation inconnue")+(v.body?" · "+esc(v.body):"")+'</span></li>').join("");
+    const fleetPreview='<section class="kspFleetPreview" aria-label="Résumé de la flotte">+'+
+      '<div class="kspSubHead"><div><b>Flotte de la carrière</b><span>'+esc(fleetSummary)+'</span></div><span>'+c.satsOrbit+' satellite(s) en orbite</span></div>'+
+      (c.total?'<ul class="kspFleetRows">'+fleetRows+'</ul>'+(c.total>5?'<p class="kspTracked">Et '+(c.total-5)+' autres vaisseaux dans la carrière.</p>':""):'<p class="kspFleetEmpty">Aucun vaisseau enregistré pour le moment.</p>')+
+      (c.tracked?'<p class="kspTracked">'+countN(c.tracked,"objet suivi hors flotte","objets suivis hors flotte")+' (débris, astéroïdes ou objets de mission).</p>':"")+
+      '</section>';
     const stageHtml=stages.length?`<section class="kspStages" aria-label="Performances de chaque étage">
       <div class="kspSubHead"><div><b>Performances par étage</b><span>${esc(active.name||"Vaisseau actif")}</span></div><span>Calculs natifs de KSP</span></div>
       <div class="kspStageList">${stages.map(s=>`<article class="kspStage">
@@ -98,6 +111,7 @@
       <div class="figs">${fig.join("")}</div>
       ${flight}
       ${telemetry?'<div class="kspTelemetry" aria-label="Télémétrie du vaisseau">'+telemetry+'</div>':""}
+      ${fleetPreview}
       ${stageHtml}`;
 
     // Flotte réelle : chaque vaisseau représenté (nom, type, situation, corps).
