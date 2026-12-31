@@ -4,7 +4,7 @@
  Elle propose, le directeur valide (bouton ou oui à la voix), et ce fichier applique. Embaucher crée un agent complet :
  métier, caractère, voix, visage, mémoire et dossier. Personne ne coûte rien tant qu'il ne parle pas.
 */
-const crypto = require("crypto");
+const crypto = require("crypto"), competences = require("./competences");
 const { first, plain } = require("./presence"), roles = require("./roles"), dossier = require("./dossier"), registre = require("./registre");
 const CAP = 8, LOAD = 5, WAIT = 10 * 60 * 1000;
 const NAMES = new Set(["proposer_embauche", "proposer_depart", "confier"]), VISIT = "appeler_exterieur";
@@ -63,7 +63,20 @@ function assign(e, i) {
   const near = (id, t) => { const w = bare(t); return work(e.game, id).map(x => ({ x, n: w.filter(y => bare(x.text).includes(y)).length / (w.length || 1) })).filter(o => o.n >= .6).sort((a, b) => b.n - a.n).map(o => o.x)[0]; };
   if (i.action !== "confier") {
     const it = near(to.id, t); if (!it) return { ok: false, msg: first(to) + " n'a pas cette tâche dans la liste." };
-    dossier.remove(e.game, to.id, it); return { ok: true, msg: "Tâche " + (i.action === "terminer" ? "terminée" : "retirée") + " chez " + first(to) + " : " + it.text };
+    dossier.remove(e.game, to.id, it);
+    const trained = i.action === "terminer" ? (() => {
+      const text = plain(it.text).toLowerCase(), map = [
+        [/moteur|propulsion|ergol|allumage/, "propulsion"], [/reservoir|structure|etage|separation/, "structures"],
+        [/orbite|trajectoire|guidage|delta.?v/, "guidage"], [/tir|lancement|pas de tir|procedure/, "operations"],
+        [/satellite|instrument|charge utile|batterie/, "charge_utile"], [/antenne|reseau|radio|telecom/, "reseau"],
+        [/securite|risque|fiabilite|controle/, "securite"], [/budget|cout|finance|contrat/, "finance"],
+        [/recuperation|atterrissage|rentree/, "recuperation"], [/architecture|integration|systeme/, "architecture"]
+      ];
+      const match = map.find(([re, id]) => re.test(text) && competences.nodes(to.id).some(n => n.id === id));
+      const skill = match ? match[1] : (competences.nodes(to.id).some(n => n.id === "analyse") ? "analyse" : "communication");
+      return competences.award(e.game, to.id, skill, 30, "tâche terminée");
+    })() : null;
+    return { ok: true, msg: "Tâche " + (i.action === "terminer" ? "terminée" : "retirée") + " chez " + first(to) + " : " + it.text + (trained && trained.ok ? " — " + trained.msg : "") };
   }
   const who = e.people.find(x => near(x.id, t)); if (who) return { ok: false, msg: "Rien de changé : " + first(who) + " s'en occupe déjà (« " + near(who.id, t).text + " »). Dis-le au directeur." };
   dossier.add(e.game, to.id, "tache", t); const n = work(e.game, to.id).length;
