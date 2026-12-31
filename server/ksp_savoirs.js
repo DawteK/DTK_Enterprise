@@ -61,7 +61,7 @@ function inject(person, data) {
       + (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache
     : "L'inventaire des mods n'a pas été reçu ou l'index des pièces est encore en construction : ne conclus rien sur les mods installés.";
   const provenance = " N'infère jamais la présence d'un mod à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
-  return "\n\n[CONNAISSANCES KSP 1 — SOCLE COMMUN À TOUT LE PERSONNEL : " +
+  return "\n\n[CONNAISSANCES DU CENTRE SPATIAL — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
     " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce/mod doivent être confirmés par les données de la version et de la partie en cours.]";
 }
