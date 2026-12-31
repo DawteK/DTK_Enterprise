@@ -365,6 +365,7 @@ const unmark = t => journal.strip(univers.strip(dossier.strip(presence.strip(t))
 const textOf = j => (j.content || []).filter(c => c.type === "text").map(c => c.text).join("");
 const freshData = () => kspState && Date.now() - kspState.at <= 15 * 60 * 1000 ? kspState.data : null;
 app.post("/api/rp", async (req, res) => {
+  try {
   const { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
   const ctx = { director, company, secretaryName, secretaryGender };
   let people = colleagues((req.body || {}).colleagues, ctx);
@@ -475,7 +476,6 @@ app.post("/api/rp", async (req, res) => {
     competences.award(mem, to.id, "collaboration", 20, "réponse à un collègue");
     return { ok: true, msg: presence.first(to) + " a répondu : « " + answer + " »" };
   };
-  try {
     let before = "", j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     // Un tour d'outil, sauf pour les calculs de fusée : un spécialiste peut vouloir en comparer d'autres. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
