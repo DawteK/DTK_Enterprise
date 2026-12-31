@@ -9,7 +9,7 @@
 const fs = require("fs"), path = require("path"), crypto = require("crypto");
 const { DATA } = require("./paths"), { first, plain, find } = require("./presence"), { useful, related } = require("./entreprise"), monde = require("./monde");
 const FILE = path.join(DATA, "univers.json"), MAX = 600, MOURN = 3 * 24 * 3600 * 1000;
-const MARK = /\[\s*(fait|secret|lien|histoire finie|histoire)\s*:\s*([^\]]*)\]/gi;
+const MARK = /\[\s*(fait|secret|lien|histoire finie|histoire|activite|echange)\s*:\s*([^\]]*)\]/gi;
 // Nombre d'échanges tranquilles avant qu'une histoire commence.
 const LEVELS = { calme: { name: "Calme", wait: Infinity }, vivante: { name: "Vivante", wait: 10 }, explosive: { name: "Explosive", wait: 4 } };
 // Des départs, pas des scénarios : l'IA les remplit avec la fiche de celui qui parle. hot : seulement en ambiance explosive.
@@ -33,7 +33,7 @@ const SEEDS = [
 ];
 let db = null;
 const all = () => { if (!db) { try { db = JSON.parse(fs.readFileSync(FILE, "utf8")); } catch (e) { db = {}; } } return db; };
-const read = game => { const a = all(), k = String(game || ""); if (!Object.prototype.hasOwnProperty.call(a, k)) a[k] = {}; return Object.assign(a[k], { ambiance: LEVELS[a[k].ambiance] ? a[k].ambiance : "vivante", faits: a[k].faits || [], liens: a[k].liens || {}, vues: a[k].vues || [], calme: a[k].calme || 0, monde: a[k].monde !== false, suite: a[k].suite || {}, histoires: a[k].histoires || [] }); };
+const read = game => { const a = all(), k = String(game || ""); if (!Object.prototype.hasOwnProperty.call(a, k)) a[k] = {}; return Object.assign(a[k], { ambiance: LEVELS[a[k].ambiance] ? a[k].ambiance : "vivante", faits: a[k].faits || [], liens: a[k].liens || {}, vues: a[k].vues || [], calme: a[k].calme || 0, monde: a[k].monde !== false, suite: a[k].suite || {}, histoires: a[k].histoires || [], activites: a[k].activites || [], echanges: a[k].echanges || [] }); };
 function write() { try { fs.writeFileSync(FILE + ".tmp", JSON.stringify(db)); fs.renameSync(FILE + ".tmp", FILE); } catch (e) { console.error("univers non enregistré : " + e.message); } }
 const forget = game => { if (all()[String(game || "")]) { delete db[String(game || "")]; write(); } };
 const LEFT = "resté sans suite";
@@ -67,6 +67,18 @@ function keep(game, c, text) {
       const to = /directeur|patron/i.test(m[1]) ? "directeur" : find(m[1], c.people)[0]; if (!to || to === c.me) continue;
       const mine = x.liens[c.me] = x.liens[c.me] || {}, was = mine[to] || { n: 0 };
       mine[to] = { n: Math.max(-5, Math.min(5, was.n + (m[2] === "+" ? 1 : -1))), why: short(m[3], 120) || was.why || "" };
+    } else if (k === "activite") {
+      if (c.work && c.work.code === "travail") {
+        const value = short(raw, 180);
+        if (value && !x.activites.some(a => a.employee === c.me && a.text === value && Date.now() - a.at < 8 * 3600000))
+          x.activites = x.activites.concat({ id: crypto.randomUUID().slice(0, 8), at: Date.now(), employee: c.me, text: value, window: c.work.window || "" }).slice(-300);
+      }
+    } else if (k === "echange") {
+      const m = raw.match(/^\s*([^,:]+?)\s*[,:]\s*(.*)$/), target = m && find(m[1], c.people)[0], value = m && short(m[2], 180);
+      if (target && target !== c.me && c.work && c.work.code === "travail" && value) {
+        const recent = x.echanges.find(a => a.from === c.me && a.to === target && a.text === value && Date.now() - a.at < 8 * 3600000);
+        if (!recent) x.echanges = x.echanges.concat({ id: crypto.randomUUID().slice(0, 8), at: Date.now(), from: c.me, to: target, text: value }).slice(-300);
+      }
     } else if (x.histoire && x.histoire.knows.includes(c.me)) {
       if (k === "histoire") x.histoire.steps = x.histoire.steps.concat(short(raw, 220)).slice(-6); else end(x, short(raw, 200));
     }
@@ -119,6 +131,11 @@ function inject(game, c) {
   let t = past(x) + (x.monde ? around(x, c, (mine.directeur || { n: 0 }).n) : "") + "\n\n[LA VIE DE LA MAISON. Ce que tu en sais : " + (l.map(f => f.text + (f.knows ? " (secret, partagé avec " + (f.knows.filter(i => i !== c.me).map(name).filter(Boolean).join(", ") || "le directeur seul") + ")" : "")).join(" | ") || "rien de particulier") + ".";
   const ties = Object.entries(mine).filter(([id]) => id === "directeur" || name(id)).map(([id, v]) => (id === "directeur" ? "le directeur" : name(id)) + ", " + FEEL(v.n) + (v.why ? " (" + v.why + ")" : ""));
   if (ties.length) t += " Tes rapports : " + ties.join(" ; ") + ". Cela s'entend dans ton ton, sans le réciter.";
+  const ownActivities = x.activites.filter(a => a.employee === c.me).slice(-5);
+  const shared = x.echanges.filter(a => a.from === c.me || a.to === c.me).slice(-8);
+  if (ownActivities.length) t += " Tes activités récemment consignées : " + ownActivities.map(a => a.text).join(" ; ") + ".";
+  if (shared.length) t += " Tes échanges consignés avec les collègues : " + shared.map(a => (a.from === c.me ? name(a.to) : name(a.from)) + " : " + a.text).join(" | ") + ".";
+  if (c.work && c.work.code === "travail") t += " Tu es dans tes horaires de travail (" + c.work.window + "). Tu peux prendre une initiative professionnelle crédible liée à ton métier ou à une tâche réelle, ou échanger avec un collègue si le contexte s'y prête. Si une activité est réellement jouée dans cette scène, termine par [activite : ce que tu as fait]. Si un échange réel avec un collègue a lieu, termine par [echange : prénom, sujet et résultat]. N'invente pas de résultat technique, de tâche terminée, d'XP ou de validation. Une simple intention ne se consigne pas comme activité réalisée.";
   if (f) t += " Dans les couloirs, le directeur est " + f + ".";
   t += " Quand naît une personne, un lieu, une habitude ou un événement qui comptera, termine par [fait : une phrase], ou [secret : une phrase] si cela doit rester entre vous. Si ce qui vient de se dire change tes rapports avec lui ou avec un collègue, termine par [lien : directeur ou prénom, + ou -, la raison]. Jamais pour un vol, une fusée ou la caisse. Il ne voit pas ces marques.]";
   if (lost.length) t += "\n\n[DEUIL : " + lost.join(", ") + (lost.length > 1 ? " sont morts" : " est mort") + " en mission. Toute l'équipe est sous le choc, et toi aussi, à ta manière : silence, colère, culpabilité, reproches au directeur s'il les mérite. Il y a une famille à appeler et un hommage à préparer : aide-le à le faire. N'invente ni cause ni responsable, les relevés n'en disent rien.]";
