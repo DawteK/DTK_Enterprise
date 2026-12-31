@@ -54,7 +54,7 @@ async function call(path, payload) {
 }
 
 function refresh(force) {
-  if (inflight) return inflight;
+  if (inflight) return force ? inflight.then(() => refresh(true)) : inflight;
   if (!force && Date.now() - liveAt < 2500) return Promise.resolve();
   inflight = (async () => {
     try {
