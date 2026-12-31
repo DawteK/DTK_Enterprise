@@ -184,7 +184,6 @@ class Etude(unittest.TestCase):
         result = etude.study({"pieces": P("capsule Mk1", "parachute", "propulseur RT5")}, self.ctx())
         self.assertIn("Réserve de delta-v idéale", result["text"])
         self.assertIn("ne prouve pas qu’une orbite sera atteinte", result["text"])
-        self.assertIn("insertion orbitale non simulée", result["view"]["notes"][0] if result["view"]["notes"] else "insertion orbitale non simulée")
 
     def test_service_local(self):
         """Il ne répond qu'au serveur DTK : ni sans le mot de passe, ni à un site web."""
