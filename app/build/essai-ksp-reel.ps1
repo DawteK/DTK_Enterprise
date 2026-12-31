@@ -109,10 +109,13 @@ if ($packagedHash -ne $installedHash) {
 
 $versionObject = Get-Content -LiteralPath $packagedVersionFile -Raw | ConvertFrom-Json
 $v = $versionObject.VERSION
-$expectedVersion = "$($v.MAJOR).$($v.MINOR).$($v.PATCH)"
-if ([string]::IsNullOrWhiteSpace($v.MAJOR -as [string])) {
+$major = [string]$v.MAJOR
+$minor = [string]$v.MINOR
+$patch = [string]$v.PATCH
+if ([string]::IsNullOrWhiteSpace($major) -or [string]::IsNullOrWhiteSpace($minor) -or [string]::IsNullOrWhiteSpace($patch)) {
     Stop-Test "Version du mod embarquée illisible."
 }
+$expectedVersion = "$major.$minor.$patch"
 $installedVersion = Get-Content -LiteralPath $installedVersionFile -Raw | ConvertFrom-Json
 $iv = $installedVersion.VERSION
 $gameVersion = "$($iv.MAJOR).$($iv.MINOR).$($iv.PATCH)"
@@ -131,6 +134,7 @@ try {
 }
 
 if (-not $status.app) { Stop-Test "Le serveur interrogé n'est pas l'application DTK installée." }
+if ([string]::IsNullOrWhiteSpace([string]$saves.root)) { Stop-Test "Le pont n'annonce aucun dossier KSP réel : $($saves.error)" }
 if (-not $status.game.running) { Stop-Test "DTK ne confirme pas que KSP tourne." }
 if (-not $saves.bridge) { Stop-Test "Le pont Python ne publie pas les données du vrai KSP." }
 if ((Full-Path $saves.root) -ine $KspRoot) {
