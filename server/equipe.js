@@ -76,7 +76,7 @@ function reviewTask(e, employeeId, taskId, approved, note, reviewer) {
   const result = dossier.validate(e.game, employeeId, taskId, reviewer || "directeur", !!approved, note);
   if (!result.ok) return result;
   if (approved) {
-    const text = String(result.task.text || "").toLowerCase();
+    const text = String(result.task.text || "").normalize("NFD").replace(/[\\u0300-\\u036f]/g, "").toLowerCase();
     const map = [
       [/moteur|propulsion|ergol|allumage/, "propulsion"], [/reservoir|structure|etage|separation/, "structures"],
       [/orbite|trajectoire|guidage|delta.?v/, "guidage"], [/tir|lancement|pas de tir|procedure/, "operations"],
