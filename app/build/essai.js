@@ -67,6 +67,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await until("le pont embarqué lit les parties KSP", async () => { const s = await api("/api/ksp/saves"); return s.bridge && s.saves.length === 1 && s.saves[0].name === "Carrière été"; });
     await until("le mod se pose dans KSP", () => fs.existsSync(path.join(ksp, "GameData", "DTKEnterprise", "DTKEnterprise.dll")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTKEnterprise.cfg")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTK.png")));
     await page.click('[data-a="adulte"]'); await page.waitForSelector("text=Préparation"); console.log("✓ 18 ans et plus, confirmé une fois");
+    assert.equal(await page.locator(".startGrid").count(), 1, "l'accueil présente deux espaces clairement séparés");
+    assert.equal(await page.locator(".startCareers").count(), 1, "les carrières ont leur propre panneau");
+    assert.equal(await page.locator(".startSetup").count(), 1, "la préparation est isolée dans son panneau");
     await page.screenshot({ path: path.join(shots, "1-avant-reprise.png") });
 
     // Le navigateur du joueur, avec ses parties.
@@ -167,6 +170,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       const t = await page.locator(".kspTelemetry").textContent().catch(() => "");
       return /Vitesse/.test(t) && /Périapside/.test(t) && /Poussée/.test(t) && /T\+125 s/.test(t);
     }, 20000);
+    await until("le tableau de bord affiche le résumé de flotte KSP", async () => await page.isVisible(".kspFleetPreview"), 20000);
     await until("le HUD affiche les performances par étage", async () => {
       const t = await page.locator(".kspStage").textContent().catch(() => "");
       return /Étage 1/.test(t) && /3.{0,2}200 m\/s/.test(t) && /TWR/.test(t) && /24 s/.test(t);
@@ -197,6 +201,33 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.match(await page.locator("#card").innerText(), /Arbre de compétences/);
     await page.click('#card [data-a="close"]');
     console.log("✓ dossier équipage, compétences et roster KSP interactifs");
+
+    // L'espace équipage affiche des dossiers, des tâches et les états réels du roster KSP.
+    await page.click('#nav button[data-view="equipage"]');
+    await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Coordination des opérations"));
+    assert.equal(await page.locator("#screenTitle").innerText(), "Équipage et personnel");
+    assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
+    assert.match(await page.locator(".personProfile").innerText(), /125 XP/);
+    assert.match(await page.locator(".personProfile").innerText(), /Suivi du programme de mission/);
+    await page.screenshot({ path: path.join(shots, "10-equipage-employes.png") });
+    await page.click('[data-crew-tab="kerbals"]');
+    await page.waitForFunction(() => document.querySelectorAll(".kerbalCard").length === 3);
+    await page.click('[data-kerbal="Bob Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
+    assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
+    await page.click('[data-kerbal="Jebediah Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("disparition en mission"));
+    await page.screenshot({ path: path.join(shots, "11-equipage-astronautes.png") });
+    await page.click('[data-crew-tab="staff"]');
+    await page.click('[data-staff="helene"]');
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Hélène Vasseur"));
+    assert.match(await page.locator(".personProfile").innerText(), /Validation des performances du véhicule/);
+    await page.click('[data-person-action="skills"]');
+    await page.waitForSelector("#card .skillNode");
+    assert.match(await page.locator("#card").innerText(), /Arbre de compétences/);
+    await page.click('#card [data-a="close"]');
+    console.log("✓ dossiers d'équipage, tâches, compétences et roster KSP");
     await page.unroute("**/api/ksp");
     // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
     const noms = fs.readdirSync(path.join(root, "css", "equipe"));
