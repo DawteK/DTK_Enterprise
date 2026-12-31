@@ -129,7 +129,18 @@
     pan.querySelectorAll("[data-pane]").forEach(x=>{ x.hidden=x.dataset.pane!==name; });
     pan.scrollTop=0;
   }
-  const head=(t,sub)=>`<div class="panHead"><div class="panTitle"><span class="panEyebrow">DTK ENTERPRISE · CENTRE DE CONTRÔLE</span><h2>${t}</h2>${sub?`<p>${sub}</p>`:""}</div><button class="rpbtn" data-close aria-label="Revenir au bureau">Retour au bureau</button></div>`;
+  const head=(t,sub)=>{
+    const aliases={
+      mission:["Mission","Missions","Missions et contrats"],
+      fusees:["Fusées","Ingénierie et véhicules"],
+      reseau:["Réseau","Réseau spatial"],
+      finances:["Finances"],
+      equipage:["Équipage","Équipage et personnel"]
+    };
+    const duplicate=(aliases[view]||[]).some(x=>String(t||"").trim().toLowerCase()===x.toLowerCase());
+    const title=t&&!duplicate?'<h2>'+t+'</h2>':"";
+    return `<div class="moduleContext">${title}${sub?`<p>${sub}</p>`:""}</div>`;
+  };
   const off=()=>window.DTK_LOADING.waiting()?"Lecture de ta partie KSP…":"KSP n'est pas connecté. Lance le jeu et ouvre ta partie : tout se remplira ici.";
 
   /* ----- la mission : le contrat choisi, sinon le premier de la liste ----- */
@@ -374,12 +385,136 @@
   const moneyHead=(name,amt,now,diff,gain,after,ifok)=>head("Finances",name==="fonds"?"Tes fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici ta science.")+
     `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
-  /* ----- les gens ----- */
+  /* ----- l'équipage : personnes, compétences, travail et astronautes KSP ----- */
+  let crewPane="staff", selectedStaffId="noemie", selectedKerbalName="";
+  let crewDirectory={game:"",ready:false,loading:false,skills:[],jobs:{},error:""};
+  const crewTrait={Pilot:"Pilote",Engineer:"Ingénieur",Scientist:"Scientifique",Tourist:"Touriste"};
+  function loadCrewDirectory(){
+    const game=S.mem||"";
+    if(crewDirectory.game===game&&(crewDirectory.ready||crewDirectory.loading)) return;
+    crewDirectory={game,ready:false,loading:true,skills:[],jobs:{},error:""};
+    Promise.all([
+      fetch("/api/competences?game="+encodeURIComponent(game),{cache:"no-store"}).then(r=>r.json()),
+      fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"}).then(r=>r.json())
+    ]).then(([skills,jobs])=>{
+      if(game!==(S.mem||"")) return;
+      crewDirectory.skills=Array.isArray(skills&&skills.employees)?skills.employees:[];
+      crewDirectory.jobs=(jobs&&jobs.taches)||{};
+      crewDirectory.ready=true;
+      crewDirectory.loading=false;
+      crewDirectory.error="";
+      if(view==="equipage") drawPeople(kspData(),kspConnected()&&!!kspData());
+    }).catch(()=>{
+      if(game!==(S.mem||"")) return;
+      crewDirectory.loading=false;
+      crewDirectory.error="Les données RH ne répondent pas. Les noms et fonctions restent disponibles.";
+      if(view==="equipage") drawPeople(kspData(),kspConnected()&&!!kspData());
+    });
+  }
+  const personName=p=>p.id==="noemie"?rpDisplayName({id:p.id,n:p.name}):p.name;
+  const personRole=p=>p.id==="noemie"?rpDisplayRole({id:p.id,r:p.role}):p.role;
+  const xpLabel=n=>n==null?"—":nf(n)+" XP";
   function drawPeople(d,on){
-    const act=rosterActive();
-    if(put($("people"),head("Équipage",on?"Tes collègues au bureau et tes astronautes.":"Tes collègues au bureau. Les astronautes apparaîtront dès que KSP sera connecté.")+
-      `<h3 class="secHead">Au bureau <span>clique pour parler à quelqu'un</span></h3><div class="cards">${act.map(p=>`<button class="pcard" data-talk="${esc(p.id)}"><span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span>${esc(rpDisplayRole({id:p.id,r:p.role}))}</span></span></button>`).join("")}</div>`))
-      $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
+    loadCrewDirectory();
+    const box=$("people"); if(!box) return;
+    const staff=rosterStaff(), visitors=rosterActive().filter(p=>p.visitor);
+    const crew=(d&&d.save&&Array.isArray(d.save.crew))?d.save.crew:[];
+    const available=crew.filter(k=>!LOST[k.state]&&k.state!=="Assigned");
+    const assigned=crew.filter(k=>!LOST[k.state]&&k.state==="Assigned");
+    const missing=crew.filter(k=>!!LOST[k.state]);
+    const allJobs=Object.values(crewDirectory.jobs).reduce((n,list)=>n+(Array.isArray(list)?list.length:0),0);
+    const totalXp=crewDirectory.skills.reduce((n,p)=>n+(Number(p.totalXp)||0),0);
+    const metric=(label,value,sub)=>`<article class="peopleMetric"><span>${label}</span><b>${value}</b><small>${sub||""}</small></article>`;
+    const stats=crewPane==="staff"
+      ?`<div class="peopleMetrics">${metric("Effectif",staff.length,"Employés en poste")}${metric("Travail suivi",crewDirectory.ready?allJobs:"—","Tâches listées par le système RH")}${metric("Expérience cumulée",crewDirectory.ready?xpLabel(totalXp):"—","XP enregistrés pour l'équipe")}</div>`
+      :`<div class="peopleMetrics">${metric("Astronautes",crew.length,"Entrées du roster KSP")}${metric("Disponibles",on?available.length:"—","Prêts à être affectés")}${metric("En mission",on?assigned.length:"—",missing.length?missing.length+" indisponible(s) / disparu(s)":"Aucun disparu enregistré")}</div>`;
+    const selected=staff.find(p=>p.id===selectedStaffId)||staff[0]||null;
+    if(selected&&selected.id!==selectedStaffId) selectedStaffId=selected.id;
+    const skillRecord=selected&&crewDirectory.skills.find(p=>p.id===selected.id);
+    const taskList=selected&&Array.isArray(crewDirectory.jobs[selected.id])?crewDirectory.jobs[selected.id]:[];
+    const skillList=skillRecord&&Array.isArray(skillRecord.skills)?skillRecord.skills:[];
+    const skillOrder=skillList.slice().sort((a,b)=>(Number(b.level)||0)-(Number(a.level)||0)||(Number(b.xp)||0)-(Number(a.xp)||0));
+    const selectedKerbal=crew.find(k=>k.name===selectedKerbalName)||crew[0]||null;
+    if(selectedKerbal&&selectedKerbal.name!==selectedKerbalName) selectedKerbalName=selectedKerbal.name;
+    const staffList=`<section class="peopleDirectory"><div class="peopleSectionTitle"><div><h3>Équipe de direction et spécialistes</h3><p>Sélectionne une fiche pour consulter le rôle, les tâches et la progression.</p></div><span>${staff.length} en poste</span></div>
+      <div class="peopleCards">${staff.map(p=>{
+        const s=crewDirectory.skills.find(x=>x.id===p.id), jobs=crewDirectory.jobs[p.id]||[];
+        const xp=s&&s.totalXp!=null?xpLabel(s.totalXp):"XP non relevés";
+        return `<button class="personCard" data-staff="${esc(p.id)}" aria-pressed="${p.id===selectedStaffId}">
+          <span class="memberPortrait">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
+          <span class="memberBody"><b>${esc(personName(p))}</b><span>${esc(personRole(p))}</span><small>${esc(p.dept||"Département non défini")}</small>
+          <span class="memberBadges"><i>${jobs.length} tâche(s)</i><i>${esc(xp)}</i></span></span>
+          <span class="memberChevron" aria-hidden="true">›</span></button>`;
+      }).join("")}${visitors.map(p=>`<div class="personCard visitorCard"><span class="memberPortrait">${DTK_ART.portrait(p.id,isMan(p.id))}</span><span class="memberBody"><b>${esc(personName(p))}</b><span>${esc(personRole(p))}</span><small>Visiteur</small></span></div>`).join("")}</div>
+      <div class="peopleDirectoryActions"><button class="rpbtn" data-people-action="manage">Gérer les effectifs</button></div></section>`;
+    let profile="";
+    if(selected){
+      const highlights=skillOrder.slice(0,5);
+      const pct=n=>Math.max(0,Math.min(100,Number(n)||0));
+      profile=`<aside class="personProfile">
+        <div class="profileIdentity"><span class="profilePortrait">${DTK_ART.portrait(selected.id,isMan(selected.id))}</span><div><span class="profileEyebrow">DOSSIER EMPLOYÉ</span><h3>${esc(personName(selected))}</h3><p>${esc(personRole(selected))}</p></div></div>
+        <div class="profileFacts">
+          <div><span>Département</span><b>${esc(selected.dept||"Non défini")}</b></div>
+          <div><span>Responsable</span><b>${selected.boss&&seedById(selected.boss)?esc(first(seedById(selected.boss).name)):"Direction"}</b></div>
+          <div><span>Tâches suivies</span><b>${crewDirectory.ready?taskList.length:"—"}</b></div>
+          <div><span>Expérience</span><b>${skillRecord?xpLabel(skillRecord.totalXp):"Non relevée"}</b></div>
+        </div>
+        <section class="profileSection"><div class="profileSectionTitle"><h4>Activité actuelle</h4><span>${taskList.length}</span></div>
+          ${!crewDirectory.ready?'<p class="profileEmpty"><span class="spin"></span> Lecture des tâches…</p>':taskList.length?`<ul class="profileTasks">${taskList.map(t=>`<li>${esc(t)}</li>`).join("")}</ul>`:'<p class="profileEmpty">Aucune tâche active n’est enregistrée pour cette personne.</p>'}
+        </section>
+        <section class="profileSection"><div class="profileSectionTitle"><h4>Compétences principales</h4><span>${skillRecord?skillList.length:0}</span></div>
+          ${!crewDirectory.ready?'<p class="profileEmpty">Chargement des compétences…</p>':skillRecord&&skillList.length?`<div class="skillHighlights">${highlights.map(s=>`<div class="skillHighlight"><div><b>${esc(s.name)}</b><span>Niv. ${Number(s.level)||0}/5</span></div><div class="skillMiniTrack"><i style="width:${pct(s.progress)}%"></i></div></div>`).join("")}</div>`:'<p class="profileEmpty">Aucune progression de compétence enregistrée pour le moment.</p>'}
+        </section>
+        <div class="profileActions"><button class="rpbtn primary" data-person-action="talk" data-id="${esc(selected.id)}">Parler à ${esc(first(personName(selected)))}</button>
+          ${selected.visitor?"":`<button class="rpbtn" data-person-action="skills" data-id="${esc(selected.id)}">Parcours de compétences</button>`}</div>
+      </aside>`;
+    }else{
+      profile='<aside class="personProfile profileEmptyState"><h3>Aucun employé en poste</h3><p>Recrute un spécialiste pour commencer à structurer ton équipe.</p><button class="rpbtn primary" data-people-action="manage">Gérer les effectifs</button></aside>';
+    }
+    const staffView=`${stats}<div class="peopleWorkspace">${staffList}${profile}</div>`;
+    const kerbalCard=k=>{
+      const state=LOST[k.state]||((k.state||"")==="Assigned"?"En mission":"Disponible");
+      return `<button class="kerbalCard" data-kerbal="${esc(k.name)}" aria-pressed="${k.name===selectedKerbalName}">
+        <span class="kerbalPortrait">${DTK_ART.helmet(k.trait,k.name)}</span><span class="kerbalBody"><b>${esc(k.name)}</b><span>${esc(crewTrait[k.trait]||k.trait||"Rôle inconnu")}</span><small class="${LOST[k.state]?"lost":k.state==="Assigned"?"away":"ready"}">${esc(state)}</small></span>
+      </button>`;
+    };
+    let kerbalDetail="";
+    if(selectedKerbal){
+      const state=LOST[selectedKerbal.state]||((selectedKerbal.state||"")==="Assigned"?"En mission":"Disponible");
+      kerbalDetail=`<aside class="personProfile kerbalProfile">
+        <div class="profileIdentity"><span class="profilePortrait kerbalPortrait">${DTK_ART.helmet(selectedKerbal.trait,selectedKerbal.name)}</span><div><span class="profileEyebrow">ROSTER KSP</span><h3>${esc(selectedKerbal.name)}</h3><p>${esc(crewTrait[selectedKerbal.trait]||selectedKerbal.trait||"Rôle inconnu")}</p></div></div>
+        <div class="profileFacts">
+          <div><span>État dans KSP</span><b>${esc(state)}</b></div>
+          <div><span>Niveau d'expérience</span><b>${selectedKerbal.experienceLevel==null?"—":Number(selectedKerbal.experienceLevel)}</b></div>
+          <div><span>Expérience KSP</span><b>${selectedKerbal.experience==null?"—":nf(selectedKerbal.experience)+" XP"}</b></div>
+          <div><span>Affectation</span><b>${selectedKerbal.state==="Assigned"?"En mission":"Aucune affectation signalée"}</b></div>
+        </div>
+        <p class="profileFootnote">Données lues dans le roster de ta sauvegarde KSP. Les actions d’affectation restent à effectuer dans le jeu.</p>
+      </aside>`;
+    }
+    const kerbalView=`${stats}<div class="peopleWorkspace"><section class="peopleDirectory"><div class="peopleSectionTitle"><div><h3>Astronautes KSP</h3><p>Équipage réel de la sauvegarde active ; l'affectation se pilote dans KSP.</p></div><span>${crew.length} entrées</span></div>
+      ${!on?'<div class="connectionEmpty"><h3>KSP n’est pas connecté</h3><p>Lance le jeu et charge cette carrière pour lire le roster des astronautes.</p><button class="rpbtn" data-people-action="ksp">Rechercher KSP</button></div>':crew.length?`<div class="kerbalCards">${crew.map(kerbalCard).join("")}</div>`:'<div class="connectionEmpty"><h3>Aucun astronaute recruté</h3><p>Le roster est vide dans cette sauvegarde.</p></div>'}</section>${kerbalDetail}</div>`;
+    const html=`<div class="peopleDashboard">
+      <div class="peopleTabs" role="group" aria-label="Type de personnel">
+        <button data-crew-tab="staff" aria-pressed="${crewPane==="staff"}">Employés DTK <span>${staff.length}</span></button>
+        <button data-crew-tab="kerbals" aria-pressed="${crewPane==="kerbals"}">Astronautes KSP <span>${on?crew.length:"—"}</span></button>
+      </div>
+      ${crewPane==="staff"?staffView:kerbalView}
+      ${crewDirectory.error&&crewPane==="staff"?`<p class="peopleNotice" role="status">${esc(crewDirectory.error)}</p>`:""}
+    </div>`;
+    if(!put(box,html)) return;
+    box.querySelectorAll("[data-crew-tab]").forEach(b=>b.onclick=()=>{crewPane=b.dataset.crewTab;drawPeople(d,on);});
+    box.querySelectorAll("[data-staff]").forEach(b=>b.onclick=()=>{selectedStaffId=b.dataset.staff;drawPeople(d,on);});
+    box.querySelectorAll("[data-kerbal]").forEach(b=>b.onclick=()=>{selectedKerbalName=b.dataset.kerbal;drawPeople(d,on);});
+    box.querySelectorAll("[data-person-action]").forEach(b=>b.onclick=()=>{
+      const id=b.dataset.id;
+      if(b.dataset.personAction==="talk"){open("bureau");rpTalkTo(id);}
+      else if(b.dataset.personAction==="skills"){if(typeof window.openSkillTree==="function") window.openSkillTree(id); else toast("Parcours de compétences indisponible.","bad");}
+    });
+    box.querySelectorAll("[data-people-action]").forEach(b=>b.onclick=()=>{
+      if(b.dataset.peopleAction==="manage"){if(typeof window.openStaff==="function") window.openStaff(); else toast("Gestion du personnel indisponible.","bad");}
+      else if(b.dataset.peopleAction==="ksp"){const launch=$("menuBtn");if(launch) launch.focus();toast("Lance KSP puis charge cette sauvegarde pour lire les astronautes.","info");}
+    });
   }
   function drawStrip(d,on){
     const all=((d&&d.save&&d.save.crew)||[]).filter(k=>!LOST[k.state]), box=$("crewStrip"); box.hidden=!on||!all.length; if(box.hidden) return;
