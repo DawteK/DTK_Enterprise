@@ -5,7 +5,7 @@
 name: Application Windows
 on:
   push:
-    branches: [claude/application-windows, fix/ci-keyboard-and-durable-writes, feat/employee-presence-profiles]
+    branches: [claude/application-windows, fix/ci-keyboard-and-durable-writes, feat/employee-presence-profiles, fix/employee-interlocutor-routing]
   pull_request:
     branches: [claude/application-windows, test/electron-builder-27-minimatch]
   workflow_dispatch:
