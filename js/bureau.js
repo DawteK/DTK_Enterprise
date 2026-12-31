@@ -366,35 +366,50 @@
     `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
-  function drawPeople(d,on){
-    const act=rosterActive();
+  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{}};
+  async function drawPeople(d,on){
+    const request=++peopleRequest, game=String(S.mem||"");
+    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{}}; }
+    try{
+      const [skillRes,taskRes]=await Promise.all([
+        fetch("/api/competences?game="+encodeURIComponent(game),{cache:"no-store"}),
+        fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"})
+      ]);
+      if(skillRes.ok){ const j=await skillRes.json(); peopleCache.skills=Array.isArray(j.employees)?j.employees:[]; }
+      if(taskRes.ok){ const j=await taskRes.json(); peopleCache.tasks=j.taches&&typeof j.taches==="object"?j.taches:{}; }
+    }catch(e){ /* le répertoire reste consultable si les données détaillées sont indisponibles */ }
+    if(request!==peopleRequest||view!=="equipage") return;
+    const act=rosterActive(), groups={Direction:[],Technique:[],Opérations:[],Autres:[]};
+    const skillById=new Map(peopleCache.skills.map(x=>[x.id,x]));
+    act.forEach(p=>{ const dept=p.dept||"Autres"; (groups[dept]?groups[dept]:groups.Autres).push(p); });
     const detail=p=>{
-      const skills=Array.isArray(p.skills)?p.skills.filter(Boolean).slice(0,3):[];
+      const profile=skillById.get(p.id), skills=(profile&&profile.skills||[]).filter(x=>x.level>0).sort((a,b)=>b.level-a.level||b.xp-a.xp).slice(0,3);
+      const tasks=Array.isArray(peopleCache.tasks[p.id])?peopleCache.tasks[p.id]:[];
       const department=p.dept||p.department||"Service non renseigné";
       const role=rpDisplayRole({id:p.id,r:p.role});
-      const status=p.visitor?"Intervenant extérieur":(p.boss?"Adjoint":"En poste");
-      const task=p.currentTask||p.task||"";
-      return `<button class="pcard employeeCard" data-talk="${esc(p.id)}" aria-label="Parler à ${esc(rpDisplayName({id:p.id,n:p.name}))}">
+      const status=p.visitor?"Intervenant extérieur":tasks.length?"En activité":"Disponible";
+      const manager=p.boss&&seedById(p.boss);
+      return `<article class="employeeCard">
         <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
         <span class="employeeInfo">
-          <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus">${esc(status)}</span></span>
+          <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus ${tasks.length?"working":"available"}">${esc(status)}</span></span>
           <span class="employeeRole">${esc(role)}</span>
           <span class="employeeDept">${esc(department)}</span>
-          ${p.boss&&seedById(p.boss)? `<span class="employeeMeta">Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}
-          ${task?`<span class="employeeTask">${esc(task)}</span>`:""}
-          ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span>${esc(x)}</span>`).join("")}</span>`:""}
+          ${manager?`<span class="employeeMeta">Sous la responsabilité de ${esc(first(manager.name))}</span>`:""}
+          ${tasks.length?`<span class="employeeTask" title="${esc(tasks.join("; "))}">${tasks.length} tâche${tasks.length>1?"s":""} en cours · ${esc(tasks[0])}${tasks.length>1?"…":""}</span>`:""}
+          ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span title="${esc(x.name)} · ${x.xp} XP">${esc(x.name)} · Niv. ${x.level}</span>`).join("")}</span>`:`<span class="employeeMeta">Compétences à développer</span>`}
         </span>
-        <span class="employeeAction" aria-hidden="true">Parler <span>›</span></span>
-      </button>`;
+        <span class="employeeActions"><button class="employeeTalk" data-talk="${esc(p.id)}">Parler <span>›</span></button>${p.visitor?"":`<button class="employeeSkill" data-skills="${esc(p.id)}">Compétences</button>`}</span>
+      </article>`;
     };
-    const groups={Direction:[],Technique:[],Opérations:[],Autres:[]};
-    act.forEach(p=>{ const dept=p.dept||"Autres"; (groups[dept]?groups[dept]:groups.Autres).push(p); });
     const sections=Object.entries(groups).filter(([,people])=>people.length).map(([name,people])=>
       `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
-    const content=head("Équipe & personnel",on?"Les collègues présents dans l'entreprise. Les astronautes sont suivis séparément depuis KSP.":"Les collègues de l'entreprise. La connexion KSP permettra aussi de suivre les astronautes.")+
-      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><p>Chaque fiche représente un collègue avec son métier, son service et ses compétences. Sélectionne une personne pour ouvrir une conversation.</p></div>${sections}`;
-    if(put($("people"),content))
+    const content=head("Équipe & personnel",on?"Tes collègues en poste, leurs tâches et leur progression réelle.":"Tes collègues en poste et leur progression.")+
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p>Les tâches viennent du dossier partagé. Les niveaux reflètent les compétences réellement acquises : aucune progression n'est inventée entre deux conversations.</p></div>${sections}`;
+    if(put($("people"),content)){
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
+      $("people").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>window.openSkillTree&&window.openSkillTree(b.dataset.skills));
+    }
   }
   function drawStrip(d,on){
     const all=((d&&d.save&&d.save.crew)||[]).filter(k=>!LOST[k.state]), box=$("crewStrip"); box.hidden=!on||!all.length; if(box.hidden) return;
