@@ -125,7 +125,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     }, 20000);
     await until("le HUD affiche les performances par étage", async () => {
       const t = await page.locator(".kspStage").textContent().catch(() => "");
-      return /Étage 1/.test(t) && /3[\\s\\u00a0\\u202f]?200 m\\/s/.test(t) && /TWR/.test(t) && /24 s/.test(t);
+      return /Étage 1/.test(t) && /3.{0,2}200 m\/s/.test(t) && /TWR/.test(t) && /24 s/.test(t);
     }, 20000);
     await page.unroute("**/api/ksp");
     // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
