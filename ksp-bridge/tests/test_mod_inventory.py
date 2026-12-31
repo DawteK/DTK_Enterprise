@@ -34,7 +34,7 @@ class ModInventoryTests(unittest.TestCase):
             "author": "DTK test",
         })
         result = partsindex.mod_inventory(self.game_data)
-        self.assertEqual(result["official"], ["KSP de base", "Extensions officielles"])
+        self.assertEqual(result["official"], ["Contenu standard", "Extensions officielles"])
         self.assertEqual(result["identified"], ["Example Mod 2.4.1"])
         self.assertFalse(result["modulemanager_cache"])
         self.assertIn("manifestes .version", result["source"])
