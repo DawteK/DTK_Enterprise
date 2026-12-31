@@ -308,10 +308,10 @@ async function openSkillTree(id){
 }
 async function openStaff(){
   hrInit();
-  let jobs={}; try{ jobs=(await (await fetch("/api/equipe/taches?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).taches||{}; }catch(e){}
+  let jobs={}; try{ jobs=(await (await fetch("/api/equipe/taches?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).details||{}; }catch(e){}
   const act=rosterStaff(), pool=rosterPool(), fired=rosterFired();
   const man=!!(S.secretary&&S.secretary.gender==="h");
-  const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${p.boss&&seedById(p.boss)?`<span>Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}${jobs[p.id]?`<span class="job" title="${esc(jobs[p.id].join("\n"))}">${jobs[p.id].length} tâche${jobs[p.id].length>1?"s":""} : ${esc(jobs[p.id].join(" ; "))}</span>`:""}${p.visitor?"":`<button class="skillOpen" data-skills="${esc(p.id)}">Arbre de compétences</button>`}${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
+  const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${p.boss&&seedById(p.boss)?`<span>Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}${jobs[p.id]?`<span class="job" title="${esc(jobs[p.id].map(t=>t.text).join("\n"))}">${jobs[p.id].length} tâche${jobs[p.id].length>1?"s":""} : ${esc(jobs[p.id].map(t=>t.text).join(" ; "))}</span>${jobs[p.id].map(t=>t.status==="submitted"?`<span class="job">Résultat soumis : ${esc(t.result||"Aucun compte rendu fourni.")}</span><span class="taskReview"><button class="hireBtn go" data-review-task="${esc(t.id)}" data-review-employee="${esc(p.id)}" data-review-decision="approve">Valider le travail (+30 XP)</button><button class="hireBtn" data-review-task="${esc(t.id)}" data-review-employee="${esc(p.id)}" data-review-decision="reject">Demander une correction</button></span>`:"").join("")}`:""}${p.visitor?"":`<button class="skillOpen" data-skills="${esc(p.id)}">Arbre de compétences</button>`}${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
   const group=(t,l,f)=>l.length?`<h3 class="secHead">${t} <span>${l.length}</span></h3><ul class="cards">${l.map(f).join("")}</ul>`:"";
   openModal(`<div class="panHead"><div><h2>Personnel</h2><p>Pour embaucher ou répartir le travail, parles-en à ${esc(first(secName()))}. Un employé ne coûte rien tant qu'il ne parle pas.</p></div><div class="headBtns"><label class="capSel">Maximum <select id="hrCap">${Array.from({length:16},(_,i)=>i+2).map(n=>`<option${n===hrCap()?" selected":""}>${n}</option>`).join("")}</select></label><button class="rpbtn" data-a="recruit">Embaucher quelqu'un</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
     ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
@@ -320,6 +320,17 @@ async function openStaff(){
   $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()) hrHire(id); render(); openStaff(); });
   $("card").querySelector('[data-a="recruit"]').onclick=()=>{ if(hrFull()) return; closeModal(); rpSwitch({id:"noemie",n:secName(),r:"Direction du secrétariat"}); rpDoSend("Je voudrais embaucher quelqu'un."); };
   $("hrCap").onchange=e=>{ S.hr.cap=+e.target.value; save(); };
+  $("card").querySelectorAll("[data-review-task]").forEach(b=>b.onclick=async()=>{
+    const approved=b.dataset.reviewDecision==="approve";
+    const note=approved?"":window.prompt("Motif de la correction demandée :");
+    if(!approved&&note===null)return;
+    b.disabled=true;
+    try{
+      const r=await fetch("/api/equipe/taches/review",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||"",employee:b.dataset.reviewEmployee,task:b.dataset.reviewTask,approved,note:note||""})});
+      const j=await r.json();toast(j.msg||"Validation enregistrée.",j.ok?"ok":"bad");
+    }catch(e){toast("La validation n'a pas pu être enregistrée.","bad");}
+    openStaff();
+  });
   $("card").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>openSkillTree(b.dataset.skills));
   $("card").querySelector('[data-a="close"]').onclick=closeModal;
 }
