@@ -68,7 +68,9 @@
       const name=live.vessel || save.active_vessel || "Vaisseau actif";
       const bits=[sitFr(live.situation)];
       if(live.body) bits.push("autour de "+live.body);
-      flight=`<div class="kspFlightHead"><div><span class="kspEyebrow">Vaisseau actif</span><b>${esc(name)}</b></div><span class="kspSituation">${esc(bits.join(" · "))}</span></div>`;
+      if(live.altitude_m!=null) bits.push(nfmt(live.altitude_m/1000)+" km d'altitude");
+      if(live.apoapsis_m!=null) bits.push("Ap "+nfmt(live.apoapsis_m/1000)+" km");
+      flight=`<div class="kspFlight kspFlightHead"><div><span class="kspEyebrow">Vaisseau actif</span><b>${esc(name)}</b></div><span class="kspSituation">${esc(bits.join(" · "))}</span></div>`;
     }
     const telemetry=live.available && live.situation?[
       metric("Altitude",live.altitude_m==null?"—":dec(live.altitude_m/1000,2)+" km"),
@@ -126,7 +128,8 @@
     const vs=vl.map(v=>(v.name||"")+":"+(v.situation||"")+":"+(v.body||"")).join("|");
     const q=JSON.stringify(d.quests||0)+(d.finished||[]).map(x=>x.at).join(",");
     const fl=l.available?[l.situation,l.vessel,Math.round(l.altitude_m||0),Math.round(l.speed_ms||0),Math.round(l.apoapsis_m||0),Math.round(l.periapsis_m||0),Math.round(l.mass_t||0),Math.round(l.thrust_kN||0),Math.round(l.met||0)].join(":"):"";
-    const stageSig=JSON.stringify((d.vessel&&d.vessel.stages)||[]);
+    const native=d.vessel||{};
+    const stageSig=JSON.stringify([native.scene,native.name,native.mass,native.stages||[]]);
     return [JSON.stringify([d.network,d.telecom]),JSON.stringify(d.atelier||0).length,(d.atelier||{}).total,s.mode,s.funds,s.science,s.reputation,(s.crew||[]).map(k=>k.name+k.state).join(","),(d.fleet||[]).map(p=>p.ship+p.parts+"/"+p.stages).join(","),vs,q,fl,stageSig].join("~");
   }
   let lastSig=null, lastConn=null;
