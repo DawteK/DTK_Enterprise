@@ -231,7 +231,7 @@ def _open(which, ctx, goal, source):
     if game and game.get("stages") and abs(sum(x["vac"] for x in game["stages"]) - s["dv"]) > 50 + s["dv"] * .05:
         notes.append("Notre calcul s'écarte de celui du hangar (tuyaux de carburant, réservoirs reliés ou mod) : l'altitude estimée est à prendre avec prudence.")
     out.append("CALCUL : " + " ".join(report(s, goal)))
-    if got.get("unknown"): notes.append("Pièces inconnues, non comptées : " + ", ".join(got["unknown"][:20]) + ". Les chiffres ne couvrent donc pas l'intégralité du vaisseau.")
+    if got.get("unknown"): notes.append("Pièces non comptées (inconnues du catalogue ou non reliées) : " + ", ".join(got["unknown"][:20]) + ". Les chiffres ne couvrent donc pas l'intégralité du vaisseau.")
     names = [i["p"] for i in got["items"]]
     # Inventaire explicite : l'équipe doit voir chaque pièce du plan KSP, pas seulement les éléments propulsifs.
     inventory = []
