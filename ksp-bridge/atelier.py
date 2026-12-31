@@ -1,5 +1,5 @@
 """
-Atelier : des fusées d'essai faites uniquement avec les pièces débloquées dans la partie.
+Atelier : compare des fusées d'essai indépendantes faites uniquement avec les pièces débloquées. Chaque ligne est une conception distincte autour d'un moteur ; les delta-v ne doivent jamais être additionnés.
 
 Chaque proposition est une capsule, un parachute et un propulseur (à poudre, ou un moteur
 liquide avec ses réservoirs). Tous les chiffres viennent de simulateur.py : la vitesse gagnée est celle du
