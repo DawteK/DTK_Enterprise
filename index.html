@@ -26,23 +26,35 @@
     <button data-view="equipage">Équipage</button>
   </nav>
   <div class="menu">
-    <button class="rpbtn" id="menuBtn" aria-expanded="false" aria-controls="tools">Menu</button>
-    <div class="tools" id="tools">
-      <button class="tool" id="t-staff">Personnel</button>
-      <button class="tool" id="t-rp">Parler à quelqu'un</button>
-      <button class="tool" id="t-carnet">Carnet</button>
-      <button class="tool" id="t-firm">Parts et décisions</button>
-      <button class="tool" id="t-life">Vie de la maison</button>
-      <button class="tool" id="t-voix">Voix : coupée</button>
-      <button class="tool" id="t-recit">Mise en scène : racontée</button>
-      <button class="tool" id="t-couper">L'interrompre : oui</button>
-      <button class="tool" id="t-son">Bruitages : activés</button>
-      <button class="tool" id="savemenu">Sauvegarde</button>
-      <button class="tool" id="settings">Réglages</button>
-      <button class="tool" id="t-aide">Aide</button>
-      <button class="tool" id="t-rapport" data-rap="open">Rapport</button>
-      <button class="tool" id="t-maj" hidden>Rechercher une mise à jour</button>
-      <button class="tool" id="switch">Changer de partie</button>
+    <button class="rpbtn" id="menuBtn" aria-expanded="false" aria-controls="tools" aria-label="Ouvrir le menu principal">Menu</button>
+    <div class="tools" id="tools" role="group" aria-label="Actions et préférences">
+      <section class="toolGroup" aria-label="Espace de travail">
+        <h2 class="toolGroupTitle">Espace de travail</h2>
+        <button class="tool" id="t-staff">Personnel</button>
+        <button class="tool" id="t-rp">Parler à quelqu'un</button>
+        <button class="tool" id="t-carnet">Carnet</button>
+        <button class="tool" id="t-firm">Parts et décisions</button>
+        <button class="tool" id="t-life">Vie de la maison</button>
+      </section>
+      <section class="toolGroup" aria-label="Préférences">
+        <h2 class="toolGroupTitle">Préférences</h2>
+        <button class="tool" id="t-voix">Voix : coupée</button>
+        <button class="tool" id="t-recit">Mise en scène : racontée</button>
+        <button class="tool" id="t-couper">L'interrompre : oui</button>
+        <button class="tool" id="t-son">Bruitages : activés</button>
+        <button class="tool" id="settings">Réglages</button>
+      </section>
+      <section class="toolGroup" aria-label="Partie et sauvegardes">
+        <h2 class="toolGroupTitle">Partie et sauvegardes</h2>
+        <button class="tool" id="savemenu">Sauvegarde</button>
+        <button class="tool" id="switch">Changer de partie</button>
+      </section>
+      <section class="toolGroup" aria-label="Aide et suivi">
+        <h2 class="toolGroupTitle">Aide et suivi</h2>
+        <button class="tool" id="t-aide">Aide</button>
+        <button class="tool" id="t-rapport" data-rap="open">Rapport</button>
+        <button class="tool" id="t-maj" hidden>Rechercher une mise à jour</button>
+      </section>
     </div>
   </div>
 </header>
