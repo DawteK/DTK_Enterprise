@@ -480,6 +480,8 @@ app.post("/api/rp", async (req, res) => {
           ["rafael", "rentrée et récupération : parachutes, bouclier thermique, ablateur, masse de retour et éléments non simulés"],
           ["ingrid", "fiabilité et sécurité : risques bloquants, modes de défaillance, équipage et vérifications indispensables"]
         ];
+        if (/(charge utile|satellite|instrument|batterie|antenne|énergie|energie|sonde)/i.test(r.text))
+          experts.push(["soren", "systèmes embarqués et charge utile : alimentation électrique, batteries, instruments, masse et intégration"]);
         const findings = [];
         for (const [id, domain] of experts) {
           const colleague = others.find(x => x.id === id);
