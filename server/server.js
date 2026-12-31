@@ -484,12 +484,12 @@ app.post("/api/rp", async (req, res) => {
         for (const [id, domain] of experts) {
           const colleague = others.find(x => x.id === id);
           if (!colleague) { findings.push({ name: id, status: "indisponible", text: "Spécialiste non disponible dans cette partie." }); continue; }
-          const question = "REVUE TECHNIQUE INTERSERVICES — " + domain + ".\\nTu reçois le rapport exact du calcul KSP ci-dessous. Analyse uniquement ton domaine. Vérifie la cohérence interne des chiffres et des conclusions, relève les risques, les hypothèses et les limites. Ne prétends pas avoir inspecté le véhicule toi-même, ne refais pas le calcul, n'invente aucune mesure et ne déclare pas une validation de sécurité. Si le rapport ne contient pas une donnée nécessaire, nomme-la explicitement. Réponds en quatre points maximum, avec les faits du rapport et ton avis clairement séparés.\\n\\nRAPPORT KSP :\\n" + r.text;
+          const question = "REVUE TECHNIQUE INTERSERVICES — " + domain + ".\nTu reçois le rapport exact du calcul KSP ci-dessous. Analyse uniquement ton domaine. Vérifie la cohérence interne des chiffres et des conclusions, relève les risques, les hypothèses et les limites. Ne prétends pas avoir inspecté le véhicule toi-même, ne refais pas le calcul, n'invente aucune mesure et ne déclare pas une validation de sécurité. Si le rapport ne contient pas une donnée nécessaire, nomme-la explicitement. Réponds en quatre points maximum, avec les faits du rapport et ton avis clairement séparés.\n\nRAPPORT KSP :\n" + r.text;
           const result = await transmit({ prenom: presence.first(colleague), message: question });
           findings.push({ name: presence.first(colleague), status: result.ok ? "consulté" : "échec", text: result.msg });
         }
-        const review = findings.map(x => x.name + " [" + x.status + "] : " + x.text).join("\\n");
-        return r.text + "\\n\\nREVUE DES SPÉCIALISTES — avis séparés, non assimilés à des mesures KSP :\\n" + review + "\\n\\nSYNTHÈSE : distingue les données lues dans KSP, les calculs, les estimations et les limites. Toute donnée manquante reste explicitement non vérifiée.";
+        const review = findings.map(x => x.name + " [" + x.status + "] : " + x.text).join("\n");
+        return r.text + "\n\nREVUE DES SPÉCIALISTES — avis séparés, non assimilés à des mesures KSP :\n" + review + "\n\nSYNTHÈSE : distingue les données lues dans KSP, les calculs, les estimations et les limites. Toute donnée manquante reste explicitement non vérifiée.";
       }
       return r.text;
     }
