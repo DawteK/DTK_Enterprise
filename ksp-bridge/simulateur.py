@@ -224,7 +224,7 @@ def climb(items, world, dens, drag):
         if h <= 0 and a <= 0 and v <= 0:
             t += dt; continue             # posée sur le pas de tir, trop lourde pour l'instant
         if lift is None: lift = t
-        gmax = max(gmax, push / G0)
+        gmax = max(gmax, max(0.0, a) / G0)  # accélération verticale nette, après gravité et traînée
         v += a * dt; h += v * dt; t += dt; gain += T / m * dt
         vmax = max(vmax, v)
         if t - track[-1][0] >= 1: track.append((round(t, 1), round(h)))
