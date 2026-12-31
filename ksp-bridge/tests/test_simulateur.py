@@ -106,6 +106,17 @@ class Etude(unittest.TestCase):
         self.assertEqual(craft.ship_name({"ship": "#autoLOC_501228 //#autoLOC_501228 = Kerbal 1"}), "Kerbal 1")
         self.assertEqual(craft.ship_name({"ship": "Ma fusée"}), "Ma fusée")
 
+    def test_piece_deconnectee_du_craft_signalee_et_non_comptee(self):
+        """Une pièce absente de l'arbre d'attache ne doit pas disparaître sans avertissement."""
+        raw = [
+            {"part": "mk1pod.v2_1", "link": "parachuteSingle_2"},
+            {"part": "parachuteSingle_2", "link": "mk1pod.v2_1"},
+            {"part": "solidBooster.sm.v2_3"},
+        ]
+        items, unknown = sim.craft_items(raw, self.index)
+        self.assertEqual(len(items), 2)
+        self.assertIn("non reliée au vaisseau: solidBooster.sm.v2", unknown)
+
     def test_analyse_fusee_complete_inventorie_les_equipements_non_propulsifs(self):
         """Une analyse du plan KSP nomme aussi parachute, bouclier et module de pilotage."""
         items = [
