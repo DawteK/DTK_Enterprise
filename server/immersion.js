@@ -65,7 +65,7 @@ const WORDS = [
   [w("(lire|voir|vérifi\\p{L}+|regard\\p{L}+|allez|directement|faire|construi\\p{L}+|lanc\\p{L}+) en jeu"), "$1 sur place"], [w("voyez en jeu"), "voyez sur place"],
   [w("(?:(?:re)?lanc|(?:r[ée]|r)?ouvr)(e[rz]?|ir) (?:le jeu|ksp)"), (m, a) => "rétabli" + ({ e: "s", ez: "ssez" }[a] || "r") + " la liaison avec le centre spatial"],
   [w("(?:dans|sur) (?:le |votre |ton )?(?:jeu|ksp|kerbal space program)"), "au centre spatial"], [w("à (?:ksp|kerbal space program)|au jeu"), "au centre spatial"],
-  [w("(?:du|de) (?:jeu|ksp|kerbal space program)(?: de base)?"), "du centre spatial"], [w("(?<!en)(?:le |ce )?(?:jeu(?! de )|ksp|kerbal space program)(?: de base)?"), "le centre spatial"]
+  [w("(?:du|de) (?:jeu|ksp|kerbal space program)(?: de base)?"), "du centre spatial"], [w("(?<!en )(?:le |ce )?(?:jeu(?! de )|ksp|kerbal space program)(?: de base)?"), "le centre spatial"]
 ];
 const cap = (to, from, at, all) => (/^\p{Lu}[\p{Ll}'’]/u.test(from) || (at === 0 || /[.!?…]\s+$/.test(all.slice(Math.max(0, at - 3), at))) && /^\p{Lu}/u.test(from)) ? to.charAt(0).toUpperCase() + to.slice(1) : to;
 function rp(text) {
