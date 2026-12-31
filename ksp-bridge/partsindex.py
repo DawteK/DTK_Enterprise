@@ -74,11 +74,24 @@ def nodes(text):
 
 
 def _curve(engine):
-    """Impulsion selon la pression : [[0, vide], [1, niveau de la mer], ...]"""
+    """Impulsion selon la pression : [[0, vide], [1, niveau de la mer], ...]."""
     for c in engine.c:
         if isinstance(c, Node) and c.tag == "atmosphereCurve":
-            try: return sorted([float(x) for x in k.split()[:2]] for k in c.c if isinstance(k, str))
-            except ValueError: return []
+            points = []
+            for raw in c.c:
+                if not isinstance(raw, str):
+                    continue
+                try:
+                    values = [float(x) for x in raw.split()[:2]]
+                except (TypeError, ValueError):
+                    continue
+                if len(values) == 2 and all(map(lambda x: x > 0, (values[1],))) and values[0] >= 0:
+                    points.append(values)
+            points.sort(key=lambda x: x[0])
+            # Une courbe exploitable doit contenir au moins deux pressions distinctes.
+            if len(points) < 2 or any(b[0] <= a[0] for a, b in zip(points, points[1:])):
+                return []
+            return points
     return []
 
 
@@ -98,8 +111,11 @@ def _entry(p, words):
             continue
         mix = {x.get("name"): x.num("ratio", 1.0) for x in m.all("PROPELLANT") if x.get("name")}
         curve = _curve(m)
-        if "IntakeAir" in mix or not curve or curve[0][1] <= 0:
+        if "IntakeAir" in mix:
             out["air"] = True                     # réacteur : sa poussée dépend de l'air et de la vitesse
+            continue
+        if len(curve) < 2 or curve[0][1] <= 0:
+            out["engine_incomplete"] = True       # moteur détecté, données de performance insuffisantes
             continue
         out.update(maxThrust=m.num("maxThrust"), isp=curve[0][1], curve=curve, mix=mix, fuel=sorted(mix))
         if m.get("stageSeparationMotor", "").lower() == "true": out["sepmotor"] = True
