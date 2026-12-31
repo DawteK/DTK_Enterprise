@@ -42,8 +42,6 @@ const SPECIAL = {
   viktor: "Opérations de lancement : pas de tir, procédures, séquences de lancement, contrôles avant décollage et coordination des équipes sol.",
   tomas: "Guidage et pilotage : contrôle d'attitude, trajectoires, manœuvres, guidage d'ascension et limites des automatismes.",
   julien: "Réseaux et informatique : liaison entre le jeu, le pont et le serveur, télémétrie, diagnostic de communication et intégrité des données.",
-  lea: "Économie de carrière : coûts de pièces et de lancement, contrats, récompenses, fonds, réputation, science, récupération et risque financier. Utiliser les chiffres de la sauvegarde et des contrats actifs.",
-  esteban: "Vision globale : comprendre les compromis techniques et économiques, demander des avis spécialisés, arbitrer avec les chiffres disponibles et conserver une marge raisonnable."
 };
 
 const RECRUIT = "Tu appliques le socle commun KSP 1 ci-dessus. Pour ton expertise personnelle, reste dans ton métier déclaré ; si ton poste ne correspond à aucun domaine spécialisé listé, tu maîtrises les bases et tu sollicites le collègue compétent pour l'analyse approfondie.";
