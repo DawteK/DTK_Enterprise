@@ -25,9 +25,15 @@ Au démarrage de KSP, le mod ouvre un petit serveur **local** `http://127.0.0.1:
 | `POST /science` `{"delta": 12}` | `ResearchAndDevelopment.Instance.AddScience` |
 | `POST /reputation` `{"delta": 3}` | `Reputation.Instance.AddReputation` (Carrière) |
 
-Garde-fous intégrés : écoute **127.0.0.1 uniquement**, écritures faites sur le **thread
-principal Unity**, **plafonds** par action (`MAX_FUNDS`/`MAX_SCIENCE`/`MAX_REP` dans
-`src/DTKEnterprise.cs`), et **journal** de chaque action (log KSP).
+Garde-fous intégrés : écoute **127.0.0.1 uniquement**, lecture en GET et écritures en POST,
+corps de requête limité à **8 Kio**, refus des requêtes portant un en-tête `Origin`, écritures
+faites sur le **thread principal Unity**, **plafonds** par action (`MAX_FUNDS`/`MAX_SCIENCE`/`MAX_REP`
+dans `src/DTKEnterprise.cs`), et **journal** de chaque action (log KSP).
+
+**Limite de sécurité :** cette API locale n'authentifie pas individuellement les processus Windows.
+Le loopback et le refus de l'en-tête `Origin` réduisent l'exposition réseau et les appels depuis
+un navigateur, mais un autre processus exécuté sous le même compte Windows peut encore tenter
+de joindre le port local. Ne considère donc pas le port 8900 comme un canal authentifié.
 
 Trois retouches, sans modifier de fichier du jeu : les missions DTK pas encore
 débloquées sont cachées au Centre de contrôle, et avec Real Solar System « Kerbin » et « Mun » deviennent
