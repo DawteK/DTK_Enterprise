@@ -453,9 +453,24 @@ app.post("/api/rp", async (req, res) => {
   const world = kspInject() + factsInject(mem) + journal.inject(mem, firm.said) + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
   const hrp = !auto && immersion.isOut(userText), rp = hrp ? String : immersion.rp;   // « HRP : » : hors du rôle, tout se dit tel quel
   const head = sysFor(p, ctx, deep), system = roles.inject(p, now, people, info, mem) + scene + world + (p.visitor ? "" : isFlight ? PILOT : officeInject(canWrite)) + (isFlight || secretary ? fly.inject(canFly) : "") + last + (hrp ? immersion.out((now ? "sauvegarde lue" : "sauvegarde pas lue") + ", " + (kspMod.status().note || "mod DTK connecté")) : "");
+  const translateToolDescriptions = list => list.map(tool => {
+    const copy = Object.assign({}, tool);
+    if (typeof copy.description === "string") copy.description = rp(copy.description);
+    if (copy.input_schema && typeof copy.input_schema === "object") {
+      const schema = value => {
+        if (Array.isArray(value)) return value.map(schema);
+        if (!value || typeof value !== "object") return value;
+        const out = {};
+        for (const [key, item] of Object.entries(value)) out[key] = key === "description" && typeof item === "string" ? rp(item) : schema(item);
+        return out;
+      };
+      copy.input_schema = schema(copy.input_schema);
+    }
+    return copy;
+  });
   const callAPI = async (mm, alone) => {
     const q = modele.request(model, alone ? 600 : maxt), t0 = Date.now();
-    Object.assign(q.body, modele.prompt(model, alone ? alone.tools : tools, rp(alone ? alone.head : head), rp(alone ? alone.system : system)), { messages: hrp ? mm : mm.map(immersion.read) });
+    Object.assign(q.body, modele.prompt(model, translateToolDescriptions(alone ? alone.tools : tools), rp(alone ? alone.head : head), rp(alone ? alone.system : system)), { messages: hrp ? mm : mm.map(immersion.read) });
     const r = await reseau.call(CLAUDE + "/v1/messages", { headers: Object.assign({ "content-type": "application/json", "x-api-key": key, "anthropic-version": "2023-06-01" }, q.headers), body: JSON.stringify(q.body) });
     const j = r.json();
     if (j.usage) { addSpent(modele.price(j.model || model, j.usage)); modele.timed(j.model || model, Date.now() - t0); }
