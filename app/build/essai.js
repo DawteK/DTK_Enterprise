@@ -194,7 +194,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.screenshot({ path: path.join(shots, "10-equipage-employes.png") });
     await page.click('[data-crew-tab="kerbals"]');
     await page.waitForFunction(() => document.querySelectorAll(".kerbalCard").length === 3);
-    await page.waitForFunction(() => [...document.querySelectorAll(".kerbalPortrait img")].length === 3 && [...document.querySelectorAll(".kerbalPortrait img")].every(img => img.complete && img.naturalWidth > 0));
+    await page.waitForFunction(() => [...document.querySelectorAll(".kerbalCard .kerbalPortrait img")].length === 3 && [...document.querySelectorAll(".kerbalCard .kerbalPortrait img")].every(img => img.complete && img.naturalWidth > 0));
 
     await page.click('[data-kerbal="Bob Kerman"]');
     await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
