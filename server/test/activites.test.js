@@ -7,8 +7,8 @@ test("horaires : semaine, pause déjeuner et week-end",()=>{
  assert.equal(activity.state(at(5,12,30)).code,"pause");
  assert.equal(activity.state(at(5,18)).code,"apres");
  assert.equal(activity.state(at(4,7)).code,"avant");
- assert.equal(activity.state(at(6,10)).code,"repos");
- assert.equal(activity.state(at(0,10)).code,"repos");
+ assert.equal(activity.state(at(10,10)).code,"repos");
+ assert.equal(activity.state(at(4,10)).code,"repos");
 });
 test("activité déduite des tâches confiées, sans en inventer",()=>{
  const people=[{id:"dimitri",name:"Dimitri",role:"Chef propulsion",dept:"Technique"},{id:"lea",name:"Léa",role:"Directrice financière"}];
