@@ -47,7 +47,16 @@ class ModInventoryTests(unittest.TestCase):
         result = partsindex.mod_inventory(self.game_data)
         self.assertEqual(result["identified"], [])
 
-    def test_modulemanager_cache_is_reported_separately(self):
+
+    def test_manifest_change_invalidates_index_even_with_cache(self):
+        os.makedirs(os.path.join(self.game_data, "ModuleManager"))
+        with open(os.path.join(self.game_data, "ModuleManager.ConfigCache"), "w", encoding="utf-8") as stream:
+            stream.write("// unchanged cache")
+        before = partsindex.signature(self.game_data)
+        self.manifest("ExampleMod", "ExampleMod.version", {"name": "Example Mod", "version": "1.0"})
+        after = partsindex.signature(self.game_data)
+        self.assertNotEqual(before, after)
+\n    def test_modulemanager_cache_is_reported_separately(self):
         os.makedirs(os.path.join(self.game_data, "ModuleManager"))
         with open(os.path.join(self.game_data, "ModuleManager.ConfigCache"), "w", encoding="utf-8") as stream:
             stream.write("// test cache")
