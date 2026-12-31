@@ -35,6 +35,13 @@ const SPECIAL = {
   soren: "Charge utile et satellites : masse et intégration, instruments, antennes, batteries, panneaux, générateurs, contrôle d'attitude, orbite cible et contraintes de mission.",
   priya: "Télécommunications : antennes, puissance, portée, relais, ligne de vue, CommNet, couverture et disponibilité du contrôle selon la difficulté et les options de carrière.",
   marco: "Données et mods : versions, installation, dépendances, ModuleManager, GameData et ModuleManager.ConfigCache. Distinguer données du jeu, données du pont et données propres aux mods ; ne jamais supposer qu'une configuration est chargée sans preuve.",
+  lea: "Économie de carrière : coûts des pièces, bâtiments, contrats, récompenses, fonds, réputation, science et conséquences financières d'un échec. Vérifier les montants et les objectifs dans la sauvegarde.",
+  sofia: "Préparation des opérations : assemblage, transfert au pas de tir, séquence d'étages, équipage, contrôle des systèmes et critères go/no-go avant lancement.",
+  amara: "Direction de vol : télémétrie, états du véhicule, trajectoire, marges, décisions en temps réel, procédures d'abort et coordination du contrôle de mission.",
+  esteban: "Direction générale : comprendre les compromis techniques, opérationnels et financiers, poser les bonnes questions aux spécialistes et arbitrer avec les données vérifiées.",
+  viktor: "Opérations de lancement : pas de tir, procédures, séquences de lancement, contrôles avant décollage et coordination des équipes sol.",
+  tomas: "Guidage et pilotage : contrôle d'attitude, trajectoires, manœuvres, guidage d'ascension et limites des automatismes.",
+  julien: "Réseaux et informatique : liaison entre le jeu, le pont et le serveur, télémétrie, diagnostic de communication et intégrité des données.",
   lea: "Économie de carrière : coûts de pièces et de lancement, contrats, récompenses, fonds, réputation, science, récupération et risque financier. Utiliser les chiffres de la sauvegarde et des contrats actifs.",
   esteban: "Vision globale : comprendre les compromis techniques et économiques, demander des avis spécialisés, arbitrer avec les chiffres disponibles et conserver une marge raisonnable."
 };
