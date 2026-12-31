@@ -67,7 +67,12 @@ function intent(text, here, people) {
   const ids = t => find(t, people);
   for (const o of orders(text)) {
     const p = plain(o); if (!p) continue;
-    if (/\breste(z|nt)?\b/.test(p) && !NO.test(p) && !LEAVE.test(p)) { ids(o).forEach(id => stay.add(id)); continue; }
+    if (/\breste(z|nt)?\b/.test(p) && !NO.test(p) && !LEAVE.test(p)) {
+      const named = ids(o);
+      if (/\bles autres\b/.test(p)) here.filter(id => !out.has(id)).forEach(id => stay.add(id));
+      else named.forEach(id => stay.add(id));
+      continue;
+    }
     if (NOT_NOW.test(p) || NO.test(p)) continue;
     if (LEAVE.test(p) && !(THING.test(p) && !/\b(laissez? nous|laissez? moi)\b/.test(p))) {
       const st = p.match(STAY), kept = st ? ids(st[2]) : [];
