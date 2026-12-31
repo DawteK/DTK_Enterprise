@@ -390,7 +390,7 @@
         ${after!=null?`<path d="M${lx} ${ly}H${lx+46}V${y(after)}H${lx+62}" fill="none" stroke="#7fa3b0" stroke-width="2" stroke-dasharray="5 5"/><circle cx="${lx+62}" cy="${y(after)}" r="4" fill="#7fa3b0"/><text x="${lx+52}" y="${y(after)-10}" text-anchor="middle" font-size="15" fill="#b9cacb">si réussi</text>`:""}
         <path d="${path}" fill="none" stroke="#e8b27c" stroke-width="2.5" stroke-linejoin="round"/><g id="cur"><path d="M0 ${T}V${Hh-B}" stroke="#f3efe6" stroke-width="1" opacity="0"/><circle r="5.5" fill="#e8b27c" stroke="#10191d" stroke-width="2" cx="${lx}" cy="${ly}"/></g></svg>
         <p class="note" id="curTxt">Chaque marche est un changement lu dans KSP. Survole la courbe pour le détail.</p></div>`;
-      const html=moneyHead(name,amt,now,diff,gain,after,ifok)+chart;
+      const html=moneyHead(name,amt,now,diff,gain,after,ifok,s)+chart;
       if(put(box,html)){
         const svg=box.querySelector("svg"), dot=svg.querySelector("#cur circle"), bar=svg.querySelector("#cur path"), txt=$("curTxt"), base=txt.textContent;
         svg.onpointermove=e=>{ const r=svg.getBoundingClientRect(), k=Math.max(0,Math.min(pts.length-1,Math.round(((e.clientX-r.left)/r.width*W-L)/(W-L-Rr)*(pts.length-1)))), v=pts[k][i], dv=k?v-pts[k-1][i]:0;
@@ -400,10 +400,23 @@
       }
       return;
     }
-    put(box,moneyHead(name,amt,now,diff,gain,after,ifok)+chart);
+    put(box,moneyHead(name,amt,now,diff,gain,after,ifok,s)+chart);
   }
-  const moneyHead=(name,amt,now,diff,gain,after,ifok)=>head("Finances",name==="fonds"?"Tes fonds, lus dans la partie.":"En mode Science il n'y a pas de fonds : voici ta science.")+
-    `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
+  const moneyHead=(name,amt,now,diff,gain,after,ifok,s)=>{
+    const fmt=[
+      ["Fonds",s.funds,usd],
+      ["Science",s.science,nf],
+      ["Réputation",s.reputation,nf]
+    ].filter(x=>x[1]!=null);
+    const overview=fmt.length
+      ?'<section class="financeOverview" aria-label="Ressources de la carrière">'+fmt.map(([label,value,format])=>'<article class="financeMetric"><span>'+label+'</span><b>'+format(value)+'</b><small>Donnée actuelle de KSP</small></article>').join("")+'</section>'
+      :'<p class="note">Aucune ressource financière n’est disponible dans les données de cette sauvegarde.</p>';
+    const selected='<section class="financeFocus"><div class="financeFocusTop"><div><span class="financeEyebrow">ÉVOLUTION HISTORIQUE</span><h3>'+(name==="fonds"?"Trésorerie de l’entreprise":"Réserves de science")+'</h3><p>'+(name==="fonds"?"Suivi des fonds de la carrière.":"Suivi des points de science de la carrière.")+'</p></div><div class="financeCurrent"><span>Valeur actuelle</span><b>'+amt(now)+'</b></div></div><dl class="facts financeFacts">'+
+      (diff!=null?'<div><dt>Variation depuis le premier relevé</dt><dd class="'+(diff<0?"hot":"good")+'">'+(diff<0?"− ":"+ ")+amt(Math.abs(diff))+'</dd></div>':"")+
+      (gain?'<div><dt>'+esc(ifok)+'</dt><dd>'+amt(after)+'</dd></div>':"")+
+      '</dl>'+(gain?'<p class="note">La récompense de '+amt(gain)+' est une projection brute, avant les coûts éventuels du véhicule ou de l’opération.</p>':"")+'</section>';
+    return head("Finances","Ressources réelles de la carrière, historiques et projections de contrats.")+overview+selected;
+  };
 
   /* ----- l'équipage : personnes, compétences, travail et astronautes KSP ----- */
   let crewPane="staff", selectedStaffId="noemie", selectedKerbalName="";
