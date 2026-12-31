@@ -46,6 +46,7 @@ const dossier = require("./dossier"); // avis et tâches, par employé
 const equipe = require("./equipe"); // répartition du travail, embauches et départs
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
 const competences = require("./competences"); // progression, formations et arbres de compétences
+const activites = require("./activites"); // horaires, situation quotidienne et lieux de travail
 const speech = require("./speech"); // du texte écrit au texte dit
 const carnet = require("./carnet"); // notes, comptes rendus et rappels de la secrétaire
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
@@ -565,6 +566,11 @@ app.post("/api/rp", async (req, res) => {
 // L'équipe : qui fait quoi, et la proposition en attente.
 app.get("/api/equipe", (req, res) => res.json({ action: equipe.status() }));
 app.get("/api/equipe/taches", (req, res) => res.json({ taches: Object.fromEntries(staff().people.map(p => [p.id, equipe.work(req.query.game, p.id).map(x => x.text)]).filter(x => x[1].length)) }));
+app.get("/api/equipe/activites", (req, res) => {
+  const people = staff().people.filter(p => p.status !== "fired" && p.name && !p.kerbal);
+  const tasks = Object.fromEntries(people.map(p => [p.id, equipe.work(req.query.game || "", p.id).map(x => x.text)]));
+  res.json(activites.view(people, tasks));
+});
 app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 
