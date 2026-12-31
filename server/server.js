@@ -399,26 +399,31 @@ app.post("/api/rp", async (req, res) => {
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
   let recent = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
   const userText = (recent.filter(m => m.role === "user").pop() || {}).content || "", auto = /^\s*\[/.test(userText);
-  // Routage métier : Noémie ne répond pas à la place du spécialiste.
+  // Routage métier : ne détourne pas les demandes de coordination que Noémie doit exécuter.
   if (character === "noemie" && !auto) {
-    const named = [...new Set(presence.find(userText, people).filter(id => id !== "noemie"))];
-    let target = named.length === 1 ? named[0] : null;
-    if (named.length > 1) {
-      const choices = named.slice(0, 4).map(id => presence.first(people.find(p => p.id === id)));
+    const eligible = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal && x.status !== "fired");
+    const normalized = presence.plain(userText).toLocaleLowerCase("fr");
+    const direct = eligible.filter(x => {
+      const first = presence.first(x).toLocaleLowerCase("fr");
+      return new RegExp("^\\s*" + first.replace(/[.*+?^${}()|[\\]\\\\]/g, "\\\\$&") + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
+    });
+    let target = direct.length === 1 ? direct[0].id : null;
+    if (direct.length > 1) {
+      const choices = direct.slice(0, 4).map(x => presence.first(x));
       return res.json({ reply: "Tu souhaites que " + choices.join(" ou ") + " te réponde ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
     }
-    if (!named.length) {
-      const ranked = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal && x.status !== "fired").map(x => ({ id: x.id, score: roles.about(x, presence.plain(userText)) })).filter(x => x.score > 0).sort((x, y) => y.score - x.score);
+    const coordination = /\\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter)\\b/i.test(normalized);
+    if (!target && !coordination) {
+      const ranked = eligible.map(x => ({ id: x.id, score: roles.about(x, normalized) })).filter(x => x.score >= 2).sort((x, y) => y.score - x.score);
       if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score)) target = ranked[0].id;
       else if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
-        const choices = ranked.filter(x => x.score === ranked[0].score).slice(0, 3).map(x => presence.first(people.find(p => p.id === x.id)));
+        const choices = ranked.filter(x => x.score === ranked[0].score).slice(0, 3).map(x => presence.first(eligible.find(p => p.id === x.id)));
         return res.json({ reply: "Pour te répondre correctement, tu souhaites parler à " + choices.join(" ou ") + " ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
       }
     }
     if (target) {
       character = target;
-      // Un employé ne reçoit jamais l'historique privé de Noémie : il retrouve le sien,
-      // puis entend la demande actuelle. Sa mémoire et son contexte restent individuels.
+      // L'employé retrouve son propre historique, jamais celui de Noémie.
       const own = store.getMemory(game || company, character);
       recent = dialogue.history(own.concat([{ role: "user", content: userText }]));
     }
