@@ -22,7 +22,7 @@ npm --prefix app run dist
 
 Chaque pull request destinée à `claude/application-windows` déclenche maintenant le workflow Windows complet, sans publier de version et sans remplacer la version publique.
 
-Après la réussite du workflow, télécharge l'artefact `DTK-Test-<SHA>` depuis **GitHub → Pull requests → la PR → Checks → Application Windows → Summary → Artifacts**. Il contient l'installateur Windows produit par ce commit. L'artefact est conservé 30 jours.
+Après la réussite du workflow, télécharge le fichier `DTK-Test-<SHA>.exe` depuis **GitHub → Pull requests → la PR → Checks → Application Windows → Summary → Artifacts**. Le SHA dans le nom correspond exactement au commit testé. Le fichier est conservé 30 jours.
 
 Avant un essai sur ton ordinateur habituel, ferme DTK et KSP, puis copie le dossier complet :
 `%APPDATA%\DTK Enterprise`.
