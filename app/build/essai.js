@@ -131,6 +131,23 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
     assert.equal(await page.locator("#rpin").count(), 1, "Échap ferme le menu sans fermer la conversation RP");
     // Un vol en direct et les calculs natifs de chaque étage transmis par le mod DTK.
+    await page.route("**/api/competences**", async r => r.fulfill({ json: {
+      employees: [
+        { id: "noemie", name: "Noémie Carron", role: "Secrétaire", totalXp: 125, skills: [
+          { id: "analyse", name: "Analyse", desc: "Analyse des données de mission.", level: 2, xp: 25, nextXp: 50, progress: 50, prereq: [], unlocked: true },
+          { id: "communication", name: "Communication", desc: "Coordination des opérations.", level: 3, xp: 65, nextXp: 100, progress: 65, prereq: [], unlocked: true }
+        ] },
+        { id: "helene", name: "Hélène Vasseur", role: "Directrice technique", totalXp: 340, skills: [
+          { id: "expertise", name: "Expertise technique", desc: "Expertise en conception et validation.", level: 4, xp: 80, nextXp: 100, progress: 80, prereq: [], unlocked: true }
+        ] }
+      ]
+    } }));
+    await page.route("**/api/equipe/taches**", async r => r.fulfill({ json: {
+      taches: {
+        noemie: ["Suivi du programme de mission", "Coordination des opérations"],
+        helene: ["Validation des performances du véhicule"]
+      }
+    } }));
     await page.route("**/api/ksp", async r => {
       const j = await (await r.fetch()).json();
       j.data.live = { available: true, vessel: "Kerbal X", situation: "orbiting", body: "Kerbin",
@@ -138,6 +155,11 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
         mass_t: 12.3, thrust_kN: 250, met: 125, part_count: 20 };
       j.data.vessel = { ok: true, folder: j.data.save_name, scene: "flight", name: "Kerbal X", mass: 12.3,
         stages: [{ stage: 1, vac: 3200, asl: 2800, twr: 1.4, burn: 24 }] };
+      j.data.save.crew = [
+        { name: "Bill Kerman", trait: "Engineer", state: "Available", experienceLevel: 1, experience: 1 },
+        { name: "Bob Kerman", trait: "Scientist", state: "Assigned", experienceLevel: 2, experience: 4 },
+        { name: "Jebediah Kerman", trait: "Pilot", state: "Missing", experienceLevel: 3, experience: 9 }
+      ];
       await r.fulfill({ json: j });
     });
     await until("le vol en direct affiche altitude et apoapside", async () => /Kerbal X[\s\S]*81[^\n]*km.{0,3}altitude[\s\S]*Ap 92 km/.test(await page.evaluate(() => document.querySelector(".kspFlight").textContent)), 20000);
@@ -149,6 +171,32 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       const t = await page.locator(".kspStage").textContent().catch(() => "");
       return /Étage 1/.test(t) && /3.{0,2}200 m\/s/.test(t) && /TWR/.test(t) && /24 s/.test(t);
     }, 20000);
+    // La vue Équipage doit être un outil de gestion, pas une galerie de portraits.
+    await page.click('#nav button[data-view="equipage"]');
+    await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Coordination des opérations"));
+    assert.equal(await page.locator("#screenTitle").innerText(), "Équipage et personnel");
+    assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
+    assert.match(await page.locator(".personProfile").innerText(), /125 XP/);
+    assert.match(await page.locator(".personProfile").innerText(), /Suivi du programme de mission/);
+    await page.screenshot({ path: path.join(shots, "10-equipage-employes.png") });
+    await page.click('[data-crew-tab="kerbals"]');
+    await page.waitForFunction(() => document.querySelectorAll(".kerbalCard").length === 3);
+    await page.click('[data-kerbal="Bob Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
+    assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
+    await page.click('[data-kerbal="Jebediah Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("disparition en mission"));
+    await page.screenshot({ path: path.join(shots, "11-equipage-astronautes.png") });
+    await page.click('[data-crew-tab="staff"]');
+    await page.click('[data-staff="helene"]');
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Hélène Vasseur"));
+    assert.match(await page.locator(".personProfile").innerText(), /Validation des performances du véhicule/);
+    await page.click('[data-person-action="skills"]');
+    await page.waitForSelector("#card .skillNode");
+    assert.match(await page.locator("#card").innerText(), /Arbre de compétences/);
+    await page.click('#card [data-a="close"]');
+    console.log("✓ dossier équipage, compétences et roster KSP interactifs");
     await page.unroute("**/api/ksp");
     // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
     const noms = fs.readdirSync(path.join(root, "css", "equipe"));
