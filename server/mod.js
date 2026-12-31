@@ -53,10 +53,8 @@ async function call(path, payload) {
   return r.json().catch(() => ({ error: "réponse illisible du mod" }));
 }
 
-function refresh(force) {
-  if (inflight) return force ? inflight.then(() => refresh(true)) : inflight;
-  if (!force && Date.now() - liveAt < 2500) return Promise.resolve();
-  inflight = (async () => {
+function runRefresh() {
+  const task = (async () => {
     try {
       const s = await call("/state");
       connected = true;
@@ -79,9 +77,26 @@ function refresh(force) {
         note = s && s.error === "timeout" ? frozen(s) : (s && s.error) || "réponse illisible du mod";
       }
     } catch (e) { connected = false; other = ""; live = null; liveAt = 0; note = "mod KSP non détecté"; }
-    finally { inflight = null; }
   })();
-  return inflight;
+  let tracked;
+  tracked = task.finally(() => { if (inflight === tracked) inflight = null; });
+  inflight = tracked;
+  return tracked;
+}
+
+function refresh(force) {
+  if (inflight) {
+    if (!force) return inflight;
+    // Un refresh forcé attend la lecture en cours, puis impose une nouvelle lecture.
+    // Plusieurs appels forcés simultanés partagent cette nouvelle lecture au lieu de la déclencher en cascade.
+    const previous = inflight;
+    return previous.catch(() => {}).then(() => {
+      if (inflight && inflight !== previous) return inflight;
+      return runRefresh();
+    });
+  }
+  if (!force && Date.now() - liveAt < 2500) return Promise.resolve();
+  return runRefresh();
 }
 
 function expect(e) { if (JSON.stringify(e) !== JSON.stringify(expected)) { expected = e; other = ""; live = null; liveAt = 0; } }
