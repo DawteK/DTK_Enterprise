@@ -261,4 +261,20 @@ def _open(which, ctx, goal, source):
     out += notes + [source, _air(s)]
     weight = {p["title"]: sim.wet(p, ctx["index"].get("_dens") or {}) for p in names}
     parts = sorted(([t, c, weight[t] * c] for t, c in count.items()), key=lambda x: -x[2])
-    return {"text": "\n".join(o for o in out if o), "view": view(got["name"], s, parts, goal, notes)}
+    layout = []
+    for i, item in enumerate(got["items"]):
+        p = item["p"]
+        resources = item.get("res") or p.get("res") or {}
+        layout.append({"id": i, "title": p.get("title", "Pièce sans nom"), "count": item.get("n", 1),
+                       "mass": round((sim.wet(p, ctx["index"].get("_dens") or {}, resources) + item.get("extra", 0)) * item.get("n", 1), 4),
+                       "side": bool(item.get("side")), "ign": item.get("ign"), "drop": item.get("drop"),
+                       "engine": bool(p.get("isp") or p.get("air") or p.get("engine_incomplete")),
+                       "command": bool(p.get("cmd")), "chute": bool(p.get("chute")),
+                       "resources": {str(k): round(float(v) * item.get("n", 1), 3) for k, v in resources.items()},
+                       "variant": bool(p.get("vary")), "unknown_engine": bool(p.get("engine_incomplete")),
+                       "air_breathing": bool(p.get("air"))})
+    data = view(got["name"], s, parts, goal, notes)
+    data["layout"] = layout
+    data["layout_kind"] = "attachment-order"
+    data["layout_notice"] = "Schéma d’inventaire selon l’ordre de parcours des attaches KSP. Les coordonnées géométriques exactes et les dimensions des pièces ne sont pas disponibles : les positions dessinées ne représentent pas un assemblage CAO."
+    return {"text": "\n".join(o for o in out if o), "view": data}
