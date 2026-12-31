@@ -615,7 +615,7 @@ app.post("/api/rp", async (req, res) => {
     if (team) reply = meeting.own(reply, p, people) || (after ? "" : presence.first(p) + " : Bien, monsieur le directeur.");
     if (mark && mark.unknown.length && !moves.in.length) reply += " Ah, pardon : je ne trouve personne de ce nom en poste.";
     // Mémoire durable du personnage : on enregistre la transcription (texte seul, sans les outils).
-    try { if (after) addLine(mem, reply); else remember(mem, character, messages, reply, team && here); } catch (e) {}
+    try { if (after) addLine(mem, reply); else remember(mem, character, routed ? [{ role: "user", content: userText }] : messages, reply, team && here); } catch (e) {}
     res.json({ reply, character: p.id, actions, moves: { out: moves.out, in: moves.in }, next: next.map(x => x.id) });
   } catch (e) { res.status(502).json({ error: e.network ? e.message : "appel API échoué : " + e.message, detail: e.detail }); }
 });
