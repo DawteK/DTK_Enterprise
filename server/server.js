@@ -465,13 +465,13 @@ app.post("/api/rp", async (req, res) => {
   // Études et plans : le même travail, demandé dans le bureau ou par un message. Rend le texte à lire, ou null si l'outil n'est pas de ceux-là.
   const show = [], drawn = [], act = (kind, label, ok, result) => registre.put({ kind, label, status: ok ? "done" : "failed", result });
   let visitor = null, presents = null;   // l'ingénieur à qui la demande est passée, et qui vient en parler
-  const study = async (t, who) => {
+  const study = async (t, who, allowReview = true) => {
     if (simulation.NAMES.includes(t.name)) {
       const r = await simulation.run(t.name, t.input, { game: mem });
       if (r.view) show.push(r.view);
       // Une analyse complète demandée à la secrétaire devient une vraie revue interservices.
       // Le calcul KSP reste la source commune ; les spécialistes interprètent chacun le même rapport.
-      if (p.id === "noemie" && !auto && /(analys|audit|bilan|diagnostic|vérifi|verifi|contrôle|controle)/i.test(userText) && r.text && !/calcul impossible|n'a pas abouti|aucune fusée au hangar/i.test(r.text)) {
+      if (allowReview && p.id === "noemie" && !auto && /(analys|audit|bilan|diagnostic|vérifi|verifi|contrôle|controle)/i.test(userText) && r.text && !/calcul impossible|n'a pas abouti|aucune fusée au hangar/i.test(r.text)) {
         const experts = [
           ["helene", "architecture système et cohérence globale : vérifie l'intégration de la fusée et les contradictions entre domaines"],
           ["dimitri", "propulsion : moteurs, poussée, ISP, ergols, alimentation, durée de combustion et limites moteur"],
@@ -515,7 +515,7 @@ app.post("/api/rp", async (req, res) => {
     const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : []), sys = roles.inject(to, now, people, info, mem) + roles.scale(now) + kspInject() + factsInject(mem) + journal.inject(mem, firm.said + " " + text) + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
     const alone = { head: sysFor(to, ctx, deep), system: sys, tools: own };
     let r = await callAPI(ask, alone);
-    if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to) || "Outil inconnu.") }))) }), alone);
+    if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to, false) || "Outil inconnu.") }))) }), alone);
     const answer = rp(unmark(textOf(r)));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
