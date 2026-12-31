@@ -153,7 +153,7 @@ const addSpent = c => { const u = rd(USAGE, {}); u[month()] = (u[month()] || 0) 
 app.get("/api/usage", (req, res) => res.json({ month: month(), spent: Math.round(spent() * 100) / 100, budget: +(process.env.MONTHLY_BUDGET || 50) }));
 // État de mise en route : chaque condition que le site affiche en checklist (passe au vert seule).
 app.get("/api/status", async (req, res) => {
-  await kspMod.refresh();
+  await kspMod.refresh(req.query.refresh === "1");
   const mod = kspMod.status();
   const tp = (process.env.TTS_PROVIDER || "none").toLowerCase();
   const tts = tp === "openai" ? !!process.env.OPENAI_API_KEY : (tp === "elevenlabs" ? !!process.env.ELEVENLABS_API_KEY : false);
