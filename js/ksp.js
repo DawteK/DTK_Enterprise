@@ -92,7 +92,7 @@
       countN(c.sats,"satellite","satellites")
     ].join(" · ");
     const fleetRows=c.vs.slice(0,5).map(v=>'<li><b>'+esc(v.name||"Vaisseau sans nom")+'</b><span>'+esc(sitFr(v.situation)||"Situation inconnue")+(v.body?" · "+esc(v.body):"")+'</span></li>').join("");
-    const fleetPreview='<section class="kspFleetPreview" aria-label="Résumé de la flotte">+'+
+    const fleetPreview='<section class="kspFleetPreview" aria-label="Résumé de la flotte">'+
       '<div class="kspSubHead"><div><b>Flotte de la carrière</b><span>'+esc(fleetSummary)+'</span></div><span>'+c.satsOrbit+' satellite(s) en orbite</span></div>'+
       (c.total?'<ul class="kspFleetRows">'+fleetRows+'</ul>'+(c.total>5?'<p class="kspTracked">Et '+(c.total-5)+' autres vaisseaux dans la carrière.</p>':""):'<p class="kspFleetEmpty">Aucun vaisseau enregistré pour le moment.</p>')+
       (c.tracked?'<p class="kspTracked">'+countN(c.tracked,"objet suivi hors flotte","objets suivis hors flotte")+' (débris, astéroïdes ou objets de mission).</p>':"")+
