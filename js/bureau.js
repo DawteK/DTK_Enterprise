@@ -389,7 +389,9 @@
       const tasks=Array.isArray(peopleCache.tasks[p.id])?peopleCache.tasks[p.id]:[];
       const department=p.dept||p.department||"Service non renseigné";
       const role=rpDisplayRole({id:p.id,r:p.role});
-      const status=p.visitor?"Intervenant extérieur":tasks.length?"Tâches en cours":"Aucune tâche attribuée";
+      const activity=(peopleCache.activity&&peopleCache.activity.employees||[]).find(x=>x.id===p.id);
+      const status=activity?activity.statusLabel:(p.visitor?"Intervenant extérieur":tasks.length?"Tâches attribuées":"Aucune tâche attribuée");
+      const location=activity&&activity.location?activity.location:"";
       const manager=p.boss&&seedById(p.boss);
       return `<article class="employeeCard">
         <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
@@ -397,6 +399,7 @@
           <span class="employeeTop"><b>${esc(rpDisplayName({id:p.id,n:p.name}))}</b><span class="employeeStatus ${tasks.length?"working":"available"}">${esc(status)}</span></span>
           <span class="employeeRole">${esc(role)}</span>
           <span class="employeeDept">${esc(department)}</span>
+          ${location?`<span class="employeeLocation">${esc(location)}</span>`:""}
           ${manager?`<span class="employeeMeta">Sous la responsabilité de ${esc(first(manager.name))}</span>`:""}
           ${tasks.length?`<span class="employeeTask" title="${esc(tasks.join("; "))}">${tasks.length} tâche${tasks.length>1?"s":""} en cours · ${esc(tasks[0])}${tasks.length>1?"…":""}</span>`:""}
           ${skills.length?`<span class="employeeSkills">${skills.map(x=>`<span title="${esc(x.name)} · ${x.xp} XP">${esc(x.name)} · Niv. ${x.level}</span>`).join("")}</span>`:`<span class="employeeMeta">Compétences à développer</span>`}
@@ -406,8 +409,9 @@
     };
     const sections=Object.entries(groups).sort(([a],[b])=>a.localeCompare(b,"fr")).filter(([,people])=>people.length).map(([name,people])=>
       `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
+    const activity=peopleCache.activity, counts=activity&&activity.counts||{};
     const content=head("Équipe & personnel",on?"Tes collègues en poste, leurs tâches et leur progression réelle.":"Tes collègues en poste et leur progression.")+
-      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p>Les tâches viennent du dossier partagé. Les niveaux reflètent les XP enregistrés par la formation et les collaborations : aucune progression n'est inventée entre deux conversations.</p></div>${sections}`;
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${counts.tache||0}</strong><span>en activité</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p><b>${esc(activity?activity.shiftLabel:"Situation indisponible")}</b><br>Horaires indicatifs : ${esc(activity?activity.schedule:"—")}. Les activités sont déduites des tâches confiées ; aucune tâche ni progression n’est créée automatiquement.</p></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p>Les tâches viennent du dossier partagé. Les niveaux reflètent les XP enregistrés par la formation et les collaborations : aucune progression n'est inventée entre deux conversations.</p></div>${sections}`;
     if(put($("people"),content)){
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
       $("people").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>window.openSkillTree&&window.openSkillTree(b.dataset.skills));
