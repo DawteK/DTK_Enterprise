@@ -425,6 +425,7 @@
   let crewPane="staff", selectedStaffId="noemie", selectedKerbalName="";
   let crewDirectory={game:"",ready:false,loading:false,skills:[],jobs:{},error:""};
   const crewTrait={Pilot:"Pilote",Engineer:"Ingénieur",Scientist:"Scientifique",Tourist:"Touriste"};
+  const crewLostLabel={Dead:"Décès en mission",Missing:"Disparition en mission"};
   function loadCrewDirectory(){
     const game=S.mem||"";
     if(crewDirectory.game===game&&(crewDirectory.ready||crewDirectory.loading)) return;
@@ -509,14 +510,14 @@
     }
     const staffView=`${stats}<div class="peopleWorkspace">${staffList}${profile}</div>`;
     const kerbalCard=k=>{
-      const state=LOST[k.state]||((k.state||"")==="Assigned"?"En mission":"Disponible");
+      const state=crewLostLabel[k.state]||((k.state||"")==="Assigned"?"En mission":"Disponible");
       return `<button class="kerbalCard" data-kerbal="${esc(k.name)}" aria-pressed="${k.name===selectedKerbalName}">
-        <span class="kerbalPortrait">${DTK_ART.helmet(k.trait,k.name)}</span><span class="kerbalBody"><b>${esc(k.name)}</b><span>${esc(crewTrait[k.trait]||k.trait||"Rôle inconnu")}</span><small class="${LOST[k.state]?"lost":k.state==="Assigned"?"away":"ready"}">${esc(state)}</small></span>
+        <span class="kerbalPortrait">${DTK_ART.helmet(k.trait,k.name)}</span><span class="kerbalBody"><b>${esc(k.name)}</b><span>${esc(crewTrait[k.trait]||k.trait||"Rôle inconnu")}</span><small class="${crewLostLabel[k.state]?"lost":k.state==="Assigned"?"away":"ready"}">${esc(state)}</small></span>
       </button>`;
     };
     let kerbalDetail="";
     if(selectedKerbal){
-      const state=LOST[selectedKerbal.state]||((selectedKerbal.state||"")==="Assigned"?"En mission":"Disponible");
+      const state=crewLostLabel[selectedKerbal.state]||((selectedKerbal.state||"")==="Assigned"?"En mission":"Disponible");
       kerbalDetail=`<aside class="personProfile kerbalProfile">
         <div class="profileIdentity"><span class="profilePortrait kerbalPortrait">${DTK_ART.helmet(selectedKerbal.trait,selectedKerbal.name)}</span><div><span class="profileEyebrow">ROSTER KSP</span><h3>${esc(selectedKerbal.name)}</h3><p>${esc(crewTrait[selectedKerbal.trait]||selectedKerbal.trait||"Rôle inconnu")}</p></div></div>
         <div class="profileFacts">
