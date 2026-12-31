@@ -6,7 +6,7 @@ test("horaires : semaine, pause déjeuner et week-end",()=>{
  assert.equal(activity.state(at(5,9)).code,"travail");
  assert.equal(activity.state(at(5,12,30)).code,"pause");
  assert.equal(activity.state(at(5,18)).code,"apres");
- assert.equal(activity.state(at(4,7)).code,"avant");
+ assert.equal(activity.state(at(6,7)).code,"avant");
  assert.equal(activity.state(at(10,10)).code,"repos");
  assert.equal(activity.state(at(4,10)).code,"repos");
 });
