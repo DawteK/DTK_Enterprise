@@ -571,6 +571,16 @@ app.get("/api/equipe/activites", (req, res) => {
   const tasks = Object.fromEntries(people.map(p => [p.id, equipe.work(req.query.game || "", p.id).map(x => x.text)]));
   res.json(activites.view(people, tasks));
 });
+app.get("/api/equipe/horaires", (req, res) => {
+  const people = staff().people.filter(p => p.status !== "fired" && !p.visitor);
+  res.json({ horaires: Object.fromEntries(people.map(p => [p.id, activites.schedule(p.id)])) });
+});
+app.post("/api/equipe/horaires", (req, res) => {
+  const b = req.body || {}, person = staff().people.find(p => p.id === b.id && p.status !== "fired" && !p.visitor);
+  if (!person) return res.status(404).json({ ok: false, error: "Employé introuvable ou non éligible." });
+  const result = activites.set(b.id, b.schedule);
+  res.status(result.ok ? 200 : 400).json(result);
+});
 app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 
