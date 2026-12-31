@@ -70,7 +70,7 @@ test("le pont refuse toute adresse du mod KSP qui n'est pas loopback", () => {
   });
   const remote = run("http://192.168.1.20:8900");
   assert.notEqual(remote.status, 0, "une adresse LAN ne doit jamais être contactée");
-  assert.match(remote.stderr, /KSP_MOD_URL refusée/);
+  assert.match(remote.stderr, /Adresse du mod refusée/);
   const https = run("https://127.0.0.1:8900");
   assert.notEqual(https.status, 0, "le protocole inattendu doit être refusé");
   const local = run("http://127.0.0.1:8900");
