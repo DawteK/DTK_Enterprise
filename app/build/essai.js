@@ -109,7 +109,10 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.locator('#nav button[data-view="mission"]').getAttribute("aria-current"), "page");
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.querySelector("#screenTitle").textContent === "Vue d'ensemble");
-    await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
+    await page.waitForFunction(() => document.querySelector(".stage").getBoundingClientRect().height > 200, null, { timeout: 10000 });
+    assert.equal(await page.isVisible("#kspLive .fig.main"), true, "les fonds KSP sont visibles dans le tableau de bord, pas seulement dans un panneau caché");
+    assert.match(await page.locator("#kspLive .fig.main").innerText(), /123.?456/, "la métrique fonds est affichée dans le HUD");
+    await page.waitForTimeout(500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
