@@ -397,21 +397,31 @@ app.post("/api/rp", async (req, res) => {
   if (!key) return res.status(400).json({ error: "clé Claude absente : ajoute-la dans les réglages" });
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
-  const recent = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
+  let recent = dialogue.history(messages); // les derniers échanges seulement : la mémoire durable reste complète côté serveur
   const userText = (recent.filter(m => m.role === "user").pop() || {}).content || "", auto = /^\s*\[/.test(userText);
   // Routage métier : Noémie ne répond pas à la place du spécialiste.
   if (character === "noemie" && !auto) {
-    const named = presence.find(userText, people).filter(id => id !== "noemie");
+    const named = [...new Set(presence.find(userText, people).filter(id => id !== "noemie"))];
     let target = named.length === 1 ? named[0] : null;
+    if (named.length > 1) {
+      const choices = named.slice(0, 4).map(id => presence.first(people.find(p => p.id === id)));
+      return res.json({ reply: "Tu souhaites que " + choices.join(" ou ") + " te réponde ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
+    }
     if (!named.length) {
-      const ranked = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal).map(x => ({ id: x.id, score: roles.about(x, presence.plain(userText)) })).filter(x => x.score > 0).sort((x, y) => y.score - x.score);
+      const ranked = people.filter(x => x.id !== "noemie" && !x.visitor && !x.kerbal && x.status !== "fired").map(x => ({ id: x.id, score: roles.about(x, presence.plain(userText)) })).filter(x => x.score > 0).sort((x, y) => y.score - x.score);
       if (ranked.length && (ranked.length === 1 || ranked[0].score > ranked[1].score)) target = ranked[0].id;
       else if (ranked.length > 1 && ranked[0].score === ranked[1].score) {
         const choices = ranked.filter(x => x.score === ranked[0].score).slice(0, 3).map(x => presence.first(people.find(p => p.id === x.id)));
         return res.json({ reply: "Pour te répondre correctement, tu souhaites parler à " + choices.join(" ou ") + " ?", character: "noemie", actions: [], moves: { out: [], in: [] }, next: [], clarification: true });
       }
     }
-    if (target) character = target;
+    if (target) {
+      character = target;
+      // Un employé ne reçoit jamais l'historique privé de Noémie : il retrouve le sien,
+      // puis entend la demande actuelle. Sa mémoire et son contexte restent individuels.
+      const own = store.getMemory(game || company, character);
+      recent = dialogue.history(own.concat([{ role: "user", content: userText }]));
+    }
   }
   const team = character === "reunion" ? meeting.pick(people, req.body.people, ctx) : null;
   if (team && team.length < 2) return res.status(400).json({ error: "il faut au moins deux personnes pour une réunion" });
