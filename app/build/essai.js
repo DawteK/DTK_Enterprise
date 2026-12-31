@@ -185,9 +185,17 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
     assert.match(await page.locator(".personProfile").innerText(), /125 XP/);
     assert.match(await page.locator(".personProfile").innerText(), /Suivi du programme de mission/);
+    await page.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll(".memberPortrait img,.profilePortrait img")];
+      return imgs.length >= 5 && imgs.every(img => img.complete && img.naturalWidth > 0 && getComputedStyle(img).objectFit === "cover");
+    });
+    assert.ok(await page.locator(".profilePortrait img").evaluate(img => img.naturalWidth > 0), "le portrait du dossier employé est chargé");
+
     await page.screenshot({ path: path.join(shots, "10-equipage-employes.png") });
     await page.click('[data-crew-tab="kerbals"]');
     await page.waitForFunction(() => document.querySelectorAll(".kerbalCard").length === 3);
+    await page.waitForFunction(() => [...document.querySelectorAll(".kerbalPortrait img")].length === 3 && [...document.querySelectorAll(".kerbalPortrait img")].every(img => img.complete && img.naturalWidth > 0));
+
     await page.click('[data-kerbal="Bob Kerman"]');
     await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
     assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
