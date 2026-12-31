@@ -70,7 +70,7 @@
       if(live.body) bits.push("autour de "+live.body);
       flight=`<div class="kspFlightHead"><div><span class="kspEyebrow">Vaisseau actif</span><b>${esc(name)}</b></div><span class="kspSituation">${esc(bits.join(" · "))}</span></div>`;
     }
-    const telemetry=live.available?[
+    const telemetry=live.available && live.situation?[
       metric("Altitude",live.altitude_m==null?"—":dec(live.altitude_m/1000,2)+" km"),
       metric("Vitesse",live.speed_ms==null?"—":dec(live.speed_ms,1)+" m/s"),
       metric("Apoapside",live.apoapsis_m==null?"—":dec(live.apoapsis_m/1000,2)+" km"),
@@ -83,7 +83,7 @@
     const active=d.vessel&&d.vessel.ok?d.vessel:null;
     const stages=active&&Array.isArray(active.stages)?active.stages:[];
     const stageHtml=stages.length?`<section class="kspStages" aria-label="Performances de chaque étage">
-      <div class="kspSubHead"><b>Performances par étage</b><span>Calculs natifs de KSP</span></div>
+      <div class="kspSubHead"><div><b>Performances par étage</b><span>${esc(active.name||"Vaisseau actif")}</span></div><span>Calculs natifs de KSP</span></div>
       <div class="kspStageList">${stages.map(s=>`<article class="kspStage">
         <b>Étage ${nfmt(s.stage)}</b>
         <span>Δv vide <strong>${dec(s.vac,0)} m/s</strong></span>
