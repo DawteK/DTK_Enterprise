@@ -158,6 +158,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
         mass_t: 12.3, thrust_kN: 250, met: 125, part_count: 20 };
       j.data.vessel = { ok: true, folder: j.data.save_name, scene: "flight", name: "Kerbal X", mass: 12.3,
         stages: [{ stage: 1, vac: 3200, asl: 2800, twr: 1.4, burn: 24 }] };
+      j.data.save.science = 98;
+      j.data.save.reputation = 117;
       j.data.save.crew = [
         { name: "Bill Kerman", trait: "Engineer", state: "Available", experienceLevel: 1, experience: 1 },
         { name: "Bob Kerman", trait: "Scientist", state: "Assigned", experienceLevel: 2, experience: 4 },
@@ -202,6 +204,16 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click('#card [data-a="close"]');
     console.log("✓ dossier équipage, compétences et roster KSP interactifs");
 
+    await page.click('#nav button[data-view="finances"]');
+    await page.waitForFunction(() => document.querySelectorAll("#money .financeMetric").length === 3);
+    const financeText = await page.locator("#money .financeOverview").innerText();
+    assert.match(financeText, /Fonds/);
+    assert.match(financeText, /Science/);
+    assert.match(financeText, /Réputation/);
+    assert.match(financeText, /123.?456/);
+    assert.match(financeText, /98/);
+    assert.match(financeText, /117/);
+    console.log("✓ fonds, science et réputation visibles ensemble dans Finances");
     // L'espace équipage affiche des dossiers, des tâches et les états réels du roster KSP.
     await page.click('#nav button[data-view="equipage"]');
     await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
