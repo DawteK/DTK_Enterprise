@@ -434,6 +434,7 @@
     else if(view==="finances") drawMoney(d,on);
     else if(view==="equipage") drawPeople(d,on);
   }
+  setInterval(()=>{ if(view==="equipage") drawPeople(kspData(),kspConnected()&&!!kspData()); },60000);
   window.DTK_BUREAU={simulation,showPlan,plan,open,close,refresh,seats,leave,speaking};
   wire(); $("nav").querySelector("button").setAttribute("aria-current","page");
 })();
