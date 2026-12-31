@@ -75,4 +75,6 @@ test("le pont refuse toute adresse du mod KSP qui n'est pas loopback", () => {
   assert.notEqual(https.status, 0, "le protocole inattendu doit être refusé");
   const local = run("http://127.0.0.1:8900");
   assert.equal(local.status, 0, local.stderr);
+  const ipv6 = run("http://[::1]:8900");
+  assert.equal(ipv6.status, 0, ipv6.stderr);
 });
