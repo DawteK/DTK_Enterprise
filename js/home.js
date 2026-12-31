@@ -160,18 +160,53 @@
   const adult=()=>{ try{ return localStorage.getItem("dtk_adulte")==="1"; }catch(e){ return true; } };
   function homeHtml(){
     const none=!(now.rows.length+now.loose.length), first=!window.DTK_GAMES.list().length;
-    const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Tes parties KSP, chacune avec son bureau. Choisis-en une pour entrer."}</p>`;
-    if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Relance DTK, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
-    if(!adult()) return head+window.DTK_MAJ.note()+`<section class="hm-field"><label>Réservé aux 18 ans et plus</label><p>Tes employés parlent en adultes : humour noir, rivalités, alcool, sujets graves. Cette question ne revient pas.</p><div class="hm-actions"><button class="ob-next" data-a="adulte">J'ai 18 ans ou plus</button></div></section>`;
+    const title=first?"Bienvenue dans DTK Enterprise":"Tes carrières spatiales";
+    const subtitle=first
+      ?"Ton centre de direction pour Kerbal Space Program. DTK suit tes carrières, ton équipe et les opérations de l'entreprise."
+      :"Chaque sauvegarde KSP peut avoir son propre bureau, son équipe et son historique.";
+    const intro=`<header class="startIntro">
+      <div class="startMark" aria-hidden="true">DTK</div>
+      <div class="startIntroText"><span class="startEyebrow">CENTRE DE DIRECTION · APPLICATION LOCALE</span><h1 class="hm-title">${title}</h1><p class="hm-sub">${subtitle}</p></div>
+      <span class="startVersion">DTK Enterprise</span>
+    </header>`;
+    if(!st) return intro+`<section class="startConnection" role="status">${st===null&&refreshed?'<b class="hm-err">Le programme DTK ne répond pas.</b><p>Relance DTK puis reviens ici. La page se met à jour automatiquement.</p>':'<span class="spin"></span><span>Vérification de ton installation…</span>'}</section>`;
+    if(!adult()) return intro+window.DTK_MAJ.note()+`<section class="hm-field startAdult"><label>Réservé aux 18 ans et plus</label><p>Tes employés parlent en adultes : humour noir, rivalités, alcool et sujets graves. Cette question ne revient pas.</p><div class="hm-actions"><button class="ob-next" data-a="adulte">J'ai 18 ans ou plus</button></div></section>`;
     const ready=!!st.anthropic;
-    return head+window.DTK_MAJ.note()+repNote()+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
-      `<div class="${none?"":"hm-cols"}"><div>`+(none?'<div class="hm-actions"><button class="ob-next" data-a="new">Créer ma première partie</button></div>':gamesHtml())+`</div>
-      <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
-      ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
-      ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
-      ${kspRow()}</ul>${ghHtml()}${window.DTK_MAJ.foot()}${window.DTK_RAPPORT.foot()}</div></div>`;
+    const statusBits=[
+      `<span class="startStatus ${ksp&&ksp.bridge?"ok":"pending"}">${ksp&&ksp.bridge?"Pont KSP détecté":"Pont KSP en attente"}</span>`,
+      `<span class="startStatus ${ready?"ok":"pending"}">${ready?"IA connectée":"IA à configurer"}</span>`
+    ].join("");
+    const careerContent=none
+      ?`<div class="startEmpty">
+          <span class="startEmptyIcon" aria-hidden="true">✦</span>
+          <h3>Aucune carrière à afficher</h3>
+          <p>Crée d'abord une carrière dans Kerbal Space Program. Elle apparaîtra ici automatiquement. Tu pourras ensuite créer son bureau DTK et constituer ton équipe.</p>
+          <button class="ob-next" data-a="new">Créer le bureau de ma première carrière</button>
+          ${ksp&&ksp.root?'<small>KSP est détecté : lance le jeu pour créer ou charger une carrière.</small>':'<small>Le chemin de KSP doit être configuré dans le panneau de préparation.</small>'}
+        </div>`
+      :gamesHtml();
+    return intro+window.DTK_MAJ.note()+repNote()+(notice?`<p class="hm-note startNotice" role="status">${h(notice)}</p>`:"")+
+      `<div class="startStatusLine">${statusBits}</div>
+      <div class="startGrid">
+        <section class="startCareers">
+          <div class="startPanelHead"><div><span class="startEyebrow">ESPACE DE TRAVAIL</span><h2>Mes carrières</h2><p>${none?"Les sauvegardes apparaîtront après le premier lancement de KSP.":"Choisis une sauvegarde pour reprendre ton entreprise."}</p></div>
+            <span class="startCount">${now.rows.length+now.loose.length} partie(s)</span></div>
+          ${careerContent}
+          ${!none?`<div class="startCareerFooter"><button class="hm-text" data-a="pick">Organiser les parties affichées</button><span>Masquer une partie ne supprime aucune donnée.</span></div>`:""}
+        </section>
+        <aside class="startSetup">
+          <div class="startPanelHead"><div><span class="startEyebrow">ÉTAT DU SYSTÈME</span><h2>Préparation</h2><p>Les services nécessaires à ton bureau.</p></div></div>
+          <ul class="hm-rows">
+            ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Configure Claude pour permettre à tes employés de répondre.",setBtn(ready?"Modifier":"Configurer"))}
+            ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"La conversation écrite fonctionne sans OpenAI. La voix et le micro nécessitent une clé.",setBtn(st.openai?"Modifier":"Configurer"))}
+            ${kspRow()}
+          </ul>
+          ${ghHtml()}
+          ${window.DTK_MAJ.foot()}
+          ${window.DTK_RAPPORT.foot()}
+        </aside>
+      </div>`;
   }
-
   /* ---- Réglages ---- */
   let setMsg={}, refreshed=false;
   function field(name,label,help,url,has){
