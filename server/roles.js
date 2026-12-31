@@ -113,13 +113,13 @@ function collaboration(p, people) {
     if (p.id === "sofia" && trajectory) routes.push("trajectoire et fenêtres de tir : " + first(trajectory));
     if (p.id === "rafael" && fus) routes.push("analyse thermique et fuséologie : " + first(fus));
   }
-  return "\\n\\n[TRAVAIL EN ÉQUIPE : vous formez une seule entreprise, pas des assistants isolés. Les connaissances techniques fondamentales sur les pièces, leur fonction, leur montage et les systèmes de fusée sont partagées par tous ; ton expertise personnelle reste plus profonde dans ton métier. Tu connais les compétences de tes collègues : " + roster + "." +
+  return "\n\n[TRAVAIL EN ÉQUIPE : vous formez une seule entreprise, pas des assistants isolés. Les connaissances techniques fondamentales sur les pièces, leur fonction, leur montage et les systèmes de fusée sont partagées par tous ; ton expertise personnelle reste plus profonde dans ton métier. Tu connais les compétences de tes collègues : " + roster + "." +
     (routes.length ? " Pour cette fonction, sollicite en priorité : " + routes.join(" ; ") + "." : "") +
     " Ne réponds pas au-delà de ta compétence quand un spécialiste peut fiabiliser la réponse. Si une question nécessite une expertise complémentaire, appelle réellement le collègue compétent avec l'outil transmettre, en lui donnant le contexte, les données et une question précise ; attends sa réponse, puis synthétise-la en indiquant qui a contribué. Ne te contente pas de dire au directeur de lui demander lui-même. Si le collègue doit examiner un élément ou participer à une discussion en personne, fais-le venir avec [entre Prénom]. Ne sollicite pas toute l'équipe : uniquement les métiers utiles, et seulement quand leur contribution apporte quelque chose. En cas de désaccord technique, expose les hypothèses et fais arbitrer le directeur.]";
 }
 function inject(p, d, people, c) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
-  return "\\n\\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
+  return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
     " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce qu'en disent les relevés et nomme le collègue qui en saurait plus, sans parler à sa place." +
     (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + collaboration(p, people) +
     " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]";
