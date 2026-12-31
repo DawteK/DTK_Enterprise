@@ -56,7 +56,7 @@ class ModInventoryTests(unittest.TestCase):
         self.manifest("ExampleMod", "ExampleMod.version", {"name": "Example Mod", "version": "1.0"})
         after = partsindex._manifest_signature(self.game_data, force=True)
         self.assertNotEqual(before, after)
-\n    def test_modulemanager_cache_is_reported_separately(self):
+    def test_modulemanager_cache_is_reported_separately(self):
         os.makedirs(os.path.join(self.game_data, "ModuleManager"))
         with open(os.path.join(self.game_data, "ModuleManager.ConfigCache"), "w", encoding="utf-8") as stream:
             stream.write("// test cache")
