@@ -1890,3 +1890,15 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
   #v-mission .missionSteps li{grid-template-columns:20px minmax(0,1fr)}
   #v-mission .missionSteps li>b{grid-column:2}
 }
+
+
+/* Portraits : DTK_ART.portrait/helmet renvoient des images, pas des SVG. */
+#v-equipage .memberPortrait img,
+#v-equipage .kerbalPortrait img,
+#v-equipage .profilePortrait img{
+  display:block;
+  width:100%;
+  height:100%;
+  object-fit:cover;
+  object-position:center 28%;
+}
