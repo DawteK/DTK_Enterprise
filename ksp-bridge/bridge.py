@@ -360,6 +360,14 @@ def build_state(cfg):
     index, rss = parts_index(cfg), questsmod.has_rss(ksp_root(cfg))
     read_craft = lambda p: craftmod.read_craft(p, index, rss)
     data = {"save_name": save_name, "calendar": kspfind.calendar(ksp_root(cfg), rss)}
+    mod_info = (index or {}).get("_mods") or {}
+    data["mods"] = list(mod_info.get("identified") or [])
+    data["mod_inventory"] = {
+        "official": list(mod_info.get("official") or []),
+        "identified_count": len(data["mods"]),
+        "modulemanager_cache": bool(mod_info.get("modulemanager_cache")),
+        "source": mod_info.get("source") or "inventaire des mods non disponible",
+    }
     texts = []
 
     # 1) Sauvegarde (programme complet)
