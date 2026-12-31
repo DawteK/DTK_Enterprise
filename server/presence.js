@@ -32,6 +32,7 @@ const LEAVE = new RegExp("\\b(" + [
   "va t en", "allez vous en", "va y tu peux", "filez?(?= |$)(?! moi| nous)", "laissez? nous(?! (voir|faire|le|la|les|un|une))", "laissez? moi(?= seule?\\b| tranquille| travailler|$)",
   "quittez? (la piece|la salle|la reunion|le bureau|mon bureau)", "retournez? (a|au|travailler|bosser)( ton| votre)?( poste| travail| bureau| atelier)?$",
   "(peux|pouvez|pourriez|pourrais|peut|peuvent|dois|devez|doit|doivent) (tu |vous )?(maintenant |tous |toutes )*" + GO + "(?! (sur|avec|du|d un|une|la fusee))",
+  "(tu |vous )+(peux|pouvez|pourrais|pourriez|dois|devez|peut|peuvent) (maintenant )*" + GO + "(?! (sur|avec|du|d un|une|la fusee))",
   "de " + GO, "(fais|faites|fait)( le| la| les)? (sortir|partir)", "raccompagn\\w*", "que \\w+( \\w+)? (sorte|parte|s en aille)", "vous etes libres?", "tu es libre"
 ].join("|") + ")");
 const ENTER = /\b((?<!\b(m|t|s|je) )(appell?e[rz]?|appeler)(?! (la|le|un|une) )|convoqu\w+|(fais|faites|faire)( le| la| les| moi)? (venir|entrer|monter)|(va|allez|aller) (me |nous )?chercher|amen\w+|ramen\w+|invit\w+|reuni(s|ssez|r)|rassembl\w+|(veux|voudrais|aimerais|souhaite) (voir|parler|une reunion)|de (venir|passer|nous rejoindre|me rejoindre|monter|entrer|revenir)|viens|venez|revien[st]|revenez|rejoins|rejoignez|entrez|organise\w* une reunion)\b/;
