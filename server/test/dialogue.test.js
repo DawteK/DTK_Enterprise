@@ -110,4 +110,21 @@ test("Hélène consulte le scientifique en fuséologie et Noémie coordonne les 
   assert.match(h, /connaissances techniques fondamentales sur les pièces.*partagées par tous/);
 });
 
+test("routage : Noémie passe les questions métier au bon employé et conserve le bon historique", async () => {
+  calls = []; ai = [say("Je vais laisser Dimitri vous répondre.")];
+  const named = await rp("noemie", [{ role: "user", content: "Dimitri, explique-moi le fonctionnement des moteurs." }]);
+  assert.equal(named.character, "dimitri");
+  assert.match(calls[0].system, /^Tu es Dimitri/);
+  assert.equal(named.reply, "Je vais laisser Dimitri vous répondre.");
+
+  calls = []; ai = [say("Pour la propulsion, je recommande le moteur adapté à la charge.")];
+  const inferred = await rp("noemie", [{ role: "user", content: "Quel moteur choisir ?" }]);
+  assert.equal(inferred.character, "dimitri");
+  assert.match(calls[0].system, /^Tu es Dimitri/);
+
+  calls = []; ai = [say("Bonjour, monsieur le directeur.")];
+  const general = await rp("noemie", [{ role: "user", content: "Bonjour Noémie." }]);
+  assert.equal(general.character, "noemie");
+  assert.match(calls[0].system, /^Tu es Noémie/);
+});
 test("une réponse refusée par Claude se dit clairement", async () => { ai = [{ stop_reason: "refusal", content: [] }]; assert.match((await rp("helene", talk)).error, /autrement/); });
