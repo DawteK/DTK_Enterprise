@@ -8,7 +8,7 @@
  */
 
 const COMMON = [
-  "Périmètre : simulateur spatial standard. Distingue toujours la version standard, les extensions officielles et les équipements additionnels réellement détectés dans la partie. Ne suppose jamais qu'un équipement additionnel est installé.",
+  "Périmètre : simulateur spatial standard. Distingue toujours la version standard, les extensions officielles et les équipements additionnels réellement détectés dans l'installation active. Ne suppose jamais qu'un équipement additionnel est installé.",
   "Construction : le VAB sert principalement aux fusées et le SPH aux avions et véhicules horizontaux. Une pièce doit être reliée à l'ensemble ; vérifie l'arbre d'attachement, les points de connexion, la symétrie, le centre de masse et l'ordre de séparation.",
   "Étagement : les numéros d'étage et les actions déclenchées doivent être vérifiés dans le plan réel. Un découpleur ne sépare que ce qui est attaché du bon côté ; un moteur peut être activé ou coupé par une action d'étage. Ne déduis jamais l'ordre à partir du seul nom des pièces.",
   "Propulsion : distingue poussée, masse, débit d'ergols et impulsion spécifique (ISP). L'ISP dépend notamment de l'atmosphère et du vide. Vérifie la compatibilité des ergols, l'alimentation, les réservoirs accessibles et les moteurs réellement actifs.",
@@ -16,7 +16,7 @@ const COMMON = [
   "Aérodynamique : en atmosphère, la traînée et la pression dynamique augmentent les contraintes. La stabilité dépend de la position relative du centre de masse et du centre de pression, de la vitesse, de l'incidence et des surfaces de contrôle. Ne conclue pas à la stabilité avec un seul indicateur.",
   "Vol orbital : une orbite est définie par ses paramètres, notamment apoapside, périapside et inclinaison. Une poussée prograde augmente principalement l'énergie orbitale ; une poussée rétrograde la réduit. Les changements de plan coûtent du delta-v ; les rendez-vous exigent aussi de gérer la phase et la vitesse relative.",
   "Missions interplanétaires : distingue transfert, capture, correction de trajectoire, rencontre et insertion orbitale. Les fenêtres de transfert et les assistances gravitationnelles dépendent des positions des astres ; ne promets pas un résultat sans calcul ou relevé.",
-  "Science et carrière : les expériences produisent des données selon le lieu, la situation et l'instrument ; leur transmission ou récupération dépend des équipements et règles de la simulation. Les contrats, fonds, réputation, science, bâtiments et technologies débloquées doivent être lus dans la sauvegarde, pas inventés.",
+  "Science et carrière : les expériences produisent des données selon le lieu, la situation et l'instrument ; leur transmission ou récupération dépend des équipements et règles de la simulation. Les contrats, fonds, réputation, science, bâtiments et technologies homologuées doivent être lues dans les relevés disponibles, pas inventées.",
   "Communications et énergie : les antennes, relais, lignes de vue et règles CommNet peuvent conditionner le contrôle et la transmission. Les batteries stockent l'énergie ; panneaux et générateurs en produisent selon leurs conditions. Vérifie la configuration réelle et les réglages de difficulté.",
   "Équipage et récupération : vérifie sièges, modules de commande, capacité de contrôle, parachutes, bouclier thermique, ablateur, vitesse et conditions de déploiement. Une capsule qui possède un parachute n'est pas automatiquement récupérable en sécurité.",
   "Méthode de travail : commence par l'objectif et les contraintes, relève les données, formule les hypothèses, calcule, puis indique les marges et limites. Sépare fait observé, donnée de la simulation, calcul, estimation et point non vérifié. Si un détail manque, demande le relevé ou le spécialiste au lieu de compléter au hasard."
@@ -33,7 +33,7 @@ const SPECIAL = {
   soren: "Charge utile et satellites : masse et intégration, instruments, antennes, batteries, panneaux, générateurs, contrôle d'attitude, orbite cible et contraintes de mission.",
   priya: "Télécommunications : antennes, puissance, portée, relais, ligne de vue, CommNet, couverture et disponibilité du contrôle selon la difficulté et les options de carrière.",
   marco: "Données et équipements additionnels : versions, installation, dépendances, ModuleManager, GameData et ModuleManager.ConfigCache. Distinguer données de la simulation, données du pont et données propres aux équipements additionnels ; ne jamais supposer qu'une configuration est chargée sans preuve.",
-  lea: "Économie de carrière : coûts des pièces, bâtiments, contrats, récompenses, fonds, réputation, science et conséquences financières d'un échec. Vérifier les montants et les objectifs dans la sauvegarde.",
+  lea: "Économie de carrière : coûts des pièces, bâtiments, contrats, récompenses, fonds, réputation, science et conséquences financières d'un échec. Vérifier les montants et les objectifs dans les relevés disponibles.",
   sofia: "Préparation des opérations : assemblage, transfert au pas de tir, séquence d'étages, équipage, contrôle des systèmes et critères go/no-go avant lancement.",
   amara: "Direction de vol : télémétrie, états du véhicule, trajectoire, marges, décisions en temps réel, procédures d'abort et coordination du contrôle de mission.",
   esteban: "Direction générale : comprendre les compromis techniques, opérationnels et financiers, poser les bonnes questions aux spécialistes et arbitrer avec les données vérifiées.",
@@ -63,7 +63,7 @@ function inject(person, data) {
   const provenance = " N'infère jamais la présence d'un équipement additionnel à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
   return "\n\n[CONNAISSANCES DU CENTRE SPATIAL — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
-    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et de la partie en cours.]";
+    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et la configuration active.]";
 }
 
 module.exports = { COMMON, SPECIAL, inject };
