@@ -81,9 +81,13 @@ class Etude(unittest.TestCase):
 
     def test_positions_ksp_transmises_a_l_inspection(self):
         """Les coordonnées et attaches de chaque instance restent disponibles pour la vue technique."""
-        raw = {"part": "mk1pod.v2_123", "pos": "1.25, 2.5, -3", "rot": "0, 0, 0, 1",
-               "link": "fuelTank_456", "attN": "top,fuelTank_456_0|0|0", "istg": "0"}
-        items, unknown = sim.craft_items([raw], self.index)
+        raw = [
+            {"part": "mk1pod.v2_123", "pos": "1.25, 2.5, -3", "rot": "0, 0, 0, 1",
+             "link": "fuelTank_456", "attN": "top,fuelTank_456_0|0|0", "istg": "0"},
+            {"part": "fuelTank_456", "pos": "1.25, 1.0, -3", "rot": "0, 0, 0, 1",
+             "link": "mk1pod.v2_123", "attN": "bottom,mk1pod.v2_123_0|0|0", "istg": "0"}
+        ]
+        items, unknown = sim.craft_items(raw, self.index)
         self.assertFalse(unknown)
         self.assertEqual(items[0]["position"], [1.25, 2.5, -3.0])
         self.assertEqual(items[0]["rotation"], [0.0, 0.0, 0.0, 1.0])
