@@ -413,7 +413,9 @@ app.post("/api/rp", async (req, res) => {
       return new RegExp("^\\s*" + first + "(?:\\s*[,!:]|\\s+)", "i").test(normalized);
     });
     let target = direct.length === 1 ? direct[0].id : null;
-    // Une consigne de présence reste une coordination de Noémie, même si elle nomme un collègue.\n    // Sinon « Rafael, vous pouvez sortir » est routé à Rafael seul : le serveur perd Noémie et Dimitri du contexte.\n    const coordination = /\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter|note|noter|rappelle|rappeler|ajoute|ajouter|retire|retirer|renvoie|renvoyer|licencie|licencier|engage|engager|embauche|embaucher|propose|proposer|valide|valider|annule|annuler|signe|signer|programme|programmer|ecris|ecrire|raye|rayer|sortir|sortez|sortie|quitter|quittez|quitte|quittent|raccompagner|raccompagnez)\b/i.test(normalized);
+    // Une consigne de présence reste une coordination de Noémie, même si elle nomme un collègue.
+    // Sinon « Rafael, vous pouvez sortir » est routé à Rafael seul : le serveur perd Noémie et Dimitri du contexte.
+    const coordination = /\b(appelle|appeler|demande|demander|transmets|transmettre|fais venir|faire venir|convoque|convoquer|dis a|dire a|va voir|contacte|contacter|note|noter|rappelle|rappeler|ajoute|ajouter|retire|retirer|renvoie|renvoyer|licencie|licencier|engage|engager|embauche|embaucher|propose|proposer|valide|valider|annule|annuler|signe|signer|programme|programmer|ecris|ecrire|raye|rayer|sortir|sortez|sortie|quitter|quittez|quitte|quittent|raccompagner|raccompagnez)\b/i.test(normalized);
     // Plusieurs prénoms ne sont ambigus que pour une demande de réponse directe.
     // Une coordination (« appelle Rafael et Dimitri ») reste à Noémie pour organiser leur arrivée.
     if (mentions.length > 1 && !coordination) {
