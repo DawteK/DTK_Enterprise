@@ -103,7 +103,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.locator("#sidebar").count(), 1, "navigation latérale présente");
     assert.equal(await page.locator("#workspace").count(), 1, "espace de travail central présent");
     assert.equal(await page.locator("#inspector").count(), 1, "panneau Noémie présent");
-    assert.equal(await page.locator("#nav button[data-view]").count(), 6, "six modules de travail exposés");
+    assert.equal(await page.locator("#nav button[data-view]").count(), 7, "sept modules de travail exposés");
     await until("le panneau Noémie est rendu", async () => await page.locator("#assistantPortrait img").count() === 1);
     await until("le statut, la carrière et les ressources KSP sont visibles dans l'en-tête", async () =>
       /123.?456/.test(await page.locator("#shellFunds").textContent()) &&
@@ -136,7 +136,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       ["fusees", "Véhicules"],
       ["equipage", "Personnel"],
       ["reseau", "Données et réseau"],
-      ["finances", "Finances"]
+      ["finances", "Finances"],
+      ["diagnostics", "Centre de diagnostic"]
     ];
     for (const [view, title] of moduleViews) {
       await page.click('#nav button[data-view="' + view + '"]');
@@ -144,6 +145,17 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       assert.ok(await page.locator("#v-" + view).isVisible(), "vue visible : " + view);
       await page.screenshot({ path: path.join(shots, "ui-" + view + ".png") });
     }
+    // Le centre de diagnostic doit être utilisable dans le vrai EXE, sans modifier la carrière synthétique.
+    await page.click('#nav button[data-view="diagnostics"]');
+    await page.click("#diagnosticRun");
+    await page.waitForFunction(() => {
+      const summary = document.getElementById("diagnosticSummary");
+      return summary && /contrôles terminés/.test(summary.textContent) && !document.getElementById("diagnosticRun").disabled;
+    }, null, { timeout: 30000 });
+    assert.equal(await page.locator('#diagnosticResults [data-check="api"][data-status="PASS"]').count(), 1, "API locale validée dans le centre de diagnostic");
+    assert.equal(await page.locator('#diagnosticResults [data-check="staff"][data-status="PASS"]').count(), 1, "registre du personnel validé dans le centre de diagnostic");
+    assert.ok(await page.locator('#diagnosticResults [data-status="PASS"]').count() >= 4, "plusieurs contrôles locaux doivent réussir");
+    await page.screenshot({ path: path.join(shots, "ui-diagnostics.png") });
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
