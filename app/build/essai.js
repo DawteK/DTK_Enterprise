@@ -114,9 +114,14 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("app")).getPropertyValue("--dtk-inspector-w").trim()), "410px");
     await page.click("#layoutToggle");
     await page.click('[data-toggle-panel="inspector"]');
-    assert.ok(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden")), "le panneau assistant peut être masqué");
+    assert.ok(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden")), "le panneau Noémie peut être masqué");
+    assert.equal(await page.locator("#inspector").isVisible(), false, "le panneau masqué ne reste pas visible hors de sa colonne");
+    await page.click('[data-toggle-panel="sidebar"]');
+    assert.equal(await page.locator("#sidebar").isVisible(), false, "la navigation peut être réellement masquée");
     await page.click("#layoutReset");
     assert.ok(!(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden"))), "la disposition peut être restaurée");
+    assert.equal(await page.locator("#inspector").isVisible(), true, "le panneau Noémie réapparaît après restauration");
+    assert.equal(await page.locator("#sidebar").isVisible(), true, "la navigation réapparaît après restauration");
     // Redimensionnement accessible au clavier : le séparateur modifie et mémorise la largeur.
     const initialSidebarWidth = await page.evaluate(() => parseInt(getComputedStyle(document.getElementById("app")).getPropertyValue("--dtk-sidebar-w"), 10));
     await page.locator('[data-resize="sidebar"]').focus();
