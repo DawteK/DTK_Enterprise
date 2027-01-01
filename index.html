@@ -99,7 +99,7 @@
     </div>
   </aside>
 
-  <div class="grid-resize" data-resize="sidebar" role="separator" aria-orientation="vertical" aria-label="Redimensionner la navigation"></div>
+  <div class="grid-resize" data-resize="sidebar" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Redimensionner la navigation" aria-valuemin="190" aria-valuemax="340" aria-valuenow="248"></div>
 
   <div class="workspace" id="workspace">
     <header class="topbar">
@@ -118,7 +118,7 @@
           <div class="resource-chip"><span>Science</span><b id="shellScience">—</b></div>
           <div class="resource-chip"><span>Réputation</span><b id="shellReputation">—</b></div>
         </div>
-        <button id="inspectorToggle" title="Afficher ou masquer le panneau assistant">Assistant</button>
+        <button id="inspectorToggle" aria-controls="inspector" aria-expanded="false" title="Afficher ou masquer le panneau Noémie">Noémie</button>
         <div class="layout-control">
           <button id="layoutToggle" aria-expanded="false" aria-controls="layoutMenu">Disposition</button>
           <div class="layout-menu" id="layoutMenu" hidden>
@@ -179,11 +179,13 @@
 </main>
   </div>
 
-  <div class="grid-resize" data-resize="inspector" role="separator" aria-orientation="vertical" aria-label="Redimensionner le panneau assistant"></div>
+  <div class="grid-resize" data-resize="inspector" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Redimensionner le panneau Noémie" aria-valuemin="260" aria-valuemax="480" aria-valuenow="326"></div>
 
-  <aside class="inspector" id="inspector" aria-label="Assistant et activité">
+  <button class="inspector-backdrop" id="inspectorBackdrop" type="button" aria-label="Fermer le panneau Noémie"></button>
+
+  <aside class="inspector" id="inspector" aria-label="Noémie et activité de l’entreprise">
     <div class="inspector-heading">
-      <div><div class="eyebrow">Direction générale</div><h2>Présence et activité</h2></div>
+      <div><div class="eyebrow">Direction générale</div><h2>Votre bras droit</h2></div>
     </div>
 
     <section class="assistant-card" aria-label="Noémie, bras droit">
