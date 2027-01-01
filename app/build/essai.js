@@ -180,6 +180,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     // La vue Équipage doit être un outil de gestion, pas une galerie de portraits.
     await page.click('#nav button[data-view="equipage"]');
     await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
+    // La sélection du dernier employé consulté est conservée : revenir explicitement à Noémie avant de vérifier son dossier.
+    await page.click('[data-staff="noemie"]');
     await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Coordination des opérations"));
     assert.equal(await page.locator("#screenTitle").innerText(), "Équipage et personnel");
     assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
