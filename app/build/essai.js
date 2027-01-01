@@ -177,6 +177,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click('#nav button[data-view="knowledge"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Connaissances KSP");
     assert.ok(await page.locator("#v-knowledge").isVisible(), "le registre technique dispose de son propre module");
+    await page.waitForFunction(() => /Registre chargé/.test(document.getElementById("knowledgeNotice")?.textContent || ""),
+      null, { timeout: 15000 });
 
     // Le vrai EXE doit permettre de proposer, approuver et conserver un fait technique.
     await page.locator("#knowledgeStatement").fill("Dans le profil synthétique de test, un fait n'est partagé qu'après validation explicite.");
