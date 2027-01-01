@@ -1,0 +1,160 @@
+"use strict";
+
+/**
+ * Référentiel organisationnel DTK.
+ * - staff.json reste la source de vérité des personnes.
+ * - boss est l'identifiant stable du responsable hiérarchique.
+ * - orgRole décrit une fonction transverse sans créer de lien hiérarchique.
+ * - toute mutation est validée puis écrite atomiquement.
+ */
+const fs = require("node:fs");
+const path = require("node:path");
+
+const DEFAULT_FILE = path.join(__dirname, "staff.json");
+const MUTABLE_FIELDS = new Set(["boss", "dept", "role", "status", "skills", "orgRole"]);
+
+function readRegistry(file = DEFAULT_FILE) {
+  let data;
+  try { data = JSON.parse(fs.readFileSync(file, "utf8")); }
+  catch (error) {
+    if (error.code === "ENOENT") return { company: "DTK Enterprise", people: [] };
+    throw new Error("Registre du personnel illisible : " + error.message);
+  }
+  if (!data || !Array.isArray(data.people)) throw new Error("Format du registre invalide : people doit être un tableau.");
+  return data;
+}
+
+function validateRegistry(registry) {
+  const errors = [];
+  const people = Array.isArray(registry && registry.people) ? registry.people : [];
+  const byId = new Map();
+
+  for (const person of people) {
+    if (!person || typeof person !== "object") { errors.push("Une fiche employé est invalide."); continue; }
+    if (typeof person.id !== "string" || !/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(person.id)) {
+      errors.push("Identifiant employé invalide : " + String(person.id));
+      continue;
+    }
+    if (byId.has(person.id)) errors.push("Identifiant employé dupliqué : " + person.id);
+    else byId.set(person.id, person);
+    if (!String(person.name || "").trim()) errors.push("Nom manquant pour " + person.id + ".");
+    if (!String(person.dept || "").trim()) errors.push("Département manquant pour " + person.id + ".");
+    if (!["active", "fired", "inactive", "leave"].includes(person.status)) {
+      errors.push("Statut invalide pour " + person.id + ".");
+    }
+  }
+
+  for (const person of people) {
+    if (!person || !person.id || !person.boss) continue;
+    if (person.boss === person.id) errors.push(person.id + " ne peut pas être son propre responsable.");
+    const boss = byId.get(person.boss);
+    if (!boss) errors.push("Responsable inconnu " + person.boss + " pour " + person.id + ".");
+    else if (boss.status !== "active") errors.push("Le responsable " + boss.id + " de " + person.id + " n'est pas actif.");
+  }
+
+  // Détection des cycles dans chaque chaîne hiérarchique.
+  for (const person of people) {
+    const seen = new Set();
+    let cursor = person;
+    while (cursor && cursor.boss) {
+      if (seen.has(cursor.id)) {
+        errors.push("Cycle hiérarchique détecté depuis " + person.id + ".");
+        break;
+      }
+      seen.add(cursor.id);
+      cursor = byId.get(cursor.boss);
+    }
+  }
+
+  // Un responsable ne peut pas être désactivé tant que des subordonnés actifs lui sont rattachés.
+  for (const person of people) {
+    if (person && person.status !== "active") {
+      const reports = people.filter(p => p && p.status === "active" && p.boss === person.id);
+      if (reports.length) errors.push(person.id + " a encore des subordonnés actifs : " + reports.map(p => p.id).join(", ") + ".");
+    }
+  }
+  return { valid: errors.length === 0, errors, people: byId };
+}
+
+function snapshot(registry) {
+  const people = registry.people;
+  const byId = new Map(people.map(p => [p.id, p]));
+  const active = people.filter(p => p.status === "active");
+  const departments = new Map();
+  for (const person of active) {
+    const key = person.dept || "À affecter";
+    if (!departments.has(key)) departments.set(key, []);
+    departments.get(key).push(person);
+  }
+  const members = active.map(person => ({
+    ...person,
+    manager: person.boss ? (byId.get(person.boss) || null) : null,
+    directReports: active.filter(candidate => candidate.boss === person.id).map(candidate => candidate.id)
+  }));
+  const director = active.find(p => p.id === "esteban") || null;
+  const liaison = active.find(p => p.orgRole === "executive_liaison") || active.find(p => p.id === "noemie") || null;
+  return {
+    company: registry.company || "DTK Enterprise",
+    updated: registry.updated || null,
+    counts: {
+      active: active.length,
+      inactive: people.length - active.length,
+      departments: departments.size,
+      unassigned: active.filter(p => p.id !== "esteban" && !p.boss).length
+    },
+    director: director && director.id,
+    liaison: liaison && liaison.id,
+    departments: Array.from(departments, ([name, staff]) => ({
+      name,
+      headcount: staff.length,
+      managerIds: staff.filter(p => active.some(candidate => candidate.boss === p.id)).map(p => p.id),
+      employeeIds: staff.map(p => p.id)
+    })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
+    people: members,
+    validation: validateRegistry(registry)
+  };
+}
+
+function writeAtomic(file, data) {
+  const dir = path.dirname(file);
+  const temp = path.join(dir, "." + path.basename(file) + "." + process.pid + "." + Date.now() + ".tmp");
+  const fd = fs.openSync(temp, "wx", 0o600);
+  try {
+    fs.writeFileSync(fd, JSON.stringify(data, null, 2) + "\n", "utf8");
+    fs.fsyncSync(fd);
+  } finally { fs.closeSync(fd); }
+  try { fs.renameSync(temp, file); }
+  catch (error) { try { fs.unlinkSync(temp); } catch (_) {} throw error; }
+}
+
+function updatePerson(id, patch, file = DEFAULT_FILE) {
+  if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(String(id || ""))) {
+    return { ok: false, status: 400, errors: ["Identifiant employé invalide."] };
+  }
+  if (!patch || typeof patch !== "object" || Array.isArray(patch)) {
+    return { ok: false, status: 400, errors: ["Corps de requête invalide."] };
+  }
+  const forbidden = Object.keys(patch).filter(key => !MUTABLE_FIELDS.has(key));
+  if (forbidden.length) return { ok: false, status: 400, errors: ["Champs non modifiables : " + forbidden.join(", ") + "."] };
+
+  const registry = readRegistry(file);
+  const index = registry.people.findIndex(person => person.id === id);
+  if (index < 0) return { ok: false, status: 404, errors: ["Employé introuvable : " + id + "."] };
+  const previous = registry.people[index];
+  const candidate = { ...previous, ...patch };
+  if (candidate.id === "esteban" && candidate.status !== "active") {
+    return { ok: false, status: 409, errors: ["Le directeur général ne peut pas être désactivé par cette route."] };
+  }
+  if (patch.skills && (!Array.isArray(patch.skills) || patch.skills.some(skill => typeof skill !== "string"))) {
+    return { ok: false, status: 400, errors: ["skills doit être un tableau de chaînes."] };
+  }
+  if (patch.boss === "") delete candidate.boss;
+  registry.people[index] = candidate;
+  const checked = validateRegistry(registry);
+  if (!checked.valid) return { ok: false, status: 409, errors: checked.errors };
+  registry.updated = new Date().toISOString().slice(0, 10);
+  writeAtomic(file, registry);
+  return { ok: true, person: candidate, registry };
+}
+
+module.exports = { readRegistry, validateRegistry, snapshot, updatePerson };
