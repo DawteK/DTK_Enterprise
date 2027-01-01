@@ -11,7 +11,7 @@ const base = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "staff.json")
 test("le registre initial possède des responsables valides et aucune boucle", () => {
   const result = organisation.validate(base.people);
   assert.equal(result.valid, true, result.errors.join("\n"));
-  assert.equal(base.people.filter(p => p.status === "active").length, 5);
+  assert.equal(base.people.filter(p => p.status === "active").length, 14);
 });
 
 test("Noémie est rattachée au directeur mais n'est jamais responsable hiérarchique", () => {
@@ -59,6 +59,6 @@ test("les Kerbals et les visiteurs ne deviennent pas des employés de l'organigr
     { id: "notaire", name: "Notaire", role: "Notaire", dept: "Extérieur", status: "active", visitor: true }
   ]);
   const view = organisation.snapshot(people);
-  assert.equal(view.counts.active, 5);
+  assert.equal(view.counts.active, 14);
   assert.equal(view.people.some(p => p.id === "jeb" || p.id === "notaire"), false);
 });
