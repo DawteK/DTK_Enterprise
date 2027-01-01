@@ -153,6 +153,14 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       return summary && /contrôles terminés/.test(summary.textContent) && !document.getElementById("diagnosticRun").disabled;
     }, null, { timeout: 30000 });
     assert.equal(await page.locator('#diagnosticResults [data-check="api"][data-status="PASS"]').count(), 1, "API locale validée dans le centre de diagnostic");
+    const kspDiagnosticSnapshot = await page.evaluate(async () => {
+      const response = await fetch("/api/diagnostics/ksp", { cache: "no-store" });
+      if (!response.ok) throw new Error("API diagnostic KSP HTTP " + response.status);
+      return response.json();
+    });
+    assert.equal(kspDiagnosticSnapshot.testMode, true, "l'API diagnostic détecte le mode de test isolé");
+    assert.equal(kspDiagnosticSnapshot.bridgeConnected, true, "l'API diagnostic détecte le pont Python synthétique");
+    assert.ok(!JSON.stringify(kspDiagnosticSnapshot).includes(ksp), "le rapport technique ne révèle pas le chemin de l'installation KSP");
     assert.equal(await page.locator('#diagnosticResults [data-check="staff"][data-status="PASS"]').count(), 1, "registre du personnel validé dans le centre de diagnostic");
     assert.ok(await page.locator('#diagnosticResults [data-status="PASS"]').count() >= 4, "plusieurs contrôles locaux doivent réussir");
     await page.screenshot({ path: path.join(shots, "ui-diagnostics.png") });
