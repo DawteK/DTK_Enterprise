@@ -164,7 +164,7 @@
 
   if (refresh) refresh.addEventListener("click", load);
   document.addEventListener("click", function (event) {
-    const trigger = event.target && event.target.closest && event.target.closest('#nav [data-view="diagnostics"]');
+    const trigger = event.target && event.target.closest && event.target.closest('#nav [data-view="knowledge"]');
     if (trigger) window.setTimeout(load, 180);
   });
   window.DTK_refreshKnowledge = load;
