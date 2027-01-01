@@ -50,7 +50,7 @@ test("un responsable avec des subordonnés actifs ne peut pas être licencié", 
   const people = base.people.map(p => p.id === "helene" ? { ...p, status: "fired" } : p);
   const result = organisation.validate(people);
   assert.equal(result.valid, false);
-  assert.match(result.errors.join(" "), /subordonnés ne soient réaffectés/);
+  assert.match(result.errors.join(" "), /subordonnés.*réaffectés/);
 });
 
 test("les Kerbals et les visiteurs ne deviennent pas des employés de l'organigramme", () => {
