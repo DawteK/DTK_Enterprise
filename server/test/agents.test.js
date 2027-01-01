@@ -72,4 +72,5 @@ test("adjoint sous un responsable, équipe au complet, refus et départ", async 
   ai = [use("proposer_depart", { prenom: "Hélène" }), say("Confirmez-vous ?")]; await rp("noemie", "Renvoie Hélène"); assert.match(JSON.stringify((await (await fetch(base + "/api/equipe")).json()).action), /4 tâche\(s\) à redonner/);
   j = await rp("noemie", "Oui"); assert.equal(j.actions[0].name, "depart"); crew = crew.filter(x => x !== "helene");
   await rp("noemie", "Bonjour"); assert.match(calls[0].system, /Sans titulaire, à redonner : .*laissé par Hélène/);
+  const org = await (await fetch(base + "/api/org")).json(); assert.equal(org.people.find(x => x.id === "dimitri").boss, "esteban");
 });
