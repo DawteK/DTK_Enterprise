@@ -97,24 +97,32 @@ test("recrutements, rôles et rattachements restent indépendants entre deux car
   assert.equal((await staff("career-B")).people.some(person => person.id === "hireA"), false);
 });
 
-test("entrée dans une autre partie fusionne les statuts sans écraser les fiches complètes", async () => {
+test("entrée dans une autre partie synchronise le statut sans écraser les fiches du serveur", async () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "staff.json"), "utf8"));
+  const heleneSeed = seed.people.find(person => person.id === "helene");
   await json("/api/game/enter", {
     method: "POST", headers: { "Content-Type": "application/json" },
     body: JSON.stringify({
       game: "career-B", mem: "career-B", save: "Carrière B",
       people: [
-        { id: "esteban", name: "Esteban", status: "active" },
-        { id: "hireB", name: "Recrue B actualisée", role: "Responsable B", status: "active" }
+        { id: "esteban", name: "Nom obsolète", role: "Poste obsolète", dept: "Ancien", status: "active" },
+        { id: "helene", name: "Hélène obsolète", role: "Fausse directrice", dept: "Ancien service", status: "active" },
+        { id: "hireB", name: "Recrue B obsolète", role: "Poste obsolète", dept: "Ancien service", status: "active", personality: "Fausse personnalité", boss: "esteban" },
+        { id: "ghost", name: "Employé fantôme", role: "Inconnu", status: "active" }
       ]
     })
   });
 
   const current = await json("/api/staff");
   const personB = current.people.find(person => person.id === "hireB");
-  assert.equal(personB.name, "Recrue B actualisée");
-  assert.equal(personB.role, "Responsable B");
-  assert.equal(personB.personality, "Curieuse", "la migration d'état ne supprime pas la personnalité de la fiche");
-  assert.equal(personB.boss, "dimitri", "la migration d'état ne supprime pas le responsable de la fiche");
+  const helene = current.people.find(person => person.id === "helene");
+  assert.equal(personB.name, "Recrue B", "l'ancienne page ne remplace pas le nom de la fiche recrutée");
+  assert.equal(personB.role, "Ingénieur B", "l'ancienne page ne remplace pas le poste de la fiche recrutée");
+  assert.equal(personB.personality, "Curieuse", "la personnalité est conservée");
+  assert.equal(personB.boss, "dimitri", "le rattachement est conservé");
+  assert.equal(helene.name, heleneSeed.name, "le nom de la fiche de départ est conservé");
+  assert.equal(helene.role, heleneSeed.role, "le poste de la fiche de départ est conservé");
+  assert.equal(current.people.some(person => person.id === "ghost"), false, "un identifiant inconnu n'est pas ajouté au registre");
 
   const other = (await staff("career-A")).people.find(person => person.id === "hireA");
   assert.equal(other.name, "Recrue A");
