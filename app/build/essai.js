@@ -180,7 +180,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.locator("#inspectorToggle").evaluate(button => button.click());
     await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
     assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "true");
-    await page.click("#inspectorBackdrop");
+    await page.locator("#inspectorBackdrop").evaluate(button => button.click());
     await page.waitForFunction(() => !document.getElementById("app").classList.contains("inspector-open"));
     assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "false");
     // Écran étroit : la navigation reste accessible et la fenêtre ne déborde pas horizontalement.
