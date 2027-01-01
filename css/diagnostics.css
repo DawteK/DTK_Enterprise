@@ -11,6 +11,7 @@
 .diagnostic-actions button:disabled{opacity:.45;cursor:not-allowed}
 .diagnostic-summary{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap;padding:11px 13px;border:1px solid #35444a;border-radius:7px;background:#1d292e;color:#d6dfdc;font-size:11px;font-weight:650}
 .diagnostic-summary[data-state="FAIL"]{border-color:#674743;color:#e2a59c}
+.diagnostic-summary[data-state="PARTIAL"]{border-color:#65563e;color:#dfc18f}
 .diagnostic-summary[data-state="PASS"]{border-color:#3c5b4d;color:#b7d1c1}
 .diagnostic-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;min-width:0}
 .diagnostic-result{display:grid;gap:7px;min-width:0;padding:11px 12px;border:1px solid #35434a;border-radius:7px;background:#1d282d}
