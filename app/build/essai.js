@@ -105,8 +105,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.locator("#inspector").count(), 1, "panneau Noémie présent");
     assert.equal(await page.locator("#nav button[data-view]").count(), 6, "six modules de travail exposés");
     await until("le panneau Noémie est rendu", async () => await page.locator("#assistantPortrait img").count() === 1);
-    await until("le statut et les ressources KSP sont visibles dans l'en-tête", async () =>
+    await until("le statut, la carrière et les ressources KSP sont visibles dans l'en-tête", async () =>
       /123.?456/.test(await page.locator("#shellFunds").textContent()) &&
+      (await page.locator("#shellCareer").textContent()).trim().length > 0 &&
       await page.locator("#kspStatusPill").getAttribute("data-state") !== "offline");
     await page.click("#layoutToggle");
     await page.click('[data-layout="analysis"]');
@@ -162,6 +163,11 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     if (await page.evaluate(() => window.matchMedia("(max-width: 1100px)").matches)) {
       await page.click("#inspectorToggle");
       await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
+      assert.ok(await page.evaluate(() => {
+        const status = document.getElementById("kspStatusPill").getBoundingClientRect();
+        const panel = document.getElementById("inspector").getBoundingClientRect();
+        return status.bottom <= panel.top + 1;
+      }), "le tiroir Noémie ne masque pas le bandeau KSP");
     }
     // Qui est assis, où (milieu, en part de la largeur), et le portrait est-il celui de la bonne personne ?
     const places = () => page.evaluate(() => [...document.querySelectorAll("#seats .seat")].map(s => { const i = s.querySelector("image"), b = i.getBoundingClientRect(); return { id: s.dataset.id, move: /enter|leaving|rise/.test(s.getAttribute("class")), img: i.getAttribute("href"), x: (b.left + b.width / 2) / innerWidth, h: b.height / innerHeight, bas: b.bottom / innerHeight }; }));
