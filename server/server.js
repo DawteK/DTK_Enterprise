@@ -704,7 +704,11 @@ app.post("/api/equipe/horaires", (req, res) => {
   const result = activites.set(b.id, b.schedule);
   res.status(result.ok ? 200 : 400).json(result);
 });
-app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
+app.post("/api/equipe/confirm", (req, res) => {
+  const body = req.body || {}, actor = staff().people.find(person => person.id === String(body.actor || "") && person.status === "active");
+  if (!organisation.can(actor, "hr:approve")) return res.status(403).json({ ok: false, msg: "Seul le directeur peut approuver une décision RH." });
+  res.json(Object.assign(equipe.confirm(body.id || "?", "bouton"), { action: equipe.status() }));
+});
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 
 // L'univers : ambiance, histoire en cours, et ce que la conversation a fait naître.
