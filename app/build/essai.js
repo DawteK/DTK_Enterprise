@@ -189,7 +189,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), "pas de débordement horizontal de la fenêtre");
     await page.setViewportSize({ width: 1440, height: 900 });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
-    await page.locator("#menuBtn").evaluate(button => button.click());
+    await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById("menuBtn")?.scrollIntoView({ block: "center" }); });
+    await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
     await page.keyboard.press("Tab");
