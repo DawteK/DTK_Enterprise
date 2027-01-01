@@ -94,6 +94,22 @@ test("les textes, preuves et catégories invalides sont refusés", () => {
   assert.equal(knowledge.list("career-g").length, 0);
 });
 
+test("les faits validés survivent au rechargement du module et du registre", () => {
+  const result = proposal("career-restart", {
+    statement: "La pièce de test conserve son état après un redémarrage du registre.",
+    source: "Fichier de configuration de test durable"
+  });
+  knowledge.decide("career-restart", result.item.id, "validate", "Direction");
+
+  const modulePath = require.resolve("../connaissances");
+  delete require.cache[modulePath];
+  knowledge = require("../connaissances");
+  const afterRestart = knowledge.verified("career-restart");
+  assert.equal(afterRestart.length, 1);
+  assert.match(afterRestart[0].statement, /après un redémarrage/);
+  assert.match(knowledge.inject("career-restart"), /registre technique KSP/i);
+});
+
 test("un registre corrompu n'est jamais écrasé par une base vide", () => {
   const file = knowledge.filePath();
   fs.writeFileSync(file, "{broken-json", "utf8");
