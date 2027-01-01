@@ -21,6 +21,33 @@ before(async () => {
 });
 after(async () => { if (srv.exitCode === null && !srv.signalCode) srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); if (childLog) console.error("[DTK server child output]\\n" + childLog); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
+test("un spécialiste peut proposer automatiquement un fait sourcé sans l'approuver lui-même", async () => {
+  const fact = "La pièce FACT-PROPOSAL-7 présente un débit nominal de 2.75 unités par seconde.";
+  ai = [
+    use("proposer_connaissance", {
+      statement: fact,
+      category: "propulsion",
+      sourceType: "calcul",
+      source: "Rapport de banc synthétique FACT-PROPOSAL-7"
+    }),
+    say("J'ai soumis ce constat à la direction pour validation.")
+  ];
+  const result = await rp("dimitri", "Consigne le fait mesuré dans le registre.", { game: "knowledge-agent-proposal" });
+  assert.match(result.reply, /soumis ce constat/i);
+  assert.ok(calls[0].tools.some(tool => tool.name === "proposer_connaissance"),
+    "les spécialistes doivent recevoir l'outil de proposition");
+  const record = await (await fetch(base + "/api/knowledge?game=knowledge-agent-proposal")).json();
+  assert.equal(record.stats.pending, 1);
+  assert.equal(record.stats.verified, 0);
+  assert.equal(record.items[0].proposedBy, "Dimitri Rohan");
+  assert.equal(record.items[0].status, "pending");
+
+  ai = [say("Cette proposition attend encore la validation de la direction.")];
+  await rp("dimitri", "Qu'en est-il de ce fait ?", { game: "knowledge-agent-proposal" });
+  assert.doesNotMatch(calls[0].system, /FACT-PROPOSAL-7/,
+    "le spécialiste ne doit pas connaître une proposition non approuvée");
+});
+
 test("connaissances KSP : proposition, validation humaine, partage dans la carrière et persistance", async () => {
   const fact = "Le moteur LV-909 utilise du propergol liquide et un oxydant dans la configuration KSP testée.";
   const proposed = await post("/api/knowledge/proposals", {
