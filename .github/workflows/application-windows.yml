@@ -5,7 +5,7 @@
 name: Application Windows
 on:
   push:
-    branches: [claude/application-windows, fix/ci-keyboard-and-durable-writes, feat/employee-presence-profiles, fix/employee-interlocutor-routing, feat/industrial-ui-refinement, feat/in-app-diagnostic-center, feat/per-career-personnel]
+    branches: [claude/application-windows, fix/ci-keyboard-and-durable-writes, feat/employee-presence-profiles, fix/employee-interlocutor-routing, feat/industrial-ui-refinement, feat/in-app-diagnostic-center, feat/per-career-personnel, feat/durable-ksp-knowledge]
   pull_request:
     branches: [claude/application-windows, test/electron-builder-27-minimatch, fix/employee-interlocutor-routing, feat/complete-interface-rework]
   workflow_dispatch:
@@ -36,7 +36,9 @@ jobs:
           node --check js/console.js
           node --check js/diagnostics.js
           node --check js/org-chart.js
+          node --check js/knowledge.js
           node --check server/server.js
+          node --check server/connaissances.js
           python -c "import ast, pathlib; [ast.parse(pathlib.Path(p).read_text(encoding='utf-8')) for p in ('ksp-bridge/bridge.py', 'ksp-bridge/etude.py', 'ksp-bridge/simulateur.py')]; print('Syntaxe Python du pont et de l’étude valide.')"
       - name: Vérifier la syntaxe du contrôle KSP réel
         shell: pwsh
