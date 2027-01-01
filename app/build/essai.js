@@ -103,7 +103,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.locator("#sidebar").count(), 1, "navigation latérale présente");
     assert.equal(await page.locator("#workspace").count(), 1, "espace de travail central présent");
     assert.equal(await page.locator("#inspector").count(), 1, "panneau Noémie présent");
-    assert.equal(await page.locator("#nav button[data-view]").count(), 7, "sept modules de travail exposés");
+    assert.equal(await page.locator("#nav button[data-view]").count(), 8, "huit modules de travail exposés");
     await until("le panneau Noémie est rendu", async () => await page.locator("#assistantPortrait img").count() === 1);
     await until("le statut, la carrière et les ressources KSP sont visibles dans l'en-tête", async () =>
       /123.?456/.test(await page.locator("#shellFunds").textContent()) &&
@@ -137,7 +137,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       ["equipage", "Personnel"],
       ["reseau", "Données et réseau"],
       ["finances", "Finances"],
-      ["diagnostics", "Centre de diagnostic"]
+      ["diagnostics", "Centre de diagnostic"],
+      ["knowledge", "Connaissances KSP"]
     ];
     for (const [view, title] of moduleViews) {
       await page.click('#nav button[data-view="' + view + '"]');
