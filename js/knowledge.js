@@ -128,6 +128,7 @@
       busy = false;
       submit.disabled = false;
       submit.textContent = "Proposer une connaissance";
+      if (refresh) refresh.disabled = false;
     }
   });
 
@@ -157,6 +158,7 @@
       button.disabled = false;
     } finally {
       busy = false;
+      if (refresh) refresh.disabled = false;
     }
   });
 
