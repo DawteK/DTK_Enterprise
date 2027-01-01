@@ -249,7 +249,7 @@ const SEED_STAFF=[
   {id:"noemie",name:"Noémie Carron",role:"Direction du secrétariat",dept:"Direction",boss:"esteban",orgRole:"executive_liaison",start:true},
   {id:"helene",name:"Hélène Vasseur",role:"Directrice technique (CTO)",dept:"Technique",boss:"esteban",orgRole:"department_head",start:true},
   {id:"dimitri",name:"Dimitri Rohan",role:"Chef propulsion",dept:"Propulsion",boss:"helene",orgRole:"team_lead",start:true},
-  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",boss:"esteban",orgRole:"team_lead",start:true},
+  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",boss:"sofia",orgRole:"team_lead",start:true},
   {id:"clara",name:"Clara Nieminen",role:"Cheffe structures & lanceurs",dept:"Structures",boss:"helene",orgRole:"team_lead"},
   {id:"lea",name:"Léa Morel",role:"Directrice financière",dept:"Finance",boss:"esteban",orgRole:"department_head"},
   {id:"sofia",name:"Sofia Marchetti",role:"Directrice des opérations de lancement",dept:"Opérations",boss:"esteban",orgRole:"department_head"},
