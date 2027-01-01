@@ -180,7 +180,8 @@ app.post("/api/competences/train", (req, res) => {
   } catch (error) { res.status(500).json({ ok: false, error: "personnel indisponible" }); }
 });
 
-// // ---- Mise en route (clés, GitHub) et choix de la partie ----
+
+// ---- Mise en route (clés, GitHub) et choix de la partie ----
 app.post("/api/setup/key", async (req, res) => res.json(await setup.setKey((req.body || {}).name, (req.body || {}).key)));
 app.post("/api/github/start", async (req, res) => res.json(await setup.githubStart()));
 app.post("/api/github/poll", async (req, res) => res.json(await setup.githubPoll()));
