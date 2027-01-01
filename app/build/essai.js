@@ -170,7 +170,38 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(kspDiagnosticSnapshot.bridgeConnected, true, "l'API diagnostic détecte le pont Python synthétique");
     assert.ok(Object.values(kspDiagnosticSnapshot).every(value => typeof value === "boolean" || value === null), "l'API KSP n'expose que des indicateurs, jamais de chemin ni de nom de sauvegarde");
     assert.equal(await page.locator('#diagnosticResults [data-check="staff"][data-status="PASS"]').count(), 1, "registre du personnel validé dans le centre de diagnostic");
-    assert.ok(await page.locator('#diagnosticResults [data-status="PASS"]').count() >= 4, "plusieurs contrôles locaux doivent réussir");
+    assert.equal(await page.locator('#diagnosticResults [data-check="knowledge"][data-status="PASS"]').count(), 1, "registre durable des connaissances validé");
+    assert.ok(await page.locator('#diagnosticResults [data-status="PASS"]').count() >= 5, "plusieurs contrôles locaux doivent réussir");
+
+    // Le vrai EXE doit permettre de proposer, approuver et conserver un fait technique.
+    await page.locator("#knowledgeStatement").fill("Dans le profil synthétique de test, un fait n'est partagé qu'après validation explicite.");
+    await page.locator("#knowledgeCategory").selectOption("general");
+    await page.locator("#knowledgeSourceType").selectOption("essai");
+    await page.locator("#knowledgeSource").fill("app/build/essai.js — scénario d'acceptation synthétique");
+    await page.locator("#knowledgeSubmit").click();
+    await page.waitForFunction(() =>
+      document.querySelector('#knowledgeList .knowledge-item[data-status="pending"]') !== null,
+      null, { timeout: 15000 });
+    const pendingKnowledge = page.locator('#knowledgeList .knowledge-item[data-status="pending"]').first();
+    const knowledgeId = await pendingKnowledge.getAttribute("data-item-id");
+    assert.ok(knowledgeId, "l'interface expose l'identifiant de la proposition");
+    await pendingKnowledge.locator('button[data-decision="validate"]').click();
+    await page.waitForFunction(() =>
+      document.querySelector('#knowledgeList .knowledge-item[data-status="verified"]') !== null,
+      null, { timeout: 15000 });
+    const verifiedKnowledge = await page.evaluate(async () => {
+      const response = await fetch("/api/knowledge", { cache: "no-store" });
+      if (!response.ok) throw new Error("API connaissance HTTP " + response.status);
+      return response.json();
+    });
+    assert.equal(verifiedKnowledge.stats.verified, 1, "le fait validé est durablement conservé");
+    assert.equal(verifiedKnowledge.items.find(item => item.id === knowledgeId).status, "verified");
+    const isolatedKnowledge = await page.evaluate(async () => {
+      const response = await fetch("/api/knowledge?game=diagnostic-other-career", { cache: "no-store" });
+      if (!response.ok) throw new Error("API carrière isolée HTTP " + response.status);
+      return response.json();
+    });
+    assert.equal(isolatedKnowledge.items.length, 0, "le fait synthétique n'apparaît pas dans une autre carrière");
     await page.screenshot({ path: path.join(shots, "ui-diagnostics.png") });
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
