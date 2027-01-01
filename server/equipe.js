@@ -51,7 +51,7 @@ function hire(e, i) {
   if (e.all.concat(e.people).some(x => plain(first(x)) === plain(prenom))) return "Pas proposé : quelqu'un s'appelle déjà " + prenom + ". Choisis un autre prénom et rappelle l'outil.";
   const base = Object.keys(roles.BASES).find(k => roles.BASES[k] === i.proche_de), requestedBoss = e.people.find(x => first(x) === i.responsable), same = base && e.people.find(x => x.id === base || x.base === base);
   const boss = requestedBoss || e.all.find(x => x.id === "esteban" && x.status !== "fired");
-  if (same && !boss) return "Pas proposé : " + first(same) + " s'occupe déjà de ce domaine (" + roles.domain(same) + "), avec " + work(e.game, same.id).length + " tâche(s) en cours. Dis-le au directeur. S'il veut quand même du renfort, propose un adjoint avec « responsable » : " + first(same) + ".";
+  if (same && !requestedBoss) return "Pas proposé : " + first(same) + " s'occupe déjà de ce domaine (" + roles.domain(same) + "), avec " + work(e.game, same.id).length + " tâche(s) en cours. Dis-le au directeur. S'il veut quand même du renfort, propose un adjoint avec « responsable » : " + first(same) + ".";
   const genre = i.genre === "h" ? "h" : "f", hired = e.people.filter(x => x.recruit);
   const fiche = { id: "rec" + Date.now().toString(36), recruit: true, status: "active", name: (prenom + " " + short(i.nom, 30)).trim(), genre, age: Math.min(75, Math.max(20, parseInt(i.age, 10) || 34)), role: metier, dept: boss ? boss.dept || metier : metier,
     base: base || "", domaine, methode: short(i.methode, 300), personality: short(i.caractere, 160), past: short(i.parcours, 200), boss: boss ? boss.id : "",
