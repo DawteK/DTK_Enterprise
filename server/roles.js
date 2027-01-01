@@ -128,6 +128,6 @@ function inject(p, d, people, c, game) {
   return "\n\n[TON MÉTIER ici : " + domain(p) + "." + (f ? " Ce qu'en disent les relevés : " + f + "." : " Tu n'as reçu aucun relevé pour ton service en ce moment : dis-le si on te demande un chiffre.") +
     " Ta façon de raisonner : " + craft(p) + ". C'est ce métier qui guide ton avis ; ta vie privée reste en arrière-plan. Hors de ton domaine, réponds avec ce qu'en disent les relevés et nomme le collègue qui en saurait plus, sans parler à sa place." +
     (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + progress + collaboration(p, people) +
-    " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]" + kspSavoirs.inject(p, d);
+    " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]" + kspSavoirs.inject(p, d, game);
 }
 module.exports = { inject, facts, domain, craft, about, scale, BASES };
