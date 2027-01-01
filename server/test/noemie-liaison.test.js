@@ -28,3 +28,25 @@ test("Noémie does not invent a contact when the staff register is empty", () =>
   assert.match(brief, /registre des responsables indisponible/);
   assert.match(brief, /ne devine pas/);
 });
+test("Noémie ne présente jamais un spécialiste indirect comme responsable rattaché à la direction", () => {
+  const brief = roles.coordinationBrief([
+    { id: "esteban", name: "Esteban", role: "Directeur général", status: "active" },
+    { id: "noemie", name: "Noémie", role: "Assistante de direction", boss: "esteban", status: "active" },
+    { id: "dimitri", name: "Dimitri Rohan", role: "Chef propulsion", dept: "Propulsion", boss: "helene", status: "active" },
+    { id: "helene", name: "Hélène Vasseur", role: "Directrice technique", dept: "Technique", boss: "esteban", status: "fired" },
+    { id: "sofia", name: "Sofia Marchetti", role: "Directrice des opérations", dept: "Opérations", boss: "esteban", status: "active" }
+  ]);
+  assert.match(brief, /Sofia Marchetti/);
+  assert.doesNotMatch(brief, /Dimitri Rohan/);
+  assert.doesNotMatch(brief, /Hélène Vasseur/);
+});
+
+test("Noémie signale l’absence de responsables directs au lieu de promouvoir implicitement tous les employés", () => {
+  const brief = roles.coordinationBrief([
+    { id: "esteban", name: "Esteban", status: "active" },
+    { id: "noemie", name: "Noémie", boss: "esteban", status: "active" },
+    { id: "dimitri", name: "Dimitri Rohan", role: "Chef propulsion", boss: "helene", status: "active" }
+  ]);
+  assert.match(brief, /registre des responsables indisponible/);
+  assert.doesNotMatch(brief, /Dimitri Rohan/);
+});
