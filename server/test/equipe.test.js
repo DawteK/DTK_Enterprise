@@ -4,7 +4,7 @@ const { test, before, after } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http"), fs = require("node:fs"), os = require("node:os"), path = require("node:path");
 const { spawn } = require("node:child_process");
-const presence = require("../presence"), speech = require("../speech"), roles = require("../roles");
+const presence = require("../presence"), speech = require("../speech"), roles = require("../roles"), equipe = require("../equipe");
 
 const P = [["noemie", "Noémie Carron"], ["helene", "Hélène Vasseur"], ["dimitri", "Dimitri Rohan"], ["rafael", "Rafael Ortega"], ["clara", "Clara Nieminen"], ["sofia", "Sofia Marchetti"]].map(([id, name]) => ({ id, name }));
 const go = (t, here) => { const m = presence.intent(t, here, P); return [m.out.join(), m.in.join()]; };
@@ -59,6 +59,45 @@ test("métiers : chacun lit SES données, à l'échelle de la partie, et ne supp
   assert.match(roles.facts({ id: "recX", dept: "Satellites" }, d), /Sat/);
   assert.equal(roles.facts({ id: "dimitri" }, null), "");
   assert.match(roles.scale(d), /140 km/); assert.match(roles.scale({ atelier: { rss: false } }), /3 400/); assert.match(roles.scale(null), /pas encore reçues/);
+});
+
+test("hiérarchie initiale : chaque employé actif dépend de la direction, sans cycle", () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "staff.json"), "utf8"));
+  const active = seed.people.filter(person => person.status === "active");
+  const byId = new Map(active.map(person => [person.id, person]));
+  assert.equal(active.length, 14, "quatorze profils initiaux sont actifs");
+  assert.ok(byId.has("esteban") && !byId.get("esteban").boss, "Esteban est la racine de l'organigramme");
+  function reachesDirector(person, visited = new Set()) {
+    if (person.id === "esteban") return !person.boss;
+    if (!person.boss || visited.has(person.id)) return false;
+    const manager = byId.get(person.boss);
+    if (!manager) return false;
+    const next = new Set(visited);
+    next.add(person.id);
+    return reachesDirector(manager, next);
+  }
+  for (const person of active) {
+    assert.ok(reachesDirector(person), person.id + " doit être rattaché à Esteban sans cycle");
+  }
+});
+
+test("recrutement : sans responsable choisi, la nouvelle recrue dépend de la direction", () => {
+  const director = { id: "esteban", name: "Esteban (DawteK)", role: "Directeur général", dept: "Direction", status: "active" };
+  let saved = null;
+  const context = {
+    game: "test-hierarchy", people: [director], all: [director], cap: 17,
+    man: false, save: fiche => { saved = Object.assign({}, fiche); }
+  };
+  const result = equipe.run("proposer_embauche", {
+    prenom: "Hugo", nom: "Keller", metier: "Technicien essais", proche_de: "aucun",
+    domaine: "Instrumentation des bancs d'essai", raison: "Renfort des essais"
+  }, context);
+  assert.match(result.msg, /sous la responsabilité de Esteban/);
+  const proposal = equipe.status();
+  assert.ok(proposal && proposal.status === "pending", "une proposition d'embauche est créée");
+  assert.equal(proposal.fiche.boss, "esteban");
+  assert.ok(equipe.confirm(proposal.id, "bouton").ok, "l'embauche est confirmable");
+  assert.equal(saved.boss, "esteban", "le rattachement est persistant dans la fiche enregistrée");
 });
 
 let fake, dir, srv, base, ai = [], calls = [];
