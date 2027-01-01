@@ -173,6 +173,10 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.equal(await page.locator('#diagnosticResults [data-check="staff"][data-status="PASS"]').count(), 1, "registre du personnel validé dans le centre de diagnostic");
     assert.equal(await page.locator('#diagnosticResults [data-check="knowledge"][data-status="PASS"]').count(), 1, "registre durable des connaissances validé");
     assert.ok(await page.locator('#diagnosticResults [data-status="PASS"]').count() >= 5, "plusieurs contrôles locaux doivent réussir");
+    await page.screenshot({ path: path.join(shots, "ui-diagnostics.png") });
+    await page.click('#nav button[data-view="knowledge"]');
+    await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Connaissances KSP");
+    assert.ok(await page.locator("#v-knowledge").isVisible(), "le registre technique dispose de son propre module");
 
     // Le vrai EXE doit permettre de proposer, approuver et conserver un fait technique.
     await page.locator("#knowledgeStatement").fill("Dans le profil synthétique de test, un fait n'est partagé qu'après validation explicite.");
@@ -203,7 +207,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       return response.json();
     });
     assert.equal(isolatedKnowledge.items.length, 0, "le fait synthétique n'apparaît pas dans une autre carrière");
-    await page.screenshot({ path: path.join(shots, "ui-diagnostics.png") });
+    await page.screenshot({ path: path.join(shots, "ui-knowledge.png") });
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
