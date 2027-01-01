@@ -7,7 +7,7 @@ on:
   push:
     branches: [claude/application-windows, fix/ci-keyboard-and-durable-writes, feat/employee-presence-profiles, fix/employee-interlocutor-routing, feat/industrial-ui-refinement]
   pull_request:
-    branches: [claude/application-windows, test/electron-builder-27-minimatch]
+    branches: [claude/application-windows, test/electron-builder-27-minimatch, fix/employee-interlocutor-routing]
   workflow_dispatch:
 permissions:
   contents: read
