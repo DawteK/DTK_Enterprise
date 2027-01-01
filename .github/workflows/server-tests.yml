@@ -1,0 +1,41 @@
+name: DTK server tests
+
+on:
+  push:
+    branches:
+      - feat/global-org-chart-foundation
+    paths:
+      - "server/**"
+      - ".github/workflows/server-tests.yml"
+  pull_request:
+    branches:
+      - main
+    paths:
+      - "server/**"
+      - ".github/workflows/server-tests.yml"
+
+permissions:
+  contents: read
+
+jobs:
+  server-tests:
+    name: Node.js tests and syntax checks
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Configure Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install server dependencies
+        working-directory: server
+        run: npm install --no-audit --no-fund
+      - name: Run regression tests
+        working-directory: server
+        run: npm test
+      - name: Check server JavaScript syntax
+        working-directory: server
+        run: |
+          node --check server.js
+          node --check org.js
