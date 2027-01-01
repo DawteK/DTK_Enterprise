@@ -45,6 +45,8 @@
     app.style.setProperty("--dtk-inspector-handle", state.inspectorVisible ? "5px" : "0px");
     app.classList.toggle("sidebar-hidden", !state.sidebarVisible);
     app.classList.toggle("inspector-hidden", !state.inspectorVisible);
+    if (!state.inspectorVisible) app.classList.remove("inspector-open");
+    updateResizeHandles();
     updateLayoutControls();
   }
   function updateLayoutControls() {
@@ -60,6 +62,32 @@
     const menu = document.getElementById("layoutMenu");
     const toggle = document.getElementById("layoutToggle");
     if (toggle) toggle.setAttribute("aria-expanded", String(!!(menu && !menu.hidden)));
+    updateInspectorButton();
+    updateResizeHandles();
+  }
+  function updateInspectorButton() {
+    const button = document.getElementById("inspectorToggle");
+    const backdrop = document.getElementById("inspectorBackdrop");
+    const drawerMode = window.matchMedia("(max-width: 1100px)").matches;
+    const open = drawerMode ? app.classList.contains("inspector-open") && state.inspectorVisible : state.inspectorVisible;
+    if (button) {
+      button.setAttribute("aria-expanded", String(open));
+      button.setAttribute("aria-label", open ? "Masquer le panneau Noémie" : "Afficher le panneau Noémie");
+      button.textContent = open && drawerMode ? "Fermer Noémie" : "Noémie";
+    }
+    if (backdrop) backdrop.setAttribute("aria-hidden", String(!open || !drawerMode));
+  }
+  function updateResizeHandles() {
+    const sidebar = document.querySelector('[data-resize="sidebar"]');
+    const inspector = document.querySelector('[data-resize="inspector"]');
+    if (sidebar) {
+      sidebar.setAttribute("aria-valuenow", String(state.sidebarWidth));
+      sidebar.setAttribute("aria-disabled", String(!state.sidebarVisible || window.matchMedia("(max-width: 820px)").matches));
+    }
+    if (inspector) {
+      inspector.setAttribute("aria-valuenow", String(state.inspectorWidth));
+      inspector.setAttribute("aria-disabled", String(!state.inspectorVisible || window.matchMedia("(max-width: 1100px)").matches));
+    }
   }
   function setPreset(name) {
     if (!PRESETS[name]) return;
@@ -113,6 +141,17 @@
   /* Redimensionnement des panneaux latéraux. Les largeurs sont mémorisées localement. */
   function bindResize(handle, side) {
     if (!handle) return;
+    handle.addEventListener("keydown", event => {
+      const direction = event.key === "ArrowRight" ? 1 : event.key === "ArrowLeft" ? -1 : 0;
+      if (!direction || handle.getAttribute("aria-disabled") === "true") return;
+      event.preventDefault();
+      const step = event.shiftKey ? 32 : 12;
+      if (side === "sidebar") state.sidebarWidth = clamp(state.sidebarWidth + direction * step, 190, 340);
+      else state.inspectorWidth = clamp(state.inspectorWidth - direction * step, 260, 480);
+      state.preset = "custom";
+      apply();
+      save();
+    });
     handle.addEventListener("pointerdown", event => {
       if (event.button !== 0) return;
       event.preventDefault();
@@ -125,6 +164,7 @@
         if (side === "sidebar") state.sidebarWidth = clamp(startWidth + delta, 190, 340);
         else state.inspectorWidth = clamp(startWidth - delta, 260, 480);
         state.preset = "custom";
+        updateResizeHandles();
         if (!resizeFrame) resizeFrame = requestAnimationFrame(() => {
           resizeFrame = 0; apply();
         });
@@ -145,16 +185,31 @@
   bindResize(document.querySelector('[data-resize="inspector"]'), "inspector");
 
   const inspectorToggle = document.getElementById("inspectorToggle");
+  const inspectorBackdrop = document.getElementById("inspectorBackdrop");
+  function closeInspectorDrawer() {
+    app.classList.remove("inspector-open");
+    updateInspectorButton();
+    if (inspectorToggle) inspectorToggle.focus();
+  }
   if (inspectorToggle) {
     inspectorToggle.addEventListener("click", () => {
       if (window.matchMedia("(max-width: 1100px)").matches) {
         if (!state.inspectorVisible) { state.inspectorVisible = true; apply(); save(); }
         app.classList.toggle("inspector-open");
+        updateInspectorButton();
       } else {
         togglePanel("inspector");
       }
     });
   }
+  if (inspectorBackdrop) inspectorBackdrop.addEventListener("click", closeInspectorDrawer);
+  window.addEventListener("resize", () => { updateInspectorButton(); updateResizeHandles(); });
+  document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && app.classList.contains("inspector-open")) {
+      event.preventDefault();
+      closeInspectorDrawer();
+    }
+  });
 
   const PAGE = {
     bureau: ["Tableau de bord", "Vue d'ensemble de la carrière et de l'entreprise"],
@@ -212,9 +267,11 @@
       if (node) node.textContent = connected ? fmt(value, suffix) : "—";
     });
     const career = document.getElementById("shellCareer");
+    const careerChip = document.getElementById("careerChip");
     if (career) {
-      const name = data.save_name || data.saveName || (typeof saveData.name === "string" ? saveData.name : "");
-      career.textContent = connected ? (name ? String(name) : "Carrière active") : "Aucune carrière active";
+      const name = data.save_name || data.saveName || saveData.name || saveData.title || "";
+      career.textContent = connected ? (name ? String(name) : "Carrière active — nom indisponible") : "Aucune carrière active";
+      if (careerChip) careerChip.dataset.state = connected ? "active" : "offline";
     }
   }
 
@@ -274,5 +331,5 @@
   updateKsp();
   updatePortrait();
   updateActivity();
-  window.setInterval(updateKsp, 1500);
+  window.setInterval(updateKsp, 2500);
 })();
