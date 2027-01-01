@@ -102,6 +102,37 @@ test("recrutement : sans responsable choisi, la nouvelle recrue dépend de la di
   assert.equal(saved.boss, "esteban", "le rattachement est persistant dans la fiche enregistrée");
 });
 
+test("départ d'un responsable : ses collaborateurs sont réaffectés dans la même écriture", () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "staff.json"), "utf8"));
+  const director = seed.people.find(person => person.id === "esteban");
+  const manager = seed.people.find(person => person.id === "helene");
+  let saved = null;
+  const context = {
+    game: "test-hierarchy", people: [director, manager], all: seed.people,
+    cap: 17, man: false,
+    save: changes => { saved = Array.isArray(changes) ? changes : [changes]; return true; }
+  };
+  const result = equipe.run("proposer_depart", { prenom: "Hélène", raison: "Test de transfert hiérarchique" }, context);
+  assert.match(result.msg, /personne\(s\) seront rattachées à Esteban/);
+  const proposal = equipe.status();
+  assert.ok(proposal && proposal.status === "pending", "une proposition de départ est créée");
+  assert.ok(equipe.confirm(proposal.id, "bouton").ok, "la proposition peut être validée");
+  assert.ok(Array.isArray(saved), "les modifications sont enregistrées dans un seul lot");
+  const updates = new Map(saved.map(person => [person.id, person]));
+  assert.equal(updates.get("helene").status, "fired");
+  for (const id of ["dimitri", "clara", "soren", "priya", "marco"]) {
+    assert.equal(updates.get(id).boss, "esteban", id + " est réaffecté à la direction");
+  }
+});
+
+test("le directeur général fondateur ne peut pas être supprimé", () => {
+  const seed = JSON.parse(fs.readFileSync(path.join(__dirname, "..", "staff.json"), "utf8"));
+  const director = seed.people.find(person => person.id === "esteban");
+  const context = { game: "test-hierarchy", people: [director], all: seed.people, cap: 17, man: false, save: () => true };
+  const result = equipe.run("proposer_depart", { prenom: "Esteban" }, context);
+  assert.match(result.msg, /directeur général fondateur ne peut pas être retiré/);
+});
+
 let fake, dir, srv, base, ai = [], calls = [];
 const post = async (p, b) => { const r = await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) }); return r.status === 204 ? 204 : r.json(); };
 const say = t => ({ stop_reason: "end_turn", content: [{ type: "text", text: t }] });
