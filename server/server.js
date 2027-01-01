@@ -106,38 +106,81 @@ require("./maj").routes(app);
 modInstall.start(() => setup.saves().root);
 lancement.start(() => setup.saves().root);
 
-// ---- Personnel (base de données) ----
-// staff.json = fiches de départ (dépôt) ; staff.local.json = ce que la partie en cours y change.
-function staff() {
-  const db = rd(STAFF, { people: [] }), local = rd(STAFF_LOCAL, {});
+// ---- Personnel (base par partie) ----
+// staff.json contient les profils de départ ; staff.local.json contient les modifications
+// réparties par identifiant de partie (S.mem), sans mélanger les carrières KSP.
+function personnelGameKey(game) {
+  const choice = setup.choice();
+  const key = String(game || choice.mem || choice.game || "__default__").trim();
+  return (key || "__default__").slice(0, 180);
+}
+function readStaffLocal(migrationGame) {
+  if (!fs.existsSync(STAFF_LOCAL)) return { version: 2, games: {} };
+  let raw;
+  try { raw = JSON.parse(fs.readFileSync(STAFF_LOCAL, "utf8")); }
+  catch (error) { throw new Error("Le fichier local du personnel est illisible ; il n'a pas été remplacé."); }
+  if (raw && raw.version === 2 && raw.games && typeof raw.games === "object" && !Array.isArray(raw.games)) return raw;
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) throw new Error("Le format du personnel local est invalide ; aucune donnée n'a été remplacée.");
+
+  // Migration unique de l'ancien format global : rattacher son contenu à la partie active
+  // et conserver une copie exacte avant toute réécriture.
+  const legacy = raw, ids = Object.keys(legacy), migrated = { version: 2, games: {} };
+  if (ids.length) {
+    const backup = STAFF_LOCAL + ".legacy.bak.json";
+    if (!fs.existsSync(backup)) fs.copyFileSync(STAFF_LOCAL, backup);
+    migrated.games[personnelGameKey(migrationGame)] = legacy;
+    migrated.migratedLegacyAt = new Date().toISOString();
+  }
+  if (!wr(STAFF_LOCAL, migrated)) throw new Error("La migration du personnel local a échoué ; la sauvegarde historique est conservée.");
+  return migrated;
+}
+function staff(game) {
+  const key = personnelGameKey(game), db = rd(STAFF, { people: [] }), localDb = readStaffLocal(key);
+  const local = localDb.games[key] || {};
   const people = db.people.map(p => Object.assign({}, p, local[p.id]));
   for (const id of Object.keys(local)) if (!db.people.some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
   return { people };
 }
-function saveStaff(input) {
+function saveStaff(input, game) {
   const changes = Array.isArray(input) ? input : [input];
   if (!changes.length || changes.some(f => !f || typeof f.id !== "string" || !f.id.trim())) return false;
-  const local = rd(STAFF_LOCAL, {});
-  for (const f of changes) local[f.id] = Object.assign({}, local[f.id], f);
-  return wr(STAFF_LOCAL, local);
+  try {
+    const key = personnelGameKey(game), db = readStaffLocal(key);
+    const local = Object.assign({}, db.games[key] || {});
+    for (const f of changes) local[f.id] = Object.assign({}, local[f.id], f);
+    db.games[key] = local;
+    return wr(STAFF_LOCAL, db);
+  } catch (error) {
+    console.error("personnel non enregistré :", error.message);
+    return false;
+  }
 }
-app.get("/api/staff", (req, res) => res.json(staff()));
+app.get("/api/staff", (req, res) => {
+  try { res.json(staff(req.query.game)); }
+  catch (error) { res.status(500).json({ error: "personnel indisponible" }); }
+});
 app.post("/api/staff/:id", (req, res) => {
-  const id = req.params.id;
-  if (!saveStaff(Object.assign({}, req.body, { id }))) return res.status(500).json({ ok: false, error: "personnel non enregistré" });
-  res.json({ ok: true, people: staff().people.length });
+  const id = req.params.id, body = req.body || {}, game = req.query.game || body.game;
+  if (!saveStaff(Object.assign({}, body, { id }), game)) return res.status(500).json({ ok: false, error: "personnel non enregistré" });
+  try { res.json({ ok: true, people: staff(game).people.length }); }
+  catch (error) { res.status(500).json({ ok: false, error: "personnel indisponible" }); }
 });
 app.get("/api/competences", (req, res) => {
-  const people = staff().people.filter(p => p.status !== "fired");
-  res.json(competences.view(req.query.game || "", people));
+  try {
+    const people = staff(req.query.game).people.filter(p => p.status !== "fired");
+    res.json(competences.view(req.query.game || "", people));
+  } catch (error) { res.status(500).json({ error: "personnel indisponible" }); }
 });
 app.post("/api/competences/train", (req, res) => {
-  const b = req.body || {}, people = staff().people;
-  const r = competences.train(String(b.game || ""), String(b.employee || ""), String(b.skill || ""), people);
-  res.status(r.ok ? 200 : 400).json(r);
+  const b = req.body || {};
+  try {
+    const people = staff(b.game).people;
+    const r = competences.train(String(b.game || ""), String(b.employee || ""), String(b.skill || ""), people);
+    res.status(r.ok ? 200 : 400).json(r);
+  } catch (error) { res.status(500).json({ ok: false, error: "personnel indisponible" }); }
 });
 
-// ---- Mise en route (clés, GitHub) et choix de la partie ----
+// // ---- Mise en route (clés, GitHub) et choix de la partie ----
 app.post("/api/setup/key", async (req, res) => res.json(await setup.setKey((req.body || {}).name, (req.body || {}).key)));
 app.post("/api/github/start", async (req, res) => res.json(await setup.githubStart()));
 app.post("/api/github/poll", async (req, res) => res.json(await setup.githubPoll()));
