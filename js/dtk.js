@@ -246,41 +246,60 @@ function openAide(){
 
 /* ===== personnel (équipe RP + astronautes Kerbals réels depuis KSP) ===== */
 const SEED_STAFF=[
-  {id:"noemie",name:"Noémie Carron",role:"Direction du secrétariat",dept:"Direction",start:true},
-  {id:"helene",name:"Hélène Vasseur",role:"Directrice technique (CTO)",dept:"Technique",start:true},
-  {id:"dimitri",name:"Dimitri Rohan",role:"Chef propulsion",dept:"Propulsion",start:true},
-  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",start:true},
-  {id:"clara",name:"Clara Nieminen",role:"Cheffe structures & lanceurs",dept:"Structures"},
-  {id:"lea",name:"Léa Morel",role:"Directrice financière",dept:"Finance"},
-  {id:"sofia",name:"Sofia Marchetti",role:"Directrice des opérations de lancement",dept:"Opérations"},
-  {id:"yara",name:"Yara Okonkwo",role:"Responsable dynamique de vol",dept:"Dynamique de vol"},
-  {id:"soren",name:"Soren Haugen",role:"Chef satellites & charge utile",dept:"Satellites"},
-  {id:"priya",name:"Priya Deshmukh",role:"Cheffe réseau sol & communications",dept:"Réseau sol"},
-  {id:"ingrid",name:"Ingrid Solberg",role:"Qualité & sécurité",dept:"Qualité"},
-  {id:"amara",name:"Amara Diallo",role:"Contrôle de mission",dept:"Contrôle mission"},
-  {id:"marco",name:"Marco Ferri",role:"Sécurité informatique",dept:"IT"},
-  {id:"viktor",name:"Viktor Lindqvist",role:"Ex-directeur des opérations",dept:"Opérations",fired:true},
-  {id:"tomas",name:"Tomas Belkacem",role:"Ex-chef guidage & pilotage",dept:"Guidage",fired:true},
-  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",fired:true}
+  {id:"noemie",name:"Noémie Carron",role:"Direction du secrétariat",dept:"Direction",boss:"esteban",orgRole:"executive_liaison",start:true},
+  {id:"helene",name:"Hélène Vasseur",role:"Directrice technique (CTO)",dept:"Technique",boss:"esteban",orgRole:"department_head",start:true},
+  {id:"dimitri",name:"Dimitri Rohan",role:"Chef propulsion",dept:"Propulsion",boss:"helene",orgRole:"team_lead",start:true},
+  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",boss:"sofia",orgRole:"team_lead",start:true},
+  {id:"clara",name:"Clara Nieminen",role:"Cheffe structures & lanceurs",dept:"Structures",boss:"helene",orgRole:"team_lead"},
+  {id:"lea",name:"Léa Morel",role:"Directrice financière",dept:"Finance",boss:"esteban",orgRole:"department_head"},
+  {id:"sofia",name:"Sofia Marchetti",role:"Directrice des opérations de lancement",dept:"Opérations",boss:"esteban",orgRole:"department_head"},
+  {id:"yara",name:"Yara Okonkwo",role:"Responsable dynamique de vol",dept:"Dynamique de vol",boss:"helene",orgRole:"team_lead"},
+  {id:"soren",name:"Soren Haugen",role:"Chef satellites & charge utile",dept:"Satellites",boss:"helene",orgRole:"team_lead"},
+  {id:"priya",name:"Priya Deshmukh",role:"Cheffe réseau sol & communications",dept:"Réseau sol",boss:"helene",orgRole:"team_lead"},
+  {id:"ingrid",name:"Ingrid Solberg",role:"Qualité & sécurité",dept:"Qualité",boss:"esteban",orgRole:"independent_control"},
+  {id:"amara",name:"Amara Diallo",role:"Contrôle de mission",dept:"Contrôle mission",boss:"esteban",orgRole:"team_lead"},
+  {id:"marco",name:"Marco Ferri",role:"Sécurité informatique",dept:"IT",boss:"helene"},
+  {id:"viktor",name:"Viktor Lindqvist",role:"Ex-directeur des opérations",dept:"Opérations",boss:"esteban",fired:true},
+  {id:"tomas",name:"Tomas Belkacem",role:"Ex-chef guidage & pilotage",dept:"Guidage",boss:"helene",fired:true},
+  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",boss:"helene",fired:true}
 ];
 function hrInit(){ if(!S.hr) S.hr={status:{},firedOn:{},recruits:[]}; S.hr.status=S.hr.status||{}; S.hr.firedOn=S.hr.firedOn||{}; S.hr.recruits=S.hr.recruits||[]; }
-function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (S.hr&&S.hr.recruits||[]).find(r=>r.id===id); }
+function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (id==="esteban"?{id:"esteban",name:"Esteban (DawteK)",role:"Directeur général",dept:"Direction",start:true}:null) || (S.hr&&S.hr.recruits||[]).find(r=>r.id===id); }
 function staffStatus(id){ hrInit(); if(S.hr.status[id]) return S.hr.status[id]; const s=seedById(id); if(!s) return "active"; if(s.fired) return "fired"; if(s.start||s.recruit) return "active"; return "pool"; }
 function rosterAll(){ hrInit(); const rec=S.hr.recruits.filter(r=>!SEED_STAFF.some(s=>s.id===r.id)); return SEED_STAFF.concat(rec); }
 function rosterActive(){ return rosterAll().filter(p=>staffStatus(p.id)==="active"); }
 function rosterStaff(){ return rosterActive().filter(p=>!p.visitor); }   // sans les gens de l'extérieur, qui ne font que passer
 function rosterPool(){ return rosterAll().filter(p=>staffStatus(p.id)==="pool"); }
 function rosterFired(){ return rosterAll().filter(p=>staffStatus(p.id)==="fired"); }
-function syncStaff(id,patch){ try{ fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}); }catch(e){} }
-function hrFire(id){ const p=seedById(id); if(!p)return; hrInit(); S.hr.status[id]="fired"; S.hr.firedOn[id]=new Date().toLocaleDateString('fr-CH'); logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement)."); syncStaff(id,{status:"fired",firedOn:S.hr.firedOn[id]}); if(S.sfx)beep(200,.16,"sawtooth"); save(); }
-function hrHire(id){ const p=seedById(id); if(!p)return; hrInit(); const wasFired=staffStatus(id)==="fired"; S.hr.status[id]="active"; delete S.hr.firedOn[id]; logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+"."); syncStaff(id,Object.assign({},p,{status:"active"})); if(S.sfx)beep(680,.12,"sine"); save(); }
+async function syncStaff(id,patch){
+  const response=await fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({actor:"esteban"},patch))});
+  let result={}; try{result=await response.json();}catch(e){}
+  if(!response.ok) throw new Error(result.error||((result.errors||[]).join(" "))||"Le serveur a refusé la modification du personnel.");
+  return result;
+}
+async function hrFire(id,persist=true){
+  const p=seedById(id); if(!p)return false; hrInit();
+  const firedOn=new Date().toLocaleDateString('fr-CH');
+  if(persist){try{await syncStaff(id,{status:"fired",firedOn});}catch(error){toast(error.message,"bad");return false;}}
+  S.hr.status[id]="fired"; S.hr.firedOn[id]=firedOn;
+  logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement).");
+  if(S.sfx)beep(200,.16,"sawtooth"); save(); return true;
+}
+async function hrHire(id,persist=true){
+  const p=seedById(id); if(!p)return false; hrInit();
+  const wasFired=staffStatus(id)==="fired";
+  if(persist){try{await syncStaff(id,Object.assign({},p,{status:"active"}));}catch(error){toast(error.message,"bad");return false;}}
+  S.hr.status[id]="active"; delete S.hr.firedOn[id];
+  logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+".");
+  if(S.sfx)beep(680,.12,"sine"); save(); return true;
+}
 const hrCap=()=>Math.min(17,Math.max(2,+S.hr.cap||8));
 function hrFull(){ if(rosterStaff().length<hrCap()) return false; toast("L'équipe est au complet : "+hrCap()+" personnes au maximum. Ce nombre se change dans Menu, Personnel.","bad"); return true; }
 // Embauche ou départ que le directeur vient de valider : le serveur a créé la fiche, la page la range dans la partie.
 function hrApply(kind,f){
   hrInit();
-  if(kind==="départ"){ if(staffStatus(f.id)==="active") hrFire(f.id); }
-  else{ if(!seedById(f.id)) S.hr.recruits.push(f); if(staffStatus(f.id)!=="active"||!S.hr.status[f.id]) hrHire(f.id); }
+  if(kind==="départ"){ if(staffStatus(f.id)==="active") hrFire(f.id,false); }
+  else{ if(!seedById(f.id)) S.hr.recruits.push(f); if(staffStatus(f.id)!=="active"||!S.hr.status[f.id]) hrHire(f.id,false); }
   render();
 }
 // Un notaire, une banquière : la fiche sert le temps de la visite, puis reste de côté pour la prochaine.
@@ -306,6 +325,59 @@ async function openSkillTree(id){
   $("card").querySelector('[data-a="back"]').onclick=openStaff;
   $("card").querySelectorAll("[data-train]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await fetch("/api/competences/train",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||"",employee:id,skill:b.dataset.train})});const j=await r.json();toast(j.msg||"Formation terminée",j.ok?"ok":"bad");}catch(e){toast("La formation n'a pas pu être enregistrée.","bad");}openSkillTree(id);});
 }
+async function openOrg(){
+  let data;
+  try{
+    const response=await fetch("/api/org",{cache:"no-store"});
+    data=await response.json();
+    if(!response.ok&&!data.people) throw new Error(data.error||"Référentiel RH indisponible.");
+  }catch(error){
+    openModal('<div class="panHead"><div><h2>Organigramme</h2><p>Le serveur RH ne répond pas.</p></div><button class="rpbtn" data-a="close">Fermer</button></div><p class="note">'+esc(error.message)+'</p>',"staffCard");
+    $("card").querySelector('[data-a="close"]').onclick=closeModal;
+    return;
+  }
+  const active=(data.people||[]).filter(p=>p.status==="active");
+  const director=active.find(p=>p.id==="esteban");
+  const liaison=active.find(p=>p.id==="noemie");
+  const managers=active.filter(p=>p.id!=="noemie");
+  const byId=new Map((data.people||[]).map(p=>[p.id,p]));
+  const card=p=>{
+    const manager=p.manager||byId.get(p.boss);
+    const reports=(p.directReports||[]).map(id=>byId.get(id)).filter(Boolean);
+    const editable=p.id!=="esteban"&&p.id!=="noemie";
+    const options=managers.filter(m=>m.id!==p.id).map(m=>'<option value="'+esc(m.id)+'"'+(m.id===p.boss?' selected':'')+'>'+esc(m.name)+' — '+esc(m.role)+'</option>').join("");
+    const authorityLabels={director:"Direction générale",executive_liaison:"Liaison exécutive",department_head:"Responsable de département",team_lead:"Responsable d'équipe",independent_control:"Contrôle indépendant",employee:"Collaborateur"};
+    return '<article class="org-person-card"><div class="org-person-top"><div><b>'+esc(p.name)+'</b><small>'+esc(p.role||"Fonction non renseignée")+' · '+esc(p.dept||"Service non renseigné")+' · '+esc(authorityLabels[p.orgRole]||authorityLabels.employee)+'</small></div><span class="org-count">'+reports.length+' direct(s)</span></div>'+
+      '<p class="org-manager">Responsable : '+esc(manager?manager.name:"Non renseigné")+'</p>'+
+      (reports.length?'<p class="org-reports">Équipe : '+reports.map(x=>esc(x.name)).join(", ")+'</p>':'')+
+      (editable?'<div class="org-reassign"><label for="org-manager-'+esc(p.id)+'">Rattachement</label><select id="org-manager-'+esc(p.id)+'" data-org-manager="'+esc(p.id)+'">'+options+'</select><button class="rpbtn" data-org-save="'+esc(p.id)+'">Enregistrer</button></div>':'')+
+      '</article>';
+  };
+  const departments=(data.departments||[]).map(d=>{
+    const people=d.employeeIds.map(id=>byId.get(id)).filter(Boolean);
+    return '<section class="org-dept"><header><b>'+esc(d.name)+'</b><span>'+d.headcount+' personne(s)</span></header><div class="org-person-grid">'+people.map(card).join("")+'</div></section>';
+  }).join("");
+  const errors=data.validation&&!data.validation.valid?'<section class="org-warning"><b>Incohérences à corriger</b><ul>'+data.validation.errors.map(e=>'<li>'+esc(e)+'</li>').join("")+'</ul></section>':'';
+  openModal('<div class="panHead"><div><div class="eyebrow">ORGANISATION / RESSOURCES HUMAINES</div><h2>Organigramme DTK Enterprise</h2><p>'+(data.counts?data.counts.active:active.length)+' personnes actives · '+(data.counts?data.counts.departments:0)+' services · données serveur</p></div><div class="headBtns"><button class="rpbtn" data-a="refresh">Actualiser</button><button class="rpbtn" data-a="close">Fermer</button></div></div>'+
+    '<section class="org-topline">'+(director?card(director):'<p>Directeur général non renseigné.</p>')+'</section>'+
+    '<section class="org-liaison"><div class="eyebrow">LIAISON TRANSVERSALE — HORS CHAÎNE HIÉRARCHIQUE</div>'+(liaison?card(liaison):'<p>Noémie absente du registre.</p>')+'</section>'+
+    errors+departments+
+    '<p class="org-footnote">Les rattachements sont enregistrés dans les données de la partie. Une réaffectation qui crée une boucle ou laisse un employé sous un responsable inactif est refusée.</p>',"staffCard orgModal");
+  $("card").querySelector('[data-a="close"]').onclick=closeModal;
+  $("card").querySelector('[data-a="refresh"]').onclick=openOrg;
+  $("card").querySelectorAll("[data-org-save]").forEach(button=>button.onclick=async()=>{
+    const id=button.dataset.orgSave, select=$("org-manager-"+id), boss=select&&select.value;
+    if(!boss)return toast("Choisis un responsable valide.","bad");
+    button.disabled=true;
+    try{
+      const response=await fetch("/api/staff/"+encodeURIComponent(id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({boss,actor:"esteban"})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||((result.errors||[]).join(" "))||"Rattachement refusé.");
+      toast("Rattachement de "+(byId.get(id)?.name||id)+" enregistré.","ok");
+      await openOrg();
+    }catch(error){button.disabled=false;toast(error.message,"bad");}
+  });
+}
 async function openStaff(){
   hrInit();
   let jobs={}; try{ jobs=(await (await fetch("/api/equipe/taches?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).taches||{}; }catch(e){}
@@ -313,11 +385,12 @@ async function openStaff(){
   const man=!!(S.secretary&&S.secretary.gender==="h");
   const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${p.boss&&seedById(p.boss)?`<span>Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}${jobs[p.id]?`<span class="job" title="${esc(jobs[p.id].join("\n"))}">${jobs[p.id].length} tâche${jobs[p.id].length>1?"s":""} : ${esc(jobs[p.id].join(" ; "))}</span>`:""}${p.visitor?"":`<button class="skillOpen" data-skills="${esc(p.id)}">Arbre de compétences</button>`}${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
   const group=(t,l,f)=>l.length?`<h3 class="secHead">${t} <span>${l.length}</span></h3><ul class="cards">${l.map(f).join("")}</ul>`:"";
-  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>Pour embaucher ou répartir le travail, parles-en à ${esc(first(secName()))}. Un employé ne coûte rien tant qu'il ne parle pas.</p></div><div class="headBtns"><label class="capSel">Maximum <select id="hrCap">${Array.from({length:16},(_,i)=>i+2).map(n=>`<option${n===hrCap()?" selected":""}>${n}</option>`).join("")}</select></label><button class="rpbtn" data-a="recruit">Embaucher quelqu'un</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
+  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>Pour embaucher ou répartir le travail, parles-en à ${esc(first(secName()))}. Un employé ne coûte rien tant qu'il ne parle pas.</p></div><div class="headBtns"><label class="capSel">Maximum <select id="hrCap">${Array.from({length:16},(_,i)=>i+2).map(n=>`<option${n===hrCap()?" selected":""}>${n}</option>`).join("")}</select></label><button class="rpbtn" data-a="org">Organigramme</button><button class="rpbtn" data-a="recruit">Embaucher quelqu'un</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
     ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
     ${group("À embaucher",pool,p=>row(p,"Embaucher","hire"))}
     ${group("Anciens",fired,p=>row(p,"Reprendre","hire"))}`,"staffCard");
-  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()) hrHire(id); render(); openStaff(); });
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ const ok=await hrFire(id); if(!ok)return; if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()){ const ok=await hrHire(id); if(!ok)return; } render(); openStaff(); });
+  $("card").querySelector('[data-a="org"]').onclick=openOrg;
   $("card").querySelector('[data-a="recruit"]').onclick=()=>{ if(hrFull()) return; closeModal(); rpSwitch({id:"noemie",n:secName(),r:"Direction du secrétariat"}); rpDoSend("Je voudrais embaucher quelqu'un."); };
   $("hrCap").onchange=e=>{ S.hr.cap=+e.target.value; save(); };
   $("card").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>openSkillTree(b.dataset.skills));
@@ -483,7 +556,7 @@ async function rpForget(){
 // Plus besoin de cliquer « Parler » : elle est déjà là, ouverte, prête. Au premier geste, tu parles direct.
 function rpAutoOpen(){
   try{
-    hrInit(); S.hr.recruits.filter(r=>r.domaine).forEach(r=>syncStaff(r.id,Object.assign({},r,{status:staffStatus(r.id)})));   // partie reprise sur un autre ordinateur : le serveur retrouve ses fiches
+    hrInit(); S.hr.recruits.filter(r=>r.domaine).forEach(r=>{ if(!r.boss)r.boss="esteban"; syncStaff(r.id,Object.assign({},r,{status:staffStatus(r.id)})).catch(error=>console.warn("Fiche RH non synchronisée :",error.message)); });   // reprise : chaque recrue conserve un responsable valide
     rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
     rpMsgs=rpLoad("noemie");
     rpOpen=true; rpView();

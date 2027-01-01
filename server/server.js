@@ -44,6 +44,7 @@ const dialogue = require("./dialogue"); // la logique des répliques, commune à
 const registre = require("./registre"); // ce que l'équipe a vraiment fait, par partie
 const dossier = require("./dossier"); // avis et tâches, par employé
 const equipe = require("./equipe"); // répartition du travail, embauches et départs
+const organisation = require("./organisation"); // hiérarchie et cohérence des rattachements
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
 const competences = require("./competences"); // progression, formations et arbres de compétences
 const activites = require("./activites"); // horaires, situation quotidienne et lieux de travail
@@ -108,22 +109,61 @@ lancement.start(() => setup.saves().root);
 
 // ---- Personnel (base de données) ----
 // staff.json = fiches de départ (dépôt) ; staff.local.json = ce que la partie en cours y change.
+function mergeStaff(base, local) {
+  const people = (base.people || []).map(p => Object.assign({}, p, local[p.id]));
+  for (const id of Object.keys(local)) if (!(base.people || []).some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
+  return people;
+}
 function staff() {
   const db = rd(STAFF, { people: [] }), local = rd(STAFF_LOCAL, {});
-  const people = db.people.map(p => Object.assign({}, p, local[p.id]));
-  for (const id of Object.keys(local)) if (!db.people.some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
-  return { people };
+  return { people: mergeStaff(db, local) };
 }
-function saveStaff(f) {
-  const local = rd(STAFF_LOCAL, {});
-  local[f.id] = Object.assign({}, local[f.id], f);
-  return wr(STAFF_LOCAL, local);
+function saveStaffBatch(patches) {
+  if (!Array.isArray(patches) || !patches.length) throw new Error("aucune modification RH");
+  const local = rd(STAFF_LOCAL, {}), next = Object.assign({}, local);
+  for (const patch of patches) {
+    if (!patch || !/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(String(patch.id || ""))) throw new Error("fiche employé sans identifiant valide");
+    next[patch.id] = Object.assign({}, next[patch.id], patch);
+  }
+  const base = rd(STAFF, { people: [] });
+  const validation = organisation.validate(mergeStaff(base, next));
+  if (!validation.valid) { const error = new Error(validation.errors.join(" ")); error.code = "ORG_INVALID"; error.validationErrors = validation.errors; throw error; }
+  if (!wr(STAFF_LOCAL, next)) throw new Error("personnel non enregistré");
+  return true;
+}
+function saveStaff(f) { return saveStaffBatch([f]); }
+function departStaff(id, firedOn) {
+  const people = staff().people, departing = people.find(person => person.id === id);
+  if (!departing) throw new Error("employé introuvable");
+  if (id === "esteban") throw new Error("le directeur général ne peut pas être licencié par cette procédure");
+  const manager = people.find(person => person.id === departing.boss && person.status === "active" && person.id !== id)
+    || people.find(person => person.id === "esteban" && person.status === "active");
+  if (!manager) throw new Error("aucun responsable actif disponible pour reprendre l'équipe");
+  const reports = people.filter(person => person.boss === id && person.status === "active" && !person.visitor && !person.kerbal);
+  const changes = reports.map(person => ({ id: person.id, boss: manager.id }));
+  changes.push({ id, status: "fired", firedOn: firedOn || new Date().toLocaleDateString("fr-CH") });
+  saveStaffBatch(changes);
+  return { manager: manager.name, reassigned: reports.map(person => person.name) };
 }
 app.get("/api/staff", (req, res) => res.json(staff()));
+app.get("/api/org", (req, res) => {
+  const result = organisation.snapshot(staff().people);
+  res.status(result.validation.valid ? 200 : 409).json(result);
+});
 app.post("/api/staff/:id", (req, res) => {
-  const id = req.params.id;
-  if (!saveStaff(Object.assign({}, req.body, { id }))) return res.status(500).json({ ok: false, error: "personnel non enregistré" });
-  res.json({ ok: true, people: staff().people.length });
+  try {
+    const id = req.params.id;
+    if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(id)) return res.status(400).json({ ok: false, error: "identifiant invalide" });
+    const patch = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? Object.assign({}, req.body) : {};
+    if (Object.prototype.hasOwnProperty.call(patch, "id") && patch.id !== id) return res.status(400).json({ ok: false, error: "identifiant non modifiable" });
+    const actor = staff().people.find(person => person.id === String(patch.actor || "") && person.status === "active");
+    delete patch.actor;
+    if (!organisation.can(actor, "hr:manage")) return res.status(403).json({ ok: false, error: "permission refusée : seule la direction peut modifier le registre RH." });
+    saveStaff(Object.assign({}, patch, { id }));
+    res.json({ ok: true, people: staff().people.length, organization: organisation.snapshot(staff().people) });
+  } catch (error) {
+    res.status(error.code === "ORG_INVALID" ? 409 : 500).json({ ok: false, error: error.message, errors: error.validationErrors || [] });
+  }
 });
 app.get("/api/competences", (req, res) => {
   const people = staff().people.filter(p => p.status !== "fired");
@@ -379,7 +419,7 @@ function addLine(game, line) {
 }
 // L'équipe en poste, avec le nom choisi pour la secrétaire. La page dit qui est embauché dans cette partie.
 function colleagues(ids, ctx) {
-  const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) : p.status !== "fired")).map(p => Object.assign({}, p, { status: "active" }));
+  const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) && p.status !== "fired" : p.status === "active")).map(p => Object.assign({}, p, { status: "active" }));
   return l.map(p => p.id === "noemie" && ctx.secretaryName ? Object.assign({}, p, { name: String(ctx.secretaryName).slice(0, 40) }) : p);
 }
 const unmark = t => journal.strip(univers.strip(dossier.strip(presence.strip(t))));   // les marques que l'équipe laisse pour elle-même
@@ -479,7 +519,7 @@ app.post("/api/rp", async (req, res) => {
   if (canWrite) await kspMod.refresh();
   const asked = after ? { out: wish.out.filter(id => id === p.id), in: [], full: [] } : wish; // un seul annonce les arrivées
   const others = people.filter(x => !here.includes(x.id) && !gone.includes(x.id)), page = carnet.shown(mem);
-  const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff };
+  const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff, depart: departStaff };
   const firm = { game: mem, me: p.id, said: recent.slice(-3).map(m => m.content).join(" "), director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
   const sky = (freshData() || {}).live || {}, cut = !auto && !after && univers.cuts(mem, userText);
   const life = { me: p.id, here, people: crew.people, said: firm.said, crew: ((freshData() || {}).save || {}).crew, busy: !!fly.pending() || !!(sky.vessel && /flying|sub_orbital|escaping|pre_launch/.test(sky.situation || "")), work: activites.state(new Date(), activites.schedule(p.id)), cut, start: !auto && !after && !p.visitor && !hard && free && !acte && !plan && !signed && !decided };
@@ -487,7 +527,7 @@ app.post("/api/rp", async (req, res) => {
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   // Chacun ses outils. Équipe de vol : pilotage ; secrétaire : carnet et partie KSP ; tous : calcul de fusée, et question à un collègue absent.
   const tools = (p.visitor ? [] : isFlight ? (canFly ? fly.tools() : []) : officeTools()).concat(auto || after ? [] : askTool(others, secretary), secretary ? carnet.tools().concat(kspMod.tools(), fly.tools(), equipe.tools(crew), equipe.visitTool()) : [], auto ? [] : simulation.tools().concat(after ? [] : plans.tools(p).concat(entreprise.tools())));
-  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (auto ? "" : univers.inject(mem, life)) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
+  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, staff().people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (auto ? "" : univers.inject(mem, life)) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, p.id === "noemie");
   const world = kspInject() + factsInject(mem) + journal.inject(mem, firm.said) + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
@@ -664,7 +704,11 @@ app.post("/api/equipe/horaires", (req, res) => {
   const result = activites.set(b.id, b.schedule);
   res.status(result.ok ? 200 : 400).json(result);
 });
-app.post("/api/equipe/confirm", (req, res) => res.json(Object.assign(equipe.confirm((req.body || {}).id || "?", "bouton"), { action: equipe.status() })));
+app.post("/api/equipe/confirm", (req, res) => {
+  const body = req.body || {}, actor = staff().people.find(person => person.id === String(body.actor || "") && person.status === "active");
+  if (!organisation.can(actor, "hr:approve")) return res.status(403).json({ ok: false, msg: "Seul le directeur peut approuver une décision RH." });
+  res.json(Object.assign(equipe.confirm(body.id || "?", "bouton"), { action: equipe.status() }));
+});
 app.post("/api/equipe/cancel", (req, res) => res.json(Object.assign(equipe.cancel((req.body || {}).id || "?"), { action: equipe.status() })));
 
 // L'univers : ambiance, histoire en cours, et ce que la conversation a fait naître.

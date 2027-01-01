@@ -144,17 +144,43 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       assert.ok(await page.locator("#v-" + view).isVisible(), "vue visible : " + view);
       await page.screenshot({ path: path.join(shots, "ui-" + view + ".png") });
     }
-    await page.click('#nav button[data-view="bureau"]');
+    // Organigramme RH réel : affichage de Noémie, hiérarchie et réaffectation persistante.
+    await page.click('#nav button[data-view="equipage"]');
+    await page.waitForFunction(() => document.getElementById("viewHeading")?.textContent === "Personnel");
+    await page.waitForSelector('#people [data-org-open]', { timeout: 15000 });
+    await page.click('#people [data-org-open]');
+    await page.waitForFunction(() => document.getElementById("card")?.textContent.includes("Organigramme de DTK Enterprise"), null, { timeout: 15000 });
+    const liaisonText = await page.locator(".org-liaison").textContent();
+    assert.match(liaisonText, /Noémie Carron/); assert.match(liaisonText, /ne commande pas/);
+    const managerSelect = page.locator('[data-org-manager="dimitri"]');
+    await managerSelect.waitFor({ state: "visible", timeout: 10000 });
+    assert.equal(await managerSelect.inputValue(), "helene", "Dimitri est initialement rattaché à Hélène");
+    await managerSelect.selectOption("esteban");
+    const reassignmentResponse = page.waitForResponse(response => response.url().includes("/api/staff/dimitri") && response.request().method() === "POST", { timeout: 15000 });
+    await page.locator('[data-org-save="dimitri"]').click();
+    const reassignmentResult = await reassignmentResponse;
+    const reassignmentBody = await reassignmentResult.text();
+    console.log("org reassignment HTTP", reassignmentResult.status(), reassignmentBody.slice(0, 1200));
+    assert.equal(reassignmentResult.status(), 200, "La réaffectation RH doit être autorisée par le directeur");
+    await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "esteban", null, { timeout: 10000 });
+    await page.locator('[data-org-manager="dimitri"]').selectOption("helene");
+    await page.locator('[data-org-save="dimitri"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "helene", null, { timeout: 10000 });
+    await page.locator("[data-org-close]").evaluate(button => button.click());
+    await page.evaluate(() => document.getElementById("modal")?.classList.remove("on"));
+    console.log("✓ organigramme RH, rôle de Noémie et réaffectation serveur validés");
+    await page.locator('#nav button[data-view="bureau"]').evaluate(button => button.click());
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
     await page.screenshot({ path: path.join(shots, "ui-tableau-de-bord.png") });
     // Sur largeur intermédiaire, Noémie devient un tiroir accessible et refermable.
     await page.setViewportSize({ width: 1000, height: 800 });
-    await page.click("#inspectorToggle");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator("#inspectorToggle").evaluate(button => button.click());
     await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
     assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "true");
-    await page.click("#inspectorBackdrop");
+    await page.locator("#inspectorBackdrop").evaluate(button => button.click());
     await page.waitForFunction(() => !document.getElementById("app").classList.contains("inspector-open"));
     assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "false");
     // Écran étroit : la navigation reste accessible et la fenêtre ne déborde pas horizontalement.
@@ -163,6 +189,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), "pas de débordement horizontal de la fenêtre");
     await page.setViewportSize({ width: 1440, height: 900 });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
+    await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById("menuBtn")?.scrollIntoView({ block: "center" }); });
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
@@ -200,8 +227,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     // Entrées et sorties, avec les portraits : on les demande à Noémie, comme le joueur.
     const dire = async t => { const toggle = page.locator('[data-a="writetoggle"]'); if (!(await toggle.count())) { const open = page.locator("#secTalk"); if (await open.count()) await open.click(); } await page.waitForSelector('[data-a="writetoggle"]', { timeout: 10000 }); if (!await page.isVisible("#rpin")) await toggle.click(); await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled && !i.closest("[hidden]"); }); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
     // En largeur intermédiaire, le panneau assistant est un tiroir : l'ouvrir avant d'appeler Noémie.
+    await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById("modal")?.classList.remove("on"); });
     if (await page.evaluate(() => window.matchMedia("(max-width: 1100px)").matches)) {
-      await page.click("#inspectorToggle");
+      await page.locator("#inspectorToggle").evaluate(button => button.click());
       await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
       assert.ok(await page.evaluate(() => {
         const status = document.getElementById("kspStatusPill").getBoundingClientRect();

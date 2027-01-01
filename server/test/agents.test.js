@@ -27,7 +27,8 @@ test("dossier : chacun garde ses avis et ses tâches, les marques ne se voient p
   await rp("dimitri", "Alors ?"); assert.match(calls[0].system, /1\. [\d.]+, tâche confiée : choisir le moteur[^|]*\| 2\. [\d.]+, ton avis : contre le RT-10/);
   await rp("helene", "Bonjour"); assert.doesNotMatch(calls[0].system, /contre le RT-10/); assert.match(calls[0].system, /TON DOSSIER[^\]]*vide/);
   await rp("dimitri", "Alors ?", { game: "b" }); assert.doesNotMatch(calls[0].system, /RT-10/);
-  await rp("noemie", "Bonjour"); assert.match(calls[0].system, /Dimitri, Chef propulsion : choisir le moteur du premier étage/);
+  await rp("noemie", "Bonjour"); assert.match(calls[0].system, /Dimitri, Chef propulsion, adjoint de Hélène : choisir le moteur du premier étage/);
+  assert.match(calls[0].system, /Tu es la liaison exécutive du directeur/); assert.match(calls[0].system, /pas leur supérieure hiérarchique/);
   ai = [say("C'est réglé. [fini : 1]")]; await rp("dimitri", "Merci"); await rp("dimitri", "Alors ?"); assert.doesNotMatch(calls[0].system, /tâche confiée/);
 });
 test("réunion : on ne sait que ce qu'on a entendu, et un collègue interroge un absent", async () => {
@@ -66,10 +67,11 @@ test("adjoint sous un responsable, équipe au complet, refus et départ", async 
   ai = [use("proposer_embauche", deputy), say("Non.")]; await rp("noemie", "Engage", { cap: 4 }); assert.match(told(), /au complet, 4 personnes/);
   ai = [use("proposer_embauche", deputy), say("Zoé ?")]; await rp("noemie", "Engage"); let j = await rp("noemie", "Non, laisse"); assert.deepEqual(j.actions, []); assert.match(calls[0].system, /Proposition annulée/);
   ai = [use("proposer_embauche", deputy), say("Zoé ?")]; await rp("noemie", "Engage"); let a = (await (await fetch(base + "/api/equipe")).json()).action;
-  a = (await post("/api/equipe/confirm", { id: a.id })).action; assert.equal(a.status, "done"); assert.equal(a.by, "bouton"); crew.push(a.fiche.id);
+  a = (await post("/api/equipe/confirm", { id: a.id, actor: "esteban" })).action; assert.equal(a.status, "done"); assert.equal(a.by, "bouton"); crew.push(a.fiche.id);
   await rp(a.fiche.id, "Bonjour"); assert.match(calls[0].system, /ton responsable est Dimitri/); assert.ok(calls[0].tools.some(t => t.name === "propose_flight"));
   await rp("dimitri", "Bonjour"); assert.match(calls[0].system, /sous ta responsabilité : Zoé/);
   ai = [use("proposer_depart", { prenom: "Hélène" }), say("Confirmez-vous ?")]; await rp("noemie", "Renvoie Hélène"); assert.match(JSON.stringify((await (await fetch(base + "/api/equipe")).json()).action), /4 tâche\(s\) à redonner/);
   j = await rp("noemie", "Oui"); assert.equal(j.actions[0].name, "depart"); crew = crew.filter(x => x !== "helene");
   await rp("noemie", "Bonjour"); assert.match(calls[0].system, /Sans titulaire, à redonner : .*laissé par Hélène/);
+  const org = await (await fetch(base + "/api/org")).json(); assert.equal(org.people.find(x => x.id === "dimitri").boss, "esteban");
 });

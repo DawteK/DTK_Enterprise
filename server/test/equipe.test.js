@@ -118,8 +118,39 @@ test("secrétaire : le carnet est écrit pour de vrai, le rappel sonne une fois,
   assert.equal((await rp("reunion", "Noémie, notez la décision", { people: ["noemie", "helene"] })).reply, "Noémie : C'est noté.");
 });
 test("recrue : fiche courte sans « undefined », et une réplique faite d'un seul geste reste muette", async () => {
-  await post("/api/staff/rec1", { status: "active", name: "Hugo Keller", role: "Ingénieur", dept: "Propulsion" });
+  await post("/api/staff/rec1", { actor: "esteban", status: "active", name: "Hugo Keller", role: "Ingénieur", dept: "Propulsion", boss: "esteban" });
   calls = []; await rp("rec1", "Bonjour", { colleagues: C.concat("rec1") });
   assert.doesNotMatch(calls[0].system, /undefined|null/); assert.match(calls[0].system, /les moteurs, la poussée/);
   assert.equal(await post("/api/tts", { text: "*hoche la tête*", role: "dimitri" }), 204);
+});
+
+test("API organisation : lecture du graphe, refus des cycles et protection des responsables", async () => {
+  const response = await fetch(base + "/api/org");
+  assert.equal(response.status, 200);
+  const view = await response.json();
+  assert.equal(view.liaison, "noemie");
+  assert.equal(view.director, "esteban");
+  assert.equal(view.validation.valid, true, view.validation.errors.join("\\n"));
+  const deniedApproval = await fetch(base + "/api/equipe/confirm", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "aucune", actor: "noemie" })
+  });
+  assert.equal(deniedApproval.status, 403);
+  const denied = await fetch(base + "/api/staff/dimitri", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boss: "esteban" })
+  });
+  assert.equal(denied.status, 403);
+  const noemieDenied = await fetch(base + "/api/staff/dimitri", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "noemie", boss: "esteban" })
+  });
+  assert.equal(noemieDenied.status, 403);
+  const noemieBoss = await fetch(base + "/api/staff/dimitri", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "esteban", boss: "noemie" })
+  });
+  assert.equal(noemieBoss.status, 409);
+  const firingManager = await fetch(base + "/api/staff/helene", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "esteban", status: "fired" })
+  });
+  assert.equal(firingManager.status, 409);
+  const unchanged = await (await fetch(base + "/api/org")).json();
+  assert.equal(unchanged.validation.valid, true);
 });

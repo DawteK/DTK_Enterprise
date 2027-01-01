@@ -373,22 +373,77 @@
     `<dl class="facts"><div><dt>Aujourd'hui</dt><dd class="huge">${amt(now)}</dd></div>${diff!=null?`<div><dt>Depuis le premier relevé</dt><dd>${diff<0?"− ":"+ "}${amt(Math.abs(diff))}</dd></div>`:""}${gain?`<div><dt>${esc(ifok)}</dt><dd>${amt(after)}</dd></div>`:""}</dl>${gain?`<p class="note">La récompense de ${amt(gain)} est comptée avant le prix de la fusée.</p>`:""}`;
 
   /* ----- les gens ----- */
-  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{},activity:null};
+  const authorityLabels={director:"Direction générale",executive_liaison:"Liaison exécutive",department_head:"Responsable de département",team_lead:"Responsable d'équipe",independent_control:"Contrôle indépendant",employee:"Collaborateur"};
+  async function openOrgPanel(){
+    const modal=$("modal"), panel=$("card");
+    if(!modal||!panel)return;
+    panel.className="card org-modal";
+    panel.innerHTML='<h2>Organigramme de DTK Enterprise</h2><p>Chargement du registre RH…</p>';
+    modal.classList.add("on");
+    try{
+      const response=await fetch("/api/org",{cache:"no-store"}), data=await response.json();
+      if(!response.ok&&!data.people)throw new Error(data.error||"Registre RH indisponible.");
+      const people=Array.isArray(data.people)?data.people:[], byId=new Map(people.map(p=>[p.id,p]));
+      const active=people.filter(p=>p.status==="active"&&!p.visitor&&!p.kerbal);
+      const personCard=(p,editable=false,note="")=>{
+        const manager=p.manager&&p.manager.name?p.manager.name:(p.boss?(byId.get(p.boss)?.name||p.boss):"Non renseigné");
+        const reports=(p.directReports||[]).map(x=>x.name).filter(Boolean);
+        const options=active.filter(x=>x.id!==p.id&&x.id!=="noemie").map(x=>'<option value="'+esc(x.id)+'"'+(x.id===p.boss?" selected":"")+'>'+esc(x.name)+' · '+esc(x.role||"Fonction non renseignée")+'</option>').join("");
+        const controls=editable?'<div class="org-person-controls"><label>Responsable hiérarchique<select data-org-manager="'+esc(p.id)+'">'+options+'</select></label><button type="button" class="org-save" data-org-save="'+esc(p.id)+'">Enregistrer</button></div>':"";
+        return '<article class="org-person-card"><div class="org-person-top"><div><b>'+esc(p.name||p.id)+'</b><small>'+esc(p.role||"Fonction non renseignée")+' · '+esc(p.dept||"Service non renseigné")+' · '+esc(authorityLabels[p.orgRole]||authorityLabels.employee)+'</small></div><span class="org-count">'+reports.length+' direct(s)</span></div>'+
+          '<p class="org-manager">Responsable : '+esc(manager)+'</p>'+
+          (reports.length?'<p class="org-reports">Équipe directe : '+reports.map(esc).join(", ")+'</p>':'')+
+          (note?'<p class="org-note">'+esc(note)+'</p>':'')+controls+'</article>';
+      };
+      const director=byId.get(data.director), liaison=byId.get(data.liaison);
+      const groups=(data.departments||[]).map(dept=>{
+        const members=(dept.employeeIds||[]).map(id=>byId.get(id)).filter(p=>p&&p.status==="active");
+        return members.length?'<section class="org-department"><h3>'+esc(dept.name)+'</h3><div class="org-people">'+members.map(p=>personCard(p,true)).join("")+'</div></section>':"";
+      }).join("");
+      panel.innerHTML='<div class="org-modal-head"><div><span class="org-eyebrow">Organisation vivante</span><h2>Organigramme de DTK Enterprise</h2><p>'+active.length+' personnes actives · '+(data.counts?.departments||0)+' départements</p></div><button type="button" class="org-close" data-org-close>Fermer</button></div>'+
+        (data.validation&&!data.validation.valid?'<div class="org-warning">Incohérences détectées : '+(data.validation.errors||[]).map(esc).join(" · ")+'</div>':'')+
+        '<section class="org-director"><h3>Direction générale</h3>'+(director?personCard(director,false,"Autorité finale de l'entreprise."):'<p>Directeur non renseigné.</p>')+'</section>'+
+        '<section class="org-liaison"><h3>Liaison exécutive · hors hiérarchie des spécialistes</h3>'+(liaison?personCard(liaison,false,"Noémie coordonne les demandes et synthétise les retours. Elle ne commande pas les responsables de département."):'<p>Noémie absente du registre.</p>')+'</section>'+
+        '<h3 class="org-section-title">Départements et équipes</h3>'+(groups||'<p>Aucun département actif renseigné.</p>')+
+        '<p class="org-footnote">Les changements de responsable sont validés par le serveur. Un rattachement invalide ou un cycle hiérarchique est refusé.</p>';
+      panel.querySelectorAll("[data-org-close]").forEach(button=>button.onclick=()=>modal.classList.remove("on"));
+      panel.querySelectorAll("[data-org-save]").forEach(button=>button.onclick=async()=>{
+        const id=button.dataset.orgSave, select=panel.querySelector('[data-org-manager="'+CSS.escape(id)+'"]');
+        if(!select)return;
+        button.disabled=true;
+        try{
+          const saved=await fetch("/api/staff/"+encodeURIComponent(id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({actor:"esteban",boss:select.value})});
+          const result=await saved.json();
+          if(!saved.ok)throw new Error(result.error||(result.errors||[]).join(" ")||"Modification refusée.");
+          await openOrgPanel();
+        }catch(error){
+          const warning=document.createElement("p");warning.className="org-warning";warning.textContent=error.message;
+          panel.prepend(warning);button.disabled=false;
+        }
+      });
+    }catch(error){
+      panel.innerHTML='<div class="org-modal-head"><h2>Organigramme indisponible</h2><button type="button" class="org-close" data-org-close>Fermer</button></div><p class="org-warning">'+esc(error.message)+'</p>';
+      panel.querySelector("[data-org-close]").onclick=()=>modal.classList.remove("on");
+    }
+  }
+  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{},activity:null,org:null};
   async function drawPeople(d,on){
     const request=++peopleRequest, game=String(S.mem||"");
-    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{},activity:null}; }
+    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{},activity:null,org:null}; }
     try{
-      const [skillRes,taskRes,activityRes]=await Promise.all([
+      const [skillRes,taskRes,activityRes,orgRes]=await Promise.all([
         fetch("/api/competences?game="+encodeURIComponent(game),{cache:"no-store"}),
         fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"}),
-        fetch("/api/equipe/activites?game="+encodeURIComponent(game),{cache:"no-store"})
+        fetch("/api/equipe/activites?game="+encodeURIComponent(game),{cache:"no-store"}),
+        fetch("/api/org",{cache:"no-store"})
       ]);
       if(skillRes.ok){ const j=await skillRes.json(); peopleCache.skills=Array.isArray(j.employees)?j.employees:[]; }
       if(taskRes.ok){ const j=await taskRes.json(); peopleCache.tasks=j.taches&&typeof j.taches==="object"?j.taches:{}; }
       if(activityRes.ok) peopleCache.activity=await activityRes.json();
+      if(orgRes.ok) peopleCache.org=await orgRes.json();
     }catch(e){ /* le répertoire reste consultable si les données détaillées sont indisponibles */ }
     if(request!==peopleRequest||view!=="equipage") return;
-    const act=rosterActive(), groups={};
+    const act=rosterActive(), groups={}, orgById=new Map(((peopleCache.org&&peopleCache.org.people)||[]).map(person=>[person.id,person]));
     const skillById=new Map(peopleCache.skills.map(x=>[x.id,x]));
     act.forEach(p=>{ const dept=p.dept||p.department||"Autres"; (groups[dept]=groups[dept]||[]).push(p); });
     const detail=p=>{
@@ -399,7 +454,7 @@
       const activity=(peopleCache.activity&&peopleCache.activity.employees||[]).find(x=>x.id===p.id);
       const status=activity?activity.statusLabel:(p.visitor?"Intervenant extérieur":tasks.length?"Tâches attribuées":"Aucune tâche attribuée");
       const location=activity&&activity.location?activity.location:"";
-      const manager=p.boss&&seedById(p.boss);
+      const orgPerson=orgById.get(p.id), manager=(orgPerson&&orgPerson.manager)||(p.boss&&seedById(p.boss));
       return `<article class="employeeCard">
         <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
         <span class="employeeInfo">
@@ -419,10 +474,11 @@
       `<section class="employeeGroup"><h3 class="secHead">${esc(name)} <span>${people.length} ${people.length>1?"personnes":"personne"}</span></h3><div class="cards">${people.map(detail).join("")}</div></section>`).join("");
     const activity=peopleCache.activity, counts=activity&&activity.counts||{};
     const content=head("Équipe & personnel",on?"Tes collègues en poste, leurs tâches et leur progression réelle.":"Tes collègues en poste et leur progression.")+
-      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${counts.tache||0}</strong><span>en activité</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p><b>${esc(activity?activity.shiftLabel:"Situation indisponible")}</b><br>Horaires indicatifs : ${esc(activity?activity.schedule:"—")}. Les activités sont déduites des tâches confiées ; aucune tâche ni progression n’est créée automatiquement.</p></div>${sections}`;
+      `<div class="employeeSummary"><div><strong>${act.length}</strong><span>en poste</span></div><div><strong>${counts.tache||0}</strong><span>en activité</span></div><div><strong>${peopleCache.skills.length}</strong><span>profils suivis</span></div><p><b>${esc(activity?activity.shiftLabel:"Situation indisponible")}</b><br>Horaires indicatifs : ${esc(activity?activity.schedule:"—")}. Les activités sont déduites des tâches confiées ; aucune tâche ni progression n’est créée automatiquement.</p><button type="button" class="org-launch" data-org-open>Ouvrir l'organigramme</button></div>${sections}`;
     if(put($("people"),content)){
       $("people").querySelectorAll("[data-talk]").forEach(b=>b.onclick=()=>{ open("bureau"); rpTalkTo(b.dataset.talk); });
       $("people").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>window.openSkillTree&&window.openSkillTree(b.dataset.skills));
+      const orgButton=$("people").querySelector("[data-org-open]"); if(orgButton)orgButton.onclick=openOrgPanel;
     }
   }
   function drawStrip(d,on){
