@@ -400,7 +400,7 @@ function addLine(game, line) {
 }
 // L'équipe en poste, avec le nom choisi pour la secrétaire. La page dit qui est embauché dans cette partie.
 function colleagues(ids, ctx) {
-  const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) : p.status !== "fired")).map(p => Object.assign({}, p, { status: "active" }));
+  const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) && p.status === "active" : p.status === "active")).map(p => Object.assign({}, p, { status: "active" }));
   return l.map(p => p.id === "noemie" && ctx.secretaryName ? Object.assign({}, p, { name: String(ctx.secretaryName).slice(0, 40) }) : p);
 }
 const unmark = t => journal.strip(univers.strip(dossier.strip(presence.strip(t))));   // les marques que l'équipe laisse pour elle-même
