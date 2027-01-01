@@ -118,15 +118,32 @@ function staff() {
   const db = rd(STAFF, { people: [] }), local = rd(STAFF_LOCAL, {});
   return { people: mergeStaff(db, local) };
 }
-function saveStaff(f) {
-  if (!f || !f.id) throw new Error("fiche employé sans identifiant");
-  const local = rd(STAFF_LOCAL, {});
-  const next = Object.assign({}, local, { [f.id]: Object.assign({}, local[f.id], f) });
+function saveStaffBatch(patches) {
+  if (!Array.isArray(patches) || !patches.length) throw new Error("aucune modification RH");
+  const local = rd(STAFF_LOCAL, {}), next = Object.assign({}, local);
+  for (const patch of patches) {
+    if (!patch || !/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(String(patch.id || ""))) throw new Error("fiche employé sans identifiant valide");
+    next[patch.id] = Object.assign({}, next[patch.id], patch);
+  }
   const base = rd(STAFF, { people: [] });
   const validation = organisation.validate(mergeStaff(base, next));
   if (!validation.valid) { const error = new Error(validation.errors.join(" ")); error.code = "ORG_INVALID"; error.validationErrors = validation.errors; throw error; }
   if (!wr(STAFF_LOCAL, next)) throw new Error("personnel non enregistré");
   return true;
+}
+function saveStaff(f) { return saveStaffBatch([f]); }
+function departStaff(id, firedOn) {
+  const people = staff().people, departing = people.find(person => person.id === id);
+  if (!departing) throw new Error("employé introuvable");
+  if (id === "esteban") throw new Error("le directeur général ne peut pas être licencié par cette procédure");
+  const manager = people.find(person => person.id === departing.boss && person.status === "active" && person.id !== id)
+    || people.find(person => person.id === "esteban" && person.status === "active");
+  if (!manager) throw new Error("aucun responsable actif disponible pour reprendre l'équipe");
+  const reports = people.filter(person => person.boss === id && person.status === "active" && !person.visitor && !person.kerbal);
+  const changes = reports.map(person => ({ id: person.id, boss: manager.id }));
+  changes.push({ id, status: "fired", firedOn: firedOn || new Date().toLocaleDateString("fr-CH") });
+  saveStaffBatch(changes);
+  return { manager: manager.name, reassigned: reports.map(person => person.name) };
 }
 app.get("/api/staff", (req, res) => res.json(staff()));
 app.get("/api/org", (req, res) => {
@@ -499,7 +516,7 @@ app.post("/api/rp", async (req, res) => {
   if (canWrite) await kspMod.refresh();
   const asked = after ? { out: wish.out.filter(id => id === p.id), in: [], full: [] } : wish; // un seul annonce les arrivées
   const others = people.filter(x => !here.includes(x.id) && !gone.includes(x.id)), page = carnet.shown(mem);
-  const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff };
+  const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff, depart: departStaff };
   const firm = { game: mem, me: p.id, said: recent.slice(-3).map(m => m.content).join(" "), director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
   const sky = (freshData() || {}).live || {}, cut = !auto && !after && univers.cuts(mem, userText);
   const life = { me: p.id, here, people: crew.people, said: firm.said, crew: ((freshData() || {}).save || {}).crew, busy: !!fly.pending() || !!(sky.vessel && /flying|sub_orbital|escaping|pre_launch/.test(sky.situation || "")), work: activites.state(new Date(), activites.schedule(p.id)), cut, start: !auto && !after && !p.visitor && !hard && free && !acte && !plan && !signed && !decided };
@@ -507,7 +524,7 @@ app.post("/api/rp", async (req, res) => {
   const modCtx = { userText, pendingId: (kspMod.pending() || {}).id, flyId: (fly.pending() || {}).id };
   // Chacun ses outils. Équipe de vol : pilotage ; secrétaire : carnet et partie KSP ; tous : calcul de fusée, et question à un collègue absent.
   const tools = (p.visitor ? [] : isFlight ? (canFly ? fly.tools() : []) : officeTools()).concat(auto || after ? [] : askTool(others, secretary), secretary ? carnet.tools().concat(kspMod.tools(), fly.tools(), equipe.tools(crew), equipe.visitTool()) : [], auto ? [] : simulation.tools().concat(after ? [] : plans.tools(p).concat(entreprise.tools())));
-  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (auto ? "" : univers.inject(mem, life)) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
+  const scene = (auto ? "" : presence.inject(asked, here, people)) + (secretary ? SECRETARY + carnet.inject(page) + equipe.inject(crew) + (decided ? "\n\n[À L'INSTANT, après sa réponse : " + decided + "]" : "") : equipe.rank(p, staff().people)) + (team ? meeting.inject(p, team, after, next) + privateTalk(mem, p) : lastMeeting(mem, p)) + (auto ? "" : dossier.inject(mem, p.id, p.id === "noemie")) + entreprise.inject(mem, firm, signer) + (auto ? "" : univers.inject(mem, life)) + (signed ? "\n\n[À L'INSTANT, après sa réponse : " + signed + "]" : "") + roles.scale(now);
   kspMod.pending(); fly.pending(); // une proposition trop vieille expire avant qu'on lise le registre
   const past = registre.inject(mem, p.id === "noemie");
   const world = kspInject() + factsInject(mem) + journal.inject(mem, firm.said) + (auto ? "" : simulation.inject(mem)) + plans.inject(mem, p, crew.people, auto) + crewInject(director), last = past + (auto ? "" : dialogue.pause(store.lastAt(mem, character)) + (after || asked.in.length || asked.out.length ? "" : dialogue.rest(recent))) + dialogue.RULES;
