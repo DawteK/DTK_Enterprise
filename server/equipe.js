@@ -38,7 +38,7 @@ function tools(e) {
 const least = (l, used) => l.slice().sort((a, b) => used.filter(x => x === a).length - used.filter(x => x === b).length)[0];
 function propose(e, kind, fiche, label, detail, reason) {
   if (pending()) { p.status = "replaced"; note("replaced"); }
-  p = { id: crypto.randomUUID(), game: String(e.game || ""), at: Date.now(), status: "pending", kind, fiche, label, detail: short(detail.charAt(0).toUpperCase() + detail.slice(1), 260), reason: short(reason, 160), result: "", save: e.save };
+  p = { id: crypto.randomUUID(), game: String(e.game || ""), at: Date.now(), status: "pending", kind, fiche, label, detail: short(detail.charAt(0).toUpperCase() + detail.slice(1), 260), reason: short(reason, 160), result: "", save: e.save, depart: e.depart };
   note("pending");
   return "Proposé, rien n'est fait : « " + label + " ». La carte est à l'écran. Présente la proposition en deux phrases et demande son accord.";
 }
@@ -51,9 +51,9 @@ function hire(e, i) {
   if (e.all.concat(e.people).some(x => plain(first(x)) === plain(prenom))) return "Pas proposé : quelqu'un s'appelle déjà " + prenom + ". Choisis un autre prénom et rappelle l'outil.";
   const base = Object.keys(roles.BASES).find(k => roles.BASES[k] === i.proche_de), requestedBoss = e.people.find(x => first(x) === i.responsable), same = base && e.people.find(x => x.id === base || x.base === base);
   const boss = requestedBoss || e.all.find(x => x.id === "esteban" && x.status !== "fired");
-  if (same && !requestedBoss) return "Pas proposé : " + first(same) + " s'occupe déjà de ce domaine (" + roles.domain(same) + "), avec " + work(e.game, same.id).length + " tâche(s) en cours. Dis-le au directeur. S'il veut quand même du renfort, propose un adjoint avec « responsable » : " + first(same) + ".";
+  if (same && (!requestedBoss || requestedBoss.id !== same.id)) return "Pas proposé : " + first(same) + " s'occupe déjà de ce domaine (" + roles.domain(same) + "), avec " + work(e.game, same.id).length + " tâche(s) en cours. Dis-le au directeur. S'il veut quand même du renfort, propose un adjoint avec « responsable » : " + first(same) + ".";
   const genre = i.genre === "h" ? "h" : "f", hired = e.people.filter(x => x.recruit);
-  const fiche = { id: "rec" + Date.now().toString(36), recruit: true, status: "active", name: (prenom + " " + short(i.nom, 30)).trim(), genre, age: Math.min(75, Math.max(20, parseInt(i.age, 10) || 34)), role: metier, dept: boss ? boss.dept || metier : metier,
+  const fiche = { id: "rec" + Date.now().toString(36), recruit: true, status: "active", name: (prenom + " " + short(i.nom, 30)).trim(), genre, age: Math.min(75, Math.max(20, parseInt(i.age, 10) || 34)), role: metier, dept: requestedBoss ? requestedBoss.dept || metier : metier,
     base: base || "", domaine, methode: short(i.methode, 300), personality: short(i.caractere, 160), past: short(i.parcours, 200), boss: boss ? boss.id : "",
     face: least(FACES[genre], hired.map(x => x.face).concat(e.man ? "n2" : [])), voice: least(VOICES[genre], hired.map(x => x.voice)) };
   return propose(e, "embauche", fiche, "Engager " + fiche.name + ", " + metier + (boss ? ", sous la responsabilité de " + first(boss) : ""), domaine + (fiche.personality ? ". " + fiche.personality : ""), i.raison);
@@ -110,7 +110,10 @@ function run(name, i, e) {
 function confirm(id, by) {
   if (!pending() || (id && id !== p.id)) return { ok: false, msg: "Cette proposition n'est plus en attente." };
   if (p.kind === "départ" && !p.fiche.firedOn) p.fiche.firedOn = new Date().toLocaleDateString("fr-CH");
-  try { p.save(p.fiche); } catch (e) { p.status = "failed"; p.result = "La fiche n'a pas pu être enregistrée : " + e.message; note("failed"); return { ok: false, msg: p.result }; }
+  try {
+    if (p.kind === "départ" && typeof p.depart === "function") p.reassignment = p.depart(p.fiche.id, p.fiche.firedOn);
+    else p.save(p.fiche);
+  } catch (e) { p.status = "failed"; p.result = "La fiche n'a pas pu être enregistrée : " + e.message; note("failed"); return { ok: false, msg: p.result }; }
   p.status = "done"; p.by = by; p.at = Date.now(); p.result = p.kind === "départ" ? p.fiche.name + " ne fait plus partie de l'équipe." : p.fiche.name + " fait partie de l'équipe, au poste : " + p.fiche.role + ".";
   note("done"); return { ok: true, msg: p.result };
 }
@@ -121,7 +124,7 @@ function cancel(id) {
 
 // Le tableau de l'équipe, pour la secrétaire seule.
 function inject(e) {
-  const load = x => { const l = work(e.game, x.id), boss = e.people.find(y => y.id === x.boss); return first(x) + ", " + x.role + (boss ? ", adjoint de " + first(boss) : "") + " : " + (l.length ? l.map(t => t.text).join(" ; ") + (l.length >= LOAD ? " (SURCHARGE, " + l.length + " tâches)" : "") : "aucune tâche en cours"); };
+  const load = x => { const l = work(e.game, x.id), boss = e.all.find(y => y.id === x.boss); return first(x) + ", " + x.role + (boss ? ", adjoint de " + first(boss) : "") + " : " + (l.length ? l.map(t => t.text).join(" ; ") + (l.length >= LOAD ? " (SURCHARGE, " + l.length + " tâches)" : "") : "aucune tâche en cours"); };
   const lost = e.all.filter(x => !e.people.some(y => y.id === x.id)).map(x => ({ x, l: work(e.game, x.id) })).filter(o => o.l.length);
   return "\n\n[ÉQUIPE, que tu gères pour le directeur : " + staffOf(e).length + " personnes en poste, toi comprise, " + e.cap + " au maximum. " + staffOf(e).filter(x => x.id !== "noemie").map(load).join(" | ") + "." +
     (lost.length ? " Sans titulaire, à redonner : " + lost.map(o => o.l.map(t => t.text).join(" ; ") + " (laissé par " + first(o.x) + ")").join(" | ") + "." : "") +
@@ -130,7 +133,8 @@ function inject(e) {
 }
 // Pour un adjoint et son responsable.
 function rank(me, people) {
-  const boss = people.find(x => x.id === me.boss), team = people.filter(x => x.boss === me.id);
-  return boss || team.length ? "\n\n[HIÉRARCHIE : " + (boss ? "ton responsable est " + first(boss) + ", tu l'aides et tu le dis si tu n'es pas d'accord avec lui." : "") + (team.length ? " Tu as sous ta responsabilité : " + team.map(x => first(x) + " (" + roles.domain(x) + ")").join(", ") + "." : "") + "]" : "";
+  const active = people.filter(x => x.status === "active" && !x.visitor && !x.kerbal);
+  const boss = active.find(x => x.id === me.boss), team = active.filter(x => x.boss === me.id);
+  return boss || team.length ? "\n\n[HIÉRARCHIE : " + (boss ? "ton responsable est " + first(boss) + ", tu lui rends compte et tu peux exprimer un désaccord professionnel argumenté." : "") + (team.length ? " Tu as sous ta responsabilité : " + team.map(x => first(x) + " (" + roles.domain(x) + ")").join(", ") + "." : "") + "]" : "";
 }
 module.exports = { NAMES, VISIT, visitTool, visit, tools, run, pending, status, confirm, cancel, inject, rank, cap, work, CAP };
