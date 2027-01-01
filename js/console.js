@@ -68,7 +68,15 @@
   }
   function togglePanel(name) {
     if (name === "sidebar") state.sidebarVisible = !state.sidebarVisible;
-    if (name === "inspector") state.inspectorVisible = !state.inspectorVisible;
+    if (name === "inspector") {
+      if (window.matchMedia("(max-width: 1100px)").matches) {
+        const show = !app.classList.contains("inspector-open");
+        app.classList.toggle("inspector-open", show);
+        state.inspectorVisible = show;
+      } else {
+        state.inspectorVisible = !state.inspectorVisible;
+      }
+    }
     state.preset = "custom";
     apply(); save();
   }
@@ -102,7 +110,7 @@
   });
   const reset = document.getElementById("layoutReset");
   if (reset) reset.addEventListener("click", () => {
-    state = { ...DEFAULT }; apply(); save(); if (menu) menu.hidden = true;
+    state = { ...DEFAULT }; app.classList.remove("inspector-open"); apply(); save(); if (menu) menu.hidden = true;
   });
 
   /* Redimensionnement des panneaux latéraux. Les largeurs sont mémorisées localement. */
@@ -141,13 +149,7 @@
 
   const inspectorToggle = document.getElementById("inspectorToggle");
   if (inspectorToggle) {
-    inspectorToggle.addEventListener("click", () => {
-      if (window.matchMedia("(max-width: 820px)").matches) {
-        app.classList.toggle("inspector-open");
-      } else {
-        togglePanel("inspector");
-      }
-    });
+    inspectorToggle.addEventListener("click", () => togglePanel("inspector"));
   }
 
   const PAGE = {
