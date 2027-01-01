@@ -156,7 +156,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await managerSelect.waitFor({ state: "visible", timeout: 10000 });
     assert.equal(await managerSelect.inputValue(), "helene", "Dimitri est initialement rattaché à Hélène");
     await managerSelect.selectOption("esteban");
+    const reassignmentResponse = page.waitForResponse(response => response.url().includes("/api/staff/dimitri") && response.request().method() === "POST", { timeout: 15000 });
     await page.locator('[data-org-save="dimitri"]').click();
+    const reassignmentResult = await reassignmentResponse;
+    const reassignmentBody = await reassignmentResult.text();
+    console.log("org reassignment HTTP", reassignmentResult.status(), reassignmentBody.slice(0, 1200));
+    assert.equal(reassignmentResult.status(), 200, "La réaffectation RH doit être autorisée par le directeur");
     await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "esteban", null, { timeout: 10000 });
     await page.locator('[data-org-manager="dimitri"]').selectOption("helene");
     await page.locator('[data-org-save="dimitri"]').click();
