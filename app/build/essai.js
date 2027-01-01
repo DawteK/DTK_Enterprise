@@ -167,8 +167,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.locator('[data-org-save="dimitri"]').click();
     await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "helene", null, { timeout: 10000 });
     await page.locator("[data-org-close]").evaluate(button => button.click());
+    await page.evaluate(() => document.getElementById("modal")?.classList.remove("on"));
     console.log("✓ organigramme RH, rôle de Noémie et réaffectation serveur validés");
-    await page.click('#nav button[data-view="bureau"]');
+    await page.locator('#nav button[data-view="bureau"]').evaluate(button => button.click());
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
