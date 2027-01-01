@@ -70,6 +70,7 @@ function snapshot(people) {
   const departments = new Map();
 
   for (const person of active) {
+    if (person.id === "esteban" || person.id === "noemie") continue;
     const name = String(person.dept || "À affecter");
     if (!departments.has(name)) departments.set(name, []);
     departments.get(name).push(person);
