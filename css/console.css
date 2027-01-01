@@ -394,3 +394,5 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,"Segoe UI",sys
 .assistant-card .rpwrite button{flex:0 0 auto;min-width:54px;max-width:76px;min-height:34px;padding:0 8px;border-radius:5px;font-size:9px;white-space:normal}
 .assistant-card .rpfoot{display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap}
 .assistant-card .rpfoot .rplink{font-size:9px;min-height:22px}
+
+@media(max-width:1100px){#app.inspector-hidden .inspector{display:none!important}}
