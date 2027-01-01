@@ -704,7 +704,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 
 
 /* ----- organigramme RH : hiérarchie vérifiée et réaffectation contrôlée ----- */
-.org-launch{margin-left:auto;align-self:center;min-height:40px;padding:8px 14px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--ink);font:600 13px inherit;white-space:nowrap}
+.org-launch{margin-left:auto;align-self:center;min-height:40px;padding:8px 14px;border:1px solid var(--line2);border-radius:8px;background:var(--panel);color:var(--ink);font-family:inherit;font-size:13px;font-weight:600;white-space:nowrap}
 .org-launch:hover,.org-save:hover{border-color:var(--accent);background:var(--panel2)}
 .org-modal{width:min(980px,96vw);max-width:980px;max-height:88vh;overflow:auto}
 .org-modal-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:16px}
@@ -728,7 +728,7 @@ button:focus-visible,a:focus-visible,textarea:focus-visible,input:focus-visible,
 .org-note{color:var(--accent)}
 .org-person-controls{display:flex;align-items:flex-end;gap:7px;margin-top:10px}
 .org-person-controls label{display:grid;gap:4px;flex:1;color:var(--dim);font-size:10px}
-.org-person-controls select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--panel2);color:var(--ink);font:12px inherit}
+.org-person-controls select{width:100%;min-width:0;padding:7px 8px;border:1px solid var(--line2);border-radius:7px;background:var(--panel2);color:var(--ink);font-family:inherit;font-size:12px}
 .org-save{min-height:32px;padding:6px 10px;border:1px solid var(--line2);border-radius:7px;background:var(--line);color:var(--ink);font-size:11px}
 .org-save:disabled{opacity:.5;cursor:wait}
 .org-warning{padding:9px 11px;margin:8px 0;border:1px solid #9b6e55;border-radius:8px;background:rgba(155,110,85,.1);color:var(--ink);font-size:12px}
