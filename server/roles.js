@@ -124,10 +124,11 @@ function collaboration(p, people) {
 // Noémie est le point de passage entre la direction et les responsables métier.
 // Cette coordination est fonctionnelle : elle ne modifie jamais les liens boss de l'organigramme.
 function coordinationBrief(people) {
-  const active = (people || []).filter(x => x && x.id !== "noemie" && x.id !== "esteban" &&
-    !x.visitor && !x.kerbal && x.status !== "fired" && x.status !== "dismissed");
-  const leads = active.filter(x => x.boss === "esteban");
-  const contacts = (leads.length ? leads : active).map(x =>
+  // Seuls les responsables réellement rattachés au directeur sont présentés comme
+  // interlocuteurs de direction. Ne jamais retomber sur tout le personnel : cela
+  // transformerait artificiellement les spécialistes en N-1 du directeur.
+  const contacts = (people || []).filter(x => x && x.id !== "noemie" && x.id !== "esteban" &&
+    x.boss === "esteban" && x.status === "active" && !x.visitor && !x.kerbal).map(x =>
     first(x) + " — " + (x.role || domain(x)) + " (" + (x.dept || "service non précisé") + "; expertise : " + domain(x) + ")"
   );
   return "\n\n[MISSION DE LIAISON DE NOÉMIE — RÈGLE DE FONCTIONNEMENT PRIORITAIRE :\n" +
