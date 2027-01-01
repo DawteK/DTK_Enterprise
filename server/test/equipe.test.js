@@ -135,6 +135,10 @@ test("API organisation : lecture du graphe, refus des cycles et protection des r
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boss: "esteban" })
   });
   assert.equal(denied.status, 403);
+  const noemieDenied = await fetch(base + "/api/staff/dimitri", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "noemie", boss: "esteban" })
+  });
+  assert.equal(noemieDenied.status, 403);
   const noemieBoss = await fetch(base + "/api/staff/dimitri", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "esteban", boss: "noemie" })
   });
