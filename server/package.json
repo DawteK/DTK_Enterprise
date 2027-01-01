@@ -5,7 +5,8 @@
   "description": "Serveur auto-hébergé de DTK Enterprise : sauvegarde locale + scènes RP via l'API Claude.",
   "type": "commonjs",
   "scripts": {
-    "start": "node server.js"
+    "start": "node server.js",
+    "test": "node --test"
   },
   "dependencies": {
     "cors": "^2.8.5",

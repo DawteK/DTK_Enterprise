@@ -16,6 +16,8 @@ const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
+const org = require("./org"); // référentiel RH et hiérarchie validée
+const orchestration = require("./orchestration"); // routage de Noémie vers les spécialistes actifs
 const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -32,16 +34,48 @@ app.post("/api/save", (req, res) => {
   const db = rd(SAVES, {}); db[key] = data; wr(SAVES, db); res.json({ ok: true });
 });
 
-// ---- Personnel (base de données) ----
-app.get("/api/staff", (req, res) => res.json(rd(STAFF, { people: [] })));
+// ---- Personnel et organisation : une source de vérité, mutations contrôlées ----
+app.get("/api/staff", (req, res) => {
+  try { res.json(org.readRegistry(STAFF)); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
+app.get("/api/org", (req, res) => {
+  try {
+    const registry = org.readRegistry(STAFF);
+    const result = org.snapshot(registry);
+    res.json(result);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
 app.post("/api/staff/:id", (req, res) => {
-  const db = rd(STAFF, { people: [] });
-  const i = db.people.findIndex(p => p.id === req.params.id);
-  const patch = req.body || {};
-  if (i >= 0) db.people[i] = Object.assign({}, db.people[i], patch);
-  else db.people.push(Object.assign({ id: req.params.id }, patch));
-  db.updated = new Date().toISOString().slice(0, 10);
-  wr(STAFF, db); res.json({ ok: true, people: db.people.length });
+  try {
+    const registry = org.readRegistry(STAFF);
+    const exists = registry.people.some(person => person.id === req.params.id);
+    const result = exists
+      ? org.updatePerson(req.params.id, req.body || {}, STAFF)
+      : org.createPerson({ ...(req.body || {}), id: req.params.id }, STAFF);
+    if (!result.ok) return res.status(result.status || 400).json({ ok: false, errors: result.errors });
+    res.json({ ok: true, person: result.person, people: result.registry.people.length, org: org.snapshot(result.registry) });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+});
+
+// Transfert RH atomique : département, fonction et responsable changent ensemble.
+app.post("/api/staff/:id/transfer", (req, res) => {
+  try {
+    const result = org.transferPerson(req.params.id, req.body || {}, STAFF);
+    if (!result.ok) return res.status(result.status || 400).json({ ok: false, errors: result.errors });
+    res.json({ ok: true, person: result.person, org: org.snapshot(result.registry) });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+});
+
+// Départ, suspension ou congé : les subordonnés actifs doivent être réaffectés
+// dans la même transaction afin de ne jamais laisser une hiérarchie orpheline.
+app.post("/api/staff/:id/status", (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = org.setStatus(req.params.id, body.status, { reassignTo: body.reassignTo }, STAFF);
+    if (!result.ok) return res.status(result.status || 400).json({ ok: false, errors: result.errors });
+    res.json({ ok: true, person: result.person, reassigned: result.reassigned, org: org.snapshot(result.registry) });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
 });
 
 // ---- Budget ----
@@ -205,8 +239,11 @@ app.post("/api/rp", async (req, res) => {
   const key = process.env.ANTHROPIC_API_KEY;
   if (!key) return res.status(400).json({ error: "clé API absente (copie .env.example en .env et renseigne ANTHROPIC_API_KEY)" });
   const { character, messages, director, company, secretaryName, secretaryGender } = req.body || {};
-  const p = rd(STAFF, { people: [] }).people.find(x => x.id === character);
-  if (!p) return res.status(400).json({ error: "personnage inconnu" });
+  let registry;
+  try { registry = org.readRegistry(STAFF); }
+  catch (error) { return res.status(500).json({ error: "registre RH illisible : " + error.message }); }
+  const p = registry.people.find(x => x.id === character && x.status === "active");
+  if (!p) return res.status(400).json({ error: "personnage inconnu ou inactif" });
   const ctx = { director, company, secretaryName, secretaryGender };
   const budget = +(process.env.MONTHLY_BUDGET || 50);
   if (spent() >= budget) return res.status(402).json({ error: "budget mensuel atteint (" + budget + ")" });
@@ -217,10 +254,13 @@ app.post("/api/rp", async (req, res) => {
   const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
-  const callAPI = async (mm) => {
-    const body = { model, max_tokens: maxt, system, messages: mm };
-    if (tools) body.tools = tools;
+  let system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
+  if (character === "noemie") {
+    system += "\n\n[MANDAT DE NOÉMIE : tu es l'interlocutrice principale du directeur. Tu qualifies sa demande, consultes les spécialistes pertinents quand un rapport interne t'est fourni, puis tu synthétises toi-même. Les spécialistes ne s'adressent pas directement au directeur. Tu ne prétends jamais avoir consulté quelqu'un si aucun rapport n'est présent. Tu ne commandes pas les responsables et ne modifies pas la hiérarchie.]";
+  }
+  const callAPI = async (mm, systemPrompt = system, includeTools = true, tokenLimit = maxt) => {
+    const body = { model, max_tokens: tokenLimit, system: systemPrompt, messages: mm };
+    if (includeTools && tools) body.tools = tools;
     let lastErr;
     for (let i = 0; i < 3; i++) {   // jusqu'a 3 tentatives sur echec reseau passager (fetch failed)
       try {
@@ -238,6 +278,35 @@ app.post("/api/rp", async (req, res) => {
     throw lastErr;
   };
   try {
+    // Noémie sollicite en arrière-plan jusqu'à trois spécialistes actifs selon le sujet.
+    // Le directeur ne voit qu'une réponse synthétisée par Noémie.
+    if (character === "noemie") {
+      const lastUserMessage = [...msgs].reverse().find(m => m.role === "user");
+      const requestText = lastUserMessage ? lastUserMessage.content : "";
+      const specialists = orchestration.selectSpecialists(requestText, registry.people, 3);
+      const reports = [];
+      for (const specialist of specialists) {
+        if (spent() >= budget) break;
+        const expertSystem = sysFor(specialist, ctx) + kspInject() + crewInject(director) +
+          "\n\n[MISSION INTERNE : tu travailles pour Noémie. Analyse uniquement ton domaine. Ne réponds pas au directeur et ne déclenche aucune action. Distingue les données observées, les calculs, les hypothèses et les inconnues.]";
+        try {
+          const expertResult = await callAPI(
+            [{ role: "user", content: orchestration.expertTask(requestText, specialist, company) }],
+            expertSystem,
+            false,
+            Math.max(350, Math.min(650, maxt * 2))
+          );
+          if (expertResult && !expertResult.error) {
+            if (expertResult.usage) addSpent(priceFor(expertResult.usage));
+            const report = (expertResult.content || []).filter(part => part.type === "text").map(part => part.text).join("").trim();
+            if (report) reports.push({ id: specialist.id, name: specialist.name, dept: specialist.dept, report });
+          }
+        } catch (expertError) {
+          // Une indisponibilité spécialiste ne bloque pas la réponse de Noémie.
+        }
+      }
+      system += "\n\n" + orchestration.buildOrganizationBrief(registry) + orchestration.formatExpertReports(reports);
+    }
     let j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     if (j.usage) addSpent(priceFor(j.usage));

@@ -1,0 +1,41 @@
+name: DTK Enterprise - server tests
+
+on:
+  push:
+    branches:
+      - feat/global-org-chart-foundation
+  pull_request:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  server-tests:
+    name: Node.js server and HR tests
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Setup Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: server/package-lock.json
+      - name: Install locked dependencies
+        run: npm ci
+      - name: Run tests
+        run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check org.js
+          node --check orchestration.js
+          node --check ../js/dtk.js
+          node --check ../js/org-chart.js

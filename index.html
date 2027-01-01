@@ -5,13 +5,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>DTK Enterprise — carrière spatiale KSP</title>
 <meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — pilote des quêtes DTK calées sur l'état réel des contrats KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
-
 <link rel="stylesheet" href="css/dtk.css">
 </head>
 <body>
 <div id="stars"></div>
 <div class="wrap" id="app">
-
 <div class="topbar">
   <div class="logo" id="logo" title="DTK">DTK</div>
   <div style="flex:1">
@@ -20,51 +18,34 @@
     <div class="phasePill" id="phasePill">Programme spatial</div>
   </div>
 </div>
-
 <div class="tools">
   <button class="tool" id="t-staff">Personnel</button>
+  <button class="tool" id="t-org" type="button">Organigramme</button>
   <button class="tool" id="t-rp">Équipe</button>
   <button class="tool" id="t-aide">Aide</button>
   <button class="tool" id="t-voix">Voix : off</button>
   <button class="tool" id="t-son">Son : on</button>
 </div>
-
 <div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.</span></div>
-
 <div class="dtkSetup" id="dtkSetup" hidden></div>
-
-<!-- Secrétaire : interface vocale, à égalité avec le tableau de bord -->
 <section class="secBox" id="secBox"></section>
-
-<!-- Tableau de bord RÉEL (alimenté par KSP via le pont) -->
 <section class="kspLive" id="kspLive" hidden></section>
-
-<!-- Quêtes DTK : pilotées par l'état réel des contrats KSP -->
 <section class="questBox" id="questBox"></section>
-
-<div class="board">
-  <h3>Journal de bord</h3>
-  <div class="log" id="log"></div>
-</div>
-
+<div class="board"><h3>Journal de bord</h3><div class="log" id="log"></div></div>
 <div class="footer">
   <span class="faint" style="font-size:11px;flex:1">Sauvegarde auto · tout vient de ta vraie partie KSP</span>
   <button class="ghost" id="savemenu">Sauvegarde</button>
   <button class="ghost" id="reset">Nouvelle partie</button>
 </div>
-
 <div class="modal" id="modal"><div class="card" id="card"></div></div>
-
-<div id="toasts"></div>
-<canvas id="confetti"></canvas>
-
+<div id="toasts"></div><canvas id="confetti"></canvas>
 </div>
-
 <script src="js/tts.js"></script>
 <script src="js/cloud.js"></script>
 <script src="js/onboarding.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/ksp.js"></script>
+<script src="js/org-chart.js"></script>
 <script src="js/dtk.js"></script>
 </body>
 </html>
