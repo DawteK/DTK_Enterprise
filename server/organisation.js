@@ -28,6 +28,7 @@ function validate(people) {
       if (person.boss) errors.push("Le directeur général ne peut pas dépendre d'un autre employé.");
       continue;
     }
+    if (person.id === "noemie" && person.boss !== "esteban") errors.push("Noémie doit rester directement rattachée au directeur général.");
     if (!person.boss) {
       errors.push("Responsable hiérarchique manquant pour " + person.name + ".");
       continue;
