@@ -74,3 +74,51 @@ test("les champs d'identité et les propriétés inconnues ne peuvent pas être 
   assert.match(result.errors.join(" "), /Champs non modifiables/);
   assert.equal(org.readRegistry(file).people.find(p => p.id === "dimitri").name, "Dimitri");
 });
+
+test("un transfert RH change ensemble le département et le responsable", () => {
+  const { file } = fixture();
+  const result = org.transferPerson("dimitri", { dept: "Opérations", boss: "esteban", role: "Responsable propulsion" }, file);
+  assert.equal(result.ok, true);
+  const saved = org.readRegistry(file).people.find(p => p.id === "dimitri");
+  assert.equal(saved.dept, "Opérations");
+  assert.equal(saved.boss, "esteban");
+  assert.equal(saved.role, "Responsable propulsion");
+});
+
+test("la désactivation d'un responsable exige une réaffectation atomique de ses subordonnés", () => {
+  const { file } = fixture();
+  const before = fs.readFileSync(file, "utf8");
+  const refused = org.setStatus("helene", "fired", {}, file);
+  assert.equal(refused.ok, false);
+  assert.match(refused.errors.join(" "), /Réaffectation requise/);
+  assert.equal(fs.readFileSync(file, "utf8"), before);
+
+  const fired = org.setStatus("helene", "fired", { reassignTo: "esteban" }, file);
+  assert.equal(fired.ok, true);
+  assert.deepEqual(fired.reassigned, ["dimitri"]);
+  const saved = org.readRegistry(file);
+  assert.equal(saved.people.find(p => p.id === "helene").status, "fired");
+  assert.equal(saved.people.find(p => p.id === "dimitri").boss, "esteban");
+  assert.equal(org.validateRegistry(saved).valid, true);
+});
+
+test("un employé actif ne peut pas être rattaché à une branche isolée de la direction", () => {
+  const { file } = fixture();
+  const registry = org.readRegistry(file);
+  registry.people.push({ id: "isole", name: "Isolé", role: "Ingénieur", dept: "Essais", status: "active", boss: "dimitri" });
+  registry.people.find(p => p.id === "dimitri").boss = "isole";
+  const result = org.validateRegistry(registry);
+  assert.equal(result.valid, false);
+  assert.ok(result.errors.some(error => /Cycle hiérarchique/.test(error)));
+});
+
+test("une promotion de responsable est persistée sans modifier l'identité de l'employé", () => {
+  const { file } = fixture();
+  const result = org.updatePerson("dimitri", { role: "Directeur propulsion", orgRole: "department_head" }, file);
+  assert.equal(result.ok, true);
+  const saved = org.readRegistry(file).people.find(p => p.id === "dimitri");
+  assert.equal(saved.id, "dimitri");
+  assert.equal(saved.role, "Directeur propulsion");
+  assert.equal(saved.orgRole, "department_head");
+});
+
