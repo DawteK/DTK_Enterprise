@@ -99,8 +99,69 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     }
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
+    // Coque du centre de contrôle : navigation, espace central, assistant et données réelles KSP.
+    assert.equal(await page.locator("#sidebar").count(), 1, "navigation latérale présente");
+    assert.equal(await page.locator("#workspace").count(), 1, "espace de travail central présent");
+    assert.equal(await page.locator("#inspector").count(), 1, "panneau Noémie présent");
+    assert.equal(await page.locator("#nav button[data-view]").count(), 6, "six modules de travail exposés");
+    await until("le panneau Noémie est rendu", async () => await page.locator("#assistantPortrait img").count() === 1);
+    await until("le statut, la carrière et les ressources KSP sont visibles dans l'en-tête", async () =>
+      /123.?456/.test(await page.locator("#shellFunds").textContent()) &&
+      (await page.locator("#shellCareer").textContent()).trim().length > 0 &&
+      await page.locator("#kspStatusPill").getAttribute("data-state") !== "offline");
+    await page.click("#layoutToggle");
+    await page.click('[data-layout="analysis"]');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("app")).getPropertyValue("--dtk-inspector-w").trim()), "410px");
+    await page.click("#layoutToggle");
+    await page.click('[data-toggle-panel="inspector"]');
+    assert.ok(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden")), "le panneau Noémie peut être masqué");
+    assert.equal(await page.locator("#inspector").isVisible(), false, "le panneau masqué ne reste pas visible hors de sa colonne");
+    await page.click('[data-toggle-panel="sidebar"]');
+    assert.equal(await page.locator("#sidebar").isVisible(), false, "la navigation peut être réellement masquée");
+    await page.click("#layoutReset");
+    assert.ok(!(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden"))), "la disposition peut être restaurée");
+    assert.equal(await page.locator("#inspector").isVisible(), true, "le panneau Noémie réapparaît après restauration");
+    assert.equal(await page.locator("#sidebar").isVisible(), true, "la navigation réapparaît après restauration");
+    // Redimensionnement accessible au clavier : le séparateur modifie et mémorise la largeur.
+    const initialSidebarWidth = await page.evaluate(() => parseInt(getComputedStyle(document.getElementById("app")).getPropertyValue("--dtk-sidebar-w"), 10));
+    await page.locator('[data-resize="sidebar"]').focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator('[data-resize="sidebar"]').getAttribute("aria-valuenow"), String(initialSidebarWidth + 12));
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("dtk_console_layout_v1")).sidebarWidth), initialSidebarWidth + 12);
+    await page.click("#layoutToggle");
+    await page.click("#layoutReset");
+    // Tous les espaces métier doivent être accessibles et garder leur vrai contenu.
+    const moduleViews = [
+      ["mission", "Missions"],
+      ["fusees", "Véhicules"],
+      ["equipage", "Personnel"],
+      ["reseau", "Données et réseau"],
+      ["finances", "Finances"]
+    ];
+    for (const [view, title] of moduleViews) {
+      await page.click('#nav button[data-view="' + view + '"]');
+      await page.waitForFunction(expected => document.getElementById("viewHeading")?.textContent === expected, title);
+      assert.ok(await page.locator("#v-" + view).isVisible(), "vue visible : " + view);
+      await page.screenshot({ path: path.join(shots, "ui-" + view + ".png") });
+    }
+    await page.click('#nav button[data-view="bureau"]');
+    await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
+    await page.screenshot({ path: path.join(shots, "ui-tableau-de-bord.png") });
+    // Sur largeur intermédiaire, Noémie devient un tiroir accessible et refermable.
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.click("#inspectorToggle");
+    await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
+    assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "true");
+    await page.click("#inspectorBackdrop");
+    await page.waitForFunction(() => !document.getElementById("app").classList.contains("inspector-open"));
+    assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "false");
+    // Écran étroit : la navigation reste accessible et la fenêtre ne déborde pas horizontalement.
+    await page.setViewportSize({ width: 760, height: 820 });
+    assert.ok(await page.locator("#nav").isVisible(), "navigation disponible en format étroit");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), "pas de débordement horizontal de la fenêtre");
+    await page.setViewportSize({ width: 1440, height: 900 });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
@@ -138,6 +199,16 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     console.log("✓ " + noms.length + " portraits affichables");
     // Entrées et sorties, avec les portraits : on les demande à Noémie, comme le joueur.
     const dire = async t => { const toggle = page.locator('[data-a="writetoggle"]'); if (!(await toggle.count())) { const open = page.locator("#secTalk"); if (await open.count()) await open.click(); } await page.waitForSelector('[data-a="writetoggle"]', { timeout: 10000 }); if (!await page.isVisible("#rpin")) await toggle.click(); await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled && !i.closest("[hidden]"); }); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
+    // En largeur intermédiaire, le panneau assistant est un tiroir : l'ouvrir avant d'appeler Noémie.
+    if (await page.evaluate(() => window.matchMedia("(max-width: 1100px)").matches)) {
+      await page.click("#inspectorToggle");
+      await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
+      assert.ok(await page.evaluate(() => {
+        const status = document.getElementById("kspStatusPill").getBoundingClientRect();
+        const panel = document.getElementById("inspector").getBoundingClientRect();
+        return status.bottom <= panel.top + 1;
+      }), "le tiroir Noémie ne masque pas le bandeau KSP");
+    }
     // Qui est assis, où (milieu, en part de la largeur), et le portrait est-il celui de la bonne personne ?
     const places = () => page.evaluate(() => [...document.querySelectorAll("#seats .seat")].map(s => { const i = s.querySelector("image"), b = i.getBoundingClientRect(); return { id: s.dataset.id, move: /enter|leaving|rise/.test(s.getAttribute("class")), img: i.getAttribute("href"), x: (b.left + b.width / 2) / innerWidth, h: b.height / innerHeight, bas: b.bottom / innerHeight }; }));
     const assis = async ids => { const p = await places(); return p.length === ids.length && p.every(q => ids.includes(q.id) && !q.move && q.img === "css/equipe/" + q.id + ".webp" && q.x > .4 && q.x < 1 && q.h > .3) && p; };
