@@ -154,8 +154,11 @@ app.post("/api/staff/:id", (req, res) => {
   try {
     const id = req.params.id;
     if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(id)) return res.status(400).json({ ok: false, error: "identifiant invalide" });
-    const patch = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    const patch = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? Object.assign({}, req.body) : {};
     if (Object.prototype.hasOwnProperty.call(patch, "id") && patch.id !== id) return res.status(400).json({ ok: false, error: "identifiant non modifiable" });
+    const actor = staff().people.find(person => person.id === String(patch.actor || "") && person.status === "active");
+    delete patch.actor;
+    if (!organisation.can(actor, "hr:manage")) return res.status(403).json({ ok: false, error: "permission refusée : seule la direction peut modifier le registre RH." });
     saveStaff(Object.assign({}, patch, { id }));
     res.json({ ok: true, people: staff().people.length, organization: organisation.snapshot(staff().people) });
   } catch (error) {
