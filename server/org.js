@@ -223,6 +223,7 @@ function setStatus(id, status, options = {}, file = DEFAULT_FILE) {
   }
   person.status = status;
   if (status === "fired") person.firedOn = new Date().toISOString().slice(0, 10);
+  else if (status === "active") person.firedOn = null;
   const result = persistCandidate(registry, file);
   return result.ok ? { ...result, person, reassigned: reports.map(p => p.id) } : result;
 }
