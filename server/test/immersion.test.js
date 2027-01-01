@@ -9,7 +9,21 @@ const say = t => ({ stop_reason: "end_turn", content: [{ type: "text", text: t }
 const use = (name, input) => ({ stop_reason: "tool_use", content: [{ type: "tool_use", id: "t", name, input }] });
 const post = async (p, b) => (await fetch(base + p, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(b) })).json();
 const rp = (character, text, more) => { calls = []; return post("/api/rp", Object.assign({ character, messages: [{ role: "user", content: text }], company: "C", game: "a", director: "Jebediah Kerman" }, more)); };
-const all = where => calls.forEach(c => { clean(c.system, where + ", consignes"); clean(JSON.stringify(c.tools || []), where + ", outils"); });
+function toolDescriptions(value, output) {
+  output = output || [];
+  if (Array.isArray(value)) value.forEach(item => toolDescriptions(item, output));
+  else if (value && typeof value === "object") {
+    for (const [key, item] of Object.entries(value)) {
+      if (key === "description" && typeof item === "string") output.push(item);
+      else if (item && typeof item === "object") toolDescriptions(item, output);
+    }
+  }
+  return output;
+}
+const all = where => calls.forEach(c => {
+  clean(c.system, where + ", consignes");
+  for (const description of toolDescriptions(c.tools || [])) clean(description, where + ", description d'outil");
+});
 before(async () => {
   fake = http.createServer((q, r) => { let b = ""; q.on("data", x => b += x); q.on("end", () => { calls.push(JSON.parse(b)); r.end(JSON.stringify(ai.shift() || say("Bien."))); }); });
   await new Promise(r => fake.listen(0, "127.0.0.1", r));
