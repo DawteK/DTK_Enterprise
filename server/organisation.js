@@ -6,6 +6,19 @@
  * ce module ne possède aucun stockage parallèle.
  */
 const ACTIVE = new Set(["active"]);
+const ROLE_PERMISSIONS = Object.freeze({
+  director: ["org:read", "org:reassign", "hr:manage", "hr:approve", "tasks:assign", "mission:approve", "budget:approve", "knowledge:validate", "system:configure"],
+  executive_liaison: ["org:read", "staff:read", "reports:read", "tasks:coordinate", "specialists:delegate", "hr:propose", "agenda:manage"],
+  department_head: ["org:read", "staff:read", "tasks:assign", "reports:submit", "hr:propose", "knowledge:contribute", "department:manage"],
+  team_lead: ["org:read", "staff:read", "tasks:assign", "reports:submit", "knowledge:contribute"],
+  independent_control: ["org:read", "risk:audit", "risk:raise", "launch:recommend_no_go", "reports:submit", "knowledge:contribute"],
+  employee: ["org:read", "tasks:execute", "reports:submit", "knowledge:contribute"]
+});
+function permissions(person) {
+  const role = typeof person === "string" ? person : (person && person.orgRole) || "employee";
+  return (ROLE_PERMISSIONS[role] || ROLE_PERMISSIONS.employee).slice();
+}
+function can(person, permission) { return permissions(person).includes(permission); }
 const EXCLUDED = person => !person || person.visitor || person.kerbal;
 
 function validate(people) {
@@ -29,6 +42,7 @@ function validate(people) {
       continue;
     }
     if (person.id === "noemie" && person.boss !== "esteban") errors.push("Noémie doit rester directement rattachée au directeur général.");
+    if (person.orgRole && !ROLE_PERMISSIONS[person.orgRole]) errors.push("Rôle organisationnel inconnu pour " + person.name + ".");
     if (!person.boss) {
       errors.push("Responsable hiérarchique manquant pour " + person.name + ".");
       continue;
@@ -87,6 +101,7 @@ function snapshot(people) {
       status: person.status,
       boss: person.boss || null,
       orgRole: person.orgRole || "employee",
+      permissions: permissions(person),
       manager: manager ? { id: manager.id, name: manager.name, role: manager.role } : null,
       directReports: employees.filter(candidate => candidate.boss === person.id && ACTIVE.has(candidate.status)).map(candidate => candidate.id),
       skills: Array.isArray(person.skills) ? person.skills : []
@@ -118,4 +133,4 @@ function snapshot(people) {
   };
 }
 
-module.exports = { validate, snapshot };
+module.exports = { validate, snapshot, permissions, can, ROLE_PERMISSIONS };
