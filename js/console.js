@@ -69,12 +69,9 @@
   function togglePanel(name) {
     if (name === "sidebar") state.sidebarVisible = !state.sidebarVisible;
     if (name === "inspector") {
+      state.inspectorVisible = !state.inspectorVisible;
       if (window.matchMedia("(max-width: 1100px)").matches) {
-        const show = !app.classList.contains("inspector-open");
-        app.classList.toggle("inspector-open", show);
-        state.inspectorVisible = show;
-      } else {
-        state.inspectorVisible = !state.inspectorVisible;
+        app.classList.toggle("inspector-open", state.inspectorVisible);
       }
     }
     state.preset = "custom";
@@ -149,7 +146,14 @@
 
   const inspectorToggle = document.getElementById("inspectorToggle");
   if (inspectorToggle) {
-    inspectorToggle.addEventListener("click", () => togglePanel("inspector"));
+    inspectorToggle.addEventListener("click", () => {
+      if (window.matchMedia("(max-width: 1100px)").matches) {
+        if (!state.inspectorVisible) { state.inspectorVisible = true; apply(); save(); }
+        app.classList.toggle("inspector-open");
+      } else {
+        togglePanel("inspector");
+      }
+    });
   }
 
   const PAGE = {
