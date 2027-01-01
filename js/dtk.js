@@ -261,7 +261,7 @@ const SEED_STAFF=[
   {id:"marco",name:"Marco Ferri",role:"Sécurité informatique",dept:"IT",boss:"helene"},
   {id:"viktor",name:"Viktor Lindqvist",role:"Ex-directeur des opérations",dept:"Opérations",boss:"esteban",fired:true},
   {id:"tomas",name:"Tomas Belkacem",role:"Ex-chef guidage & pilotage",dept:"Guidage",boss:"helene",fired:true},
-  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",boss:"priya",fired:true}
+  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",boss:"helene",fired:true}
 ];
 function hrInit(){ if(!S.hr) S.hr={status:{},firedOn:{},recruits:[]}; S.hr.status=S.hr.status||{}; S.hr.firedOn=S.hr.firedOn||{}; S.hr.recruits=S.hr.recruits||[]; }
 function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (id==="esteban"?{id:"esteban",name:"Esteban (DawteK)",role:"Directeur général",dept:"Direction",start:true}:null) || (S.hr&&S.hr.recruits||[]).find(r=>r.id===id); }
