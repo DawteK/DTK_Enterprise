@@ -34,6 +34,20 @@ function shortText(value, max, field) {
 function cleanReviewer(value) {
   return shortText(value, 80, "Validateur");
 }
+function ensureNoSecrets(value) {
+  if (/sk-[A-Za-z0-9_-]{12,}|gh[pousr]_[A-Za-z0-9]{20,}|github_pat_[A-Za-z0-9_]{20,}/.test(value) ||
+      /(?:api[_ -]?key|password|mot de passe|token)\s*[:=]\s*[^\s,;]{8,}/i.test(value)) {
+    throw new Error("Le registre refuse une valeur qui ressemble à une clé ou à un secret.");
+  }
+  return value;
+}
+function safeReference(value) {
+  const source = ensureNoSecrets(shortText(value, 240, "Source ou preuve"));
+  if (/^(?:[a-z]:[\\/]|\\\\|\/)/i.test(source) || /(?:^|[\\/])\.\.(?:[\\/]|$)/.test(source)) {
+    throw new Error("Utilise une référence relative au jeu, sans chemin privé ni remontée de dossier.");
+  }
+  return source;
+}
 function freshDb() {
   return { version: VERSION, games: {} };
 }
@@ -71,13 +85,13 @@ function fingerprint(statement) {
 
 function propose(game, input) {
   const key = gameKey(game), body = input && typeof input === "object" ? input : {};
-  const statement = shortText(body.statement, 700, "Connaissance");
+  const statement = ensureNoSecrets(shortText(body.statement, 700, "Connaissance"));
   const category = String(body.category || "general");
   const sourceType = String(body.sourceType || "");
   if (!CATEGORIES.includes(category)) throw new Error("Catégorie de connaissance inconnue.");
   if (!SOURCES.includes(sourceType)) throw new Error("Type de preuve inconnu.");
-  const source = shortText(body.source, 240, "Source ou preuve");
-  const author = shortText(body.author || "Direction", 80, "Auteur");
+  const source = safeReference(body.source);
+  const author = ensureNoSecrets(shortText(body.author || "Direction", 80, "Auteur"));
   const db = readDb(), record = gameRecord(db, key);
   if (record.items.length >= MAX_ITEMS) throw new Error("Le registre de cette carrière a atteint sa limite de " + MAX_ITEMS + " entrées.");
   const mark = fingerprint(statement);
@@ -105,8 +119,8 @@ function decide(game, id, decision, reviewer, note) {
   const key = gameKey(game), itemId = shortText(id, 80, "Identifiant de connaissance");
   const action = String(decision || "");
   if (action !== "validate" && action !== "reject") throw new Error("Décision inconnue.");
-  const actor = cleanReviewer(reviewer);
-  const reviewNote = note == null || String(note).trim() === "" ? null : shortText(note, 240, "Note de validation");
+  const actor = ensureNoSecrets(cleanReviewer(reviewer));
+  const reviewNote = note == null || String(note).trim() === "" ? null : ensureNoSecrets(shortText(note, 240, "Note de validation"));
   const db = readDb(), record = gameRecord(db, key);
   const item = record.items.find(entry => entry && entry.id === itemId);
   if (!item) return { ok: false, missing: true, message: "Cette proposition n'existe plus dans cette carrière." };
