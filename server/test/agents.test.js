@@ -21,6 +21,51 @@ before(async () => {
 });
 after(async () => { if (srv.exitCode === null && !srv.signalCode) srv.kill(); if (srv.exitCode === null && !srv.signalCode) await new Promise(r => srv.once("exit", r)); if (childLog) console.error("[DTK server child output]\\n" + childLog); fake.closeAllConnections(); fake.close(); fs.rmSync(dir, { recursive: true, force: true }); });
 
+test("connaissances KSP : proposition, validation humaine, partage dans la carrière et persistance", async () => {
+  const fact = "Le moteur LV-909 utilise du propergol liquide et un oxydant dans la configuration KSP testée.";
+  const proposed = await post("/api/knowledge/proposals", {
+    game: "knowledge-career-a", statement: fact, category: "propulsion",
+    sourceType: "documentation", source: "Fiche moteur LV-909 — référence synthétique de test", author: "Direction"
+  });
+  assert.equal(proposed.ok, true);
+  assert.equal(proposed.item.status, "pending");
+
+  const pending = await (await fetch(base + "/api/knowledge?game=knowledge-career-a")).json();
+  assert.equal(pending.stats.pending, 1);
+  assert.equal(pending.stats.verified, 0);
+
+  ai = [say("Je vais vérifier les relevés de propulsion.")];
+  await rp("dimitri", "Quel moteur est concerné ?", { game: "knowledge-career-a" });
+  assert.doesNotMatch(calls[0].system, /propergol liquide et un oxydant/,
+    "une proposition non validée ne doit pas influencer les spécialistes");
+
+  const decision = await post("/api/knowledge/" + encodeURIComponent(proposed.item.id) + "/decision", {
+    game: "knowledge-career-a", decision: "validate", reviewer: "Direction générale", note: "Référence contrôlée dans le test."
+  });
+  assert.equal(decision.ok, true);
+  assert.equal(decision.item.status, "verified");
+
+  const persisted = await (await fetch(base + "/api/knowledge?game=knowledge-career-a")).json();
+  assert.equal(persisted.stats.verified, 1);
+  ai = [say("Je prends en compte le registre technique validé.")];
+  await rp("dimitri", "Quel moteur est concerné ?", { game: "knowledge-career-a" });
+  assert.match(calls[0].system, /REGISTRE TECHNIQUE KSP/);
+  assert.match(calls[0].system, /LV-909/);
+  assert.match(calls[0].system, /Fiche moteur LV-909/);
+
+  ai = [say("Je consulte les données de cette autre carrière.")];
+  await rp("dimitri", "Quel moteur est concerné ?", { game: "knowledge-career-b" });
+  assert.doesNotMatch(calls[0].system, /LV-909/,
+    "une connaissance approuvée dans une carrière ne doit pas fuiter dans une autre");
+
+  const duplicate = await fetch(base + "/api/knowledge/proposals", {
+    method: "POST", headers: { "Content-Type": "application/json" },
+    body: JSON.stringify({ game: "knowledge-career-a", statement: fact, category: "propulsion",
+      sourceType: "documentation", source: "Fiche moteur LV-909 — référence synthétique de test" })
+  });
+  assert.equal(duplicate.status, 409, "les doublons sont signalés");
+});
+
 test("dossier : chacun garde ses avis et ses tâches, les marques ne se voient pas, et les autres n'en savent rien", async () => {
   ai = [say("Je m'en charge, et je suis contre le RT-10. [confié : choisir le moteur du premier étage] [avis : contre le RT-10, trop lourd]")];
   assert.equal((await rp("dimitri", "Choisis-moi un moteur")).reply, "Je m'en charge, et je suis contre le RT-10.");
