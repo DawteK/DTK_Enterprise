@@ -39,10 +39,15 @@
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (_) {}
   }
   function apply() {
-    app.style.setProperty("--dtk-sidebar-w", state.sidebarVisible ? state.sidebarWidth + "px" : "0px");
-    app.style.setProperty("--dtk-sidebar-handle", state.sidebarVisible ? "5px" : "0px");
-    app.style.setProperty("--dtk-inspector-w", state.inspectorVisible ? state.inspectorWidth + "px" : "0px");
-    app.style.setProperty("--dtk-inspector-handle", state.inspectorVisible ? "5px" : "0px");
+    /* La préférence mémorisée reste intacte ; on ne réduit que la largeur effective du shell
+       quand l'espace disponible ne permet plus d'afficher les panneaux à leur taille desktop. */
+    const compact = window.innerWidth <= 1280;
+    const sidebarWidth = compact ? Math.min(state.sidebarWidth, 220) : state.sidebarWidth;
+    const inspectorWidth = compact ? Math.min(state.inspectorWidth, 288) : state.inspectorWidth;
+    app.style.setProperty("--dtk-sidebar-w", state.sidebarVisible ? sidebarWidth + "px" : "0px");
+    app.style.setProperty("--dtk-sidebar-handle", state.sidebarVisible && window.innerWidth > 820 ? "5px" : "0px");
+    app.style.setProperty("--dtk-inspector-w", state.inspectorVisible ? inspectorWidth + "px" : "0px");
+    app.style.setProperty("--dtk-inspector-handle", state.inspectorVisible && window.innerWidth > 1100 ? "5px" : "0px");
     app.classList.toggle("sidebar-hidden", !state.sidebarVisible);
     app.classList.toggle("inspector-hidden", !state.inspectorVisible);
     if (!state.inspectorVisible) app.classList.remove("inspector-open");
@@ -203,7 +208,7 @@
     });
   }
   if (inspectorBackdrop) inspectorBackdrop.addEventListener("click", closeInspectorDrawer);
-  window.addEventListener("resize", () => { updateInspectorButton(); updateResizeHandles(); });
+  window.addEventListener("resize", () => { apply(); updateInspectorButton(); updateResizeHandles(); });
   document.addEventListener("keydown", event => {
     if (event.key === "Escape" && app.classList.contains("inspector-open")) {
       event.preventDefault();
