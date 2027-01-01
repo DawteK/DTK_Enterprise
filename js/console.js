@@ -11,7 +11,7 @@
     direction: { sidebarWidth: 248, inspectorWidth: 326, sidebarVisible: true, inspectorVisible: true },
     mission:   { sidebarWidth: 218, inspectorWidth: 285, sidebarVisible: true, inspectorVisible: true },
     analysis:  { sidebarWidth: 205, inspectorWidth: 410, sidebarVisible: true, inspectorVisible: true },
-    focus:     { sidebarWidth: 225, inspectorWidth: 0, sidebarVisible: true, inspectorVisible: false }
+    focus:     { sidebarWidth: 225, inspectorWidth: 326, sidebarVisible: true, inspectorVisible: false }
   };
   const DEFAULT = { version: 1, preset: "direction", ...PRESETS.direction };
   let state = load();
