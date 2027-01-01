@@ -44,6 +44,7 @@ const dialogue = require("./dialogue"); // la logique des répliques, commune à
 const registre = require("./registre"); // ce que l'équipe a vraiment fait, par partie
 const dossier = require("./dossier"); // avis et tâches, par employé
 const equipe = require("./equipe"); // répartition du travail, embauches et départs
+const organisation = require("./organisation"); // hiérarchie et cohérence des rattachements
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
 const competences = require("./competences"); // progression, formations et arbres de compétences
 const activites = require("./activites"); // horaires, situation quotidienne et lieux de travail
@@ -108,22 +109,42 @@ lancement.start(() => setup.saves().root);
 
 // ---- Personnel (base de données) ----
 // staff.json = fiches de départ (dépôt) ; staff.local.json = ce que la partie en cours y change.
+function mergeStaff(base, local) {
+  const people = (base.people || []).map(p => Object.assign({}, p, local[p.id]));
+  for (const id of Object.keys(local)) if (!(base.people || []).some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
+  return people;
+}
 function staff() {
   const db = rd(STAFF, { people: [] }), local = rd(STAFF_LOCAL, {});
-  const people = db.people.map(p => Object.assign({}, p, local[p.id]));
-  for (const id of Object.keys(local)) if (!db.people.some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
-  return { people };
+  return { people: mergeStaff(db, local) };
 }
 function saveStaff(f) {
+  if (!f || !f.id) throw new Error("fiche employé sans identifiant");
   const local = rd(STAFF_LOCAL, {});
-  local[f.id] = Object.assign({}, local[f.id], f);
-  return wr(STAFF_LOCAL, local);
+  const next = Object.assign({}, local, { [f.id]: Object.assign({}, local[f.id], f) });
+  const base = rd(STAFF, { people: [] });
+  const validation = organisation.validate(mergeStaff(base, next));
+  if (!validation.valid) throw new Error(validation.errors.join(" "));
+  if (!wr(STAFF_LOCAL, next)) throw new Error("personnel non enregistré");
+  return true;
 }
 app.get("/api/staff", (req, res) => res.json(staff()));
+app.get("/api/org", (req, res) => {
+  const result = organisation.snapshot(staff().people);
+  res.status(result.validation.valid ? 200 : 409).json(result);
+});
 app.post("/api/staff/:id", (req, res) => {
-  const id = req.params.id;
-  if (!saveStaff(Object.assign({}, req.body, { id }))) return res.status(500).json({ ok: false, error: "personnel non enregistré" });
-  res.json({ ok: true, people: staff().people.length });
+  try {
+    const id = req.params.id;
+    if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(id)) return res.status(400).json({ ok: false, error: "identifiant invalide" });
+    const patch = req.body && typeof req.body === "object" && !Array.isArray(req.body) ? req.body : {};
+    if (Object.prototype.hasOwnProperty.call(patch, "id") && patch.id !== id) return res.status(400).json({ ok: false, error: "identifiant non modifiable" });
+    saveStaff(Object.assign({}, patch, { id }));
+    res.json({ ok: true, people: staff().people.length, organization: organisation.snapshot(staff().people) });
+  } catch (error) {
+    const result = organisation.validate(staff().people);
+    res.status(result.valid ? 500 : 409).json({ ok: false, error: error.message, errors: result.errors });
+  }
 });
 app.get("/api/competences", (req, res) => {
   const people = staff().people.filter(p => p.status !== "fired");
