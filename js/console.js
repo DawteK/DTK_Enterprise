@@ -61,7 +61,7 @@
     document.querySelectorAll("[data-toggle-panel]").forEach(button => {
       const visible = button.dataset.togglePanel === "sidebar" ? state.sidebarVisible : state.inspectorVisible;
       button.setAttribute("aria-pressed", String(visible));
-      const noun = button.dataset.togglePanel === "sidebar" ? "Navigation" : "Panneau assistant";
+      const noun = button.dataset.togglePanel === "sidebar" ? "Navigation" : "Noémie";
       button.textContent = (visible ? "Masquer " : "Afficher ") + noun.toLowerCase();
     });
     const menu = document.getElementById("layoutMenu");
