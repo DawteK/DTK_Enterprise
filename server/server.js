@@ -114,9 +114,11 @@ function staff() {
   for (const id of Object.keys(local)) if (!db.people.some(p => p.id === id)) people.push(Object.assign({ id }, local[id]));
   return { people };
 }
-function saveStaff(f) {
+function saveStaff(input) {
+  const changes = Array.isArray(input) ? input : [input];
+  if (!changes.length || changes.some(f => !f || typeof f.id !== "string" || !f.id.trim())) return false;
   const local = rd(STAFF_LOCAL, {});
-  local[f.id] = Object.assign({}, local[f.id], f);
+  for (const f of changes) local[f.id] = Object.assign({}, local[f.id], f);
   return wr(STAFF_LOCAL, local);
 }
 app.get("/api/staff", (req, res) => res.json(staff()));
