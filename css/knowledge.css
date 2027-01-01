@@ -1,0 +1,45 @@
+/* Registre durable des connaissances KSP */
+.knowledge-panel{display:grid;gap:12px;margin-top:18px;padding:16px;border:1px solid #35444a;border-radius:9px;background:#1b262b}
+.knowledge-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:12px}
+.knowledge-heading-copy{display:grid;gap:4px;min-width:0}
+.knowledge-kicker{color:#d3a06a;font-size:9px;font-weight:750;letter-spacing:.12em;text-transform:uppercase}
+.knowledge-heading h2{margin:0;color:#e6eae5;font-size:16px;font-weight:700}
+.knowledge-heading p{max-width:780px;margin:0;color:#9eadaf;font-size:10px;line-height:1.5}
+.knowledge-heading-tools{display:grid;justify-items:end;gap:5px;flex:none}
+.knowledge-stats{color:#bdc9c5;font-size:9px;font-weight:650;text-align:right}
+#knowledgeRefresh{min-height:28px;padding:0 10px;border:1px solid #45545a;border-radius:5px;background:#263239;color:#d4dfdc;font-size:9px;font-weight:650}
+.knowledge-notice{margin:0;padding:8px 10px;border-left:2px solid #8c9a9b;background:#202b30;color:#bcc7c4;font-size:10px;line-height:1.45}
+.knowledge-notice[data-state="success"]{border-left-color:#78a88e;color:#b8d4c2}
+.knowledge-notice[data-state="error"]{border-left-color:#c77c73;color:#e1a59d}
+.knowledge-form{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px;padding:12px;border:1px solid #3a494f;border-radius:7px;background:#202c31}
+.knowledge-form label{display:grid;gap:5px;color:#b8c4c1;font-size:9px;font-weight:700}
+.knowledge-form label.knowledge-wide{grid-column:1/-1}
+.knowledge-form input,.knowledge-form select,.knowledge-form textarea{width:100%;min-width:0;border:1px solid #43545b;border-radius:5px;background:#172126;color:#e2e8e3;padding:8px 9px;font:inherit;font-size:10px}
+.knowledge-form textarea{min-height:64px;resize:vertical;line-height:1.5}
+.knowledge-form input:focus,.knowledge-form select:focus,.knowledge-form textarea:focus{outline:2px solid #96714c;outline-offset:1px}
+.knowledge-form button{justify-self:start;min-height:32px;padding:0 12px;border:1px solid #816344;border-radius:5px;background:#382f25;color:#edc89b;font-size:10px;font-weight:700}
+.knowledge-form button:disabled{opacity:.5}
+.knowledge-help{grid-column:1/-1;margin:0;color:#8fa0a3;font-size:9px;line-height:1.45}
+.knowledge-list{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px;max-height:540px;overflow:auto;padding-right:2px}
+.knowledge-item{display:grid;align-content:start;gap:7px;min-width:0;padding:10px 11px;border:1px solid #37464c;border-radius:7px;background:#202b30}
+.knowledge-item[data-status="verified"]{border-color:#3e5a4b}
+.knowledge-item[data-status="rejected"]{opacity:.76}
+.knowledge-item-top{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.knowledge-category{color:#d0ad81;font-size:8px;font-weight:750;letter-spacing:.09em;text-transform:uppercase}
+.knowledge-state{padding:3px 6px;border:1px solid #5a5345;border-radius:4px;color:#ddc18e;font-size:8px;font-weight:800;letter-spacing:.05em}
+.knowledge-item[data-status="verified"] .knowledge-state{border-color:#426451;color:#a9d0b7}
+.knowledge-item[data-status="rejected"] .knowledge-state{border-color:#694845;color:#dda39a}
+.knowledge-statement{margin:0;color:#e0e7e2;font-size:11px;line-height:1.5;overflow-wrap:anywhere}
+.knowledge-evidence,.knowledge-meta,.knowledge-review{margin:0;color:#9eadae;font-size:9px;line-height:1.45;overflow-wrap:anywhere}
+.knowledge-review{color:#b4cbbb}
+.knowledge-item-actions{display:flex;gap:7px;flex-wrap:wrap;padding-top:3px}
+.knowledge-item-actions button{min-height:28px;padding:0 9px;border:1px solid #51615f;border-radius:5px;background:#283630;color:#bcd4c3;font-size:9px;font-weight:700}
+.knowledge-item-actions .knowledge-reject{border-color:#634744;background:#302523;color:#dfa49d}
+.knowledge-item-actions button:disabled{opacity:.5}
+.knowledge-empty{grid-column:1/-1;margin:0;padding:14px;border:1px dashed #43545a;border-radius:6px;color:#9aa9aa;font-size:10px;text-align:center}
+@media(max-width:760px){
+  .knowledge-heading{display:grid}
+  .knowledge-heading-tools{justify-items:start}
+  .knowledge-stats{text-align:left}
+  .knowledge-form,.knowledge-list{grid-template-columns:minmax(0,1fr)}
+}
