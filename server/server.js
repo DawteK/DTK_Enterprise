@@ -16,6 +16,7 @@ const SAVES = path.join(__dirname, "saves.json");
 const USAGE = path.join(__dirname, "usage.json");
 const STAFF = path.join(__dirname, "staff.json");
 const store = require("./store"); // mémoire des personnages (SQLite si dispo, sinon JSON)
+const org = require("./org"); // référentiel RH et hiérarchie validée
 const STORE_BACKEND = store.init();
 
 const rd = (f, d) => { try { return JSON.parse(fs.readFileSync(f, "utf8")); } catch (e) { return d; } };
@@ -32,16 +33,28 @@ app.post("/api/save", (req, res) => {
   const db = rd(SAVES, {}); db[key] = data; wr(SAVES, db); res.json({ ok: true });
 });
 
-// ---- Personnel (base de données) ----
-app.get("/api/staff", (req, res) => res.json(rd(STAFF, { people: [] })));
+// ---- Personnel et organisation : une source de vérité, mutations contrôlées ----
+app.get("/api/staff", (req, res) => {
+  try { res.json(org.readRegistry(STAFF)); }
+  catch (error) { res.status(500).json({ error: error.message }); }
+});
+app.get("/api/org", (req, res) => {
+  try {
+    const registry = org.readRegistry(STAFF);
+    const result = org.snapshot(registry);
+    res.json(result);
+  } catch (error) { res.status(500).json({ error: error.message }); }
+});
 app.post("/api/staff/:id", (req, res) => {
-  const db = rd(STAFF, { people: [] });
-  const i = db.people.findIndex(p => p.id === req.params.id);
-  const patch = req.body || {};
-  if (i >= 0) db.people[i] = Object.assign({}, db.people[i], patch);
-  else db.people.push(Object.assign({ id: req.params.id }, patch));
-  db.updated = new Date().toISOString().slice(0, 10);
-  wr(STAFF, db); res.json({ ok: true, people: db.people.length });
+  try {
+    const registry = org.readRegistry(STAFF);
+    const exists = registry.people.some(person => person.id === req.params.id);
+    const result = exists
+      ? org.updatePerson(req.params.id, req.body || {}, STAFF)
+      : org.createPerson({ ...(req.body || {}), id: req.params.id }, STAFF);
+    if (!result.ok) return res.status(result.status || 400).json({ ok: false, errors: result.errors });
+    res.json({ ok: true, person: result.person, people: result.registry.people.length, org: org.snapshot(result.registry) });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
 });
 
 // ---- Budget ----
