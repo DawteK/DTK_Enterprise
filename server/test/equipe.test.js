@@ -198,7 +198,7 @@ test("secrétaire : le carnet est écrit pour de vrai, le rappel sonne une fois,
   assert.equal((await rp("reunion", "Noémie, notez la décision", { people: ["noemie", "helene"] })).reply, "Noémie : C'est noté.");
 });
 test("recrue : fiche courte sans « undefined », et une réplique faite d'un seul geste reste muette", async () => {
-  await post("/api/staff/rec1", { status: "active", name: "Hugo Keller", role: "Ingénieur", dept: "Propulsion" });
+  await post("/api/staff/rec1?game=g", { status: "active", name: "Hugo Keller", role: "Ingénieur", dept: "Propulsion" });
   calls = []; await rp("rec1", "Bonjour", { colleagues: C.concat("rec1") });
   assert.doesNotMatch(calls[0].system, /undefined|null/); assert.match(calls[0].system, /les moteurs, la poussée/);
   assert.equal(await post("/api/tts", { text: "*hoche la tête*", role: "dimitri" }), 204);
