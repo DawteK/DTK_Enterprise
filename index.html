@@ -10,6 +10,7 @@
 <link rel="stylesheet" href="css/console.css">
 <link rel="stylesheet" href="css/diagnostics.css">
 <link rel="stylesheet" href="css/org-chart.css">
+<link rel="stylesheet" href="css/knowledge.css">
 </head>
 <body>
 <div class="wrap app-shell" id="app" data-view="bureau">
@@ -221,6 +222,60 @@
     </article>
   </div>
   <p class="diagnostic-boundary">Limites : le banc synthétique contrôle des invariants mathématiques sur des données fictives. Il ne remplace pas les tests métier automatisés ni la validation d’une fusée réelle. Les contrôles KSP restent en lecture seule.</p>
+
+  <section class="knowledge-panel" id="knowledgePanel" aria-label="Registre partagé des connaissances KSP">
+    <div class="knowledge-heading">
+      <div class="knowledge-heading-copy">
+        <span class="knowledge-kicker">Savoir technique / Mémoire durable</span>
+        <h2>Connaissances partagées KSP</h2>
+        <p>Propose un fait avec sa preuve. Une proposition reste en attente ; seuls les faits validés par la direction sont transmis à Noémie et aux spécialistes de cette carrière.</p>
+      </div>
+      <div class="knowledge-heading-tools">
+        <div class="knowledge-stats" id="knowledgeStats" aria-live="polite">Chargement du registre…</div>
+        <button type="button" id="knowledgeRefresh">Actualiser</button>
+      </div>
+    </div>
+    <p class="knowledge-notice" id="knowledgeNotice" role="status" aria-live="polite">Les connaissances validées sont conservées séparément pour chaque carrière.</p>
+    <form class="knowledge-form" id="knowledgeForm">
+      <label class="knowledge-wide">Connaissance technique à conserver
+        <textarea id="knowledgeStatement" maxlength="700" required placeholder="Ex. : cette pièce utilise tel ergol et possède telle limite, dans la version réellement installée…"></textarea>
+      </label>
+      <label>Catégorie
+        <select id="knowledgeCategory" required>
+          <option value="general">Général</option>
+          <option value="construction">Construction et pièces</option>
+          <option value="propulsion">Propulsion</option>
+          <option value="structures">Structures et étagement</option>
+          <option value="orbital">Mécanique orbitale</option>
+          <option value="aerodynamique">Aérodynamique</option>
+          <option value="energie">Énergie</option>
+          <option value="science">Science et carrière</option>
+          <option value="communications">Communications</option>
+          <option value="recuperation">Récupération</option>
+          <option value="mods">Mods et extensions</option>
+          <option value="operations">Opérations</option>
+        </select>
+      </label>
+      <label>Type de preuve
+        <select id="knowledgeSourceType" required>
+          <option value="observation">Observation KSP</option>
+          <option value="fichier-ksp">Fichier .craft / save / GameData</option>
+          <option value="calcul">Calcul vérifiable</option>
+          <option value="documentation">Documentation</option>
+          <option value="essai">Essai ou simulation</option>
+          <option value="manuel">Saisie manuelle documentée</option>
+        </select>
+      </label>
+      <label class="knowledge-wide">Source ou référence précise
+        <input id="knowledgeSource" type="text" maxlength="240" required placeholder="Ex. : nom de la pièce, fichier, version, essai ou relevé utilisé">
+      </label>
+      <p class="knowledge-help">Ne saisis pas de chemin privé, de clé ou de donnée personnelle. Une connaissance sans preuve précise ne doit pas être approuvée.</p>
+      <button type="submit" id="knowledgeSubmit">Proposer une connaissance</button>
+    </form>
+    <div class="knowledge-list" id="knowledgeList" aria-label="Connaissances et propositions enregistrées">
+      <p class="knowledge-empty">Chargement du registre…</p>
+    </div>
+  </section>
 </section>
 </main>
   </div>
@@ -288,5 +343,6 @@
 <script src="js/console.js"></script>
 <script src="js/diagnostics.js"></script>
 <script src="js/org-chart.js"></script>
+<script src="js/knowledge.js"></script>
 </body>
 </html>
