@@ -109,7 +109,8 @@ function run(name, i, e) {
 
 function confirm(id, by) {
   if (!pending() || (id && id !== p.id)) return { ok: false, msg: "Cette proposition n'est plus en attente." };
-  try { p.save(p.fiche); } catch (e) { p.status = "failed"; p.result = "La fiche n'a pas pu être enregistrée."; note("failed"); return { ok: false, msg: p.result }; }
+  if (p.kind === "départ" && !p.fiche.firedOn) p.fiche.firedOn = new Date().toLocaleDateString("fr-CH");
+  try { p.save(p.fiche); } catch (e) { p.status = "failed"; p.result = "La fiche n'a pas pu être enregistrée : " + e.message; note("failed"); return { ok: false, msg: p.result }; }
   p.status = "done"; p.by = by; p.at = Date.now(); p.result = p.kind === "départ" ? p.fiche.name + " ne fait plus partie de l'équipe." : p.fiche.name + " fait partie de l'équipe, au poste : " + p.fiche.role + ".";
   note("done"); return { ok: true, msg: p.result };
 }
