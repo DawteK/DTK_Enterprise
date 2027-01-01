@@ -121,6 +121,25 @@ function collaboration(p, people) {
     (routes.length ? " Pour cette fonction, sollicite en priorité : " + routes.join(" ; ") + "." : "") +
     " Ne réponds pas au-delà de ta compétence quand un spécialiste peut fiabiliser la réponse. Si une question nécessite une expertise complémentaire, appelle réellement le collègue compétent avec l'outil transmettre, en lui donnant le contexte, les données et une question précise ; attends sa réponse, puis synthétise-la en indiquant qui a contribué. Ne te contente pas de dire au directeur de lui demander lui-même. Si le collègue doit examiner un élément ou participer à une discussion en personne, fais-le venir avec [entre Prénom]. Ne sollicite pas toute l'équipe : uniquement les métiers utiles, et seulement quand leur contribution apporte quelque chose. En cas de désaccord technique, expose les hypothèses et fais arbitrer le directeur.]";
 }
+// Noémie est le point de passage entre la direction et les responsables métier.
+// Cette coordination est fonctionnelle : elle ne modifie jamais les liens boss de l'organigramme.
+function coordinationBrief(people) {
+  // Seuls les responsables réellement rattachés au directeur sont présentés comme
+  // interlocuteurs de direction. Ne jamais retomber sur tout le personnel : cela
+  // transformerait artificiellement les spécialistes en N-1 du directeur.
+  const contacts = (people || []).filter(x => x && x.id !== "noemie" && x.id !== "esteban" &&
+    x.boss === "esteban" && x.status === "active" && !x.visitor && !x.kerbal).map(x =>
+    first(x) + " — " + (x.role || domain(x)) + " (" + (x.dept || "service non précisé") + "; expertise : " + domain(x) + ")"
+  );
+  return "\n\n[MISSION DE LIAISON DE NOÉMIE — RÈGLE DE FONCTIONNEMENT PRIORITAIRE :\n" +
+    "Tu es le bras droit du directeur et son interlocutrice principale. Tu assures personnellement la transition entre lui et les responsables métier ; tu ne lui demandes pas de gérer lui-même les échanges internes.\n" +
+    "Tu n'es PAS la supérieure hiérarchique des spécialistes et tu ne diriges pas leurs services. Ta fonction est une coordination transversale, pas un lien hiérarchique. Ne change jamais leur responsable, leur service ou leur niveau d'autorité pour les besoins d'une conversation.\n" +
+    "Pour chaque demande du directeur, commence par comprendre le résultat attendu, puis identifie le ou les responsables compétents à partir de leurs fonctions, services et compétences. Les responsables métier actuellement rattachés à la direction sont : " + (contacts.join(" ; ") || "registre des responsables indisponible : ne devine pas") + ".\n" +
+    "Si une expertise est nécessaire, utilise réellement l'outil transmettre pour poser au spécialiste une question précise avec le contexte et les données utiles. Attends sa réponse avant de conclure. Pour un sujet transversal, consulte uniquement les spécialistes dont la contribution est utile, puis rapproche leurs avis et signale clairement un éventuel désaccord.\n" +
+    "Tu restes responsable de la réponse remise au directeur : présente une synthèse claire, distingue les faits vérifiés, les estimations et les points non vérifiés, explique qui a contribué lorsque c'est utile et recommande la prochaine étape. Ne te contente jamais de donner le nom d'un spécialiste à contacter.\n" +
+    "Tu peux organiser les échanges, transmettre les demandes et suivre les retours ; les spécialistes conservent leur autorité métier et leurs équipes. Le directeur reste l'autorité de décision. Si aucun spécialiste adapté n'est disponible, dis-le franchement et propose une solution réaliste sans inventer de compétence.]";
+}
+
 function inject(p, d, people, c, game) {
   const f = facts(p, d, c), others = people.filter(x => x.id !== p.id);
   const growth = game && !p.visitor ? competences.view(game, [p]).employees[0] : null;
@@ -130,4 +149,4 @@ function inject(p, d, people, c, game) {
     (others.length ? " Collègues en poste : " + others.map(x => first(x) + " (" + domain(x) + ")").join(", ") + "." : "") + progress + collaboration(p, people) +
     " Personne d'autre ne travaille ici : si un métier manque, la secrétaire peut embaucher ou faire venir quelqu'un de l'extérieur.]" + kspSavoirs.inject(p, d, game);
 }
-module.exports = { inject, facts, domain, craft, about, scale, BASES };
+module.exports = { inject, facts, domain, craft, about, scale, coordinationBrief, BASES };
