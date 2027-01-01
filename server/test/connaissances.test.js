@@ -108,6 +108,8 @@ test("les textes, preuves et catégories invalides sont refusés", () => {
   assert.throws(() => proposal("career-g", { sourceType: "invented" }), /Type de preuve/);
   assert.throws(() => proposal("career-g", { source: "" }), /Source ou preuve/);
   assert.throws(() => proposal("career-g", { statement: "x".repeat(701) }), /Connaissance/);
+  assert.throws(() => proposal("career-g", { source: "C:\\Users\\Test\\private.cfg" }), /chemin privé/);
+  assert.throws(() => proposal("career-g", { statement: "sk-12345678901234567890" }), /secret/);
   assert.equal(knowledge.list("career-g").length, 0);
 });
 
