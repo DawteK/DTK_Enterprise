@@ -38,7 +38,9 @@ function validateRegistry(registry) {
     if (byId.has(person.id)) errors.push("Identifiant employé dupliqué : " + person.id);
     else byId.set(person.id, person);
     if (!String(person.name || "").trim()) errors.push("Nom manquant pour " + person.id + ".");
+    if (!String(person.role || "").trim()) errors.push("Fonction manquante pour " + person.id + ".");
     if (!String(person.dept || "").trim()) errors.push("Département manquant pour " + person.id + ".");
+    if (person.status === "active" && person.id !== "esteban" && !person.boss) errors.push("Responsable hiérarchique manquant pour " + person.id + ".");
     if (!["active", "fired", "inactive", "leave"].includes(person.status)) {
       errors.push("Statut invalide pour " + person.id + ".");
     }
@@ -107,11 +109,11 @@ function snapshot(registry) {
     departments: Array.from(departments, ([name, staff]) => ({
       name,
       headcount: staff.length,
-      managerIds: staff.filter(p => active.some(candidate => candidate.boss === p.id)).map(p => p.id),
+      leadIds: staff.filter(p => ["department_head", "team_lead"].includes(p.orgRole)).map(p => p.id),
       employeeIds: staff.map(p => p.id)
     })).sort((a, b) => a.name.localeCompare(b.name, "fr")),
     people: members,
-    validation: validateRegistry(registry)
+    validation: (() => { const result = validateRegistry(registry); return { valid: result.valid, errors: result.errors }; })()
   };
 }
 
