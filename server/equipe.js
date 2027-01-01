@@ -36,9 +36,11 @@ function tools(e) {
 }
 
 const least = (l, used) => l.slice().sort((a, b) => used.filter(x => x === a).length - used.filter(x => x === b).length)[0];
-function propose(e, kind, fiche, label, detail, reason) {
+function propose(e, kind, fiche, label, detail, reason, changes) {
   if (pending()) { p.status = "replaced"; note("replaced"); }
-  p = { id: crypto.randomUUID(), game: String(e.game || ""), at: Date.now(), status: "pending", kind, fiche, label, detail: short(detail.charAt(0).toUpperCase() + detail.slice(1), 260), reason: short(reason, 160), result: "", save: e.save };
+  p = { id: crypto.randomUUID(), game: String(e.game || ""), at: Date.now(), status: "pending", kind, fiche,
+    changes: Array.isArray(changes) && changes.length ? changes : null,
+    label, detail: short(detail.charAt(0).toUpperCase() + detail.slice(1), 260), reason: short(reason, 160), result: "", save: e.save };
   note("pending");
   return "Proposé, rien n'est fait : « " + label + " ». La carte est à l'écran. Présente la proposition en deux phrases et demande son accord.";
 }
@@ -104,13 +106,27 @@ function run(name, i, e) {
   if (name === "confier") return assign(e, i);
   if (name === "proposer_embauche") return { msg: hire(e, i) };
   const x = e.people.find(y => first(y) === i.prenom && y.id !== "noemie"); if (!x) return { msg: "Rien n'est proposé : personne de ce prénom en poste." };
+  if (x.id === "esteban") return { msg: "Impossible : le directeur général fondateur ne peut pas être retiré de l'organigramme." };
   const l = work(e.game, x.id);
-  return { msg: propose(e, "départ", { id: x.id, name: x.name, status: "fired" }, "Se séparer de " + x.name + ", " + x.role, l.length ? l.length + " tâche(s) à redonner : " + l.map(t => t.text).join(" ; ") : "Aucune tâche en cours", i.raison) };
+  const all = Array.isArray(e.all) ? e.all : e.people;
+  const manager = all.find(y => y.id === x.boss && y.status !== "fired" && y.id !== x.id) ||
+    all.find(y => y.id === "esteban" && y.status !== "fired" && y.id !== x.id);
+  const reports = all.filter(y => y.id !== x.id && y.status !== "fired" && y.boss === x.id);
+  if (reports.length && !manager) return { msg: "Départ non proposé : impossible de réaffecter les personnes qui dépendent de " + first(x) + ". Corrige d'abord leur rattachement." };
+  const fiche = Object.assign({}, x, { status: "fired" });
+  const changes = reports.map(y => Object.assign({}, y, { boss: manager.id })).concat(fiche);
+  const detail = (l.length ? l.length + " tâche(s) à redonner : " + l.map(t => t.text).join(" ; ") : "Aucune tâche en cours") +
+    (reports.length ? ". " + reports.length + " personne(s) seront rattachées à " + first(manager) : "");
+  return { msg: propose(e, "départ", fiche, "Se séparer de " + x.name + ", " + x.role, detail, i.raison, changes) };
 }
 
 function confirm(id, by) {
   if (!pending() || (id && id !== p.id)) return { ok: false, msg: "Cette proposition n'est plus en attente." };
-  try { p.save(p.fiche); } catch (e) { p.status = "failed"; p.result = "La fiche n'a pas pu être enregistrée."; note("failed"); return { ok: false, msg: p.result }; }
+  try {
+    const changes = Array.isArray(p.changes) && p.changes.length ? p.changes : [p.fiche];
+    const saved = p.save(changes.length === 1 ? changes[0] : changes);
+    if (saved === false) throw new Error("écriture refusée");
+  } catch (e) { p.status = "failed"; p.result = "Les changements de personnel n'ont pas pu être enregistrés."; note("failed"); return { ok: false, msg: p.result }; }
   p.status = "done"; p.by = by; p.at = Date.now(); p.result = p.kind === "départ" ? p.fiche.name + " ne fait plus partie de l'équipe." : p.fiche.name + " fait partie de l'équipe, au poste : " + p.fiche.role + ".";
   note("done"); return { ok: true, msg: p.result };
 }
