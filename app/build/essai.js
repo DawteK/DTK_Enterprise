@@ -141,7 +141,6 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     }
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
-    await page.click('#nav button[data-view="mission"]');
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
     await page.screenshot({ path: path.join(shots, "ui-tableau-de-bord.png") });
