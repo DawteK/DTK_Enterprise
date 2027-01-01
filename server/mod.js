@@ -21,7 +21,7 @@ function loadBridgeToken() {
   if (!dataDir) throw new Error("Dossier de données DTK introuvable pour l'authentification KSP.");
   let token;
   try {
-    token = fs.readFileSync(path.join(dataDir, "bridge.token"), "utf8").replace(/^\\uFEFF/, "").trim();
+    token = fs.readFileSync(path.join(dataDir, "bridge.token"), "utf8").trim();
   } catch (e) {
     throw new Error("Jeton KSP absent. Lance KSP avec le mod DTK installé.");
   }
