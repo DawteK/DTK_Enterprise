@@ -67,7 +67,7 @@ test("adjoint sous un responsable, équipe au complet, refus et départ", async 
   ai = [use("proposer_embauche", deputy), say("Non.")]; await rp("noemie", "Engage", { cap: 4 }); assert.match(told(), /au complet, 4 personnes/);
   ai = [use("proposer_embauche", deputy), say("Zoé ?")]; await rp("noemie", "Engage"); let j = await rp("noemie", "Non, laisse"); assert.deepEqual(j.actions, []); assert.match(calls[0].system, /Proposition annulée/);
   ai = [use("proposer_embauche", deputy), say("Zoé ?")]; await rp("noemie", "Engage"); let a = (await (await fetch(base + "/api/equipe")).json()).action;
-  a = (await post("/api/equipe/confirm", { id: a.id })).action; assert.equal(a.status, "done"); assert.equal(a.by, "bouton"); crew.push(a.fiche.id);
+  a = (await post("/api/equipe/confirm", { id: a.id, actor: "esteban" })).action; assert.equal(a.status, "done"); assert.equal(a.by, "bouton"); crew.push(a.fiche.id);
   await rp(a.fiche.id, "Bonjour"); assert.match(calls[0].system, /ton responsable est Dimitri/); assert.ok(calls[0].tools.some(t => t.name === "propose_flight"));
   await rp("dimitri", "Bonjour"); assert.match(calls[0].system, /sous ta responsabilité : Zoé/);
   ai = [use("proposer_depart", { prenom: "Hélène" }), say("Confirmez-vous ?")]; await rp("noemie", "Renvoie Hélène"); assert.match(JSON.stringify((await (await fetch(base + "/api/equipe")).json()).action), /4 tâche\(s\) à redonner/);
