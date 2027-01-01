@@ -159,6 +159,26 @@
           push(items, "noemie", "Fiche de Noémie", "Personnel", secretary ? "PASS" : "FAIL",
             secretary ? "La fiche de l’interlocutrice principale est présente dans le registre." :
               "Aucune fiche identifiable comme Noémie n’a été trouvée.");
+
+          const activePeople = people.filter(function (person) {
+            return person && person.id && person.status !== "fired" && person.status !== "dismissed" && !person.visitor && !person.kerbal;
+          });
+          const activeById = new Map(activePeople.map(function (person) { return [person.id, person]; }));
+          const roots = activePeople.filter(function (person) { return person.id === "esteban" && !person.boss; });
+          function reportsToDirector(person, visited) {
+            if (person.id === "esteban") return !person.boss;
+            if (!person.boss || visited.has(person.id)) return false;
+            const manager = activeById.get(person.boss);
+            if (!manager) return false;
+            const next = new Set(visited);
+            next.add(person.id);
+            return reportsToDirector(manager, next);
+          }
+          const hierarchyValid = roots.length === 1 && activePeople.length > 0 &&
+            activePeople.every(function (person) { return reportsToDirector(person, new Set()); });
+          push(items, "hierarchy", "Organigramme hiérarchique", "Personnel", hierarchyValid ? "PASS" : "FAIL",
+            hierarchyValid ? activePeople.length + " personne(s) active(s) rattachée(s) à la direction générale ; aucun lien manquant ni cycle détecté." :
+              "La hiérarchie comporte un responsable absent, un rattachement manquant, plusieurs racines ou un cycle.");
         }
       } catch (error) {
         push(items, "staff", "Registre du personnel", "Personnel", "FAIL", safeMessage(error));
