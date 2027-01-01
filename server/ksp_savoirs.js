@@ -1,4 +1,5 @@
 "use strict";
+const connaissances = require("./connaissances");
 
 /*
  * Référentiel KSP 1 partagé par tous les employés.
@@ -44,7 +45,7 @@ const SPECIAL = {
 
 const RECRUIT = "Tu appliques le socle commun du simulateur spatial ci-dessus. Pour ton expertise personnelle, reste dans ton métier déclaré ; si ton poste ne correspond à aucun domaine spécialisé listé, tu maîtrises les bases et tu sollicites le collègue compétent pour l'analyse approfondie.";
 
-function inject(person, data) {
+function inject(person, data, career) {
   const id = String((person && (person.id || person.base)) || "").toLowerCase();
   const specialist = SPECIAL[id] || RECRUIT;
   const game = data && typeof data === "object" ? data : {};
@@ -61,9 +62,15 @@ function inject(person, data) {
       + (official.length ? " Contenu officiel détecté : " + official.join(", ") + "." : "") + " " + cache
     : "L'inventaire des équipements additionnels n'a pas été reçu ou l'index des pièces est encore en construction : ne conclus rien sur les équipements additionnels installés.";
   const provenance = " N'infère jamais la présence d'un équipement additionnel à partir d'un simple nom de dossier et n'invente jamais ses pièces ou ses mécaniques.";
+  let durable = "";
+  try { durable = connaissances.inject(career); }
+  catch (error) {
+    // Une base endommagée ne doit ni arrêter une conversation ni transformer un fait non vérifié en vérité.
+    durable = "\n\n[REGISTRE DE CONNAISSANCES INDISPONIBLE : ne t'appuie pas sur des apprentissages persistants de cette carrière. Ne prétends pas avoir vérifié un fait qui n'apparaît pas dans les relevés actuels.]";
+  }
   return "\n\n[CONNAISSANCES DU CENTRE SPATIAL — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
-    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et la configuration active.]";
+    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et la configuration active.]" + durable;
 }
 
 module.exports = { COMMON, SPECIAL, inject };
