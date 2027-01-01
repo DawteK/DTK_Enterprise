@@ -131,6 +131,10 @@ test("API organisation : lecture du graphe, refus des cycles et protection des r
   assert.equal(view.liaison, "noemie");
   assert.equal(view.director, "esteban");
   assert.equal(view.validation.valid, true, view.validation.errors.join("\\n"));
+  const deniedApproval = await fetch(base + "/api/equipe/confirm", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ id: "aucune", actor: "noemie" })
+  });
+  assert.equal(deniedApproval.status, 403);
   const denied = await fetch(base + "/api/staff/dimitri", {
     method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boss: "esteban" })
   });
