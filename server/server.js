@@ -124,7 +124,7 @@ function saveStaff(f) {
   const next = Object.assign({}, local, { [f.id]: Object.assign({}, local[f.id], f) });
   const base = rd(STAFF, { people: [] });
   const validation = organisation.validate(mergeStaff(base, next));
-  if (!validation.valid) throw new Error(validation.errors.join(" "));
+  if (!validation.valid) { const error = new Error(validation.errors.join(" ")); error.code = "ORG_INVALID"; error.validationErrors = validation.errors; throw error; }
   if (!wr(STAFF_LOCAL, next)) throw new Error("personnel non enregistré");
   return true;
 }
@@ -142,8 +142,7 @@ app.post("/api/staff/:id", (req, res) => {
     saveStaff(Object.assign({}, patch, { id }));
     res.json({ ok: true, people: staff().people.length, organization: organisation.snapshot(staff().people) });
   } catch (error) {
-    const result = organisation.validate(staff().people);
-    res.status(result.valid ? 500 : 409).json({ ok: false, error: error.message, errors: result.errors });
+    res.status(error.code === "ORG_INVALID" ? 409 : 500).json({ ok: false, error: error.message, errors: error.validationErrors || [] });
   }
 });
 app.get("/api/competences", (req, res) => {
