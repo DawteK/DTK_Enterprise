@@ -45,6 +45,7 @@ const registre = require("./registre"); // ce que l'équipe a vraiment fait, par
 const dossier = require("./dossier"); // avis et tâches, par employé
 const equipe = require("./equipe"); // répartition du travail, embauches et départs
 const roles = require("./roles"); // le métier de chacun et ce que la partie en dit
+const connaissances = require("./connaissances"); // faits KSP sourcés, partagés et validés par carrière
 const competences = require("./competences"); // progression, formations et arbres de compétences
 const activites = require("./activites"); // horaires, situation quotidienne et lieux de travail
 const speech = require("./speech"); // du texte écrit au texte dit
@@ -178,6 +179,43 @@ app.post("/api/competences/train", (req, res) => {
     const r = competences.train(String(b.game || ""), String(b.employee || ""), String(b.skill || ""), people);
     res.status(r.ok ? 200 : 400).json(r);
   } catch (error) { res.status(500).json({ ok: false, error: "personnel indisponible" }); }
+});
+
+// ---- Connaissances techniques KSP : proposition, revue humaine, injection des seuls faits validés ----
+app.get("/api/knowledge", (req, res) => {
+  try {
+    const game = req.query.game || setup.choice().mem || setup.choice().game || "__default__";
+    res.json({ items: connaissances.list(game), stats: connaissances.stats(game) });
+  } catch (error) {
+    res.status(500).json({ error: "registre de connaissances indisponible" });
+  }
+});
+app.post("/api/knowledge/proposals", (req, res) => {
+  const body = req.body || {}, game = body.game || setup.choice().mem || setup.choice().game || "__default__";
+  try {
+    const result = connaissances.propose(game, {
+      statement: body.statement,
+      category: body.category,
+      sourceType: body.sourceType,
+      source: body.source,
+      author: body.author || "Direction"
+    });
+    if (result.duplicate) return res.status(409).json(result);
+    res.status(201).json(result);
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
+});
+app.post("/api/knowledge/:id/decision", (req, res) => {
+  const body = req.body || {}, game = body.game || setup.choice().mem || setup.choice().game || "__default__";
+  try {
+    const result = connaissances.decide(game, req.params.id, body.decision, body.reviewer || "Direction", body.note);
+    if (result.missing) return res.status(404).json(result);
+    if (result.conflict) return res.status(409).json(result);
+    res.json(result);
+  } catch (error) {
+    res.status(400).json({ ok: false, error: error.message });
+  }
 });
 
 
