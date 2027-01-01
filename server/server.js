@@ -472,6 +472,12 @@ function officeTools() {
     { name: "montrer_quetes", description: "Mettre en avant à l'écran les contrats en cours.", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "lire_tableau_de_bord", description: "Mettre en avant le tableau de bord de l'entreprise (fonds, science, flotte).", input_schema: { type: "object", properties: {}, required: [] } },
     { name: "journal", description: "Écrire une ligne dans le journal de bord de l'entreprise : seulement un fait réel, donné par le directeur ou par les relevés.", input_schema: { type: "object", properties: { texte: { type: "string" } }, required: ["texte"] } },
+    { name: "proposer_connaissance", description: "Proposer au registre technique partagé un fait KSP nouveau, précis, réutilisable et directement appuyé par une preuve que tu viens réellement de consulter (fichier .craft ou save, données de la carrière, résultat d'un calcul vérifiable ou documentation identifiée). N'utilise JAMAIS cet outil pour une opinion, une hypothèse, un souvenir incertain, une phrase du directeur non vérifiée ou une conclusion inventée. La source doit être une référence relative et précise, sans chemin privé. La proposition sera en attente : elle ne devient pas un savoir commun avant validation humaine. Ne prétends jamais qu'elle est déjà approuvée.", input_schema: { type: "object", properties: {
+      statement: { type: "string", minLength: 10, maxLength: 700, description: "Un fait technique autonome, formulé précisément, sans opinion." },
+      category: { type: "string", enum: connaissances.CATEGORIES },
+      sourceType: { type: "string", enum: connaissances.SOURCES },
+      source: { type: "string", minLength: 4, maxLength: 240, description: "Référence relative au jeu ou référence de calcul/documentation consultée ; jamais de chemin privé." }
+    }, required: ["statement", "category", "sourceType", "source"] } },
     { name: "set_voix", description: "Activer ou couper les voix du bureau, à sa demande.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } },
     { name: "set_son", description: "Activer ou couper les sons du bureau, à sa demande.", input_schema: { type: "object", properties: { on: { type: "boolean" } }, required: ["on"] } }
   ];
@@ -494,7 +500,7 @@ function lastMeeting(game, p) {
 const SECRETARY = "\n\n[SECRÉTARIAT : tes outils te servent à noter, rédiger un compte rendu, programmer un rappel, rayer une ligne, porter un message à un collègue et rapporter toute sa réponse. Tu sais aussi résumer la situation et préparer un briefing. S'il lui faut un notaire, un avocat ou un autre professionnel que l'équipe n'a pas, appelle-le avec appeler_exterieur : il vient tout de suite. S'il te confie plusieurs choses, utilise tous les outils nécessaires dans la même réponse, puis confirme chacune.]";
 const PILOT = "\n\n[CE QUE TU PEUX FAIRE : régler MechJeb et lui proposer une manœuvre avec tes outils, que le directeur valide, et interroger un collègue. L'argent, les notes et les rappels passent par la secrétaire. Ne dis JAMAIS qu'une chose est faite si l'outil ne l'a pas confirmé.]";
 function officeInject(canWrite) {
-  return "\n\n[CE QUE TU PEUX FAIRE : tes outils agissent pour de vrai. Quand il demande une chose qu'ils permettent, utilise-les, puis confirme en une phrase. Ne dis JAMAIS que c'est fait, noté ou transmis si l'outil ne l'a pas confirmé. Ce qui se règle en parlant (un conseil, une lettre, un discours, un programme, une idée à creuser), fais-le de vive voix, sans dire que tu n'as pas d'outil. Seuls ces gestes se font au centre spatial, entre ses mains : " + (canWrite ? "construire" : "lancer") + " une fusée, accepter un contrat" + (canWrite ? "" : ", changer les fonds, la science ou la réputation") + ". Guide-le, sans prétendre le faire.]" + (canWrite ? kspMod.inject() : "");
+  return "\n\n[CE QUE TU PEUX FAIRE : tes outils agissent pour de vrai. Quand il demande une chose qu'ils permettent, utilise-les, puis confirme en une phrase. Ne dis JAMAIS que c'est fait, noté ou transmis si l'outil ne l'a pas confirmé. Ce qui se règle en parlant (un conseil, une lettre, un discours, un programme, une idée à creuser), fais-le de vive voix, sans dire que tu n'as pas d'outil. Si tu découvres un fait technique nouveau directement appuyé par un fichier, un relevé, un calcul vérifiable ou une documentation identifiée, propose-le avec proposer_connaissance ; ne propose ni opinion ni hypothèse, et rappelle que la proposition attend une validation humaine. Seuls ces gestes se font au centre spatial, entre ses mains : " + (canWrite ? "construire" : "lancer") + " une fusée, accepter un contrat" + (canWrite ? "" : ", changer les fonds, la science ou la réputation") + ". Guide-le, sans prétendre le faire.]" + (canWrite ? kspMod.inject() : "");
 }
 
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
@@ -781,6 +787,25 @@ app.post("/api/rp", async (req, res) => {
         } else if (!auto && t.name === "transmettre") {
           const r = await transmit(i); content = modMsg = r.msg;
           act("message", (secretary ? "Message porté à " : "Question de " + presence.first(p) + " à ") + (i.prenom || "quelqu'un") + " : « " + (i.message || "") + " »", r.ok, r.msg);
+        } else if (t.name === "proposer_connaissance") {
+          try {
+            const result = connaissances.propose(mem, {
+              statement: i.statement,
+              category: i.category,
+              sourceType: i.sourceType,
+              source: i.source,
+              author: p.name || presence.first(p) || p.id
+            });
+            if (result.ok) {
+              content = "Proposition de connaissance enregistrée en attente de validation humaine. Elle n'est pas encore partagée comme un fait approuvé. Référence de proposition : " + result.item.id + ".";
+              act("connaissance", "Proposition technique de " + presence.first(p) + " : " + result.item.category, true, "En attente de validation humaine.");
+            } else {
+              content = result.message || "Aucune nouvelle connaissance n'a été enregistrée.";
+            }
+          } catch (error) {
+            content = "Proposition non enregistrée : " + error.message;
+            act("connaissance", "Proposition technique refusée de " + presence.first(p), false, error.message);
+          }
         } else if (OFFICE_TOOL_NAMES.has(t.name)) {
           actions.push({ id: registre.put({ kind: "écran", label: OFFICE_LABEL[t.name](i), status: "running" }), name: t.name, input: i });
           content = "Transmis à l'écran du directeur, qui l'exécute en même temps que ta réponse.";
