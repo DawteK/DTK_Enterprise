@@ -55,6 +55,10 @@ test("embauche : doublon signalé, rien sans accord, puis un agent complet qui a
   assert.deepEqual(j.actions, []); assert.deepEqual(j.moves.in, []); assert.ok(!(await (await fetch(base + "/api/staff")).json()).people.some(p => p.name === "Hugo Keller"));
   j = await rp("noemie", "Oui, engage-le"); const f = j.actions[0].input.fiche;
   assert.equal(j.actions[0].name, "embauche"); assert.equal(f.face, "n4"); assert.equal(f.voice, "ash"); assert.deepEqual(j.moves.in, [f.id]); assert.match(calls[0].system, /À L'INSTANT.*Hugo Keller fait partie de l'équipe/);
+  const careerA = await (await fetch(base + "/api/staff?game=a")).json();
+  const careerB = await (await fetch(base + "/api/staff?game=b")).json();
+  assert.ok(careerA.people.some(p => p.id === f.id && p.name === "Hugo Keller"), "la recrue est persistée dans sa carrière");
+  assert.ok(!careerB.people.some(p => p.id === f.id), "la recrue n'apparaît pas dans une autre carrière");
   crew.push(f.id); await rp(f.id, "Bonjour Hugo");
   assert.match(calls[0].system, /^Tu es Hugo Keller, Responsable énergie/); assert.match(calls[0].system, /TON MÉTIER ici : les panneaux solaires et les batteries/); assert.match(calls[0].system, /tu comptes d'abord/); assert.doesNotMatch(calls[0].system, /undefined/);
   assert.ok(!calls[0].tools.some(t => /fly|flight|ksp|embauche|confier/.test(t.name)));
