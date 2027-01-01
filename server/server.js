@@ -238,6 +238,82 @@ app.get("/api/ksp/history", (req, res) => res.json({ points: store.getHistory(St
 // ---- Écriture dans KSP (mod natif) : la secrétaire propose, le directeur valide ici ----
 const modReply = (res, r) => res.json(Object.assign({}, kspMod.status(), r));
 app.get("/api/mod", async (req, res) => { await kspMod.refresh(); res.json(kspMod.status()); });
+
+// Diagnostics KSP : instantané strictement en lecture seule, sans exposer de chemin ni de nom de partie.
+// Les mêmes éléments sont contrôlés par le centre de diagnostic de l'EXE et par l'essai Windows.
+app.get("/api/diagnostics/ksp", async (req, res) => {
+  try {
+    await kspMod.refresh();
+    const bridge = setup.saves();
+    const choice = setup.choice();
+    const mod = kspMod.status();
+    const game = await lancement.status(bridge.root);
+    const selectedSave = String(choice.save || "");
+    const saves = Array.isArray(bridge.saves) ? bridge.saves : [];
+    const selectedSaveFound = !!selectedSave && saves.some(s => s && s.name === selectedSave);
+    const recent = !!(kspState && kspState.at && Date.now() - kspState.at < 120000 && kspState.data);
+    const parsedSaveMatchesSelection = !!(recent && selectedSave && kspState.data.save &&
+      String(kspState.data.save_name || "").toLowerCase() === selectedSave.toLowerCase());
+    const live = !!(parsedSaveMatchesSelection && kspState.data.live && kspState.data.live.available);
+    const root = String(bridge.root || "");
+    const packageDir = String(process.env.DTK_MOD_DIR || "");
+    const packagedDll = packageDir ? path.join(packageDir, "mod", "DTKEnterprise.dll") : "";
+    const packagedVersionFile = packageDir ? path.join(packageDir, "mod", "DTKEnterprise.version") : "";
+    const installedDir = root ? path.join(root, "GameData", "DTKEnterprise") : "";
+    const installedDll = installedDir ? path.join(installedDir, "DTKEnterprise.dll") : "";
+    const installedVersionFile = installedDir ? path.join(installedDir, "DTKEnterprise.version") : "";
+    const sha256 = file => {
+      try {
+        if (!file || !fs.statSync(file).isFile()) return null;
+        return require("crypto").createHash("sha256").update(fs.readFileSync(file)).digest("hex");
+      } catch (_) { return null; }
+    };
+    const readVersion = file => {
+      try {
+        if (!file) return null;
+        const data = JSON.parse(fs.readFileSync(file, "utf8").replace(/^\uFEFF/, ""));
+        const v = data && data.VERSION;
+        if (!v || ![v.MAJOR, v.MINOR, v.PATCH].every(Number.isInteger)) return null;
+        return [v.MAJOR, v.MINOR, v.PATCH].join(".");
+      } catch (_) { return null; }
+    };
+    const packagedHash = sha256(packagedDll);
+    const installedHash = sha256(installedDll);
+    const packagedVersion = readVersion(packagedVersionFile);
+    const installedVersion = readVersion(installedVersionFile);
+    const modState = mod.state || null;
+    const modSave = modState && String(modState.folder || modState.save || "");
+    const selectedSaveMatchesMod = !!(selectedSave && modSave &&
+      modSave.toLowerCase() === selectedSave.toLowerCase());
+    const link = kspLink();
+
+    // Les chemins, noms de sauvegarde et empreintes restent internes : le rapport ne reçoit que des booléens.
+    res.json({
+      testMode: process.env.DTK_TEST === "1",
+      bridgeConnected: bridge.bridge === true,
+      kspRootConfigured: !!root,
+      selectedSaveConfigured: !!selectedSave,
+      selectedSaveFound,
+      parsedSaveRecent: recent,
+      parsedSaveMatchesSelection,
+      gameRunning: !!(game && game.running),
+      telemetryLive: live,
+      modConnected: !!mod.connected,
+      modReady: !!mod.ready,
+      packagedDllPresent: !!packagedHash,
+      installedDllPresent: !!installedHash,
+      dllHashesMatch: packagedHash && installedHash ? packagedHash === installedHash : null,
+      packagedVersionPresent: !!packagedVersion,
+      installedVersionPresent: !!installedVersion,
+      versionsMatch: packagedVersion && installedVersion ? packagedVersion === installedVersion : null,
+      selectedSaveMatchesMod,
+      linkMismatch: !!(link.missing || link.unlinked || link.open)
+    });
+  } catch (error) {
+    // Aucun détail système brut ne sort de cette route : les journaux applicatifs restent la source de diagnostic.
+    res.status(500).json({ error: "Contrôle KSP indisponible.", testMode: process.env.DTK_TEST === "1" });
+  }
+});
 app.post("/api/mod/propose", async (req, res) => modReply(res, await kspMod.propose(req.body)));
 app.post("/api/mod/confirm", async (req, res) => modReply(res, await kspMod.confirm((req.body || {}).id, "bouton")));
 app.post("/api/mod/cancel", (req, res) => modReply(res, kspMod.cancel((req.body || {}).id)));
