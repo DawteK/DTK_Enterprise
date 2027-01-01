@@ -32,3 +32,9 @@ jobs:
         run: npm ci
       - name: Run tests
         run: npm test
+      - name: Check JavaScript syntax
+        run: |
+          node --check server.js
+          node --check org.js
+          node --check ../js/dtk.js
+          node --check ../js/org-chart.js
