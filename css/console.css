@@ -327,3 +327,34 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,"Segoe UI",sys
 }
 #inspectorToggle:hover{background:#2a383d;border-color:#66777c}
 #app .sidebar .nav button:active,#app .sidebar #menuBtn:active,#layoutToggle:active,#inspectorToggle:active{transform:translateY(1px)}
+
+/* Conversation dans le panneau latéral : conserver le confort de lecture sans recouvrir l'espace de travail. */
+.assistant-card .secBox.talking{
+  display:flex!important;flex-direction:column;gap:8px;max-height:58vh;overflow:hidden;
+  padding:10px;border:1px solid #3b484e;border-radius:7px;background:#172126;
+}
+.assistant-card .secBox.talking .rphead{display:flex;align-items:baseline;flex-wrap:wrap;gap:3px 8px;margin:0}
+.assistant-card .secBox.talking .rpname{font-size:12px;color:#e4b77f}
+.assistant-card .secBox.talking .rprole{font-size:9px;color:#8fa0a4}
+.assistant-card .secBox.talking .rplog{max-height:34vh;min-height:70px;overflow:auto;gap:7px;padding:0}
+.assistant-card .secBox.talking .rpbub{max-width:none;align-self:stretch}
+.assistant-card .secBox.talking .rpbub .rpbub-txt{padding:0;background:transparent;border:0;font-size:11px;line-height:1.5;color:#d4ddda}
+.assistant-card .secBox.talking .rpbub.me .rpbub-txt{font-size:10px;color:#9fadaf}
+.assistant-card .secBox.talking .rpempty{font-size:10px}
+.assistant-card .secBox.talking .rptyping{padding:5px 0!important;font-size:10px}
+.assistant-card .secBox.talking .rpctl{display:flex;flex-wrap:wrap;gap:5px}
+.assistant-card .secBox.talking .rpctl button,.assistant-card .secBox.talking .rpmic{
+  min-width:0;min-height:30px;padding:0 8px!important;border-radius:5px!important;font-size:9px!important;
+}
+.assistant-card .secBox.talking .rppick{grid-template-columns:minmax(0,1fr);gap:5px;margin:0}
+.assistant-card .secBox.talking .rppickItem{padding:7px 8px}
+.assistant-card .secBox.talking .rppickItem .nm{font-size:10px}
+.assistant-card .secBox.talking .rppickItem .rl{font-size:9px}
+.assistant-card .kspAction .ka-label{font-size:13px}
+.assistant-card .kspAction .ka-tag,.assistant-card .kspAction .ka-calc,
+.assistant-card .kspAction .ka-reason,.assistant-card .kspAction .ka-clauses{font-size:9px}
+.assistant-card .kspAction .ka-btns button{min-height:30px;padding:0 9px;font-size:10px}
+@media(max-width:820px){
+  .assistant-card .secBox.talking{max-height:calc(100dvh - 250px)}
+  .assistant-card .secBox.talking .rplog{max-height:calc(100dvh - 390px)}
+}
