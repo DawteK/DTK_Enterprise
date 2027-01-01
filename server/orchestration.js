@@ -31,7 +31,7 @@ function buildOrganizationBrief(registry) {
   const byId = new Map(people.map(p => [p.id, p]));
   const director = byId.get("esteban");
   const liaison = people.find(p => p.orgRole === "executive_liaison") || byId.get("noemie");
-  const leaders = people.filter(p => p.id !== "esteban" && p.id !== (liaison && liaison.id) && ["department_head", "independent_control"].includes(p.orgRole));
+  const leaders = people.filter(p => p.id !== "esteban" && p.id !== (liaison && liaison.id) && ["department_head", "team_lead", "independent_control"].includes(p.orgRole));
   return [
     "DIRECTEUR : " + (director ? director.name + " (" + director.id + ")" : "non défini"),
     "NOÉMIE : " + (liaison ? liaison.name + " (" + liaison.id + "), liaison exécutive et interlocutrice unique du directeur ; elle coordonne, ne commande pas les spécialistes." : "liaison exécutive non définie"),
