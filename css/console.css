@@ -575,3 +575,10 @@ body{font-size:14px;line-height:1.5;background:var(--bg);color:var(--ink)}
   #layoutToggle{font-size:9px}
 }
 @media(prefers-reduced-motion:reduce){#app .inspector,#app .inspector-backdrop{transition:none!important}}
+
+
+/* Masquer réellement les panneaux : réduire une colonne ne doit jamais laisser une bande vide. */
+#app.sidebar-hidden .sidebar,
+#app.inspector-hidden .inspector{display:none!important}
+#app.sidebar-hidden .grid-resize[data-resize="sidebar"],
+#app.inspector-hidden .grid-resize[data-resize="inspector"]{display:none!important}
