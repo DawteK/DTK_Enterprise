@@ -118,7 +118,7 @@ function collaboration(p, people) {
     if (p.id === "sofia" && trajectory) routes.push("trajectoire et fenêtres de tir : " + first(trajectory));
     if (p.id === "rafael" && fus) routes.push("analyse thermique et fuséologie : " + first(fus));
   }
-  const managerName = x => x.boss === "esteban" ? "Esteban" : first(people.find(y => y.id === x.boss)) || "responsable non renseigné";
+  const managerName = x => { if (x.boss === "esteban") return "Esteban"; const manager = people.find(y => y.id === x.boss); return manager ? first(manager) : (x.boss ? "responsable " + x.boss : "responsable non renseigné"); };
   const hierarchy = people.filter(x => !x.visitor).map(x => first(x) + " → " + (x.boss ? managerName(x) : "sans responsable")).join(" ; ");
   const authority = p.orgRole === "executive_liaison"
     ? "Tu es la liaison exécutive du directeur : tu coordonnes, consultes les spécialistes, transmets les demandes, relances et synthétises. Tu n'es pas leur supérieure hiérarchique et tu ne peux pas approuver seule un recrutement, un départ, une réaffectation, un budget ou une mission."
