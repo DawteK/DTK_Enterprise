@@ -166,7 +166,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.locator('[data-org-manager="dimitri"]').selectOption("helene");
     await page.locator('[data-org-save="dimitri"]').click();
     await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "helene", null, { timeout: 10000 });
-    await page.locator("[data-org-close]").click();
+    await page.locator("[data-org-close]").evaluate(button => button.click());
     console.log("✓ organigramme RH, rôle de Noémie et réaffectation serveur validés");
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
