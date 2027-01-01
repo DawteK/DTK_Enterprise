@@ -19,9 +19,9 @@
     panel.innerHTML = '<div class="tag" style="color:var(--accent)">Organisation</div>' +
       '<h2>Organigramme de DTK Enterprise</h2><p class="muted">Chargement du registre du personnel…</p>';
     modal.classList.add("on");
-    fetch("/api/staff", { headers: { "Accept":"application/json" } })
+    fetch("/api/org", { headers: { "Accept":"application/json" } })
       .then(r => { if (!r.ok) throw new Error("Serveur personnel indisponible (" + r.status + ")"); return r.json(); })
-      .then(data => render(panel, Array.isArray(data.people) ? data.people : []))
+      .then(data => render(panel, Array.isArray(data.people) ? data.people : [], data))
       .catch(err => {
         panel.innerHTML = '<div class="tag" style="color:var(--warn)">Organisation</div><h2>Registre indisponible</h2>' +
           '<p>' + esc(err.message) + '</p><p class="muted">L’organigramme dynamique nécessite le serveur local DTK. Aucune hiérarchie fictive n’est affichée.</p>' +
@@ -29,7 +29,7 @@
         panel.querySelector("[data-org-close]").onclick = () => modal.classList.remove("on");
       });
   }
-  function render(panel, people) {
+  function render(panel, people, meta) {
     const director = people.find(p => p.id === "esteban");
     const secretary = people.find(p => p.id === "noemie");
     const current = people.filter(active);
@@ -46,7 +46,7 @@
       members.map(p => card(p, p.boss ? "Responsable hiérarchique : " + (people.find(x => x.id === p.boss)?.name || "identifiant " + p.boss) : "Rattachement hiérarchique à renseigner")).join("") +
       '</div></section>').join("");
     panel.innerHTML = '<div class="org-head"><div><div class="tag" style="color:var(--accent)">Organisation vivante</div>' +
-      '<h2>Organigramme de DTK Enterprise</h2><p class="muted">' + current.length + ' personnes actives · données du registre serveur</p></div>' +
+      '<h2>Organigramme de DTK Enterprise</h2><p class="muted">' + ((meta && meta.counts && meta.counts.active) || current.length) + ' personnes actives · ' + ((meta && meta.counts && meta.counts.departments) || byDept.size) + ' services · référentiel serveur validé</p></div>' +
       '<button class="tool" data-org-refresh>Actualiser</button></div>' +
       '<section class="org-director">' + (director ? card(director,"Direction générale — décision finale") : '<p>Directeur non renseigné.</p>') + '</section>' +
       '<section class="org-liaison"><div class="org-liaison-label">Liaison de direction · hors chaîne hiérarchique des spécialistes</div>' +
