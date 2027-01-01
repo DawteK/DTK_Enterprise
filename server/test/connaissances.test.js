@@ -5,13 +5,15 @@ const fs = require("node:fs");
 const os = require("node:os");
 const path = require("node:path");
 
-let dir, knowledge;
+let dir, knowledge, kspSavoirs;
 before(() => {
   dir = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-ksp-knowledge-"));
   process.env.DTK_DATA_DIR = dir;
   delete require.cache[require.resolve("../paths")];
   delete require.cache[require.resolve("../connaissances")];
+  delete require.cache[require.resolve("../ksp_savoirs")];
   knowledge = require("../connaissances");
+  kspSavoirs = require("../ksp_savoirs");
 });
 after(() => {
   if (dir) fs.rmSync(dir, { recursive: true, force: true });
@@ -26,6 +28,21 @@ function proposal(game, overrides) {
     author: "Direction"
   }, overrides || {}));
 }
+
+test("le socle métier injecte les faits validés uniquement dans la carrière concernée", () => {
+  const result = proposal("career-injection", {
+    statement: "La configuration de test attribue une poussée nominale de 120 kN au moteur fictif TEST-120.",
+    category: "propulsion",
+    sourceType: "calcul",
+    source: "Rapport de calcul synthétique TEST-120"
+  });
+  knowledge.decide("career-injection", result.item.id, "validate", "Direction");
+  const expert = kspSavoirs.inject({ id: "dimitri" }, {}, "career-injection");
+  const otherCareer = kspSavoirs.inject({ id: "dimitri" }, {}, "career-other");
+  assert.match(expert, /TEST-120/);
+  assert.match(expert, /Rapport de calcul synthétique/);
+  assert.doesNotMatch(otherCareer, /TEST-120/);
+});
 
 test("une proposition reste en attente et n'est jamais injectée comme un fait validé", () => {
   const result = proposal("career-a");
