@@ -246,25 +246,25 @@ function openAide(){
 
 /* ===== personnel (équipe RP + astronautes Kerbals réels depuis KSP) ===== */
 const SEED_STAFF=[
-  {id:"noemie",name:"Noémie Carron",role:"Direction du secrétariat",dept:"Direction",start:true},
-  {id:"helene",name:"Hélène Vasseur",role:"Directrice technique (CTO)",dept:"Technique",start:true},
-  {id:"dimitri",name:"Dimitri Rohan",role:"Chef propulsion",dept:"Propulsion",start:true},
-  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",start:true},
-  {id:"clara",name:"Clara Nieminen",role:"Cheffe structures & lanceurs",dept:"Structures"},
-  {id:"lea",name:"Léa Morel",role:"Directrice financière",dept:"Finance"},
-  {id:"sofia",name:"Sofia Marchetti",role:"Directrice des opérations de lancement",dept:"Opérations"},
-  {id:"yara",name:"Yara Okonkwo",role:"Responsable dynamique de vol",dept:"Dynamique de vol"},
-  {id:"soren",name:"Soren Haugen",role:"Chef satellites & charge utile",dept:"Satellites"},
-  {id:"priya",name:"Priya Deshmukh",role:"Cheffe réseau sol & communications",dept:"Réseau sol"},
-  {id:"ingrid",name:"Ingrid Solberg",role:"Qualité & sécurité",dept:"Qualité"},
-  {id:"amara",name:"Amara Diallo",role:"Contrôle de mission",dept:"Contrôle mission"},
-  {id:"marco",name:"Marco Ferri",role:"Sécurité informatique",dept:"IT"},
-  {id:"viktor",name:"Viktor Lindqvist",role:"Ex-directeur des opérations",dept:"Opérations",fired:true},
-  {id:"tomas",name:"Tomas Belkacem",role:"Ex-chef guidage & pilotage",dept:"Guidage",fired:true},
-  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",fired:true}
+  {id:"noemie",name:"Noémie Carron",role:"Direction du secrétariat",dept:"Direction",boss:"esteban",orgRole:"executive_liaison",start:true},
+  {id:"helene",name:"Hélène Vasseur",role:"Directrice technique (CTO)",dept:"Technique",boss:"esteban",orgRole:"department_head",start:true},
+  {id:"dimitri",name:"Dimitri Rohan",role:"Chef propulsion",dept:"Propulsion",boss:"helene",orgRole:"team_lead",start:true},
+  {id:"rafael",name:"Rafael Ortega",role:"Chef récupération",dept:"Récupération",boss:"esteban",orgRole:"team_lead",start:true},
+  {id:"clara",name:"Clara Nieminen",role:"Cheffe structures & lanceurs",dept:"Structures",boss:"helene",orgRole:"team_lead"},
+  {id:"lea",name:"Léa Morel",role:"Directrice financière",dept:"Finance",boss:"esteban",orgRole:"department_head"},
+  {id:"sofia",name:"Sofia Marchetti",role:"Directrice des opérations de lancement",dept:"Opérations",boss:"esteban",orgRole:"department_head"},
+  {id:"yara",name:"Yara Okonkwo",role:"Responsable dynamique de vol",dept:"Dynamique de vol",boss:"helene",orgRole:"team_lead"},
+  {id:"soren",name:"Soren Haugen",role:"Chef satellites & charge utile",dept:"Satellites",boss:"helene",orgRole:"team_lead"},
+  {id:"priya",name:"Priya Deshmukh",role:"Cheffe réseau sol & communications",dept:"Réseau sol",boss:"helene",orgRole:"team_lead"},
+  {id:"ingrid",name:"Ingrid Solberg",role:"Qualité & sécurité",dept:"Qualité",boss:"esteban",orgRole:"independent_control"},
+  {id:"amara",name:"Amara Diallo",role:"Contrôle de mission",dept:"Contrôle mission",boss:"esteban",orgRole:"team_lead"},
+  {id:"marco",name:"Marco Ferri",role:"Sécurité informatique",dept:"IT",boss:"helene"},
+  {id:"viktor",name:"Viktor Lindqvist",role:"Ex-directeur des opérations",dept:"Opérations",boss:"esteban",fired:true},
+  {id:"tomas",name:"Tomas Belkacem",role:"Ex-chef guidage & pilotage",dept:"Guidage",boss:"helene",fired:true},
+  {id:"julien",name:"Julien Mercier",role:"Ex-technicien réseau",dept:"Réseau sol",boss:"priya",fired:true}
 ];
 function hrInit(){ if(!S.hr) S.hr={status:{},firedOn:{},recruits:[]}; S.hr.status=S.hr.status||{}; S.hr.firedOn=S.hr.firedOn||{}; S.hr.recruits=S.hr.recruits||[]; }
-function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (S.hr&&S.hr.recruits||[]).find(r=>r.id===id); }
+function seedById(id){ return SEED_STAFF.find(p=>p.id===id) || (id==="esteban"?{id:"esteban",name:"Esteban (DawteK)",role:"Directeur général",dept:"Direction",start:true}:null) || (S.hr&&S.hr.recruits||[]).find(r=>r.id===id); }
 function staffStatus(id){ hrInit(); if(S.hr.status[id]) return S.hr.status[id]; const s=seedById(id); if(!s) return "active"; if(s.fired) return "fired"; if(s.start||s.recruit) return "active"; return "pool"; }
 function rosterAll(){ hrInit(); const rec=S.hr.recruits.filter(r=>!SEED_STAFF.some(s=>s.id===r.id)); return SEED_STAFF.concat(rec); }
 function rosterActive(){ return rosterAll().filter(p=>staffStatus(p.id)==="active"); }
