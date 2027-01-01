@@ -123,3 +123,22 @@ test("recrue : fiche courte sans « undefined », et une réplique faite d'un se
   assert.doesNotMatch(calls[0].system, /undefined|null/); assert.match(calls[0].system, /les moteurs, la poussée/);
   assert.equal(await post("/api/tts", { text: "*hoche la tête*", role: "dimitri" }), 204);
 });
+
+test("API organisation : lecture du graphe, refus des cycles et protection des responsables", async () => {
+  const response = await fetch(base + "/api/org");
+  assert.equal(response.status, 200);
+  const view = await response.json();
+  assert.equal(view.liaison, "noemie");
+  assert.equal(view.director, "esteban");
+  assert.equal(view.validation.valid, true, view.validation.errors.join("\\n"));
+  const noemieBoss = await fetch(base + "/api/staff/dimitri", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boss: "noemie" })
+  });
+  assert.equal(noemieBoss.status, 409);
+  const firingManager = await fetch(base + "/api/staff/helene", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "fired" })
+  });
+  assert.equal(firingManager.status, 409);
+  const unchanged = await (await fetch(base + "/api/org")).json();
+  assert.equal(unchanged.validation.valid, true);
+});
