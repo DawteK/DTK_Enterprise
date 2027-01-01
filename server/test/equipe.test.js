@@ -131,12 +131,16 @@ test("API organisation : lecture du graphe, refus des cycles et protection des r
   assert.equal(view.liaison, "noemie");
   assert.equal(view.director, "esteban");
   assert.equal(view.validation.valid, true, view.validation.errors.join("\\n"));
+  const denied = await fetch(base + "/api/staff/dimitri", {
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boss: "esteban" })
+  });
+  assert.equal(denied.status, 403);
   const noemieBoss = await fetch(base + "/api/staff/dimitri", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ boss: "noemie" })
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "esteban", boss: "noemie" })
   });
   assert.equal(noemieBoss.status, 409);
   const firingManager = await fetch(base + "/api/staff/helene", {
-    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ status: "fired" })
+    method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ actor: "esteban", status: "fired" })
   });
   assert.equal(firingManager.status, 409);
   const unchanged = await (await fetch(base + "/api/org")).json();
