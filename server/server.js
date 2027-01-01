@@ -57,6 +57,26 @@ app.post("/api/staff/:id", (req, res) => {
   } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
 });
 
+// Transfert RH atomique : département, fonction et responsable changent ensemble.
+app.post("/api/staff/:id/transfer", (req, res) => {
+  try {
+    const result = org.transferPerson(req.params.id, req.body || {}, STAFF);
+    if (!result.ok) return res.status(result.status || 400).json({ ok: false, errors: result.errors });
+    res.json({ ok: true, person: result.person, org: org.snapshot(result.registry) });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+});
+
+// Départ, suspension ou congé : les subordonnés actifs doivent être réaffectés
+// dans la même transaction afin de ne jamais laisser une hiérarchie orpheline.
+app.post("/api/staff/:id/status", (req, res) => {
+  try {
+    const body = req.body || {};
+    const result = org.setStatus(req.params.id, body.status, { reassignTo: body.reassignTo }, STAFF);
+    if (!result.ok) return res.status(result.status || 400).json({ ok: false, errors: result.errors });
+    res.json({ ok: true, person: result.person, reassigned: result.reassigned, org: org.snapshot(result.registry) });
+  } catch (error) { res.status(500).json({ ok: false, error: error.message }); }
+});
+
 // ---- Budget ----
 const spent = () => (rd(USAGE, {})[month()]) || 0;
 const addSpent = c => { const u = rd(USAGE, {}); u[month()] = (u[month()] || 0) + c; wr(USAGE, u); };
