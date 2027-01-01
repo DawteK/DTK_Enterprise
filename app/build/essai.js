@@ -200,7 +200,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
     assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
     await page.click('[data-kerbal="Jebediah Kerman"]');
-    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("disparition en mission"));
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.toLowerCase().includes("disparition en mission"));
     await page.screenshot({ path: path.join(shots, "11-equipage-astronautes.png") });
     await page.click('[data-crew-tab="staff"]');
     await page.click('[data-staff="helene"]');
@@ -237,7 +237,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
     assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
     await page.click('[data-kerbal="Jebediah Kerman"]');
-    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("disparition en mission"));
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.toLowerCase().includes("disparition en mission"));
     await page.screenshot({ path: path.join(shots, "11-equipage-astronautes.png") });
     await page.click('[data-crew-tab="staff"]');
     await page.click('[data-staff="helene"]');
