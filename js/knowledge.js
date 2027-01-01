@@ -151,7 +151,7 @@
       message(decision === "validate"
         ? "Connaissance validée. Elle sera désormais fournie à tous les spécialistes de cette carrière."
         : "Proposition rejetée. Elle ne sera pas injectée dans les analyses.", "success");
-      await load();
+      await load(true);
     } catch (error) {
       message(error.message, "error");
       button.disabled = false;
