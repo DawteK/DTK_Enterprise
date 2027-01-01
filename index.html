@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="css/dtk.css">
 <link rel="stylesheet" href="css/bureau.css">
 <link rel="stylesheet" href="css/console.css">
+<link rel="stylesheet" href="css/diagnostics.css">
 </head>
 <body>
 <div class="wrap app-shell" id="app" data-view="bureau">
@@ -49,6 +50,10 @@
       <button data-view="finances">
         <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/></svg></span>
         <span class="nav-copy"><b>Finances</b><small>Ressources de carrière</small></span>
+      </button>
+      <button data-view="diagnostics">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><circle cx="12" cy="12" r="7.5"/><path d="m9 12 2 2 4-5"/></svg></span>
+        <span class="nav-copy"><b>Diagnostic</b><small>Tests et intégrité</small></span>
       </button>
     </nav>
 
@@ -176,6 +181,30 @@
   <div id="people"></div>
   <section class="fleetBox" id="kspCrew" hidden></section>
 </section>
+
+<section class="pan" id="v-diagnostics" aria-label="Centre de diagnostic" hidden>
+  <div class="diagnostic-intro">
+    <div class="diagnostic-intro-copy">
+      <span class="diagnostic-kicker">DTK / Vérification système</span>
+      <h2>Centre de diagnostic</h2>
+      <p>Contrôles locaux de l’application, des services, du personnel, des données et de la liaison KSP. Les vérifications intégrées sont non destructives : elles ne modifient ni les sauvegardes ni les fichiers du jeu.</p>
+    </div>
+    <div class="diagnostic-actions">
+      <button type="button" id="diagnosticRun">Lancer les contrôles</button>
+      <button type="button" id="diagnosticExport" disabled>Exporter le rapport</button>
+    </div>
+  </div>
+  <div class="diagnostic-summary" id="diagnosticSummary" role="status" aria-live="polite">Aucun contrôle exécuté pour cette session.</div>
+  <p class="diagnostic-status" id="diagnosticStatus">Le diagnostic est lancé manuellement. Aucun accès microphone et aucune écriture dans KSP ne sont déclenchés automatiquement.</p>
+  <div class="diagnostic-results" id="diagnosticResults" aria-label="Résultats des contrôles">
+    <article class="diagnostic-result">
+      <div class="diagnostic-result-top"><strong class="diagnostic-result-title">Prêt à vérifier</strong><span class="diagnostic-state">ATTENTE</span></div>
+      <div class="diagnostic-category">Centre de diagnostic</div>
+      <p class="diagnostic-detail">Lance les contrôles pour obtenir un état PASS, FAIL ou SKIP pour chaque vérification.</p>
+    </article>
+  </div>
+  <p class="diagnostic-boundary">Limites : le banc synthétique contrôle des invariants mathématiques sur des données fictives. Il ne remplace pas les tests métier automatisés ni la validation d’une fusée réelle. Les contrôles KSP restent en lecture seule.</p>
+</section>
 </main>
   </div>
 
@@ -240,5 +269,6 @@
 <script src="js/dtk.js"></script>
 <script src="js/mod.js"></script>
 <script src="js/console.js"></script>
+<script src="js/diagnostics.js"></script>
 </body>
 </html>
