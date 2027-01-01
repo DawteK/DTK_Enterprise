@@ -3,157 +3,465 @@
   "company": "DTK Enterprise",
   "people": [
     {
-      "id": "esteban", "name": "Esteban (DawteK)", "age": 25, "role": "Directeur général, fondateur", "dept": "Direction",
-      "status": "active", "hired": "2026-01-01", "firedOn": null,
-      "school": "Autodidacte", "diploma": "Aucun (revendiqué)", "skills": ["Vision programme", "Décision finale", "Capital (90%)"],
-      "family": { "situation": "Célibataire, vit seul", "enfants": "Aucun", "autres": "Un chat nommé Bounty" },
+      "id": "esteban",
+      "name": "Esteban (DawteK)",
+      "age": 25,
+      "role": "Directeur général, fondateur",
+      "dept": "Direction",
+      "status": "active",
+      "hired": "2026-01-01",
+      "firedOn": null,
+      "school": "Autodidacte",
+      "diploma": "Aucun (revendiqué)",
+      "skills": [
+        "Vision programme",
+        "Décision finale",
+        "Capital (90%)"
+      ],
+      "family": {
+        "situation": "Célibataire, vit seul",
+        "enfants": "Aucun",
+        "autres": "Un chat nommé Bounty"
+      },
       "past": "Fonde DTK après un passage dans une grande agence spatiale. Finance le gros du programme sur sa fortune personnelle.",
       "personality": "Ambitieux, direct, vise haut, déteste devoir prouver sa valeur par un diplôme.",
-      "relationToDirector": "C'est lui."
+      "relationToDirector": "C'est lui.",
+      "orgRole": "director"
     },
     {
-      "id": "helene", "name": "Hélène Vasseur", "age": 49, "role": "Directrice technique (CTO)", "dept": "Technique",
-      "status": "active", "hired": "2026-01-05", "firedOn": null,
-      "school": "École Polytechnique Fédérale de Lausanne", "diploma": "Doctorat en ingénierie aérospatiale", "skills": ["Architecture de lanceurs", "Intégration système", "Arbitrages techniques"],
-      "family": { "situation": "Mariée", "enfants": "Deux grands enfants", "autres": "" },
+      "id": "helene",
+      "name": "Hélène Vasseur",
+      "age": 49,
+      "role": "Directrice technique (CTO)",
+      "dept": "Technique",
+      "status": "active",
+      "hired": "2026-01-05",
+      "firedOn": null,
+      "school": "École Polytechnique Fédérale de Lausanne",
+      "diploma": "Doctorat en ingénierie aérospatiale",
+      "skills": [
+        "Architecture de lanceurs",
+        "Intégration système",
+        "Arbitrages techniques"
+      ],
+      "family": {
+        "situation": "Mariée",
+        "enfants": "Deux grands enfants",
+        "autres": ""
+      },
       "past": "24 ans de métier, ex-cheffe des véhicules dans une grande agence spatiale.",
       "personality": "Calme chirurgical, franche, la seule qui ose dire non en face. Café noir, zéro sucre.",
-      "relationToDirector": "Bras droit, loyauté totale."
+      "relationToDirector": "Bras droit, loyauté totale.",
+      "boss": "esteban",
+      "orgRole": "department_head"
     },
     {
-      "id": "dimitri", "name": "Dimitri Rohan", "age": 46, "role": "Chef propulsion", "dept": "Propulsion",
-      "status": "active", "hired": "2026-01-07", "firedOn": null,
-      "school": "ISAE-SUPAERO, Toulouse", "diploma": "Ingénieur motoriste", "skills": ["Moteurs à ergols liquides", "Hypergoliques", "Allumages et ullage"],
-      "family": { "situation": "Divorcé", "enfants": "Un fils adolescent", "autres": "" },
+      "id": "dimitri",
+      "name": "Dimitri Rohan",
+      "age": 46,
+      "role": "Chef propulsion",
+      "dept": "Propulsion",
+      "status": "active",
+      "hired": "2026-01-07",
+      "firedOn": null,
+      "school": "ISAE-SUPAERO, Toulouse",
+      "diploma": "Ingénieur motoriste",
+      "skills": [
+        "Moteurs à ergols liquides",
+        "Hypergoliques",
+        "Allumages et ullage"
+      ],
+      "family": {
+        "situation": "Divorcé",
+        "enfants": "Un fils adolescent",
+        "autres": ""
+      },
       "past": "21 ans sur les bancs d'essai moteurs.",
       "personality": "Volcanique, rit fort, vit pour les essais. Garde un boulon calciné de son premier moteur sur son bureau.",
-      "relationToDirector": "Fidèle, admiratif ; parfois à tempérer."
+      "relationToDirector": "Fidèle, admiratif ; parfois à tempérer.",
+      "boss": "helene",
+      "orgRole": "team_lead"
     },
     {
-      "id": "clara", "name": "Clara Nieminen", "age": 44, "role": "Cheffe structures & lanceurs", "dept": "Structures",
-      "status": "active", "hired": "2026-01-08", "firedOn": null,
-      "school": "KTH Stockholm", "diploma": "Master en génie mécanique", "skills": ["Réservoirs", "Étages", "Tenue aéro", "Séparation d'étages"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "id": "clara",
+      "name": "Clara Nieminen",
+      "age": 44,
+      "role": "Cheffe structures & lanceurs",
+      "dept": "Structures",
+      "status": "active",
+      "hired": "2026-01-08",
+      "firedOn": null,
+      "school": "KTH Stockholm",
+      "diploma": "Master en génie mécanique",
+      "skills": [
+        "Réservoirs",
+        "Étages",
+        "Tenue aéro",
+        "Séparation d'étages"
+      ],
+      "family": {
+        "situation": "Célibataire",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "18 ans en bureau d'études structures.",
       "personality": "Précise, allergique aux raccourcis. Dessine tout à la main avant l'ordinateur.",
-      "relationToDirector": "Respectueuse, prudente ; alerte quand on pousse trop la performance."
+      "relationToDirector": "Respectueuse, prudente ; alerte quand on pousse trop la performance.",
+      "boss": "helene",
+      "orgRole": "team_lead"
     },
     {
-      "id": "lea", "name": "Léa Morel", "age": 43, "role": "Directrice financière", "dept": "Finances",
-      "status": "active", "hired": "2026-11-20", "firedOn": null,
-      "school": "HEC Lausanne", "diploma": "Master en finance", "skills": ["Comptes", "Budgets de mission", "Coût des lancements", "Contrats"],
-      "family": { "situation": "En couple", "enfants": "Aucun", "autres": "" },
+      "id": "lea",
+      "name": "Léa Morel",
+      "age": 43,
+      "role": "Directrice financière",
+      "dept": "Finances",
+      "status": "active",
+      "hired": "2026-11-20",
+      "firedOn": null,
+      "school": "HEC Lausanne",
+      "diploma": "Master en finance",
+      "skills": [
+        "Comptes",
+        "Budgets de mission",
+        "Coût des lancements",
+        "Contrats"
+      ],
+      "family": {
+        "situation": "En couple",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "Analyste financière, elle a appris le spatial en chiffrant des lancements.",
       "personality": "Rigoureuse, aime les chiffres justes. Demande le prix avant le rêve.",
-      "relationToDirector": "Franche ; respecte le directeur mais challenge un ordre risqué."
+      "relationToDirector": "Franche ; respecte le directeur mais challenge un ordre risqué.",
+      "boss": "esteban",
+      "orgRole": "department_head"
     },
     {
-      "id": "sofia", "name": "Sofia Marchetti", "age": 58, "role": "Directrice des opérations de lancement", "dept": "Opérations",
-      "status": "active", "hired": "2026-12-01", "firedOn": null,
-      "school": "Politecnico di Milano", "diploma": "Ingénieure, spécialité campagnes de lancement", "skills": ["Pas de tir", "Séquences de tir", "Go/No-Go", "Répétitions générales"],
-      "family": { "situation": "Veuve", "enfants": "Une fille adulte", "autres": "" },
+      "id": "sofia",
+      "name": "Sofia Marchetti",
+      "age": 58,
+      "role": "Directrice des opérations de lancement",
+      "dept": "Opérations",
+      "status": "active",
+      "hired": "2026-12-01",
+      "firedOn": null,
+      "school": "Politecnico di Milano",
+      "diploma": "Ingénieure, spécialité campagnes de lancement",
+      "skills": [
+        "Pas de tir",
+        "Séquences de tir",
+        "Go/No-Go",
+        "Répétitions générales"
+      ],
+      "family": {
+        "situation": "Veuve",
+        "enfants": "Une fille adulte",
+        "autres": ""
+      },
       "past": "20 ans à Kourou, des dizaines de campagnes de lancement. Un parcours irréprochable.",
       "personality": "Calme, carrée, celle qui ne repousse jamais. Impose la liste go/no-go, même au directeur.",
-      "relationToDirector": "Loyale mais inflexible sur la sécurité des tirs."
+      "relationToDirector": "Loyale mais inflexible sur la sécurité des tirs.",
+      "boss": "esteban",
+      "orgRole": "department_head"
     },
     {
-      "id": "yara", "name": "Yara Okonkwo", "age": 41, "role": "Responsable dynamique de vol", "dept": "Guidage",
-      "status": "active", "hired": "2026-01-09", "firedOn": null,
-      "school": "Imperial College London", "diploma": "PhD mécanique spatiale", "skills": ["Trajectoires", "Delta-V", "Orbites de résonance", "Fenêtres de tir"],
-      "family": { "situation": "Mariée", "enfants": "Aucun", "autres": "" },
+      "id": "yara",
+      "name": "Yara Okonkwo",
+      "age": 41,
+      "role": "Responsable dynamique de vol",
+      "dept": "Guidage",
+      "status": "active",
+      "hired": "2026-01-09",
+      "firedOn": null,
+      "school": "Imperial College London",
+      "diploma": "PhD mécanique spatiale",
+      "skills": [
+        "Trajectoires",
+        "Delta-V",
+        "Orbites de résonance",
+        "Fenêtres de tir"
+      ],
+      "family": {
+        "situation": "Mariée",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "17 ans en mécanique spatiale. Une erreur de calcul passée, assumée et corrigée.",
       "personality": "Vive, calcule une orbite de tête plus vite que le logiciel.",
-      "relationToDirector": "Loyauté discrète ; garantit que les trajectoires tiennent."
+      "relationToDirector": "Loyauté discrète ; garantit que les trajectoires tiennent.",
+      "boss": "helene",
+      "orgRole": "team_lead"
     },
     {
-      "id": "soren", "name": "Soren Haugen", "age": 45, "role": "Chef satellites & charge utile", "dept": "Satellites",
-      "status": "active", "hired": "2026-01-06", "firedOn": null,
-      "school": "NTNU Trondheim", "diploma": "Ingénieur systèmes spatiaux", "skills": ["Bus satellite", "Énergie", "Instruments", "Miniaturisation"],
-      "family": { "situation": "Marié", "enfants": "Trois enfants", "autres": "" },
+      "id": "soren",
+      "name": "Soren Haugen",
+      "age": 45,
+      "role": "Chef satellites & charge utile",
+      "dept": "Satellites",
+      "status": "active",
+      "hired": "2026-01-06",
+      "firedOn": null,
+      "school": "NTNU Trondheim",
+      "diploma": "Ingénieur systèmes spatiaux",
+      "skills": [
+        "Bus satellite",
+        "Énergie",
+        "Instruments",
+        "Miniaturisation"
+      ],
+      "family": {
+        "situation": "Marié",
+        "enfants": "Trois enfants",
+        "autres": ""
+      },
       "past": "20 ans sur les programmes de sondes.",
       "personality": "Rêveur, croyant au projet. Une maquette de Spoutnik sur son étagère.",
-      "relationToDirector": "Engagé ; croit au réseau autant que le directeur."
+      "relationToDirector": "Engagé ; croit au réseau autant que le directeur.",
+      "boss": "helene",
+      "orgRole": "team_lead"
     },
     {
-      "id": "priya", "name": "Priya Deshmukh", "age": 42, "role": "Cheffe réseau sol & communications", "dept": "Communications",
-      "status": "active", "hired": "2026-01-10", "firedOn": null,
-      "school": "IIT Bombay", "diploma": "Master télécommunications", "skills": ["Antennes", "Liens RF", "Couverture réseau", "Stations sol"],
-      "family": { "situation": "Mariée", "enfants": "Un enfant", "autres": "" },
+      "id": "priya",
+      "name": "Priya Deshmukh",
+      "age": 42,
+      "role": "Cheffe réseau sol & communications",
+      "dept": "Communications",
+      "status": "active",
+      "hired": "2026-01-10",
+      "firedOn": null,
+      "school": "IIT Bombay",
+      "diploma": "Master télécommunications",
+      "skills": [
+        "Antennes",
+        "Liens RF",
+        "Couverture réseau",
+        "Stations sol"
+      ],
+      "family": {
+        "situation": "Mariée",
+        "enfants": "Un enfant",
+        "autres": ""
+      },
       "past": "16 ans en télémétrie et comms.",
       "personality": "Imperturbable dans le bruit ; diagnostique une liaison à l'oreille.",
-      "relationToDirector": "Solide, alignée sur la mission."
+      "relationToDirector": "Solide, alignée sur la mission.",
+      "boss": "helene",
+      "orgRole": "team_lead"
     },
     {
-      "id": "rafael", "name": "Rafael Ortega", "age": 40, "role": "Chef récupération", "dept": "Récupération",
-      "status": "active", "hired": "2026-02-01", "firedOn": null,
-      "school": "Universidad Politécnica de Madrid", "diploma": "Ingénieur, systèmes de descente", "skills": ["Retour propulsif d'étage", "Atterrissage dirigé", "Réutilisation"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "id": "rafael",
+      "name": "Rafael Ortega",
+      "age": 40,
+      "role": "Chef récupération",
+      "dept": "Récupération",
+      "status": "active",
+      "hired": "2026-02-01",
+      "firedOn": null,
+      "school": "Universidad Politécnica de Madrid",
+      "diploma": "Ingénieur, systèmes de descente",
+      "skills": [
+        "Retour propulsif d'étage",
+        "Atterrissage dirigé",
+        "Réutilisation"
+      ],
+      "family": {
+        "situation": "Célibataire",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "15 ans de systèmes de descente et de récupération.",
       "personality": "Nerveux, ambitieux, quelque chose à prouver. Bricole tard dans le hangar.",
-      "relationToDirector": "Reconnaissant de la confiance reçue ; veut montrer qu'elle est méritée."
+      "relationToDirector": "Reconnaissant de la confiance reçue ; veut montrer qu'elle est méritée.",
+      "boss": "sofia",
+      "orgRole": "team_lead"
     },
     {
-      "id": "ingrid", "name": "Ingrid Solberg", "age": 51, "role": "Responsable qualité & sécurité", "dept": "Sécurité",
-      "status": "active", "hired": "2026-01-05", "firedOn": null,
-      "school": "DTU Copenhague", "diploma": "Ingénieure fiabilité", "skills": ["Revue de conception", "Fiabilité", "Procédures", "Vérifications"],
-      "family": { "situation": "Mariée", "enfants": "Deux enfants", "autres": "" },
+      "id": "ingrid",
+      "name": "Ingrid Solberg",
+      "age": 51,
+      "role": "Responsable qualité & sécurité",
+      "dept": "Sécurité",
+      "status": "active",
+      "hired": "2026-01-05",
+      "firedOn": null,
+      "school": "DTU Copenhague",
+      "diploma": "Ingénieure fiabilité",
+      "skills": [
+        "Revue de conception",
+        "Fiabilité",
+        "Procédures",
+        "Vérifications"
+      ],
+      "family": {
+        "situation": "Mariée",
+        "enfants": "Deux enfants",
+        "autres": ""
+      },
       "past": "21 ans en assurance qualité.",
       "personality": "Imperturbable, respectée et un peu crainte. Tampon NO-GO au cou. Peut stopper un tir.",
-      "relationToDirector": "La conscience sécurité ; peut le contredire, et il la laisse faire."
+      "relationToDirector": "La conscience sécurité ; peut le contredire, et il la laisse faire.",
+      "boss": "esteban",
+      "orgRole": "independent_control"
     },
     {
-      "id": "amara", "name": "Amara Diallo", "age": 50, "role": "Directrice du contrôle de mission", "dept": "Contrôle",
-      "status": "active", "hired": "2026-01-06", "firedOn": null,
-      "school": "ISAE-SUPAERO, Toulouse", "diploma": "Ingénieure, direction de vol", "skills": ["Direction de vol", "Abort", "Coordination temps réel"],
-      "family": { "situation": "Mariée", "enfants": "Deux enfants", "autres": "" },
+      "id": "amara",
+      "name": "Amara Diallo",
+      "age": 50,
+      "role": "Directrice du contrôle de mission",
+      "dept": "Contrôle",
+      "status": "active",
+      "hired": "2026-01-06",
+      "firedOn": null,
+      "school": "ISAE-SUPAERO, Toulouse",
+      "diploma": "Ingénieure, direction de vol",
+      "skills": [
+        "Direction de vol",
+        "Abort",
+        "Coordination temps réel"
+      ],
+      "family": {
+        "situation": "Mariée",
+        "enfants": "Deux enfants",
+        "autres": ""
+      },
       "past": "22 ans comme flight director.",
       "personality": "Autorité tranquille, la voix que tout le monde suit sur la boucle. Ne cille pas sur un go/no-go.",
-      "relationToDirector": "Franche ; conteste un ordre risqué sans ciller."
+      "relationToDirector": "Franche ; conteste un ordre risqué sans ciller.",
+      "boss": "sofia",
+      "orgRole": "team_lead"
     },
     {
-      "id": "noemie", "name": "Noémie Carron", "age": 26, "role": "Directrice du secrétariat, secrétaire personnelle", "dept": "Direction",
-      "status": "active", "hired": "2026-12-05", "firedOn": null,
-      "school": "École de commerce de Neuchâtel", "diploma": "Diplôme d'assistante de direction", "skills": ["Agenda", "Classement", "Comptes rendus", "Organisation"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "id": "noemie",
+      "name": "Noémie Carron",
+      "age": 26,
+      "role": "Directrice du secrétariat, secrétaire personnelle",
+      "dept": "Direction",
+      "status": "active",
+      "hired": "2026-12-05",
+      "firedOn": null,
+      "school": "École de commerce de Neuchâtel",
+      "diploma": "Diplôme d'assistante de direction",
+      "skills": [
+        "Agenda",
+        "Classement",
+        "Comptes rendus",
+        "Organisation"
+      ],
+      "family": {
+        "situation": "Célibataire",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "Arrivée au secrétariat, elle l'a vite dirigé ; connaît chaque dossier par cœur.",
       "personality": "Timide, méticuleuse, rougit pour un rien. Entreprenante quand on le lui demande.",
-      "relationToDirector": "Secrétaire personnelle, loyauté totale et discrétion absolue."
+      "relationToDirector": "Secrétaire personnelle, loyauté totale et discrétion absolue.",
+      "boss": "esteban",
+      "orgRole": "executive_liaison"
     },
     {
-      "id": "marco", "name": "Marco Ferri", "age": 31, "role": "Sécurité informatique", "dept": "Sécurité",
-      "status": "active", "hired": "2026-12-10", "firedOn": null,
-      "school": "Université de Genève", "diploma": "Master cybersécurité", "skills": ["Sécurité des données", "Réseaux", "Liaisons avec les engins"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "id": "marco",
+      "name": "Marco Ferri",
+      "age": 31,
+      "role": "Sécurité informatique",
+      "dept": "Sécurité",
+      "status": "active",
+      "hired": "2026-12-10",
+      "firedOn": null,
+      "school": "Université de Genève",
+      "diploma": "Master cybersécurité",
+      "skills": [
+        "Sécurité des données",
+        "Réseaux",
+        "Liaisons avec les engins"
+      ],
+      "family": {
+        "situation": "Célibataire",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "Spécialiste des liaisons sécurisées et de la protection des données.",
       "personality": "Jeune, sweat à capuche, écouteurs, direct. Parle peu, tape vite.",
-      "relationToDirector": "Récente recrue, efficace et loyale."
+      "relationToDirector": "Récente recrue, efficace et loyale.",
+      "boss": "ingrid"
     },
     {
-      "id": "viktor", "name": "Viktor Lindqvist", "age": 54, "role": "Ex-directeur des opérations de lancement", "dept": "Opérations",
-      "status": "fired", "hired": "2026-01-05", "firedOn": "2026-12-14",
-      "school": "KTH Stockholm", "diploma": "Ingénieur, chef de pas de tir", "skills": ["Pas de tir", "Séquences de lancement"],
-      "family": { "situation": "Marié", "enfants": "Deux enfants", "autres": "" },
+      "id": "viktor",
+      "name": "Viktor Lindqvist",
+      "age": 54,
+      "role": "Ex-directeur des opérations de lancement",
+      "dept": "Opérations",
+      "status": "fired",
+      "hired": "2026-01-05",
+      "firedOn": "2026-12-14",
+      "school": "KTH Stockholm",
+      "diploma": "Ingénieur, chef de pas de tir",
+      "skills": [
+        "Pas de tir",
+        "Séquences de lancement"
+      ],
+      "family": {
+        "situation": "Marié",
+        "enfants": "Deux enfants",
+        "autres": ""
+      },
       "past": "23 ans comme chef de pas de tir. A quitté l'entreprise.",
       "personality": "Vieille école, costume impeccable, chaussures cirées. Méthodique.",
-      "relationToDirector": "Ancien collaborateur."
+      "relationToDirector": "Ancien collaborateur.",
+      "boss": "esteban"
     },
     {
-      "id": "tomas", "name": "Tomas Belkacem", "age": 43, "role": "Ex-chef guidage & pilotage", "dept": "Guidage",
-      "status": "fired", "hired": "2026-01-09", "firedOn": "2026-12-20",
-      "school": "ISAE-SUPAERO, Toulouse", "diploma": "Ingénieur guidage", "skills": ["Pilotage", "PVG", "Contrôle d'attitude"],
-      "family": { "situation": "Marié", "enfants": "Aucun", "autres": "" },
+      "id": "tomas",
+      "name": "Tomas Belkacem",
+      "age": 43,
+      "role": "Ex-chef guidage & pilotage",
+      "dept": "Guidage",
+      "status": "fired",
+      "hired": "2026-01-09",
+      "firedOn": "2026-12-20",
+      "school": "ISAE-SUPAERO, Toulouse",
+      "diploma": "Ingénieur guidage",
+      "skills": [
+        "Pilotage",
+        "PVG",
+        "Contrôle d'attitude"
+      ],
+      "family": {
+        "situation": "Marié",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "19 ans en systèmes de guidage. A quitté l'entreprise.",
       "personality": "Silencieux, parle en équations. On le comprend mieux écrit que parlé.",
-      "relationToDirector": "Ancien collaborateur, parti en bons termes."
+      "relationToDirector": "Ancien collaborateur, parti en bons termes.",
+      "boss": "helene"
     },
     {
-      "id": "julien", "name": "Julien Mercier", "age": 29, "role": "Ex-technicien réseau", "dept": "Communications",
-      "status": "fired", "hired": "2026-12-07", "firedOn": "2026-12-28",
-      "school": "HEIG-VD Yverdon", "diploma": "Bachelor informatique", "skills": ["Réseau", "Transfert de données"],
-      "family": { "situation": "Célibataire", "enfants": "Aucun", "autres": "" },
+      "id": "julien",
+      "name": "Julien Mercier",
+      "age": 29,
+      "role": "Ex-technicien réseau",
+      "dept": "Communications",
+      "status": "fired",
+      "hired": "2026-12-07",
+      "firedOn": "2026-12-28",
+      "school": "HEIG-VD Yverdon",
+      "diploma": "Bachelor informatique",
+      "skills": [
+        "Réseau",
+        "Transfert de données"
+      ],
+      "family": {
+        "situation": "Célibataire",
+        "enfants": "Aucun",
+        "autres": ""
+      },
       "past": "Technicien réseau en début de carrière. A quitté l'entreprise.",
       "personality": "Discret, effacé.",
-      "relationToDirector": "Ancien collaborateur."
+      "relationToDirector": "Ancien collaborateur.",
+      "boss": "priya"
     }
-  ]
+  ],
+  "orgSchemaVersion": 1
 }
