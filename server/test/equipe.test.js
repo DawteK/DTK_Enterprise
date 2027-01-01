@@ -121,9 +121,9 @@ test("départ d'un responsable : ses collaborateurs sont réaffectés dans la m�
     save: changes => { saved = Array.isArray(changes) ? changes : [changes]; return true; }
   };
   const result = equipe.run("proposer_depart", { prenom: "Hélène", raison: "Test de transfert hiérarchique" }, context);
-  assert.match(result.msg, /personne\(s\) seront rattachées à Esteban/);
   const proposal = equipe.status();
   assert.ok(proposal && proposal.status === "pending", "une proposition de départ est créée");
+  assert.match(proposal.detail, /5 personne\(s\) seront rattachées à Esteban/);
   assert.ok(equipe.confirm(proposal.id, "bouton").ok, "la proposition peut être validée");
   assert.ok(Array.isArray(saved), "les modifications sont enregistrées dans un seul lot");
   const updates = new Map(saved.map(person => [person.id, person]));
