@@ -271,16 +271,35 @@ function rosterActive(){ return rosterAll().filter(p=>staffStatus(p.id)==="activ
 function rosterStaff(){ return rosterActive().filter(p=>!p.visitor); }   // sans les gens de l'extérieur, qui ne font que passer
 function rosterPool(){ return rosterAll().filter(p=>staffStatus(p.id)==="pool"); }
 function rosterFired(){ return rosterAll().filter(p=>staffStatus(p.id)==="fired"); }
-function syncStaff(id,patch){ try{ fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)}); }catch(e){} }
-function hrFire(id){ const p=seedById(id); if(!p)return; hrInit(); S.hr.status[id]="fired"; S.hr.firedOn[id]=new Date().toLocaleDateString('fr-CH'); logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement)."); syncStaff(id,{status:"fired",firedOn:S.hr.firedOn[id]}); if(S.sfx)beep(200,.16,"sawtooth"); save(); }
-function hrHire(id){ const p=seedById(id); if(!p)return; hrInit(); const wasFired=staffStatus(id)==="fired"; S.hr.status[id]="active"; delete S.hr.firedOn[id]; logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+"."); syncStaff(id,Object.assign({},p,{status:"active"})); if(S.sfx)beep(680,.12,"sine"); save(); }
+async function syncStaff(id,patch){
+  const response=await fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
+  let result={}; try{result=await response.json();}catch(e){}
+  if(!response.ok) throw new Error(result.error||((result.errors||[]).join(" "))||"Le serveur a refusé la modification du personnel.");
+  return result;
+}
+async function hrFire(id,persist=true){
+  const p=seedById(id); if(!p)return false; hrInit();
+  const firedOn=new Date().toLocaleDateString('fr-CH');
+  if(persist){try{await syncStaff(id,{status:"fired",firedOn});}catch(error){toast(error.message,"bad");return false;}}
+  S.hr.status[id]="fired"; S.hr.firedOn[id]=firedOn;
+  logAdd("warn",p.name+" quitte "+(S.company||"l'entreprise")+" (licenciement).");
+  if(S.sfx)beep(200,.16,"sawtooth"); save(); return true;
+}
+async function hrHire(id,persist=true){
+  const p=seedById(id); if(!p)return false; hrInit();
+  const wasFired=staffStatus(id)==="fired";
+  if(persist){try{await syncStaff(id,Object.assign({},p,{status:"active"}));}catch(error){toast(error.message,"bad");return false;}}
+  S.hr.status[id]="active"; delete S.hr.firedOn[id];
+  logAdd("good",p.name+(wasFired?" est réembauché(e) chez ":" rejoint ")+(S.company||"l'entreprise")+".");
+  if(S.sfx)beep(680,.12,"sine"); save(); return true;
+}
 const hrCap=()=>Math.min(17,Math.max(2,+S.hr.cap||8));
 function hrFull(){ if(rosterStaff().length<hrCap()) return false; toast("L'équipe est au complet : "+hrCap()+" personnes au maximum. Ce nombre se change dans Menu, Personnel.","bad"); return true; }
 // Embauche ou départ que le directeur vient de valider : le serveur a créé la fiche, la page la range dans la partie.
 function hrApply(kind,f){
   hrInit();
-  if(kind==="départ"){ if(staffStatus(f.id)==="active") hrFire(f.id); }
-  else{ if(!seedById(f.id)) S.hr.recruits.push(f); if(staffStatus(f.id)!=="active"||!S.hr.status[f.id]) hrHire(f.id); }
+  if(kind==="départ"){ if(staffStatus(f.id)==="active") hrFire(f.id,false); }
+  else{ if(!seedById(f.id)) S.hr.recruits.push(f); if(staffStatus(f.id)!=="active"||!S.hr.status[f.id]) hrHire(f.id,false); }
   render();
 }
 // Un notaire, une banquière : la fiche sert le temps de la visite, puis reste de côté pour la prochaine.
@@ -369,7 +388,7 @@ async function openStaff(){
     ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
     ${group("À embaucher",pool,p=>row(p,"Embaucher","hire"))}
     ${group("Anciens",fired,p=>row(p,"Reprendre","hire"))}`,"staffCard");
-  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()) hrHire(id); render(); openStaff(); });
+  $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=async()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ const ok=await hrFire(id); if(!ok)return; if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()){ const ok=await hrHire(id); if(!ok)return; } render(); openStaff(); });
   $("card").querySelector('[data-a="org"]').onclick=openOrg;
   $("card").querySelector('[data-a="recruit"]').onclick=()=>{ if(hrFull()) return; closeModal(); rpSwitch({id:"noemie",n:secName(),r:"Direction du secrétariat"}); rpDoSend("Je voudrais embaucher quelqu'un."); };
   $("hrCap").onchange=e=>{ S.hr.cap=+e.target.value; save(); };
