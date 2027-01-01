@@ -158,6 +158,11 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     console.log("✓ " + noms.length + " portraits affichables");
     // Entrées et sorties, avec les portraits : on les demande à Noémie, comme le joueur.
     const dire = async t => { const toggle = page.locator('[data-a="writetoggle"]'); if (!(await toggle.count())) { const open = page.locator("#secTalk"); if (await open.count()) await open.click(); } await page.waitForSelector('[data-a="writetoggle"]', { timeout: 10000 }); if (!await page.isVisible("#rpin")) await toggle.click(); await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled && !i.closest("[hidden]"); }); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
+    // En largeur intermédiaire, le panneau assistant est un tiroir : l'ouvrir avant d'appeler Noémie.
+    if (await page.evaluate(() => window.matchMedia("(max-width: 1100px)").matches)) {
+      await page.click("#inspectorToggle");
+      await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
+    }
     // Qui est assis, où (milieu, en part de la largeur), et le portrait est-il celui de la bonne personne ?
     const places = () => page.evaluate(() => [...document.querySelectorAll("#seats .seat")].map(s => { const i = s.querySelector("image"), b = i.getBoundingClientRect(); return { id: s.dataset.id, move: /enter|leaving|rise/.test(s.getAttribute("class")), img: i.getAttribute("href"), x: (b.left + b.width / 2) / innerWidth, h: b.height / innerHeight, bas: b.bottom / innerHeight }; }));
     const assis = async ids => { const p = await places(); return p.length === ids.length && p.every(q => ids.includes(q.id) && !q.move && q.img === "css/equipe/" + q.id + ".webp" && q.x > .4 && q.x < 1 && q.h > .3) && p; };
