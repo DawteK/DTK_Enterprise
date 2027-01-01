@@ -227,6 +227,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     // L'espace équipage affiche des dossiers, des tâches et les états réels du roster KSP.
     await page.click('#nav button[data-view="equipage"]');
     await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
+    // La sélection d'Hélène est conservée en quittant l'écran : resélectionner Noémie avant de contrôler son dossier.
+    await page.click('[data-staff="noemie"]');
     await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Coordination des opérations"));
     assert.equal(await page.locator("#screenTitle").innerText(), "Équipage et personnel");
     assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
