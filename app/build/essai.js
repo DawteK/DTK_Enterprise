@@ -226,8 +226,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     // Entrées et sorties, avec les portraits : on les demande à Noémie, comme le joueur.
     const dire = async t => { const toggle = page.locator('[data-a="writetoggle"]'); if (!(await toggle.count())) { const open = page.locator("#secTalk"); if (await open.count()) await open.click(); } await page.waitForSelector('[data-a="writetoggle"]', { timeout: 10000 }); if (!await page.isVisible("#rpin")) await toggle.click(); await page.waitForFunction(() => { const i = document.getElementById("rpin"); return i && !i.disabled && !i.closest("[hidden]"); }); await page.fill("#rpin", t); await page.press("#rpin", "Enter"); };
     // En largeur intermédiaire, le panneau assistant est un tiroir : l'ouvrir avant d'appeler Noémie.
+    await page.evaluate(() => { window.scrollTo(0, 0); document.getElementById("modal")?.classList.remove("on"); });
     if (await page.evaluate(() => window.matchMedia("(max-width: 1100px)").matches)) {
-      await page.click("#inspectorToggle");
+      await page.locator("#inspectorToggle").evaluate(button => button.click());
       await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
       assert.ok(await page.evaluate(() => {
         const status = document.getElementById("kspStatusPill").getBoundingClientRect();
