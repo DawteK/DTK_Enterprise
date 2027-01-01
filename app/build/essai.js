@@ -168,7 +168,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     });
     assert.equal(kspDiagnosticSnapshot.testMode, true, "l'API diagnostic détecte le mode de test isolé");
     assert.equal(kspDiagnosticSnapshot.bridgeConnected, true, "l'API diagnostic détecte le pont Python synthétique");
-    assert.ok(!JSON.stringify(kspDiagnosticSnapshot).includes(ksp), "le rapport technique ne révèle pas le chemin de l'installation KSP");
+    assert.ok(Object.values(kspDiagnosticSnapshot).every(value => typeof value === "boolean" || value === null), "l'API KSP n'expose que des indicateurs, jamais de chemin ni de nom de sauvegarde");
     assert.equal(await page.locator('#diagnosticResults [data-check="staff"][data-status="PASS"]').count(), 1, "registre du personnel validé dans le centre de diagnostic");
     assert.ok(await page.locator('#diagnosticResults [data-status="PASS"]').count() >= 4, "plusieurs contrôles locaux doivent réussir");
     await page.screenshot({ path: path.join(shots, "ui-diagnostics.png") });
