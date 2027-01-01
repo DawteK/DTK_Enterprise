@@ -144,6 +144,25 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       assert.ok(await page.locator("#v-" + view).isVisible(), "vue visible : " + view);
       await page.screenshot({ path: path.join(shots, "ui-" + view + ".png") });
     }
+    // Organigramme RH réel : affichage de Noémie, hiérarchie et réaffectation persistante.
+    await page.click('#nav button[data-view="equipage"]');
+    await page.waitForFunction(() => document.getElementById("viewHeading")?.textContent === "Personnel");
+    await page.waitForSelector('#people [data-org-open]', { timeout: 15000 });
+    await page.click('#people [data-org-open]');
+    await page.waitForFunction(() => document.getElementById("card")?.textContent.includes("Organigramme de DTK Enterprise"), null, { timeout: 15000 });
+    const liaisonText = await page.locator(".org-liaison").textContent();
+    assert.match(liaisonText, /Noémie Carron/); assert.match(liaisonText, /ne commande pas/);
+    const managerSelect = page.locator('[data-org-manager="dimitri"]');
+    await managerSelect.waitFor({ state: "visible", timeout: 10000 });
+    assert.equal(await managerSelect.inputValue(), "helene", "Dimitri est initialement rattaché à Hélène");
+    await managerSelect.selectOption("esteban");
+    await page.locator('[data-org-save="dimitri"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "esteban", null, { timeout: 10000 });
+    await page.locator('[data-org-manager="dimitri"]').selectOption("helene");
+    await page.locator('[data-org-save="dimitri"]').click();
+    await page.waitForFunction(() => document.querySelector('[data-org-manager="dimitri"]')?.value === "helene", null, { timeout: 10000 });
+    await page.locator("[data-org-close]").click();
+    console.log("✓ organigramme RH, rôle de Noémie et réaffectation serveur validés");
     await page.click('#nav button[data-view="bureau"]');
     await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
