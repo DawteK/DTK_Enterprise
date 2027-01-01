@@ -240,11 +240,25 @@ app.post("/api/game/enter", (req, res) => {
   registre.open(b.mem || b.game);
   try {
     const localDb = readStaffLocal(game), local = Object.assign({}, localDb.games[game] || {});
-    // Les données déjà enregistrées (recrues, compétences, voix, hiérarchie) sont conservées.
-    // L'état du navigateur ne synchronise ici que les champs de présence et de statut.
+    // L'état du navigateur ne fait foi que pour le statut RH et la date de départ.
+    // Ne jamais recopier name/role/dept/personality/boss/skills depuis une ancienne page :
+    // ces champs peuvent avoir évolué côté serveur après un recrutement ou une promotion.
+    const seededIds = new Set(rd(STAFF, { people: [] }).people.map(person => person.id));
     for (const person of Array.isArray(b.people) ? b.people : []) {
-      if (!person || !person.id) continue;
-      local[person.id] = Object.assign({}, local[person.id], person);
+      if (!person || typeof person.id !== "string") continue;
+      const id = person.id.trim();
+      if (!id || id.length > 80) continue;
+      if (!seededIds.has(id) && !Object.prototype.hasOwnProperty.call(local, id)) continue;
+      const patch = {};
+      if (["active", "fired", "pool", "visite"].includes(person.status)) {
+        patch.status = person.status;
+        if (person.status === "active") patch.firedOn = null;
+      }
+      if (Object.prototype.hasOwnProperty.call(person, "firedOn")) {
+        const firedOn = person.firedOn;
+        if (firedOn === null || (typeof firedOn === "string" && firedOn.length <= 40)) patch.firedOn = firedOn;
+      }
+      if (Object.keys(patch).length) local[id] = Object.assign({}, local[id] || {}, patch);
     }
     localDb.games[game] = local;
     if (!wr(STAFF_LOCAL, localDb)) return res.status(500).json({ ok: false, error: "personnel de la partie non enregistré" });
@@ -744,6 +758,28 @@ app.post("/api/rp", async (req, res) => {
     presents = by;
     return "Demande passée à " + name + ", qui " + (inside ? "répond juste après toi." : "arrive juste après ta réponse pour en parler.") + " Dis seulement cela, en une phrase courte : ni pièce, ni chiffre, ni avis sur la fusée.";
   };
+
+  const proposeKnowledge = (input, author) => {
+    const data = input && typeof input === "object" ? input : {};
+    try {
+      const result = connaissances.propose(mem, {
+        statement: data.statement,
+        category: data.category,
+        sourceType: data.sourceType,
+        source: data.source,
+        author: author && (author.name || presence.first(author)) || "Employé"
+      });
+      if (result.ok) {
+        act("connaissance", "Proposition technique de " + (author ? presence.first(author) : "un employé") + " : " + result.item.category, true, "En attente de validation humaine.");
+        return "Proposition enregistrée en attente de validation humaine. Elle n'est pas encore partagée comme un fait approuvé. Référence : " + result.item.id + ".";
+      }
+      return result.message || "Aucune nouvelle connaissance n'a été enregistrée.";
+    } catch (error) {
+      act("connaissance", "Proposition technique refusée de " + (author ? presence.first(author) : "un employé"), false, error.message);
+      return "Proposition non enregistrée : " + error.message;
+    }
+  };
+
   // La question part vraiment chez le collègue : c'est sa propre IA qui répond, avec son métier, sa mémoire et son dossier.
   const transmit = async i => {
     const to = others.find(x => presence.first(x) === (i || {}).prenom), text = String((i || {}).message || "").trim().slice(0, 12000);
@@ -752,7 +788,15 @@ app.post("/api/rp", async (req, res) => {
     const ask = kept.slice(-6).concat(line), own = simulation.tools().concat(plans.draws(to) ? plans.tools(to) : [], to.visitor ? [] : knowledgeProposalTools()), sys = roles.inject(to, now, people, info, mem) + roles.scale(now) + kspInject() + factsInject(mem) + journal.inject(mem, firm.said + " " + text) + simulation.inject(mem) + plans.inject(mem, to, crew.people) + entreprise.inject(mem, Object.assign({}, firm, { me: to.id })) + univers.inject(mem, Object.assign({}, life, { me: to.id, start: false })) + dossier.inject(mem, to.id) + "\n\n[" + (secretary ? "On t'apporte un message du directeur, qui n'est pas là" : presence.first(p) + " te pose une question pour le directeur, qui n'est pas là") + ". Réponds en " + (deep ? "trois à cinq phrases, avec tes raisons et tes chiffres" : "une ou deux phrases") + ", qu'on lui rapportera, sans mise en scène.]" + dialogue.RULES;
     const alone = { head: sysFor(to, ctx, deep), system: sys, tools: own };
     let r = await callAPI(ask, alone);
-    if (r.stop_reason === "tool_use") r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => ({ type: "tool_result", tool_use_id: t.id, content: rp(await study(t, to, false) || "Outil inconnu.") }))) }), alone);
+    for (let turn = 0; r.stop_reason === "tool_use" && turn < 3; turn++) {
+      const toolResults = await Promise.all(r.content.filter(c => c.type === "tool_use").map(async t => {
+        let result = await study(t, to, false);
+        if (result === null && t.name === "proposer_connaissance") result = proposeKnowledge(t.input, to);
+        if (result === null) result = "Outil inconnu.";
+        return { type: "tool_result", tool_use_id: t.id, content: rp(result) };
+      }));
+      r = await callAPI(ask.concat({ role: "assistant", content: r.content }, { role: "user", content: toolResults }), alone);
+    }
     const answer = rp(unmark(textOf(r)));
     if (r.error || !answer) return { ok: false, msg: "Le message n'a pas pu être transmis : aucune réponse." };
     store.setMemory(mem, to.id, kept.concat(line, { role: "assistant", content: answer }));
@@ -792,24 +836,7 @@ app.post("/api/rp", async (req, res) => {
           const r = await transmit(i); content = modMsg = r.msg;
           act("message", (secretary ? "Message porté à " : "Question de " + presence.first(p) + " à ") + (i.prenom || "quelqu'un") + " : « " + (i.message || "") + " »", r.ok, r.msg);
         } else if (t.name === "proposer_connaissance") {
-          try {
-            const result = connaissances.propose(mem, {
-              statement: i.statement,
-              category: i.category,
-              sourceType: i.sourceType,
-              source: i.source,
-              author: p.name || presence.first(p) || p.id
-            });
-            if (result.ok) {
-              content = "Proposition de connaissance enregistrée en attente de validation humaine. Elle n'est pas encore partagée comme un fait approuvé. Référence de proposition : " + result.item.id + ".";
-              act("connaissance", "Proposition technique de " + presence.first(p) + " : " + result.item.category, true, "En attente de validation humaine.");
-            } else {
-              content = result.message || "Aucune nouvelle connaissance n'a été enregistrée.";
-            }
-          } catch (error) {
-            content = "Proposition non enregistrée : " + error.message;
-            act("connaissance", "Proposition technique refusée de " + presence.first(p), false, error.message);
-          }
+          content = proposeKnowledge(i, p);
         } else if (OFFICE_TOOL_NAMES.has(t.name)) {
           actions.push({ id: registre.put({ kind: "écran", label: OFFICE_LABEL[t.name](i), status: "running" }), name: t.name, input: i });
           content = "Transmis à l'écran du directeur, qui l'exécute en même temps que ta réponse.";
