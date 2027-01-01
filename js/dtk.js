@@ -346,7 +346,8 @@ async function openOrg(){
     const reports=(p.directReports||[]).map(id=>byId.get(id)).filter(Boolean);
     const editable=p.id!=="esteban"&&p.id!=="noemie";
     const options=managers.filter(m=>m.id!==p.id).map(m=>'<option value="'+esc(m.id)+'"'+(m.id===p.boss?' selected':'')+'>'+esc(m.name)+' — '+esc(m.role)+'</option>').join("");
-    return '<article class="org-person-card"><div class="org-person-top"><div><b>'+esc(p.name)+'</b><small>'+esc(p.role||"Fonction non renseignée")+' · '+esc(p.dept||"Service non renseigné")+'</small></div><span class="org-count">'+reports.length+' direct(s)</span></div>'+
+    const authorityLabels={director:"Direction générale",executive_liaison:"Liaison exécutive",department_head:"Responsable de département",team_lead:"Responsable d'équipe",independent_control:"Contrôle indépendant",employee:"Collaborateur"};
+    return '<article class="org-person-card"><div class="org-person-top"><div><b>'+esc(p.name)+'</b><small>'+esc(p.role||"Fonction non renseignée")+' · '+esc(p.dept||"Service non renseigné")+' · '+esc(authorityLabels[p.orgRole]||authorityLabels.employee)+'</small></div><span class="org-count">'+reports.length+' direct(s)</span></div>'+
       '<p class="org-manager">Responsable : '+esc(manager?manager.name:"Non renseigné")+'</p>'+
       (reports.length?'<p class="org-reports">Équipe : '+reports.map(x=>esc(x.name)).join(", ")+'</p>':'')+
       (editable?'<div class="org-reassign"><label for="org-manager-'+esc(p.id)+'">Rattachement</label><select id="org-manager-'+esc(p.id)+'" data-org-manager="'+esc(p.id)+'">'+options+'</select><button class="rpbtn" data-org-save="'+esc(p.id)+'">Enregistrer</button></div>':'')+
