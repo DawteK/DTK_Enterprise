@@ -9,6 +9,7 @@
 <link rel="stylesheet" href="css/bureau.css">
 <link rel="stylesheet" href="css/console.css">
 <link rel="stylesheet" href="css/diagnostics.css">
+<link rel="stylesheet" href="css/org-chart.css">
 </head>
 <body>
 <div class="wrap app-shell" id="app" data-view="bureau">
@@ -178,6 +179,22 @@
 </section>
 <section class="pan" id="v-finances" aria-label="Finances" hidden><div id="money"></div></section>
 <section class="pan" id="v-equipage" aria-label="Équipage" hidden>
+  <section class="organization-panel" id="organizationPanel" aria-label="Organigramme de l’entreprise">
+    <div class="organization-header">
+      <div class="organization-heading">
+        <span class="organization-kicker">Structure de l’entreprise</span>
+        <h2>Organigramme</h2>
+        <p>Rattachements hiérarchiques de la partie active. Les liens affichés proviennent des fiches du personnel.</p>
+      </div>
+      <div class="organization-tools">
+        <div class="organization-summary" id="organizationSummary" role="status" aria-live="polite">Chargement des effectifs…</div>
+        <button type="button" id="organizationRefresh">Actualiser</button>
+      </div>
+    </div>
+    <p class="organization-status" id="organizationStatus">L’organigramme sera chargé à l’ouverture du module Personnel.</p>
+    <div class="org-chart" id="organizationTree" aria-label="Arborescence hiérarchique"></div>
+    <section class="org-unassigned" id="organizationUnassigned" hidden aria-label="Rattachements à corriger"></section>
+  </section>
   <div id="people"></div>
   <section class="fleetBox" id="kspCrew" hidden></section>
 </section>
@@ -270,5 +287,6 @@
 <script src="js/mod.js"></script>
 <script src="js/console.js"></script>
 <script src="js/diagnostics.js"></script>
+<script src="js/org-chart.js"></script>
 </body>
 </html>
