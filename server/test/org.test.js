@@ -123,10 +123,11 @@ test("une promotion de responsable est persistée sans modifier l'identité de l
 });
 test("la réembauche efface la date de départ tout en restaurant un statut actif valide", () => {
   const { file } = fixture();
-  const person = org.readRegistry(file).people.find(p => p.id === "dimitri");
+  const registry = org.readRegistry(file);
+  const person = registry.people.find(p => p.id === "dimitri");
   person.status = "fired";
   person.firedOn = "2026-12-01";
-  fs.writeFileSync(file, JSON.stringify(org.readRegistry(file)));
+  fs.writeFileSync(file, JSON.stringify(registry));
   const result = org.updatePerson("dimitri", { status: "active" }, file);
   assert.equal(result.ok, true);
   const saved = org.readRegistry(file).people.find(p => p.id === "dimitri");
