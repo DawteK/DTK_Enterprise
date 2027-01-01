@@ -555,7 +555,7 @@ async function rpForget(){
 // Plus besoin de cliquer « Parler » : elle est déjà là, ouverte, prête. Au premier geste, tu parles direct.
 function rpAutoOpen(){
   try{
-    hrInit(); S.hr.recruits.filter(r=>r.domaine).forEach(r=>syncStaff(r.id,Object.assign({},r,{status:staffStatus(r.id)})));   // partie reprise sur un autre ordinateur : le serveur retrouve ses fiches
+    hrInit(); S.hr.recruits.filter(r=>r.domaine).forEach(r=>{ if(!r.boss)r.boss="esteban"; syncStaff(r.id,Object.assign({},r,{status:staffStatus(r.id)})).catch(error=>console.warn("Fiche RH non synchronisée :",error.message)); });   // reprise : chaque recrue conserve un responsable valide
     rpChar={id:"noemie",n:(S&&S.secretary&&S.secretary.name)||"Noémie Carron",r:"Direction du secrétariat"};
     rpMsgs=rpLoad("noemie");
     rpOpen=true; rpView();
