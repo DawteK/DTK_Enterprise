@@ -593,7 +593,7 @@ function rpDoActions(actions){
       else if(p==="aide") openAide();
       else if(p==="sauvegarde") openSaveMenu();
     }
-    else if(a.name==="recruter"){ const p=hrRecruit(); toast(p.name+" embauché(e) ✓","ok"); render(); }
+    else if(a.name==="recruter"){ hrRecruit().then(p=>{ toast(p.name+" embauché(e) ✓","ok"); render(); }).catch(error=>toast("RH : "+error.message,"bad")); }
     else if(a.name==="montrer_quetes"){ const el=$("questBox"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
     else if(a.name==="lire_tableau_de_bord"){ const el=$("kspLive"); if(el) el.scrollIntoView({behavior:'smooth',block:'nearest'}); }
     else if(a.name==="set_voix"){ const on=!!inp.on; if(window.DTK_TTS) window.DTK_TTS.setEnabled(on); render(); toast("Voix "+(on?"activée":"coupée"),"ok"); }
