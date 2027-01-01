@@ -4,6 +4,7 @@
  Aucun chiffre n'est écrit ici, sauf les ordres de grandeur d'échelle, choisis d'après la partie (réelle ou de base).
 */
 const { first, plain } = require("./presence"), telecom = require("./telecom"), competences = require("./competences"), kspSavoirs = require("./ksp_savoirs");
+const organisation = require("./organisation");
 const nf = n => Math.round(n).toLocaleString("fr-FR").replace(/[\u202f\u00a0]/g, " ");
 const nd = n => Number(n).toLocaleString("fr-FR", { maximumFractionDigits: 2 });
 const SIT = v => String(v.situation || "").toUpperCase().replace("PRE_LAUNCH", "PRELAUNCH");
@@ -117,7 +118,22 @@ function collaboration(p, people) {
     if (p.id === "sofia" && trajectory) routes.push("trajectoire et fenêtres de tir : " + first(trajectory));
     if (p.id === "rafael" && fus) routes.push("analyse thermique et fuséologie : " + first(fus));
   }
+  const managerName = x => x.boss === "esteban" ? "Esteban" : first(people.find(y => y.id === x.boss)) || "responsable non renseigné";
+  const hierarchy = people.filter(x => !x.visitor).map(x => first(x) + " → " + (x.boss ? managerName(x) : "sans responsable")).join(" ; ");
+  const authority = p.orgRole === "executive_liaison"
+    ? "Tu es la liaison exécutive du directeur : tu coordonnes, consultes les spécialistes, transmets les demandes, relances et synthétises. Tu n'es pas leur supérieure hiérarchique et tu ne peux pas approuver seule un recrutement, un départ, une réaffectation, un budget ou une mission."
+    : p.orgRole === "department_head"
+      ? "Tu diriges ton département et peux organiser le travail de tes subordonnés directs. Tu peux recommander une évolution RH, mais les décisions de recrutement, de départ et de budget appartiennent au directeur."
+      : p.orgRole === "team_lead"
+        ? "Tu encadres uniquement tes subordonnés directs, répartis leur travail et rends compte à ton responsable. Tu ne prends pas de décision RH finale."
+        : p.orgRole === "independent_control"
+          ? "Tu exerces un contrôle indépendant : tu audites, signales les risques et peux recommander un arrêt de lancement. Tu ne commandes pas les autres départements."
+          : p.orgRole === "director"
+            ? "Tu es l'autorité finale de l'entreprise et valides les décisions de direction."
+            : "Tu exécutes les tâches confiées, rends compte à ton responsable hiérarchique et signales les risques.";
   return "\n\n[TRAVAIL EN ÉQUIPE : vous formez une seule entreprise, pas des assistants isolés. Les connaissances techniques fondamentales sur les pièces, leur fonction, leur montage et les systèmes de fusée sont partagées par tous ; ton expertise personnelle reste plus profonde dans ton métier. Tu connais les compétences de tes collègues : " + roster + "." +
+    (hierarchy ? " Rattachements hiérarchiques validés : " + hierarchy + "." : "") +
+    " Ton périmètre d'autorité : " + authority + " Permissions effectives : " + organisation.permissions(p).join(", ") + "." +
     (routes.length ? " Pour cette fonction, sollicite en priorité : " + routes.join(" ; ") + "." : "") +
     " Ne réponds pas au-delà de ta compétence quand un spécialiste peut fiabiliser la réponse. Si une question nécessite une expertise complémentaire, appelle réellement le collègue compétent avec l'outil transmettre, en lui donnant le contexte, les données et une question précise ; attends sa réponse, puis synthétise-la en indiquant qui a contribué. Ne te contente pas de dire au directeur de lui demander lui-même. Si le collègue doit examiner un élément ou participer à une discussion en personne, fais-le venir avec [entre Prénom]. Ne sollicite pas toute l'équipe : uniquement les métiers utiles, et seulement quand leur contribution apporte quelque chose. En cas de désaccord technique, expose les hypothèses et fais arbitrer le directeur.]";
 }
