@@ -36,5 +36,6 @@ jobs:
         run: |
           node --check server.js
           node --check org.js
+          node --check orchestration.js
           node --check ../js/dtk.js
           node --check ../js/org-chart.js
