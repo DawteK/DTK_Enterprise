@@ -77,7 +77,7 @@ personnages intègrent ces données naturellement, sans les réciter.
 En plus des contrats de ta carrière RP-1 (qu'on **ne remplace pas** : son équilibrage
 reste intact), DTK ajoute sa propre **banque de quêtes** scénarisées — `quests.json`,
 55 quêtes rangées en 8 directions (conquête de l'orbite, le réseau de 40 satellites,
-clients privés, contrats d'État, science, vol habité, guerre contre Kane,
+clients privés, contrats d'État, science, vol habité, face à la concurrence,
 renseignement). Chaque quête a une fiche complète : contexte RP, qui la donne,
 l'objectif concret à réaliser dans KSP, ses prérequis, ses récompenses et les
 conséquences d'un échec sur l'entreprise.

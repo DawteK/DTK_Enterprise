@@ -38,8 +38,8 @@ Une seule commande installe les dépendances, crée le fichier de config et lanc
 
 - **Trésorerie au franc près**, charges (salaires), revenus (contrats + réseau), fortune personnelle.
 - **Réseau orbital** : deux anneaux de 20 satellites (équatorial puis polaire), visuel de Terre, objectif 40.
-- **Décisions mensuelles** : lancer un satellite, R&D (moteur / satellite / récupération), recruter, sécurité, contrats, com', fonds perso, OPA sur Kane Dynamics.
-- **Événements** avec l'état-major, menace Kane, pannes, clients, subventions…
+- **Décisions mensuelles** : lancer un satellite, R&D (moteur / satellite / récupération), recruter, sécurité, contrats, com', fonds perso.
+- **Événements** avec l'état-major, pannes, clients, subventions…
 - **Succès**, **bilan de carrière**, **bandeau de presse**, **dossier d'entreprise**, effets de victoire, sauvegarde transférable.
 - **Scènes RP** (serveur) : dialoguez avec chaque employé, qui reste en personnage ; préfixe `HRP:` pour une remarque hors-jeu.
 
