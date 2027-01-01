@@ -221,7 +221,8 @@
     fusees: ["Véhicules", "Analyse des plans, composants, étages et flotte"],
     equipage: ["Personnel", "Employés de l'entreprise et Kerbals de la carrière"],
     reseau: ["Données et réseau", "Informations KSP, réseau de communication et relevés disponibles"],
-    finances: ["Finances", "Fonds, science, réputation et historique économique"]
+    finances: ["Finances", "Fonds, science, réputation et historique économique"],
+    diagnostics: ["Centre de diagnostic", "Contrôles intégrés, intégrité des services et validation KSP en lecture seule"]
   };
   function updatePage() {
     const current = document.querySelector("#nav [data-view][aria-current],#nav [data-view][aria-current='page']");
