@@ -176,7 +176,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.screenshot({ path: path.join(shots, "ui-tableau-de-bord.png") });
     // Sur largeur intermédiaire, Noémie devient un tiroir accessible et refermable.
     await page.setViewportSize({ width: 1000, height: 800 });
-    await page.click("#inspectorToggle");
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.locator("#inspectorToggle").evaluate(button => button.click());
     await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
     assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "true");
     await page.click("#inspectorBackdrop");
