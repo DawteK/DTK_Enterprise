@@ -115,6 +115,7 @@ function confirm(id, by) {
     else p.save(p.fiche);
   } catch (e) { p.status = "failed"; p.result = "La fiche n'a pas pu être enregistrée : " + e.message; note("failed"); return { ok: false, msg: p.result }; }
   p.status = "done"; p.by = by; p.at = Date.now(); p.result = p.kind === "départ" ? p.fiche.name + " ne fait plus partie de l'équipe." : p.fiche.name + " fait partie de l'équipe, au poste : " + p.fiche.role + ".";
+  if (p.reassignment && p.reassignment.reassigned.length) p.result += " Subordonnés réaffectés à " + p.reassignment.manager + " : " + p.reassignment.reassigned.join(", ") + ".";
   note("done"); return { ok: true, msg: p.result };
 }
 function cancel(id) {
