@@ -195,14 +195,23 @@ app.post("/api/ksp/renamed", (req, res) => { const b = req.body || {}; res.json(
 app.post("/api/game/enter", (req, res) => {
   const b = req.body || {}, save = String(b.save || ""), prev = setup.choice();
   if (save && !setup.okName(save)) return res.status(400).json({ error: "partie KSP invalide" });
-  const newSave = save !== prev.save;
+  const newSave = save !== prev.save, game = personnelGameKey(b.mem || b.game || prev.mem || prev.game);
   if (newSave || !save) { kspState = null; moments.clear(); }
   if (newSave || String(b.game || "") !== prev.game) { kspMod.cancel(); fly.reset(); }
   registre.open(b.mem || b.game);
-  const old = rd(STAFF_LOCAL, {}), local = {};
-  if (!newSave) for (const id of Object.keys(old)) if (old[id].kerbal) local[id] = old[id];
-  for (const p of Array.isArray(b.people) ? b.people : []) if (p && p.id) local[p.id] = p;
-  if (!wr(STAFF_LOCAL, local)) return res.status(500).json({ ok: false, error: "personnel de la partie non enregistré" });
+  try {
+    const localDb = readStaffLocal(game), local = Object.assign({}, localDb.games[game] || {});
+    // Les données déjà enregistrées (recrues, compétences, voix, hiérarchie) sont conservées.
+    // L'état du navigateur ne synchronise ici que les champs de présence et de statut.
+    for (const person of Array.isArray(b.people) ? b.people : []) {
+      if (!person || !person.id) continue;
+      local[person.id] = Object.assign({}, local[person.id], person);
+    }
+    localDb.games[game] = local;
+    if (!wr(STAFF_LOCAL, localDb)) return res.status(500).json({ ok: false, error: "personnel de la partie non enregistré" });
+  } catch (error) {
+    return res.status(500).json({ ok: false, error: "personnel de la partie indisponible" });
+  }
   setup.setChoice({ save, game: String(b.game || ""), mem: String(b.mem || b.game || "") });
   kspMod.expect(setup.expected());
   res.json({ ok: true });
@@ -499,8 +508,8 @@ function addLine(game, line) {
   end.content += "\n" + line; store.setMemory(game, "reunion", l);
 }
 // L'équipe en poste, avec le nom choisi pour la secrétaire. La page dit qui est embauché dans cette partie.
-function colleagues(ids, ctx) {
-  const l = staff().people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) : p.status !== "fired")).map(p => Object.assign({}, p, { status: "active" }));
+function colleagues(ids, ctx, game) {
+  const l = staff(game).people.filter(p => p.id !== "esteban" && p.name && !p.kerbal && (Array.isArray(ids) ? ids.includes(p.id) : p.status !== "fired")).map(p => Object.assign({}, p, { status: "active" }));
   return l.map(p => p.id === "noemie" && ctx.secretaryName ? Object.assign({}, p, { name: String(ctx.secretaryName).slice(0, 40) }) : p);
 }
 const unmark = t => journal.strip(univers.strip(dossier.strip(presence.strip(t))));   // les marques que l'équipe laisse pour elle-même
@@ -510,7 +519,8 @@ app.post("/api/rp", async (req, res) => {
   try {
   let { character, messages, director, company, game, secretaryName, secretaryGender } = req.body || {};
   const ctx = { director, company, secretaryName, secretaryGender };
-  let people = colleagues((req.body || {}).colleagues, ctx);
+  const personnelGame = personnelGameKey(game || setup.choice().mem || setup.choice().game || company);
+  let people = colleagues((req.body || {}).colleagues, ctx, personnelGame);
   const said = String(((messages || []).slice(-1)[0] || {}).content || "");
   // Bureau vide : personne ne répond, mais un prénom suffit pour faire venir quelqu'un.
   if (character === "vide") return res.json({ reply: "", actions: [], moves: { out: [], in: presence.find(said, people).slice(0, presence.MAX) } });
@@ -565,7 +575,7 @@ app.post("/api/rp", async (req, res) => {
   const here = team ? team.map(x => x.id) : [character];
   const hard = !auto && dialogue.deep(recent), warm = !auto && !hard && dialogue.life(recent), wish = auto ? { out: [], in: [], full: [] } : presence.intent(userText, here, people);
   // Un oui (ou un non) juste après la proposition de la secrétaire : le serveur l'applique, elle l'annonce.
-  const mem = game || company, free = !auto && !kspMod.pending() && !fly.pending(), acte = free && !equipe.pending(mem) && entreprise.pending(mem), plan = free && !entreprise.pending(mem) && here.includes("noemie") && equipe.pending(mem), actions = [];
+  const mem = game || setup.choice().mem || company, free = !auto && !kspMod.pending() && !fly.pending(), acte = free && !equipe.pending(mem) && entreprise.pending(mem), plan = free && !entreprise.pending(mem) && here.includes("noemie") && equipe.pending(mem), actions = [];
   registre.open(mem);
   let decided = "", gone = [];
   if (plan && kspMod.isGo(userText)) {
@@ -573,7 +583,7 @@ app.post("/api/rp", async (req, res) => {
     if (r.ok) {
       actions.push({ name: plan.kind === "départ" ? "depart" : "embauche", input: { fiche: f } });
       if (plan.kind === "départ") { gone = here.filter(id => id === f.id); decided += " Annonce-le, et dis quelles tâches il faut redonner."; }
-      else { people = people.concat(colleagues([f.id], ctx)); if (here.length < presence.MAX) { wish.in.push(f.id); decided += " Présente cette personne en une phrase : elle arrive."; } }
+      else { people = people.concat(colleagues([f.id], ctx, personnelGame)); if (here.length < presence.MAX) { wish.in.push(f.id); decided += " Présente cette personne en une phrase : elle arrive."; } }
     }
   } else if (plan && /^\s*(non|annul|laisse|oublie)/i.test(userText)) decided = equipe.cancel(plan.id).msg;
   // Même règle pour un contrat à signer, quel que soit celui qui l'a rédigé.
@@ -585,7 +595,7 @@ app.post("/api/rp", async (req, res) => {
   const after = suite.length > 0 && (recent[recent.length - 1] || {}).role === "assistant";
   const flyer = team && fly.pending() && team.find(flies), waiting = kspMod.isGo(userText) ? (kspMod.pending() || decided ? "noemie" : flyer ? flyer.id : fly.pending() && here.includes("noemie") ? "noemie" : "") : "";
   const past1 = team && recent.filter(m => m.role === "assistant").pop(), lastId = past1 ? (team.find(x => presence.first(x) === meeting.speaker(past1)) || {}).id : "";
-  const order = !team ? [staff().people.find(x => x.id === character)] : suite.length ? suite : meeting.choose(userText, team, Object.assign({ deep: hard, last: lastId, waiting }, wish)).map(id => team.find(x => x.id === id));
+  const order = !team ? [staff(personnelGame).people.find(x => x.id === character)] : suite.length ? suite : meeting.choose(userText, team, Object.assign({ deep: hard, last: lastId, waiting }, wish)).map(id => team.find(x => x.id === id));
   const p = order[0]; let next = order.slice(1);
   if (!p) return res.status(400).json({ error: "personnage inconnu" });
   // Il n'a entendu que ce qui s'est dit en sa présence.
@@ -600,7 +610,7 @@ app.post("/api/rp", async (req, res) => {
   if (canWrite) await kspMod.refresh();
   const asked = after ? { out: wish.out.filter(id => id === p.id), in: [], full: [] } : wish; // un seul annonce les arrivées
   const others = people.filter(x => !here.includes(x.id) && !gone.includes(x.id)), page = carnet.shown(mem);
-  const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff().people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: saveStaff };
+  const crew = { game: mem, people: people.filter(x => !gone.includes(x.id)), all: staff(personnelGame).people, cap: equipe.cap(req.body.cap), man: secretaryGender === "h", save: f => saveStaff(f, personnelGame) };
   const firm = { game: mem, me: p.id, said: recent.slice(-3).map(m => m.content).join(" "), director, people: crew.all.map(x => people.find(y => y.id === x.id) || x) }, signer = !auto && !after;   // qui peut rédiger un contrat
   const sky = (freshData() || {}).live || {}, cut = !auto && !after && univers.cuts(mem, userText);
   const life = { me: p.id, here, people: crew.people, said: firm.said, crew: ((freshData() || {}).save || {}).crew, busy: !!fly.pending() || !!(sky.vessel && /flying|sub_orbital|escaping|pre_launch/.test(sky.situation || "")), work: activites.state(new Date(), activites.schedule(p.id)), cut, start: !auto && !after && !p.visitor && !hard && free && !acte && !plan && !signed && !decided };
@@ -769,18 +779,18 @@ app.post("/api/rp", async (req, res) => {
 
 // L'équipe : qui fait quoi, et la proposition en attente.
 app.get("/api/equipe", (req, res) => res.json({ action: equipe.status() }));
-app.get("/api/equipe/taches", (req, res) => res.json({ taches: Object.fromEntries(staff().people.map(p => [p.id, equipe.work(req.query.game, p.id).map(x => x.text)]).filter(x => x[1].length)) }));
+app.get("/api/equipe/taches", (req, res) => res.json({ taches: Object.fromEntries(staff(req.query.game).people.map(p => [p.id, equipe.work(req.query.game, p.id).map(x => x.text)]).filter(x => x[1].length)) }));
 app.get("/api/equipe/activites", (req, res) => {
-  const people = staff().people.filter(p => p.status !== "fired" && p.name && !p.kerbal);
+  const people = staff(req.query.game).people.filter(p => p.status !== "fired" && p.name && !p.kerbal);
   const tasks = Object.fromEntries(people.map(p => [p.id, equipe.work(req.query.game || "", p.id).map(x => x.text)]));
   res.json(activites.view(people, tasks));
 });
 app.get("/api/equipe/horaires", (req, res) => {
-  const people = staff().people.filter(p => p.status !== "fired" && !p.visitor);
+  const people = staff(req.query.game).people.filter(p => p.status !== "fired" && !p.visitor);
   res.json({ horaires: Object.fromEntries(people.map(p => [p.id, activites.schedule(p.id)])) });
 });
 app.post("/api/equipe/horaires", (req, res) => {
-  const b = req.body || {}, person = staff().people.find(p => p.id === b.id && p.status !== "fired" && !p.visitor);
+  const b = req.body || {}, person = staff(b.game).people.find(p => p.id === b.id && p.status !== "fired" && !p.visitor);
   if (!person) return res.status(404).json({ ok: false, error: "Employé introuvable ou non éligible." });
   const result = activites.set(b.id, b.schedule);
   res.status(result.ok ? 200 : 400).json(result);
@@ -797,7 +807,7 @@ app.post("/api/univers/charger", (req, res) => { const b = req.body || {}; res.j
 app.post("/api/univers/couper", (req, res) => res.json({ ok: univers.cut((req.body || {}).game) }));
 app.post("/api/univers/retirer", (req, res) => { const b = req.body || {}; univers.remove(b.game, b.id); res.json({ ok: true }); });
 // Parts de l'entreprise et contrats signés, avec celui qui attend une signature.
-app.get("/api/entreprise", (req, res) => res.json(entreprise.view(req.query.game, { director: req.query.director, people: staff().people.map(p => p.id === "noemie" && req.query.secretary ? Object.assign({}, p, { name: String(req.query.secretary).slice(0, 40) }) : p) })));
+app.get("/api/entreprise", (req, res) => res.json(entreprise.view(req.query.game, { director: req.query.director, people: staff(req.query.game).people.map(p => p.id === "noemie" && req.query.secretary ? Object.assign({}, p, { name: String(req.query.secretary).slice(0, 40) }) : p) })));
 app.post("/api/entreprise/confirm", (req, res) => res.json(Object.assign(entreprise.confirm((req.body || {}).id || "?", "bouton"), { action: entreprise.status() })));
 app.post("/api/entreprise/cancel", (req, res) => res.json(Object.assign(entreprise.cancel((req.body || {}).id || "?"), { action: entreprise.status() })));
 
@@ -840,7 +850,7 @@ const VOICE_OPENAI = {
 // Une recrue garde la voix choisie à l'embauche ; celles des anciennes versions suivent leur prénom.
 const RECRUIT_F = /^(Léna|Inès|Jade|Lina|Zoé|Maya|Ambre|Nora|Alba)$/;
 function recruitVoice(role) {
-  const p = staff().people.find(x => x.id === role); if (!p || p.kerbal || !p.name) return null;
+  const p = staff(setup.choice().mem).people.find(x => x.id === role); if (!p || p.kerbal || !p.name) return null;
   if (p.voice) return p.voice;
   const n = [...role].reduce((t, c) => (t * 31 + c.charCodeAt(0)) % 997, 0) % 2;
   return (RECRUIT_F.test(presence.first(p)) ? ["coral", "shimmer"] : ["ash", "onyx"])[n];
@@ -859,7 +869,7 @@ function ttsVoice(role) {
 }
 // La secrétaire a le genre choisi par le joueur ; pour les autres, la voix d'origine le dit.
 const isWoman = (role, genre) => genre ? genre !== "h" : ["nova", "coral", "shimmer"].includes(VOICE_OPENAI[role] || recruitVoice(role));
-const ttsStyle = (role, said) => process.env.TTS_INSTRUCTIONS || speech.style(role, said, (staff().people.find(p => p.id === role && p.recruit) || {}).personality);
+const ttsStyle = (role, said) => process.env.TTS_INSTRUCTIONS || speech.style(role, said, (staff(setup.choice().mem).people.find(p => p.id === role && p.recruit) || {}).personality);
 app.post("/api/tts", async (req, res) => {
   const prov = (process.env.TTS_PROVIDER || "none").toLowerCase();
   if (prov === "none") return res.status(400).json({ error: "voix désactivée (ajoute ta clé OpenAI dans les réglages)" });
