@@ -67,6 +67,9 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await until("le pont embarqué lit les parties KSP", async () => { const s = await api("/api/ksp/saves"); return s.bridge && s.saves.length === 1 && s.saves[0].name === "Carrière été"; });
     await until("le mod se pose dans KSP", () => fs.existsSync(path.join(ksp, "GameData", "DTKEnterprise", "DTKEnterprise.dll")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTKEnterprise.cfg")) && fs.existsSync(path.join(ksp, "GameData", "DTKContracts", "DTK.png")));
     await page.click('[data-a="adulte"]'); await page.waitForSelector("text=Préparation"); console.log("✓ 18 ans et plus, confirmé une fois");
+    assert.equal(await page.locator(".startGrid").count(), 1, "l'accueil présente deux espaces clairement séparés");
+    assert.equal(await page.locator(".startCareers").count(), 1, "les carrières ont leur propre panneau");
+    assert.equal(await page.locator(".startSetup").count(), 1, "la préparation est isolée dans son panneau");
     await page.screenshot({ path: path.join(shots, "1-avant-reprise.png") });
 
     // Le navigateur du joueur, avec ses parties.
@@ -100,18 +103,54 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
-    await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
+    // Le nouveau HUD doit être une véritable coque applicative, sans réafficher la scène illustrative.
+    assert.equal(await page.locator(".sidebar").count(), 1, "la navigation latérale existe");
+    assert.equal(await page.locator("#screenTitle").innerText(), "Vue d'ensemble", "le titre initial du HUD est correct");
+    assert.equal(await page.evaluate(() => getComputedStyle(document.querySelector("#scene")).opacity), "0", "la scène historique n'est plus visible");
+    await page.click('#nav button[data-view="mission"]');
+    await page.waitForFunction(() => document.querySelector("#screenTitle").textContent === "Missions et contrats");
+    assert.equal(await page.locator('#nav button[data-view="mission"]').getAttribute("aria-current"), "page");
+    await page.click('#nav button[data-view="bureau"]');
+    await page.waitForFunction(() => document.querySelector("#screenTitle").textContent === "Vue d'ensemble");
+    await page.waitForFunction(() => document.querySelector(".stage").getBoundingClientRect().height > 200, null, { timeout: 10000 });
+    assert.equal(await page.isVisible("#kspLive .fig.main"), true, "les fonds KSP sont visibles dans le tableau de bord, pas seulement dans un panneau caché");
+    assert.match(await page.locator("#kspLive .fig.main").innerText(), /123.?456/, "la métrique fonds est affichée dans le HUD");
+    await page.waitForTimeout(500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn", "le focus reste sur le déclencheur du panneau");
+    // Ne pas tabuler pendant que la transition CSS maintient encore le panneau à visibility:hidden.
+    await page.waitForFunction(() => {
+      const p = document.querySelector("#tools");
+      return p && getComputedStyle(p).visibility === "visible" && !p.inert && p.getAttribute("aria-hidden") === "false";
+    });
+    await page.screenshot({ path: path.join(shots, "4-menu-ouvert.png") });
     await page.keyboard.press("Tab");
     await page.waitForFunction(() => document.activeElement.id === "t-staff");
     assert.equal(await page.evaluate(() => document.activeElement.id), "t-staff", "Tab entre dans les commandes visibles");
     await page.keyboard.press("Escape");
     assert.equal(await page.locator("#menuBtn").getAttribute("aria-expanded"), "false");
     assert.equal(await page.evaluate(() => document.activeElement.id), "menuBtn");
+    assert.equal(await page.locator("#rpin").count(), 1, "Échap ferme le menu sans fermer la conversation RP");
     // Un vol en direct et les calculs natifs de chaque étage transmis par le mod DTK.
+    await page.route("**/api/competences**", async r => r.fulfill({ json: {
+      employees: [
+        { id: "noemie", name: "Noémie Carron", role: "Secrétaire", totalXp: 125, skills: [
+          { id: "analyse", name: "Analyse", desc: "Analyse des données de mission.", level: 2, xp: 25, nextXp: 50, progress: 50, prereq: [], unlocked: true },
+          { id: "communication", name: "Communication", desc: "Coordination des opérations.", level: 3, xp: 65, nextXp: 100, progress: 65, prereq: [], unlocked: true }
+        ] },
+        { id: "helene", name: "Hélène Vasseur", role: "Directrice technique", totalXp: 340, skills: [
+          { id: "expertise", name: "Expertise technique", desc: "Expertise en conception et validation.", level: 4, xp: 80, nextXp: 100, progress: 80, prereq: [], unlocked: true }
+        ] }
+      ]
+    } }));
+    await page.route("**/api/equipe/taches**", async r => r.fulfill({ json: {
+      taches: {
+        noemie: ["Suivi du programme de mission", "Coordination des opérations"],
+        helene: ["Validation des performances du véhicule"]
+      }
+    } }));
     await page.route("**/api/ksp", async r => {
       const j = await (await r.fetch()).json();
       j.data.live = { available: true, vessel: "Kerbal X", situation: "orbiting", body: "Kerbin",
@@ -119,6 +158,13 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
         mass_t: 12.3, thrust_kN: 250, met: 125, part_count: 20 };
       j.data.vessel = { ok: true, folder: j.data.save_name, scene: "flight", name: "Kerbal X", mass: 12.3,
         stages: [{ stage: 1, vac: 3200, asl: 2800, twr: 1.4, burn: 24 }] };
+      j.data.save.science = 98;
+      j.data.save.reputation = 117;
+      j.data.save.crew = [
+        { name: "Bill Kerman", trait: "Engineer", state: "Available", experienceLevel: 1, experience: 1 },
+        { name: "Bob Kerman", trait: "Scientist", state: "Assigned", experienceLevel: 2, experience: 4 },
+        { name: "Jebediah Kerman", trait: "Pilot", state: "Missing", experienceLevel: 3, experience: 9 }
+      ];
       await r.fulfill({ json: j });
     });
     await until("le vol en direct affiche altitude et apoapside", async () => /Kerbal X[\s\S]*81[^\n]*km.{0,3}altitude[\s\S]*Ap 92 km/.test(await page.evaluate(() => document.querySelector(".kspFlight").textContent)), 20000);
@@ -126,10 +172,86 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       const t = await page.locator(".kspTelemetry").textContent().catch(() => "");
       return /Vitesse/.test(t) && /Périapside/.test(t) && /Poussée/.test(t) && /T\+125 s/.test(t);
     }, 20000);
+    await until("le tableau de bord affiche le résumé de flotte KSP", async () => await page.isVisible(".kspFleetPreview"), 20000);
     await until("le HUD affiche les performances par étage", async () => {
       const t = await page.locator(".kspStage").textContent().catch(() => "");
       return /Étage 1/.test(t) && /3.{0,2}200 m\/s/.test(t) && /TWR/.test(t) && /24 s/.test(t);
     }, 20000);
+    // La vue Équipage doit être un outil de gestion, pas une galerie de portraits.
+    await page.click('#nav button[data-view="equipage"]');
+    await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
+    // La sélection du dernier employé consulté est conservée : revenir explicitement à Noémie avant de vérifier son dossier.
+    await page.click('[data-staff="noemie"]');
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Coordination des opérations"));
+    assert.equal(await page.locator("#screenTitle").innerText(), "Équipage et personnel");
+    assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
+    assert.match(await page.locator(".personProfile").innerText(), /125 XP/);
+    assert.match(await page.locator(".personProfile").innerText(), /Suivi du programme de mission/);
+    await page.waitForFunction(() => {
+      const imgs = [...document.querySelectorAll(".memberPortrait img,.profilePortrait img")];
+      return imgs.length >= 5 && imgs.every(img => img.complete && img.naturalWidth > 0 && getComputedStyle(img).objectFit === "cover");
+    });
+    assert.ok(await page.locator(".profilePortrait img").evaluate(img => img.naturalWidth > 0), "le portrait du dossier employé est chargé");
+
+    await page.screenshot({ path: path.join(shots, "10-equipage-employes.png") });
+    await page.click('[data-crew-tab="kerbals"]');
+    await page.waitForFunction(() => document.querySelectorAll(".kerbalCard").length === 3);
+    await page.waitForFunction(() => [...document.querySelectorAll(".kerbalCard .kerbalPortrait img")].length === 3 && [...document.querySelectorAll(".kerbalCard .kerbalPortrait img")].every(img => img.complete && img.naturalWidth > 0));
+
+    await page.click('[data-kerbal="Bob Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
+    assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
+    await page.click('[data-kerbal="Jebediah Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.toLowerCase().includes("disparition en mission"));
+    await page.screenshot({ path: path.join(shots, "11-equipage-astronautes.png") });
+    await page.click('[data-crew-tab="staff"]');
+    await page.click('[data-staff="helene"]');
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Hélène Vasseur"));
+    assert.match(await page.locator(".personProfile").innerText(), /Validation des performances du véhicule/);
+    await page.click('[data-person-action="skills"]');
+    await page.waitForSelector("#card .skillNode");
+    assert.match(await page.locator("#card").innerText(), /Arbre de compétences/);
+    await page.click('#card [data-a="close"]');
+    console.log("✓ dossier équipage, compétences et roster KSP interactifs");
+
+    await page.click('#nav button[data-view="finances"]');
+    await page.waitForFunction(() => document.querySelectorAll("#money .financeMetric").length === 3);
+    const financeText = await page.locator("#money .financeOverview").innerText();
+    assert.match(financeText, /Fonds/i);
+    assert.match(financeText, /Science/i);
+    assert.match(financeText, /Réputation/i);
+    assert.match(financeText, /123.?456/);
+    assert.match(financeText, /98/);
+    assert.match(financeText, /117/);
+    console.log("✓ fonds, science et réputation visibles ensemble dans Finances");
+    // L'espace équipage affiche des dossiers, des tâches et les états réels du roster KSP.
+    await page.click('#nav button[data-view="equipage"]');
+    await page.waitForFunction(() => document.querySelector(".peopleDashboard") && document.querySelectorAll(".personCard[data-staff]").length >= 4);
+    // La sélection d'Hélène est conservée en quittant l'écran : resélectionner Noémie avant de contrôler son dossier.
+    await page.click('[data-staff="noemie"]');
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Coordination des opérations"));
+    assert.equal(await page.locator("#screenTitle").innerText(), "Équipage et personnel");
+    assert.equal(await page.locator("#people .panHead").count(), 0, "pas de second en-tête identique dans le contenu");
+    assert.match(await page.locator(".personProfile").innerText(), /125 XP/);
+    assert.match(await page.locator(".personProfile").innerText(), /Suivi du programme de mission/);
+    await page.screenshot({ path: path.join(shots, "10-equipage-employes.png") });
+    await page.click('[data-crew-tab="kerbals"]');
+    await page.waitForFunction(() => document.querySelectorAll(".kerbalCard").length === 3);
+    await page.click('[data-kerbal="Bob Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.includes("En mission"));
+    assert.match(await page.locator(".kerbalProfile").innerText(), /Niveau d'expérience\s*2/);
+    await page.click('[data-kerbal="Jebediah Kerman"]');
+    await page.waitForFunction(() => document.querySelector(".kerbalProfile")?.innerText.toLowerCase().includes("disparition en mission"));
+    await page.screenshot({ path: path.join(shots, "11-equipage-astronautes.png") });
+    await page.click('[data-crew-tab="staff"]');
+    await page.click('[data-staff="helene"]');
+    await page.waitForFunction(() => document.querySelector(".personProfile")?.innerText.includes("Hélène Vasseur"));
+    assert.match(await page.locator(".personProfile").innerText(), /Validation des performances du véhicule/);
+    await page.click('[data-person-action="skills"]');
+    await page.waitForSelector("#card .skillNode");
+    assert.match(await page.locator("#card").innerText(), /Arbre de compétences/);
+    await page.click('#card [data-a="close"]');
+    console.log("✓ dossiers d'équipage, tâches, compétences et roster KSP");
     await page.unroute("**/api/ksp");
     // Chaque portrait du dépôt doit être dans l'application et se dessiner : sinon les personnages sont invisibles.
     const noms = fs.readdirSync(path.join(root, "css", "equipe"));
@@ -155,6 +277,12 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await dire("Noémie, vous pouvez sortir.");
     await until("Dimitri, resté seul, prend la place de face", async () => { const p = await assis(["dimitri"]); return p && Math.abs(p[0].x - seule[0].x) < .01 && Math.abs(p[0].h - seule[0].h) < .02; }, 20000);
     await page.screenshot({ path: path.join(shots, "8-dimitri-seul.png") });
+    // Une conversation ouverte peut être réduite sans perdre son historique.
+    assert.equal(await page.locator('#secBox [data-a="minimize"]').count(), 1);
+    await page.click('#secBox [data-a="minimize"]');
+    await page.waitForFunction(() => !document.querySelector("#secBox").classList.contains("talking"));
+    assert.equal(await page.locator("#secTalk").count(), 1, "l'assistant revient au format compact");
+    console.log("✓ conversation réductible, état compact conservé");
     // Le rapport de dépannage : lisible en entier, rien de privé, et envoyé seulement après un clic.
     await page.evaluate(() => document.getElementById("t-rapport").click());
     await page.waitForSelector("dialog.maj .rapTxt", { timeout: 20000 });

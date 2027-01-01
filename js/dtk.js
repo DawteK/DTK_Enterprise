@@ -880,6 +880,7 @@ function rpView(){
     <div class="rpwrite" id="rpwrite"${voiceKey&&!writing?" hidden":""}><textarea id="rpin" aria-label="Ton message" placeholder="Écris ici. Entrée pour envoyer, HRP: pour une remarque hors-jeu."></textarea><button class="rpbtn" data-a="send">Envoyer</button></div>
     <div class="rpfoot">
       <button class="rplink" data-a="writetoggle">Écrire</button>
+      <button class="rplink" data-a="minimize" aria-label="Réduire la conversation">Réduire</button>
       <button class="rplink" data-a="full" aria-expanded="${rpFull}">${rpFull?"Réduire":"Toute la conversation"}</button>
       <button class="rplink" data-a="back">${meet?"Changer les présents":"Changer de personne"}</button>
       ${rpFull&&rpChar.id==="noemie"?'<button class="rplink" data-a="rename">Renommer</button>':''}
@@ -892,6 +893,7 @@ function rpView(){
   const on=(a,f)=>{ const b=C.querySelector('[data-a="'+a+'"]'); if(b) b.onclick=f; };
   on("meet",()=>meet||empty?rpTalkTo("noemie"):rpMeet());
   on("full",()=>{ rpFull=!rpFull; rpView(); });
+  on("minimize",()=>rpCollapse());
   on("rename",()=>{ secEditName=secName(); secEditGender=(S.secretary&&S.secretary.gender)||"f"; secEditing=true; rpCollapse(); });
   on("back",()=>{ rpStopListen(); rpHands=false; rpPicker(); });
   on("forget",rpAskForget);
@@ -931,6 +933,9 @@ function closeModal(){ $("modal").classList.remove("on"); rpHands=false; try{ rp
 
 /* ===== câblage ===== */
 // Recharger la page coupe net voix, micro et réponses en cours : rien ne déborde sur la partie suivante.
+// API publique des écrans RH appelée par la vue Équipage du HUD.
+window.openStaff=openStaff;
+window.openSkillTree=openSkillTree;
 $("switch").onclick=()=>window.DTK_openSave("");
 // Retour à l'accueil ; avec un nom, il ouvre directement le bureau de cette sauvegarde KSP.
 window.DTK_openSave=name=>{ save(); try{ if(name) sessionStorage.setItem("dtk_open",name); }catch(e){} location.reload(); };
@@ -947,7 +952,7 @@ $("t-recit").onclick=()=>{ const on=!window.DTK_TTS.told(); window.DTK_TTS.setTo
 $("t-couper").onclick=()=>{ const on=!rpCutOn(); try{ localStorage.setItem("dtk_couper",on?"1":"0"); }catch(e){} render(); toast(on?"Parle pendant qu'elle parle : elle s'arrête et t'écoute.":"Elle finit toujours sa phrase avant de t'écouter.","ok"); };
 $("t-voix").onclick=()=>{ const on=!(window.DTK_TTS&&window.DTK_TTS.enabled()); if(window.DTK_TTS)window.DTK_TTS.setEnabled(on); if(on)beep(660,.1,"sine"); render(); if(on)toast("Voix activée","ok"); };
 $("modal").onclick=e=>{ if(e.target===$("modal")) closeModal(); };
-document.addEventListener('keydown',e=>{ if(e.key==='Escape'){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
+document.addEventListener('keydown',e=>{ if(e.key==='Escape'&&!e.defaultPrevented){ if($("modal").classList.contains("on")) closeModal(); else if(rpFull){ rpFull=false; rpView(); } else if(window.DTK_BUREAU.close()){} else if(rpOpen) rpCollapse(); } });
 // Mode vocal automatique : le navigateur bloque micro+son tant qu'il n'y a eu aucune action.
 // Au tout premier geste, si l'accueil de la secrétaire est ouvert, on démarre l'écoute mains libres.
 let _voiceKicked=false;

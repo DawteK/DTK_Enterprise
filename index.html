@@ -8,25 +8,45 @@
 
 <link rel="stylesheet" href="css/dtk.css">
 <link rel="stylesheet" href="css/bureau.css">
+<link rel="stylesheet" href="css/hud.css">
 </head>
 <body>
 <div class="wrap" id="app" data-view="bureau">
-<!-- Le décor : la pièce, l'équipe et les objets à ouvrir (js/bureau.js) -->
-<div class="scene" id="scene"></div>
+<!-- L'ancienne scène de bureau reste disponible pour compatibilité, mais n'est plus l'interface principale. -->
+<div class="scene" id="scene" aria-hidden="true"></div>
 
-<header class="topbar">
-  <button class="logo" id="logo" title="DTK">DTK</button>
-  <div class="topId"><h1 id="coName">DTK Enterprise</h1><div class="sub muted" id="coSub"></div></div>
-  <nav class="nav" id="nav" aria-label="Bureau">
-    <button data-view="bureau">Bureau</button>
-    <button data-view="mission">Mission</button>
-    <button data-view="fusees">Fusées</button>
-    <button data-view="reseau">Réseau</button>
-    <button data-view="finances">Finances</button>
-    <button data-view="equipage">Équipage</button>
+<aside class="sidebar" aria-label="Navigation principale">
+  <div class="brand-lockup">
+    <button class="logo" id="logo" title="DTK Enterprise" aria-label="DTK Enterprise">DTK</button>
+    <div class="brand-copy">
+      <div class="brand-name" id="coName">DTK Enterprise</div>
+      <div class="brand-sub" id="coSub">Direction</div>
+    </div>
+  </div>
+  <div class="sidebar-section-label">ESPACE DE TRAVAIL</div>
+  <nav class="nav" id="nav" aria-label="Modules de l'entreprise">
+    <button data-view="bureau" aria-current="page" title="Vue d'ensemble"><span class="nav-glyph" aria-hidden="true">▦</span><span>Vue d'ensemble</span></button>
+    <button data-view="mission" title="Missions"><span class="nav-glyph" aria-hidden="true">◎</span><span>Missions</span></button>
+    <button data-view="fusees" title="Ingénierie et véhicules"><span class="nav-glyph" aria-hidden="true">↗</span><span>Ingénierie</span></button>
+    <button data-view="reseau" title="Réseau spatial"><span class="nav-glyph" aria-hidden="true">⌖</span><span>Réseau spatial</span></button>
+    <button data-view="finances" title="Finances"><span class="nav-glyph" aria-hidden="true">◫</span><span>Finances</span></button>
+    <button data-view="equipage" title="Équipage et personnel"><span class="nav-glyph" aria-hidden="true">◉</span><span>Équipage</span></button>
   </nav>
+  <div class="sidebar-footer">
+    <span class="sidebar-footer-mark" aria-hidden="true"></span>
+    <div><b>APPLICATION LOCALE</b><span>Gestion de carrière KSP</span></div>
+  </div>
+</aside>
+
+<div class="workspace">
+<header class="topbar">
+  <div class="workspace-heading">
+    <div class="workspace-kicker">DTK ENTERPRISE <span>/</span> CENTRE OPÉRATIONNEL</div>
+    <h1 id="screenTitle">Vue d'ensemble</h1>
+    <p id="screenSub">État de l'entreprise et de la carrière spatiale.</p>
+  </div>
   <div class="menu">
-    <button class="rpbtn" id="menuBtn" aria-expanded="false" aria-controls="tools" aria-label="Ouvrir le menu principal">Menu</button>
+    <button class="rpbtn menu-trigger" id="menuBtn" aria-expanded="false" aria-controls="tools" aria-label="Ouvrir les outils et paramètres"><span aria-hidden="true">⋯</span><span>Outils</span></button>
     <div class="tools" id="tools" role="group" aria-label="Actions et préférences">
       <section class="toolGroup" aria-label="Espace de travail">
         <h2 class="toolGroupTitle">Espace de travail</h2>
@@ -59,7 +79,7 @@
   </div>
 </header>
 
-<!-- La partie ouverte dans KSP n'est pas celle de ce bureau : visible quel que soit le panneau -->
+<!-- Alerte persistante lorsque le jeu et le bureau ne suivent pas la même partie. -->
 <div class="linkWarn" id="kspLink" role="alert" hidden></div>
 
 <main class="stage">
@@ -109,6 +129,7 @@
 <section class="kspAction" id="kspAction" aria-live="polite" hidden></section>
 <!-- Conversation : la secrétaire, un collègue ou une réunion -->
 <section class="secBox" id="secBox" aria-label="Conversation"></section>
+</div>
 </div>
 
 <div class="modal" id="modal"><div class="card" id="card"></div></div>
