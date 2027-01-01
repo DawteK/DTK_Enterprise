@@ -156,6 +156,8 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     }
     // Le centre de diagnostic doit être utilisable dans le vrai EXE, sans modifier la carrière synthétique.
     await page.click('#nav button[data-view="diagnostics"]');
+    assert.equal(await page.locator("#v-knowledge").isVisible(), false,
+      "le module Connaissances doit être masqué quand le diagnostic est ouvert");
     await page.click("#diagnosticRun");
     await page.waitForFunction(() => {
       const summary = document.getElementById("diagnosticSummary");
