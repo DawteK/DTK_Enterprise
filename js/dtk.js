@@ -306,6 +306,58 @@ async function openSkillTree(id){
   $("card").querySelector('[data-a="back"]').onclick=openStaff;
   $("card").querySelectorAll("[data-train]").forEach(b=>b.onclick=async()=>{b.disabled=true;try{const r=await fetch("/api/competences/train",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({game:S.mem||"",employee:id,skill:b.dataset.train})});const j=await r.json();toast(j.msg||"Formation terminée",j.ok?"ok":"bad");}catch(e){toast("La formation n'a pas pu être enregistrée.","bad");}openSkillTree(id);});
 }
+async function openOrg(){
+  let data;
+  try{
+    const response=await fetch("/api/org",{cache:"no-store"});
+    data=await response.json();
+    if(!response.ok&&!data.people) throw new Error(data.error||"Référentiel RH indisponible.");
+  }catch(error){
+    openModal('<div class="panHead"><div><h2>Organigramme</h2><p>Le serveur RH ne répond pas.</p></div><button class="rpbtn" data-a="close">Fermer</button></div><p class="note">'+esc(error.message)+'</p>',"staffCard");
+    $("card").querySelector('[data-a="close"]').onclick=closeModal;
+    return;
+  }
+  const active=(data.people||[]).filter(p=>p.status==="active");
+  const director=active.find(p=>p.id==="esteban");
+  const liaison=active.find(p=>p.id==="noemie");
+  const managers=active.filter(p=>p.id!=="noemie");
+  const byId=new Map((data.people||[]).map(p=>[p.id,p]));
+  const card=p=>{
+    const manager=p.manager||byId.get(p.boss);
+    const reports=(p.directReports||[]).map(id=>byId.get(id)).filter(Boolean);
+    const editable=p.id!=="esteban"&&p.id!=="noemie";
+    const options=managers.filter(m=>m.id!==p.id).map(m=>'<option value="'+esc(m.id)+'"'+(m.id===p.boss?' selected':'')+'>'+esc(m.name)+' — '+esc(m.role)+'</option>').join("");
+    return '<article class="org-person-card"><div class="org-person-top"><div><b>'+esc(p.name)+'</b><small>'+esc(p.role||"Fonction non renseignée")+' · '+esc(p.dept||"Service non renseigné")+'</small></div><span class="org-count">'+reports.length+' direct(s)</span></div>'+
+      '<p class="org-manager">Responsable : '+esc(manager?manager.name:"Non renseigné")+'</p>'+
+      (reports.length?'<p class="org-reports">Équipe : '+reports.map(x=>esc(x.name)).join(", ")+'</p>':'')+
+      (editable?'<div class="org-reassign"><label for="org-manager-'+esc(p.id)+'">Rattachement</label><select id="org-manager-'+esc(p.id)+'" data-org-manager="'+esc(p.id)+'">'+options+'</select><button class="rpbtn" data-org-save="'+esc(p.id)+'">Enregistrer</button></div>':'')+
+      '</article>';
+  };
+  const departments=(data.departments||[]).map(d=>{
+    const people=d.employeeIds.map(id=>byId.get(id)).filter(Boolean);
+    return '<section class="org-dept"><header><b>'+esc(d.name)+'</b><span>'+d.headcount+' personne(s)</span></header><div class="org-person-grid">'+people.map(card).join("")+'</div></section>';
+  }).join("");
+  const errors=data.validation&&!data.validation.valid?'<section class="org-warning"><b>Incohérences à corriger</b><ul>'+data.validation.errors.map(e=>'<li>'+esc(e)+'</li>').join("")+'</ul></section>':'';
+  openModal('<div class="panHead"><div><div class="eyebrow">ORGANISATION / RESSOURCES HUMAINES</div><h2>Organigramme DTK Enterprise</h2><p>'+(data.counts?data.counts.active:active.length)+' personnes actives · '+(data.counts?data.counts.departments:0)+' services · données serveur</p></div><div class="headBtns"><button class="rpbtn" data-a="refresh">Actualiser</button><button class="rpbtn" data-a="close">Fermer</button></div></div>'+
+    '<section class="org-topline">'+(director?card(director):'<p>Directeur général non renseigné.</p>')+'</section>'+
+    '<section class="org-liaison"><div class="eyebrow">LIAISON TRANSVERSALE — HORS CHAÎNE HIÉRARCHIQUE</div>'+(liaison?card(liaison):'<p>Noémie absente du registre.</p>')+'</section>'+
+    errors+departments+
+    '<p class="org-footnote">Les rattachements sont enregistrés dans les données de la partie. Une réaffectation qui crée une boucle ou laisse un employé sous un responsable inactif est refusée.</p>',"staffCard orgModal");
+  $("card").querySelector('[data-a="close"]').onclick=closeModal;
+  $("card").querySelector('[data-a="refresh"]').onclick=openOrg;
+  $("card").querySelectorAll("[data-org-save]").forEach(button=>button.onclick=async()=>{
+    const id=button.dataset.orgSave, select=$("org-manager-"+id), boss=select&&select.value;
+    if(!boss)return toast("Choisis un responsable valide.","bad");
+    button.disabled=true;
+    try{
+      const response=await fetch("/api/staff/"+encodeURIComponent(id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({boss})});
+      const result=await response.json();
+      if(!response.ok)throw new Error(result.error||((result.errors||[]).join(" "))||"Rattachement refusé.");
+      toast("Rattachement de "+(byId.get(id)?.name||id)+" enregistré.","ok");
+      await openOrg();
+    }catch(error){button.disabled=false;toast(error.message,"bad");}
+  });
+}
 async function openStaff(){
   hrInit();
   let jobs={}; try{ jobs=(await (await fetch("/api/equipe/taches?game="+encodeURIComponent(S.mem||""),{cache:"no-store"})).json()).taches||{}; }catch(e){}
@@ -313,11 +365,12 @@ async function openStaff(){
   const man=!!(S.secretary&&S.secretary.gender==="h");
   const row=(p,label,act)=>`<li class="pcard"><span class="pic">${window.DTK_ART.portrait(p.id,p.id==="noemie"&&man)}</span><span><b>${esc(p.id==="noemie"?((S.secretary&&S.secretary.name)||p.name):p.name)}</b><span>${esc(p.id==="noemie"?rpDisplayRole({id:"noemie"}):p.role)}</span>${p.boss&&seedById(p.boss)?`<span>Sous la responsabilité de ${esc(first(seedById(p.boss).name))}</span>`:""}${jobs[p.id]?`<span class="job" title="${esc(jobs[p.id].join("\n"))}">${jobs[p.id].length} tâche${jobs[p.id].length>1?"s":""} : ${esc(jobs[p.id].join(" ; "))}</span>`:""}${p.visitor?"":`<button class="skillOpen" data-skills="${esc(p.id)}">Arbre de compétences</button>`}${S.hr.firedOn[p.id]?`<span>Parti le ${esc(S.hr.firedOn[p.id])}</span>`:""}</span>${label?`<button class="hireBtn${act==="hire"?" go":""}" data-act="${act}" data-id="${esc(p.id)}" aria-label="${label} ${esc(p.name)}">${label}</button>`:""}</li>`;
   const group=(t,l,f)=>l.length?`<h3 class="secHead">${t} <span>${l.length}</span></h3><ul class="cards">${l.map(f).join("")}</ul>`:"";
-  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>Pour embaucher ou répartir le travail, parles-en à ${esc(first(secName()))}. Un employé ne coûte rien tant qu'il ne parle pas.</p></div><div class="headBtns"><label class="capSel">Maximum <select id="hrCap">${Array.from({length:16},(_,i)=>i+2).map(n=>`<option${n===hrCap()?" selected":""}>${n}</option>`).join("")}</select></label><button class="rpbtn" data-a="recruit">Embaucher quelqu'un</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
+  openModal(`<div class="panHead"><div><h2>Personnel</h2><p>Pour embaucher ou répartir le travail, parles-en à ${esc(first(secName()))}. Un employé ne coûte rien tant qu'il ne parle pas.</p></div><div class="headBtns"><label class="capSel">Maximum <select id="hrCap">${Array.from({length:16},(_,i)=>i+2).map(n=>`<option${n===hrCap()?" selected":""}>${n}</option>`).join("")}</select></label><button class="rpbtn" data-a="org">Organigramme</button><button class="rpbtn" data-a="recruit">Embaucher quelqu'un</button><button class="rpbtn" data-a="close">Fermer</button></div></div>
     ${group("En poste",act,p=>row(p,p.id==="noemie"?"":"Renvoyer","fire"))}
     ${group("À embaucher",pool,p=>row(p,"Embaucher","hire"))}
     ${group("Anciens",fired,p=>row(p,"Reprendre","hire"))}`,"staffCard");
   $("card").querySelectorAll("[data-act]").forEach(b=>b.onclick=()=>{ const id=b.dataset.id; if(b.dataset.act==="fire"){ hrFire(id); if(rpPeople().includes(id)){ rpMoves={out:[id],in:[],said:"",reply:""}; rpSettle(true); } } else if(!hrFull()) hrHire(id); render(); openStaff(); });
+  $("card").querySelector('[data-a="org"]').onclick=openOrg;
   $("card").querySelector('[data-a="recruit"]').onclick=()=>{ if(hrFull()) return; closeModal(); rpSwitch({id:"noemie",n:secName(),r:"Direction du secrétariat"}); rpDoSend("Je voudrais embaucher quelqu'un."); };
   $("hrCap").onchange=e=>{ S.hr.cap=+e.target.value; save(); };
   $("card").querySelectorAll("[data-skills]").forEach(b=>b.onclick=()=>openSkillTree(b.dataset.skills));
