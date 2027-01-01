@@ -178,7 +178,7 @@
         const usage = await getJson("/api/usage");
         const validUsage = usage && Number.isFinite(Number(usage.spent)) && Number.isFinite(Number(usage.budget));
         push(items, "usage", "Service de données", "Persistance", validUsage ? "PASS" : "FAIL",
-          validUsage ? "Le service de données répond ; lecture seule, " + Number(usage.spent).toFixed(2) + " / " + Number(usage.budget).toFixed(2) + "." :
+          validUsage ? "Le service de données répond et ses valeurs numériques sont valides (lecture seule)." :
             "Les valeurs de consommation ou de budget sont absentes ou invalides.");
       } catch (error) {
         push(items, "usage", "Service de données", "Persistance", "FAIL", safeMessage(error));
@@ -315,7 +315,7 @@
     items.forEach(addResult);
     const counts = summarize(items);
     const total = items.length;
-    const overall = counts.FAIL ? "FAIL" : "PASS";
+    const overall = counts.FAIL ? "FAIL" : counts.SKIP ? "PARTIAL" : "PASS";
     summaryNode.textContent = counts.PASS + " réussi(s) · " + counts.FAIL + " échec(s) · " + counts.SKIP + " ignoré(s) — " + total + " contrôles terminés";
     summaryNode.dataset.state = overall;
     if (statusNode) statusNode.textContent = "Contrôle terminé en lecture seule. Les éléments SKIP nécessitent un environnement ou une action explicite.";
