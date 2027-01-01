@@ -28,6 +28,7 @@ test("dossier : chacun garde ses avis et ses tâches, les marques ne se voient p
   await rp("helene", "Bonjour"); assert.doesNotMatch(calls[0].system, /contre le RT-10/); assert.match(calls[0].system, /TON DOSSIER[^\]]*vide/);
   await rp("dimitri", "Alors ?", { game: "b" }); assert.doesNotMatch(calls[0].system, /RT-10/);
   await rp("noemie", "Bonjour"); assert.match(calls[0].system, /Dimitri, Chef propulsion, adjoint de Hélène : choisir le moteur du premier étage/);
+  assert.match(calls[0].system, /Tu es la liaison exécutive du directeur/); assert.match(calls[0].system, /pas leur supérieure hiérarchique/);
   ai = [say("C'est réglé. [fini : 1]")]; await rp("dimitri", "Merci"); await rp("dimitri", "Alors ?"); assert.doesNotMatch(calls[0].system, /tâche confiée/);
 });
 test("réunion : on ne sait que ce qu'on a entendu, et un collègue interroge un absent", async () => {
