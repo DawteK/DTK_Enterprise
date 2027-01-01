@@ -179,6 +179,7 @@ function updatePerson(id, patch, file = DEFAULT_FILE) {
     return { ok: false, status: 409, errors: ["Le directeur général ne peut pas être désactivé par cette route."] };
   }
   const candidate = { ...person, ...patch };
+  if (patch.status === "active") candidate.firedOn = null;
   if (patch.boss === "") delete candidate.boss;
   registry.people[registry.people.indexOf(person)] = candidate;
   const result = persistCandidate(registry, file);
