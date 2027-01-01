@@ -426,22 +426,24 @@
       panel.querySelector("[data-org-close]").onclick=()=>modal.classList.remove("on");
     }
   }
-  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{},activity:null};
+  let peopleRequest=0, peopleCacheKey="", peopleCache={skills:[],tasks:{},activity:null,org:null};
   async function drawPeople(d,on){
     const request=++peopleRequest, game=String(S.mem||"");
-    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{},activity:null}; }
+    if(peopleCacheKey!==game){ peopleCacheKey=game; peopleCache={skills:[],tasks:{},activity:null,org:null}; }
     try{
-      const [skillRes,taskRes,activityRes]=await Promise.all([
+      const [skillRes,taskRes,activityRes,orgRes]=await Promise.all([
         fetch("/api/competences?game="+encodeURIComponent(game),{cache:"no-store"}),
         fetch("/api/equipe/taches?game="+encodeURIComponent(game),{cache:"no-store"}),
-        fetch("/api/equipe/activites?game="+encodeURIComponent(game),{cache:"no-store"})
+        fetch("/api/equipe/activites?game="+encodeURIComponent(game),{cache:"no-store"}),
+        fetch("/api/org",{cache:"no-store"})
       ]);
       if(skillRes.ok){ const j=await skillRes.json(); peopleCache.skills=Array.isArray(j.employees)?j.employees:[]; }
       if(taskRes.ok){ const j=await taskRes.json(); peopleCache.tasks=j.taches&&typeof j.taches==="object"?j.taches:{}; }
       if(activityRes.ok) peopleCache.activity=await activityRes.json();
+      if(orgRes.ok) peopleCache.org=await orgRes.json();
     }catch(e){ /* le répertoire reste consultable si les données détaillées sont indisponibles */ }
     if(request!==peopleRequest||view!=="equipage") return;
-    const act=rosterActive(), groups={};
+    const act=rosterActive(), groups={}, orgById=new Map(((peopleCache.org&&peopleCache.org.people)||[]).map(person=>[person.id,person]));
     const skillById=new Map(peopleCache.skills.map(x=>[x.id,x]));
     act.forEach(p=>{ const dept=p.dept||p.department||"Autres"; (groups[dept]=groups[dept]||[]).push(p); });
     const detail=p=>{
@@ -452,7 +454,7 @@
       const activity=(peopleCache.activity&&peopleCache.activity.employees||[]).find(x=>x.id===p.id);
       const status=activity?activity.statusLabel:(p.visitor?"Intervenant extérieur":tasks.length?"Tâches attribuées":"Aucune tâche attribuée");
       const location=activity&&activity.location?activity.location:"";
-      const manager=p.boss&&seedById(p.boss);
+      const orgPerson=orgById.get(p.id), manager=(orgPerson&&orgPerson.manager)||(p.boss&&seedById(p.boss));
       return `<article class="employeeCard">
         <span class="pic">${DTK_ART.portrait(p.id,isMan(p.id))}</span>
         <span class="employeeInfo">
