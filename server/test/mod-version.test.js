@@ -13,6 +13,7 @@ before(async () => {
   root = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-mod-version-"));
   const data = path.join(root, "data");
   fs.mkdirSync(data, { recursive: true });
+  fs.writeFileSync(path.join(data, "bridge.token"), "a".repeat(64), { mode: 0o600 });
   const choice = path.join(data, "ksp_choice.json");
   fs.writeFileSync(choice, JSON.stringify({ save: "Career" }));
   packaged = path.join(root, "package");
@@ -20,6 +21,10 @@ before(async () => {
   fs.writeFileSync(path.join(packaged, "mod", "DTKEnterprise.version"), JSON.stringify({ VERSION: { MAJOR: 0, MINOR: 6, PATCH: 0 } }));
   game = { version: "0.5.0" };
   fake = http.createServer((req, res) => {
+    if (req.headers.authorization !== "Bearer " + "a".repeat(64)) {
+      res.statusCode = 401;
+      return res.end(JSON.stringify({ error: "authentification requise" }));
+    }
     if (req.url === "/state") return res.end(JSON.stringify({ ok: true, mod: "DTKEnterprise", version: game.version, save: "Career", folder: "Career", funds: 1000, science: 10, reputation: 5 }));
     res.statusCode = 404; res.end(JSON.stringify({ error: "not found" }));
   });
