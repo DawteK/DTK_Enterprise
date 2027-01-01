@@ -70,7 +70,7 @@ function inject(person, data, career) {
   }
   return "\n\n[CONNAISSANCES DU CENTRE SPATIAL — SOCLE COMMUN À TOUT LE PERSONNEL : " +
     COMMON.join(" ") + " EXPERTISE DE TON POSTE : " + specialist + " " + modContext + provenance +
-    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et la configuration active.]" + durable;
+    " RÈGLE D'ASSIMILATION : enrichis tes connaissances à partir des données réellement observées, des analyses et des échanges professionnels conservés. Ne prétends pas avoir étudié ou testé un élément sans trace. Tu peux expliquer les principes communs, mais les calculs et les détails propres à une pièce ou extension doivent être confirmés par les données de la version et la configuration active. Lorsqu'une analyse révèle un fait technique nouveau, précis, réutilisable et directement appuyé par une source consultée, utilise proposer_connaissance pour le soumettre au registre. Ne soumets jamais une opinion, une hypothèse ou une phrase non vérifiée. Toute proposition attend une validation humaine et ne devient pas automatiquement un savoir approuvé.]" + durable;
 }
 
 module.exports = { COMMON, SPECIAL, inject };
