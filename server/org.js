@@ -157,4 +157,34 @@ function updatePerson(id, patch, file = DEFAULT_FILE) {
   return { ok: true, person: candidate, registry };
 }
 
-module.exports = { readRegistry, validateRegistry, snapshot, updatePerson };
+function createPerson(input, file = DEFAULT_FILE) {
+  if (!input || typeof input !== "object" || Array.isArray(input)) {
+    return { ok: false, status: 400, errors: ["Corps de requête invalide."] };
+  }
+  const allowed = new Set(["id", "name", "role", "dept", "boss", "skills", "orgRole", "hired"]);
+  const forbidden = Object.keys(input).filter(key => !allowed.has(key));
+  if (forbidden.length) return { ok: false, status: 400, errors: ["Champs non autorisés : " + forbidden.join(", ") + "."] };
+  const id = String(input.id || "").trim();
+  if (!/^[a-z0-9][a-z0-9_-]{1,63}$/i.test(id)) return { ok: false, status: 400, errors: ["Identifiant employé invalide."] };
+  const registry = readRegistry(file);
+  if (registry.people.some(person => person.id === id)) return { ok: false, status: 409, errors: ["Cet identifiant existe déjà."] };
+  const person = {
+    id,
+    name: String(input.name || "").trim().slice(0, 100),
+    role: String(input.role || "").trim().slice(0, 120),
+    dept: String(input.dept || "").trim().slice(0, 80),
+    status: "active",
+    hired: input.hired || new Date().toISOString().slice(0, 10),
+    skills: Array.isArray(input.skills) ? input.skills.filter(skill => typeof skill === "string").slice(0, 40) : [],
+    ...(input.boss ? { boss: String(input.boss) } : {}),
+    ...(input.orgRole ? { orgRole: String(input.orgRole).slice(0, 60) } : {})
+  };
+  registry.people.push(person);
+  const checked = validateRegistry(registry);
+  if (!checked.valid) return { ok: false, status: 409, errors: checked.errors };
+  registry.updated = new Date().toISOString().slice(0, 10);
+  writeAtomic(file, registry);
+  return { ok: true, person, registry };
+}
+
+module.exports = { readRegistry, validateRegistry, snapshot, updatePerson, createPerson };
