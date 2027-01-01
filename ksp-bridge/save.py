@@ -1,6 +1,7 @@
 """
 Lecture du fichier de sauvegarde KSP (persistent.sfs) : fonds, science, réputation,
-et la liste des vaisseaux existants avec leur situation. Marche même sans kRPC :
+arbre techno débloqué (nœuds + pièces), et la liste des vaisseaux existants avec
+leur situation. Marche même sans kRPC :
 c'est la source "tous les fichiers / en direct" quand le jeu écrit sa sauvegarde.
 
 Extraction par balayage ciblé (pas de parse complet du fichier, qui peut faire plusieurs Mo).
@@ -42,6 +43,28 @@ def _num(text, key):
         return None
 
 
+def _read_tech(rd_text):
+    """Arbre techno débloqué, lu dans le SCENARIO ResearchAndDevelopment.
+    Chaque nœud acheté y figure comme un bloc `Tech { id = ... part = ... }`.
+    On renvoie la liste des nœuds et la liste des pièces réellement débloquées
+    (pour répondre, plus tard, à « as-tu la pièce ? » sans inventer)."""
+    nodes, parts = [], []
+    for tb in _blocks(rd_text, "Tech"):
+        tid = _first(tb, "id")
+        if not tid:
+            continue
+        nodes.append(tid.strip())
+        for m in re.finditer(r"(?m)^\s*part\s*=\s*(.+?)\s*$", tb):
+            parts.append(m.group(1).strip())
+    uniq_parts = sorted(set(parts))
+    return {
+        "nodes": sorted(set(nodes)),
+        "node_count": len(set(nodes)),
+        "parts": uniq_parts,
+        "part_count": len(uniq_parts),
+    }
+
+
 def read_save(path, max_vessels=40):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
@@ -54,6 +77,7 @@ def read_save(path, max_vessels=40):
             out["funds"] = _num(block, "funds")
         elif nm == "ResearchAndDevelopment" and out.get("science") is None:
             out["science"] = _num(block, "sci")
+            out["tech"] = _read_tech(block)
         elif nm == "Reputation" and out.get("reputation") is None:
             out["reputation"] = _num(block, "reputation")
 
@@ -129,6 +153,9 @@ def summary_fr(s):
     if s.get("reputation") is not None: econ.append(f"réputation {s['reputation']:.0f}")
     if econ:
         bits.append("Programme : " + ", ".join(econ))
+    tech = s.get("tech")
+    if tech and tech.get("node_count"):
+        bits.append(f"Techno : {tech['node_count']} nœuds débloqués, {tech['part_count']} pièces disponibles")
     vs = s.get("vessels", [])
     if vs:
         flying = [v for v in vs if v["situation"] in ("ORBITING", "FLYING", "SUB_ORBITAL", "ESCAPING", "DOCKED")]
