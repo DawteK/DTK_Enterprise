@@ -582,3 +582,29 @@ body{font-size:14px;line-height:1.5;background:var(--bg);color:var(--ink)}
 #app.inspector-hidden .inspector{display:none!important}
 #app.sidebar-hidden .grid-resize[data-resize="sidebar"],
 #app.inspector-hidden .grid-resize[data-resize="inspector"]{display:none!important}
+
+/* Organigramme RH : structure lisible, rattachements éditables et liaison transverse. */
+#app .orgModal{width:min(1040px,96vw);max-width:1040px;max-height:88vh;overflow:auto}
+#app .org-topline,#app .org-liaison,#app .org-dept,#app .org-warning{
+  margin:12px 0;padding:13px;border:1px solid #3d4b52;border-radius:7px;background:#202a30
+}
+#app .org-topline{border-left:3px solid #d0a474}
+#app .org-liaison{border-left:3px solid #91aaba;background:#1d292f}
+#app .org-liaison>.eyebrow{margin-bottom:8px;color:#a9c2ce}
+#app .org-dept>header{display:flex;justify-content:space-between;gap:12px;align-items:center;margin-bottom:10px;color:#e9ece9}
+#app .org-dept>header span{font-size:10px;color:#a7b4b8}
+#app .org-person-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}
+#app .org-person-card{min-width:0;padding:11px;border:1px solid #3c4950;border-radius:6px;background:#182228}
+#app .org-person-top{display:flex;justify-content:space-between;gap:9px;align-items:flex-start}
+#app .org-person-top b{display:block;font-size:12px;color:#eef0ed}
+#app .org-person-top small{display:block;margin-top:3px;font-size:10px;color:#aab7bb}
+#app .org-count{flex:0 0 auto;padding:2px 6px;border:1px solid #46565d;border-radius:4px;color:#bdc9ca;font-size:9px}
+#app .org-manager,#app .org-reports{margin:7px 0 0;color:#b7c2c4;font-size:10px}
+#app .org-reassign{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-top:10px;padding-top:9px;border-top:1px solid #344148}
+#app .org-reassign label{font-size:9px;color:#a6b3b6}
+#app .org-reassign select{flex:1;min-width:150px;min-height:30px;padding:4px 7px;border:1px solid #46545c;border-radius:5px;background:#202c32;color:#e7ecea;font:inherit;font-size:10px}
+#app .org-reassign .rpbtn{min-height:30px;padding:0 10px;font-size:10px}
+#app .org-warning{border-color:#806747;background:#2b261f;color:#e7c99d;font-size:10px}
+#app .org-warning ul{margin:6px 0 0;padding-left:18px}
+#app .org-footnote{margin:12px 2px 0;color:#91a0a5;font-size:10px;line-height:1.5}
+@media(max-width:640px){#app .org-person-grid{grid-template-columns:1fr}#app .org-reassign{align-items:stretch}#app .org-reassign select{min-width:100%}}
