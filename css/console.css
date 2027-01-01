@@ -360,3 +360,37 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 Figtree,"Segoe UI",sys
   .assistant-card .secBox.talking{max-height:calc(100dvh - 250px)}
   .assistant-card .secBox.talking .rplog{max-height:calc(100dvh - 390px)}
 }
+
+/* Annuler les règles 16:9 et la mise à l'échelle de l'ancien bureau : le shell occupe le vrai viewport. */
+#app.app-shell{zoom:1!important;max-width:none!important;width:100vw!important;height:100vh!important;height:100dvh!important;margin:0!important;padding:0!important}
+#app .stage{display:block!important;position:relative;align-items:initial!important;pointer-events:auto!important;container-type:normal}
+#app .stage>*{pointer-events:auto!important}
+#app .homeView{
+  width:100%!important;max-height:none!important;overflow:visible!important;margin:0!important;padding:0!important;
+  border-radius:0!important;background:transparent!important;
+}
+#app .pan{position:relative!important;inset:auto!important;width:100%!important;max-height:none!important;height:auto!important;overflow:visible}
+#app .talk{position:static!important;left:auto!important;right:auto!important;bottom:auto!important}
+#app .assistant-card .talk{position:static!important;display:block!important}
+
+/* En largeur intermédiaire, ne pas écraser le centre : l'assistant passe en panneau latéral ouvrable. */
+@media(max-width:1100px) and (min-width:821px){
+  :root{--dtk-sidebar-w:210px;--dtk-inspector-w:326px}
+  #app.app-shell{
+    grid-template-columns:var(--dtk-sidebar-w) var(--dtk-sidebar-handle) minmax(0,1fr) 0 0;
+  }
+  #app .inspector{
+    position:fixed;top:0;right:0;bottom:0;z-index:90;width:min(350px,88vw);height:100vh;
+    transform:translateX(105%);transition:transform .18s ease;
+    box-shadow:-18px 0 35px rgba(0,0,0,.28);border-left:1px solid #4a575c;
+  }
+  #app.inspector-open .inspector{transform:none}
+  #app .grid-resize[data-resize="inspector"]{display:none}
+  #app .resource-chip:nth-child(3){display:none}
+  #app .topbar{gap:10px;padding-inline:16px}
+}
+.assistant-card .rpwrite{display:flex;align-items:stretch;gap:6px;width:100%;min-width:0}
+.assistant-card .rpwrite textarea{flex:1 1 0;width:1%;min-width:0;max-width:100%;height:42px;padding:7px 8px;font-size:10px;line-height:1.4;overflow:auto}
+.assistant-card .rpwrite button{flex:0 0 auto;min-width:54px;max-width:76px;min-height:34px;padding:0 8px;border-radius:5px;font-size:9px;white-space:normal}
+.assistant-card .rpfoot{display:flex;gap:5px 10px;align-items:center;flex-wrap:wrap}
+.assistant-card .rpfoot .rplink{font-size:9px;min-height:22px}
