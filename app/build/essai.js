@@ -99,6 +99,27 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     }
     await page.click('[data-a="play"]');
     await page.waitForFunction(() => !document.querySelector(".ob"), null, { timeout: 30000 });
+    // Coque du centre de contrôle : navigation, espace central, assistant et données réelles KSP.
+    assert.equal(await page.locator("#sidebar").count(), 1, "navigation latérale présente");
+    assert.equal(await page.locator("#workspace").count(), 1, "espace de travail central présent");
+    assert.equal(await page.locator("#inspector").count(), 1, "panneau Noémie présent");
+    assert.equal(await page.locator("#nav button[data-view]").count(), 6, "six modules de travail exposés");
+    await until("le panneau Noémie est rendu", async () => await page.locator("#assistantPortrait img").count() === 1);
+    await until("le statut et les ressources KSP sont visibles dans l'en-tête", async () =>
+      /123.?456/.test(await page.locator("#shellFunds").textContent()) &&
+      await page.locator("#kspStatusPill").getAttribute("data-state") !== "offline");
+    await page.click("#layoutToggle");
+    await page.click('[data-layout="analysis"]');
+    assert.equal(await page.evaluate(() => getComputedStyle(document.getElementById("app")).getPropertyValue("--dtk-inspector-w").trim()), "410px");
+    await page.click("#layoutToggle");
+    await page.click('[data-toggle-panel="inspector"]');
+    assert.ok(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden")), "le panneau assistant peut être masqué");
+    await page.click("#layoutToggle");
+    await page.click("#layoutReset");
+    assert.ok(!(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden"))), "la disposition peut être restaurée");
+    await page.click('#nav button[data-view="mission"]');
+    await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Missions");
+    await page.click('#nav button[data-view="bureau"]');
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
