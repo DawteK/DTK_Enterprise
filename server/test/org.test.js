@@ -121,4 +121,15 @@ test("une promotion de responsable est persistée sans modifier l'identité de l
   assert.equal(saved.role, "Directeur propulsion");
   assert.equal(saved.orgRole, "department_head");
 });
-
+test("la réembauche efface la date de départ tout en restaurant un statut actif valide", () => {
+  const { file } = fixture();
+  const person = org.readRegistry(file).people.find(p => p.id === "dimitri");
+  person.status = "fired";
+  person.firedOn = "2026-12-01";
+  fs.writeFileSync(file, JSON.stringify(org.readRegistry(file)));
+  const result = org.updatePerson("dimitri", { status: "active" }, file);
+  assert.equal(result.ok, true);
+  const saved = org.readRegistry(file).people.find(p => p.id === "dimitri");
+  assert.equal(saved.status, "active");
+  assert.equal(saved.firedOn, null);
+});
