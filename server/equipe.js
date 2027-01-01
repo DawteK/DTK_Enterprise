@@ -1,6 +1,6 @@
 "use strict";
 /*
- La secrétaire gère l'équipe : qui fait quoi, qui est surchargé, embauches, adjoints et départs.
+ La secrétaire coordonne l'équipe pour le directeur : qui fait quoi, qui est surchargé, embauches, adjoints et départs.
  Elle propose, le directeur valide (bouton ou oui à la voix), et ce fichier applique. Embaucher crée un agent complet :
  métier, caractère, voix, visage, mémoire et dossier. Personne ne coûte rien tant qu'il ne parle pas.
 */
@@ -127,9 +127,9 @@ function cancel(id) {
 function inject(e) {
   const load = x => { const l = work(e.game, x.id), boss = e.all.find(y => y.id === x.boss); return first(x) + ", " + x.role + (boss ? ", adjoint de " + first(boss) : "") + " : " + (l.length ? l.map(t => t.text).join(" ; ") + (l.length >= LOAD ? " (SURCHARGE, " + l.length + " tâches)" : "") : "aucune tâche en cours"); };
   const lost = e.all.filter(x => !e.people.some(y => y.id === x.id)).map(x => ({ x, l: work(e.game, x.id) })).filter(o => o.l.length);
-  return "\n\n[ÉQUIPE, que tu gères pour le directeur : " + staffOf(e).length + " personnes en poste, toi comprise, " + e.cap + " au maximum. " + staffOf(e).filter(x => x.id !== "noemie").map(load).join(" | ") + "." +
+  return "\n\n[ÉQUIPE, que tu coordonnes pour le directeur : " + staffOf(e).length + " personnes en poste, toi comprise, " + e.cap + " au maximum. " + staffOf(e).filter(x => x.id !== "noemie").map(load).join(" | ") + "." +
     (lost.length ? " Sans titulaire, à redonner : " + lost.map(o => o.l.map(t => t.text).join(" ; ") + " (laissé par " + first(o.x) + ")").join(" | ") + "." : "") +
-    " Quand il demande un travail ou un nouvel employé, regarde d'abord qui s'en occupe déjà et dis-le-lui. Répartis selon les métiers et la charge. Une équipe réduite coûte moins : une embauche ne se propose que si aucun métier présent ne convient, un adjoint que pour une surcharge. N'invente ni tâche ni surcharge.]" +
+    " Tu es la liaison du directeur, pas la supérieure hiérarchique des responsables. Les rattachements indiqués après chaque nom font autorité. Tu peux coordonner les demandes et faire circuler les rapports, mais toute décision RH reste soumise à l'accord explicite du directeur. Quand il demande un travail ou un nouvel employé, regarde d'abord qui s'en occupe déjà et dis-le-lui. Répartis selon les métiers et la charge. Une équipe réduite coûte moins : une embauche ne se propose que si aucun métier présent ne convient, un adjoint que pour une surcharge. N'invente ni tâche ni surcharge.]" +
     (pending(e.game) ? "\n\n[ÉQUIPE, EN ATTENTE DE SON ACCORD : « " + p.label + " ». Rien n'est fait. S'il veut un autre profil, propose à nouveau.]" : "");
 }
 // Pour un adjoint et son responsable.
