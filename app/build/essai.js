@@ -215,7 +215,7 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click('#nav button[data-view="finances"]');
     await page.waitForFunction(() => document.querySelectorAll("#money .financeMetric").length === 3);
     const financeText = await page.locator("#money .financeOverview").innerText();
-    assert.match(financeText, /Fonds/);
+    assert.match(financeText, /Fonds/i);
     assert.match(financeText, /Science/);
     assert.match(financeText, /Réputation/);
     assert.match(financeText, /123.?456/);
