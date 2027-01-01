@@ -195,6 +195,21 @@
       }
 
       try {
+        const knowledge = await getJson("/api/knowledge");
+        const validKnowledge = knowledge && Array.isArray(knowledge.items) && knowledge.stats &&
+          ["total", "pending", "verified", "rejected"].every(function (key) {
+            return Number.isInteger(knowledge.stats[key]) && knowledge.stats[key] >= 0;
+          });
+        push(items, "knowledge", "Registre durable des connaissances KSP", "Intelligence",
+          validKnowledge ? "PASS" : "FAIL",
+          validKnowledge
+            ? knowledge.stats.verified + " fait(s) vérifié(s), " + knowledge.stats.pending + " proposition(s) en attente ; aucun contenu technique n’est exporté dans le rapport."
+            : "La structure ou les compteurs du registre de connaissances sont invalides.");
+      } catch (error) {
+        push(items, "knowledge", "Registre durable des connaissances KSP", "Intelligence", "FAIL", safeMessage(error));
+      }
+
+      try {
         const usage = await getJson("/api/usage");
         const validUsage = usage && Number.isFinite(Number(usage.spent)) && Number.isFinite(Number(usage.budget));
         push(items, "usage", "Service de données", "Persistance", validUsage ? "PASS" : "FAIL",
