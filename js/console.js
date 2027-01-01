@@ -43,7 +43,9 @@
        quand l'espace disponible ne permet plus d'afficher les panneaux à leur taille desktop. */
     const compact = window.innerWidth <= 1280;
     const sidebarWidth = compact ? Math.min(state.sidebarWidth, 220) : state.sidebarWidth;
-    const inspectorWidth = compact ? Math.min(state.inspectorWidth, 288) : state.inspectorWidth;
+    /* Le panneau d'analyse reste à la largeur demandée dès qu'il est en colonne.
+       Sous 1100 px, il passe en tiroir superposé et sa largeur est bornée par le CSS. */
+    const inspectorWidth = state.inspectorWidth;
     app.style.setProperty("--dtk-sidebar-w", state.sidebarVisible ? sidebarWidth + "px" : "0px");
     app.style.setProperty("--dtk-sidebar-handle", state.sidebarVisible && window.innerWidth > 820 ? "5px" : "0px");
     app.style.setProperty("--dtk-inspector-w", state.inspectorVisible ? inspectorWidth + "px" : "0px");
