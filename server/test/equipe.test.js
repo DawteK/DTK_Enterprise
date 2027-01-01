@@ -88,7 +88,7 @@ test("Noémie garde la connaissance du responsable même s'il n'est pas présent
   const dimitri = { id: "dimitri", name: "Dimitri Rohan", role: "Chef propulsion", status: "active", boss: "helene" };
   const helene = { id: "helene", name: "Hélène Vasseur", role: "Directrice technique", status: "active", boss: "esteban" };
   const context = { game: "test-hierarchy", people: [noemie, dimitri], all: [noemie, dimitri, helene], cap: 17, man: false };
-  assert.match(equipe.inject(context), /Dimitri Rohan, Chef propulsion, adjoint de Hélène/);
+  assert.match(equipe.inject(context), /Dimitri, Chef propulsion, adjoint de Hélène/);
 });
 
 test("recrutement : sans responsable choisi, la nouvelle recrue dépend de la direction", () => {
