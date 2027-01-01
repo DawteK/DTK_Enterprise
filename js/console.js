@@ -222,7 +222,8 @@
     equipage: ["Personnel", "Employés de l'entreprise et Kerbals de la carrière"],
     reseau: ["Données et réseau", "Informations KSP, réseau de communication et relevés disponibles"],
     finances: ["Finances", "Fonds, science, réputation et historique économique"],
-    diagnostics: ["Centre de diagnostic", "Contrôles intégrés, intégrité des services et validation KSP en lecture seule"]
+    diagnostics: ["Centre de diagnostic", "Contrôles intégrés, intégrité des services et validation KSP en lecture seule"],
+    knowledge: ["Connaissances KSP", "Registre technique durable, preuves et validations partagées"]
   };
   function updatePage() {
     const current = document.querySelector("#nav [data-view][aria-current],#nav [data-view][aria-current='page']");
