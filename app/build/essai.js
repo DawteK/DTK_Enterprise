@@ -143,6 +143,14 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
       await page.click('#nav button[data-view="' + view + '"]');
       await page.waitForFunction(expected => document.getElementById("viewHeading")?.textContent === expected, title);
       assert.ok(await page.locator("#v-" + view).isVisible(), "vue visible : " + view);
+      if (view === "equipage") {
+        await until("l'organigramme réel se charge", async () =>
+          await page.locator('#organizationTree .org-person[data-person-id="esteban"]').count() === 1);
+        assert.equal(await page.locator("#organizationTree").getAttribute("data-state"), "PASS",
+          "toute l'équipe active doit être rattachée à la direction");
+        assert.equal(await page.locator("#organizationTree .org-person").count(), 14,
+          "les quatorze profils actifs initiaux doivent apparaître dans l'organigramme");
+      }
       await page.screenshot({ path: path.join(shots, "ui-" + view + ".png") });
     }
     // Le centre de diagnostic doit être utilisable dans le vrai EXE, sans modifier la carrière synthétique.
