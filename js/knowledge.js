@@ -78,8 +78,9 @@
       list.append(card);
     });
   }
-  async function load() {
-    if (busy) return;
+  async function load(force) {
+    if (busy && !force) return;
+    const previousBusy = busy;
     busy = true;
     if (refresh) refresh.disabled = true;
     try {
@@ -92,8 +93,8 @@
       stats.textContent = "Registre indisponible";
       list.replaceChildren(el("p", "knowledge-empty", "Impossible de lire les connaissances de cette carrière."));
     } finally {
-      busy = false;
-      if (refresh) refresh.disabled = false;
+      busy = previousBusy;
+      if (refresh) refresh.disabled = previousBusy;
     }
   }
 
@@ -120,7 +121,7 @@
       if (!data.ok) throw new Error(data.message || "La proposition n'a pas été enregistrée.");
       form.reset();
       message("Proposition enregistrée en attente de validation. Elle n'est pas encore utilisée par les spécialistes.", "success");
-      await load();
+      await load(true);
     } catch (error) {
       message(error.message, "error");
     } finally {
