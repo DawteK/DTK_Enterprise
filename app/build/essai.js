@@ -114,7 +114,6 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     await page.click("#layoutToggle");
     await page.click('[data-toggle-panel="inspector"]');
     assert.ok(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden")), "le panneau assistant peut être masqué");
-    await page.click("#layoutToggle");
     await page.click("#layoutReset");
     assert.ok(!(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden"))), "la disposition peut être restaurée");
     await page.click('#nav button[data-view="mission"]');
