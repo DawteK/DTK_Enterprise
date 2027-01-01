@@ -5,7 +5,7 @@
    calculé ici (vitesse gagnée, minimum à atteindre) est annoncé comme un calcul. */
 (function(){
   const $=id=>document.getElementById(id);
-  const VIEWS=["bureau","mission","fusees","reseau","finances","equipage"];
+  const VIEWS=["bureau","mission","fusees","reseau","finances","equipage","diagnostics"];
   const nf=n=>n==null||isNaN(n)?"—":Math.round(n).toLocaleString("fr-CH");
   const nd=(n,d)=>Number(n).toLocaleString("fr-CH",{maximumFractionDigits:d==null?1:d});
   const LOST={Dead:1,Missing:1};
