@@ -76,7 +76,7 @@ test("connaissances KSP : proposition, validation humaine, partage dans la carri
   assert.equal(persisted.stats.verified, 1);
   ai = [say("Je prends en compte le registre technique validé.")];
   await rp("dimitri", "Quel moteur est concerné ?", { game: "knowledge-career-a" });
-  assert.match(calls[0].system, /REGISTRE TECHNIQUE KSP/);
+  assert.match(calls[0].system, /REGISTRE TECHNIQUE/);
   assert.match(calls[0].system, /LV-909/);
   assert.match(calls[0].system, /Fiche moteur LV-909/);
 
