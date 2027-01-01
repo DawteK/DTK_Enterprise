@@ -318,7 +318,7 @@
     const overall = counts.FAIL ? "FAIL" : counts.SKIP ? "PARTIAL" : "PASS";
     summaryNode.textContent = counts.PASS + " réussi(s) · " + counts.FAIL + " échec(s) · " + counts.SKIP + " ignoré(s) — " + total + " contrôles terminés";
     summaryNode.dataset.state = overall;
-    if (statusNode) statusNode.textContent = "Contrôle terminé en lecture seule. Les éléments SKIP nécessitent un environnement ou une action explicite.";
+    if (statusNode) statusNode.textContent = overall === "PARTIAL" ? "Diagnostic partiel : certains contrôles nécessitent KSP, un vol actif ou une configuration complémentaire. Aucun test ignoré n’est considéré comme réussi." : "Contrôle terminé en lecture seule. Aucune donnée de sauvegarde n’a été modifiée.";
     lastReport = {
       product: "DTK Enterprise",
       reportType: "diagnostic-read-only",
