@@ -83,6 +83,14 @@ test("hiérarchie initiale : chaque employé actif dépend de la direction, sans
   }
 });
 
+test("Noémie garde la connaissance du responsable même s'il n'est pas présent dans le bureau", () => {
+  const noemie = { id: "noemie", name: "Noémie Carron", role: "Secrétaire personnelle", status: "active" };
+  const dimitri = { id: "dimitri", name: "Dimitri Rohan", role: "Chef propulsion", status: "active", boss: "helene" };
+  const helene = { id: "helene", name: "Hélène Vasseur", role: "Directrice technique", status: "active", boss: "esteban" };
+  const context = { game: "test-hierarchy", people: [noemie, dimitri], all: [noemie, dimitri, helene], cap: 17, man: false };
+  assert.match(equipe.inject(context), /Dimitri Rohan, Chef propulsion, adjoint de Hélène/);
+});
+
 test("recrutement : sans responsable choisi, la nouvelle recrue dépend de la direction", () => {
   const director = { id: "esteban", name: "Esteban (DawteK)", role: "Directeur général", dept: "Direction", status: "active" };
   let saved = null;
