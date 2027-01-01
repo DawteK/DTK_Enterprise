@@ -25,6 +25,7 @@ using System.IO;
 using System.Linq;
 using System.Net;
 using System.Text;
+using System.Security.Cryptography;
 using System.Text.RegularExpressions;
 using System.Threading;
 using Contracts;
@@ -45,10 +46,12 @@ namespace DTKEnterprise
         const double MAX_FUNDS = 1000000.0;
         const float MAX_SCIENCE = 1000f;
         const float MAX_REP = 100f;
+        const int MAX_BODY_BYTES = 8192;
 
         HttpListener listener;
         Thread httpThread;
         volatile bool running;
+        string bridgeToken;
         static volatile bool sleeps; // KSP se met en pause dès que sa fenêtre n'est plus devant
 
         readonly object qlock = new object();
@@ -167,6 +170,7 @@ namespace DTKEnterprise
         {
             try
             {
+                bridgeToken = LoadOrCreateToken();
                 listener = new HttpListener();
                 listener.Prefixes.Add(PREFIX);
                 listener.Start();
@@ -197,49 +201,135 @@ namespace DTKEnterprise
         {
             HttpListenerRequest req = ctx.Request;
             string path = (req.Url.AbsolutePath ?? "").TrimEnd('/');
-            string body = "";
-            if (req.HasEntityBody)
-                using (var r = new StreamReader(req.InputStream, Encoding.UTF8)) body = r.ReadToEnd();
+            string resp = "{\"error\":\"requête invalide\"}";
+            int status = 200;
 
-            string resp;
-            // Un navigateur envoie toujours Origin sur un POST : aucun site web ne doit pouvoir écrire ici.
+            // Refuse les appels provenant d'une page web. Les clients natifs n'envoient pas Origin.
             if (!string.IsNullOrEmpty(req.Headers["Origin"]))
             {
+                status = 403;
                 resp = "{\"error\":\"origine refusée\"}";
+            }
+            // /ping reste public pour permettre la détection du mod ; toutes les autres routes sont protégées.
+            else if (path != "" && path != "/ping" && !Authorized(req.Headers["Authorization"]))
+            {
+                status = 401;
+                resp = "{\"error\":\"authentification requise\"}";
             }
             else if (path == "" || path == "/ping")
             {
-                resp = "{\"ok\":true,\"mod\":\"DTKEnterprise\",\"version\":\"" + VERSION + "\"}";
+                if (req.HttpMethod != "GET") { status = 405; resp = "{\"error\":\"méthode non autorisée\"}"; }
+                else resp = "{\"ok\":true,\"mod\":\"DTKEnterprise\",\"version\":\"" + VERSION + "\"}";
             }
-            else if (path == "/state")
+            else if (path == "/state" || path == "/vessel" || path == "/parts")
             {
-                Job j = Enqueue("state", 0, null, null);
-                resp = Wait(j);
-            }
-            else if (path == "/vessel")
-            {
-                resp = Wait(Enqueue("vessel", 0, null, null));
-            }
-            else if (path == "/parts")
-            {
-                resp = Wait(Enqueue("parts", 0, null, null));
+                if (req.HttpMethod != "GET")
+                {
+                    status = 405;
+                    resp = "{\"error\":\"méthode non autorisée\"}";
+                }
+                else if (path == "/state") resp = Wait(Enqueue("state", 0, null, null));
+                else if (path == "/vessel") resp = Wait(Enqueue("vessel", 0, null, null));
+                else resp = Wait(Enqueue("parts", 0, null, null));
             }
             else if (path == "/funds" || path == "/science" || path == "/reputation")
             {
-                Job j = Enqueue(path.Substring(1), ParseNumber(body, "delta"), ParseString(body, "reason"), ParseString(body, "save"));
-                resp = Wait(j);
+                if (req.HttpMethod != "POST")
+                {
+                    status = 405;
+                    resp = "{\"error\":\"méthode non autorisée\"}";
+                }
+                else if (req.ContentLength64 > MAX_BODY_BYTES)
+                {
+                    status = 413;
+                    resp = "{\"error\":\"corps trop volumineux\"}";
+                }
+                else
+                {
+                    string body;
+                    try { body = ReadBody(req); }
+                    catch (InvalidDataException e) { status = 413; resp = "{\"error\":\"" + Esc(e.Message) + "\"}"; body = null; }
+                    if (body != null)
+                    {
+                        double delta;
+                        if (!TryParseNumber(body, "delta", out delta)) { status = 400; resp = "{\"error\":\"delta numérique valide requis\"}"; }
+                        else resp = Wait(Enqueue(path.Substring(1), delta, ParseString(body, "reason"), ParseString(body, "save")));
+                    }
+                }
             }
             else
             {
+                status = 404;
                 resp = "{\"error\":\"endpoint inconnu\"}";
             }
 
             byte[] buf = Encoding.UTF8.GetBytes(resp);
-            ctx.Response.KeepAlive = false; // une connexion par demande : rien de périmé si KSP redémarre
-            ctx.Response.ContentType = "application/json";
+            ctx.Response.StatusCode = status;
+            ctx.Response.KeepAlive = false;
+            ctx.Response.ContentType = "application/json; charset=utf-8";
             ctx.Response.ContentLength64 = buf.Length;
-            ctx.Response.OutputStream.Write(buf, 0, buf.Length);
-            ctx.Response.OutputStream.Close();
+            try { ctx.Response.OutputStream.Write(buf, 0, buf.Length); }
+            finally { ctx.Response.OutputStream.Close(); }
+        }
+
+        static string ReadBody(HttpListenerRequest req)
+        {
+            if (req.ContentLength64 > MAX_BODY_BYTES) throw new InvalidDataException("corps trop volumineux");
+            using (MemoryStream stream = new MemoryStream())
+            {
+                byte[] buffer = new byte[1024];
+                int total = 0, read;
+                while ((read = req.InputStream.Read(buffer, 0, buffer.Length)) > 0)
+                {
+                    total += read;
+                    if (total > MAX_BODY_BYTES) throw new InvalidDataException("corps trop volumineux");
+                    stream.Write(buffer, 0, read);
+                }
+                return req.ContentEncoding.GetString(stream.ToArray());
+            }
+        }
+
+        string LoadOrCreateToken()
+        {
+            // Le jeton est partagé via le dossier de données utilisateur, jamais dans Program Files.
+            string appData = Environment.GetFolderPath(Environment.SpecialFolder.ApplicationData);
+            string directory = string.IsNullOrEmpty(appData)
+                ? Path.GetDirectoryName(System.Reflection.Assembly.GetExecutingAssembly().Location)
+                : Path.Combine(appData, "DTK Enterprise", "donnees");
+            Directory.CreateDirectory(directory);
+            string tokenPath = Path.Combine(directory, "bridge.token");
+            if (File.Exists(tokenPath))
+            {
+                string existing = File.ReadAllText(tokenPath, Encoding.UTF8).Trim();
+                if (!Regex.IsMatch(existing, "^[0-9a-fA-F]{64}$")) throw new InvalidDataException("bridge.token invalide");
+                return existing;
+            }
+            byte[] bytes = new byte[32];
+            using (RNGCryptoServiceProvider rng = new RNGCryptoServiceProvider()) rng.GetBytes(bytes);
+            string generated = BitConverter.ToString(bytes).Replace("-", "").ToLowerInvariant();
+            try
+            {
+                using (FileStream stream = new FileStream(tokenPath, FileMode.CreateNew, FileAccess.Write, FileShare.None))
+                using (StreamWriter writer = new StreamWriter(stream, new UTF8Encoding(false))) writer.Write(generated);
+                return generated;
+            }
+            catch (IOException)
+            {
+                if (!File.Exists(tokenPath)) throw;
+                string existing = File.ReadAllText(tokenPath, Encoding.UTF8).Trim();
+                if (!Regex.IsMatch(existing, "^[0-9a-fA-F]{64}$")) throw new InvalidDataException("bridge.token invalide");
+                return existing;
+            }
+        }
+
+        bool Authorized(string header)
+        {
+            if (string.IsNullOrEmpty(header) || !header.StartsWith("Bearer ", StringComparison.Ordinal)) return false;
+            string supplied = header.Substring(7).Trim();
+            if (bridgeToken == null || supplied.Length != bridgeToken.Length) return false;
+            int diff = 0;
+            for (int i = 0; i < bridgeToken.Length; i++) diff |= bridgeToken[i] ^ supplied[i];
+            return diff == 0;
         }
 
         // Si KSP est figé (chargement), on ABANDONNE la demande : elle ne doit pas s'appliquer
@@ -415,12 +505,12 @@ namespace DTKEnterprise
             return Regex.Replace(s, "[\u0000-\u001f]", " ");
         }
 
-        static double ParseNumber(string body, string key)
+        static bool TryParseNumber(string body, string key, out double value)
         {
-            Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*(-?[0-9]+(?:\\.[0-9]+)?)");
-            double d;
-            if (m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Any, CultureInfo.InvariantCulture, out d)) return d;
-            return 0;
+            value = 0;
+            Match m = Regex.Match(body ?? "", "\"" + key + "\"\\s*:\\s*(-?(?:[0-9]+(?:\\.[0-9]*)?|\\.[0-9]+)(?:[eE][+-]?[0-9]+)?)");
+            return m.Success && double.TryParse(m.Groups[1].Value, NumberStyles.Float, CultureInfo.InvariantCulture, out value)
+                && !double.IsNaN(value) && !double.IsInfinity(value);
         }
         static string ParseString(string body, string key)
         {

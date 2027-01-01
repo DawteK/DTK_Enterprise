@@ -7,6 +7,27 @@
 const crypto = require("crypto"), fs = require("fs"), path = require("path");
 
 const BASE = process.env.KSP_MOD_URL || "http://127.0.0.1:8900";
+
+// En mode application, le même jeton que celui créé par le mod C# est requis.
+// Le mode développement non packagé reste utilisable sans installation KSP.
+function loadBridgeToken() {
+  if (process.env.DTK_KSP_TOKEN) {
+    const token = String(process.env.DTK_KSP_TOKEN).trim();
+    if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error("Jeton KSP invalide.");
+    return token;
+  }
+  const dataDir = process.env.DTK_DATA_DIR ||
+    (process.env.APPDATA && path.join(process.env.APPDATA, "DTK Enterprise", "donnees"));
+  if (!dataDir) throw new Error("Dossier de données DTK introuvable pour l'authentification KSP.");
+  let token;
+  try {
+    token = fs.readFileSync(path.join(dataDir, "bridge.token"), "utf8").trim();
+  } catch (e) {
+    throw new Error("Jeton KSP absent. Lance KSP avec le mod DTK installé.");
+  }
+  if (!/^[0-9a-f]{64}$/i.test(token)) throw new Error("Jeton KSP absent ou invalide. Lance KSP avec le mod DTK installé.");
+  return token;
+}
 const expectedVersion = (() => {
   if (!process.env.DTK_APP) return "";
   try {
@@ -43,14 +64,22 @@ const change = (k, n) => signed(n) + (k.field === "funds" ? "\u00a0$" : " en " +
 const signed = n => (n > 0 ? "+" : "−") + fmt(Math.abs(n));
 
 async function call(path, payload) {
+  const headers = payload ? { "content-type": "application/json; charset=utf-8" } : {};
+  if (process.env.DTK_APP === "1") headers.Authorization = "Bearer " + loadBridgeToken();
   const r = await fetch(BASE + path, {
     method: payload ? "POST" : "GET",
-    headers: payload ? { "content-type": "application/json; charset=utf-8" } : {},
+    headers,
     body: payload ? JSON.stringify(payload) : undefined,
     signal: AbortSignal.timeout(5000)
   });
   // Une réponse illisible vient quand même d'un mod présent : ne pas la confondre avec « pas de mod ».
-  return r.json().catch(() => ({ error: "réponse illisible du mod" }));
+  const body = await r.json().catch(() => ({ error: "réponse illisible du mod" }));
+  if (r.status === 401) {
+    const error = new Error(body.error || "authentification du pont KSP refusée");
+    error.code = "KSP_AUTH";
+    throw error;
+  }
+  return body;
 }
 
 function runRefresh() {
@@ -76,7 +105,10 @@ function runRefresh() {
         live = null; liveAt = 0; other = "";
         note = s && s.error === "timeout" ? frozen(s) : (s && s.error) || "réponse illisible du mod";
       }
-    } catch (e) { connected = false; other = ""; live = null; liveAt = 0; note = "mod KSP non détecté"; }
+    } catch (e) {
+      connected = false; other = ""; live = null; liveAt = 0;
+      note = e && e.code === "KSP_AUTH" ? "authentification du pont KSP refusée : ferme puis relance KSP et DTK" : "mod KSP non détecté";
+    }
   })();
   let tracked;
   tracked = task.finally(() => { if (inflight === tracked) inflight = null; });

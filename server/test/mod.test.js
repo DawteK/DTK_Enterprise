@@ -3,13 +3,33 @@
 const { test, before, after, beforeEach } = require("node:test");
 const assert = require("node:assert/strict");
 const http = require("node:http");
+const fs = require("node:fs");
+const os = require("node:os");
+const path = require("node:path");
 
-let srv, mod, game;
+let srv, mod, game, dataDir, tokenPath, envBefore = {};
 before(async () => {
+  for (const key of ["DTK_APP", "DTK_DATA_DIR", "DTK_MOD_DIR"]) envBefore[key] = process.env[key];
+  dataDir = fs.mkdtempSync(path.join(os.tmpdir(), "dtk-ksp-auth-"));
+  const modDir = path.join(dataDir, "resources");
+  fs.mkdirSync(path.join(modDir, "mod"), { recursive: true });
+  fs.writeFileSync(path.join(modDir, "mod", "DTKEnterprise.version"),
+    JSON.stringify({ VERSION: { MAJOR: 0, MINOR: 6, PATCH: 0 } }));
+  tokenPath = path.join(dataDir, "bridge.token");
+  fs.writeFileSync(tokenPath, "a".repeat(64), { mode: 0o600 });
+  process.env.DTK_APP = "1";
+  process.env.DTK_DATA_DIR = dataDir;
+  process.env.DTK_MOD_DIR = modDir;
   srv = http.createServer((req, res) => {
+    game.requests++;
+    if (req.headers.authorization !== "Bearer " + "a".repeat(64)) {
+      game.authFailures++;
+      res.writeHead(401, { "content-type": "application/json" });
+      return res.end(JSON.stringify({ error: "authentification requise" }));
+    }
     let b = ""; req.on("data", c => b += c).on("end", () => {
       const send = o => res.end(JSON.stringify(o));
-      if (req.url === "/state") return send(game.stateError ? { error: game.stateError } : { ok: true, save: game.save, folder: game.folder, funds: game.funds, science: game.science, reputation: game.reputation });
+      if (req.url === "/state") return send(game.stateError ? { error: game.stateError } : { ok: true, version: "0.6.0", save: game.save, folder: game.folder, funds: game.funds, science: game.science, reputation: game.reputation });
       const kind = req.url.slice(1), d = JSON.parse(b).delta;
       game.target = JSON.parse(b).save;
       game.writes++;
@@ -22,8 +42,15 @@ before(async () => {
   process.env.KSP_MOD_URL = "http://127.0.0.1:" + srv.address().port;
   mod = require("../mod");
 });
-after(() => { srv.closeAllConnections(); srv.close(); });
-beforeEach(() => { mod.cancel(); game = { save: "A", funds: 10000, science: 20, reputation: 5, writes: 0 }; });
+after(() => {
+  srv.closeAllConnections(); srv.close();
+  for (const key of Object.keys(envBefore)) {
+    if (envBefore[key] === undefined) delete process.env[key];
+    else process.env[key] = envBefore[key];
+  }
+  fs.rmSync(dataDir, { recursive: true, force: true });
+});
+beforeEach(() => { mod.cancel(); game = { save: "A", funds: 10000, science: 20, reputation: 5, writes: 0, requests: 0, authFailures: 0 }; });
 
 test("rien n'est écrit avant la validation, puis une seule fois", async () => {
   await mod.propose({ kind: "funds", delta: 2500, reason: "prime" });
@@ -133,4 +160,34 @@ test("dans le doute, aucune écriture : bureau sans sauvegarde, titre inconnu ou
     mod.expect(e); assert.equal((await mod.propose({ kind: "funds", delta: 5 })).ok, false, JSON.stringify(e));
   }
   assert.equal(game.writes, 0); mod.expect(null);
+});
+
+
+// Régression P0 : l'application ne doit jamais retomber sur un accès HTTP anonyme.
+test("jeton absent ou invalide : aucun appel HTTP ne part vers KSP", async () => {
+  const valid = fs.readFileSync(tokenPath, "utf8");
+  try {
+    fs.unlinkSync(tokenPath);
+    await mod.refresh(true);
+    assert.equal(mod.status().connected, false);
+    assert.equal(game.requests, 0);
+
+    fs.writeFileSync(tokenPath, "jeton-invalide");
+    await mod.refresh(true);
+    assert.equal(mod.status().connected, false);
+    assert.equal(game.requests, 0);
+  } finally {
+    fs.writeFileSync(tokenPath, valid, { mode: 0o600 });
+  }
+});
+
+test("le client Node authentifie les lectures et les écritures du mod", async () => {
+  const proposed = await mod.propose({ kind: "funds", delta: 25, reason: "test authentification" });
+  assert.equal(proposed.ok, true);
+  const pending = mod.pending();
+  assert.ok(pending);
+  const applied = await mod.confirm(pending.id);
+  assert.equal(applied.ok, true);
+  assert.equal(game.authFailures, 0);
+  assert.equal(game.writes, 1);
 });
