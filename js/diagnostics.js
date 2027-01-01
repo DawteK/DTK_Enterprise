@@ -184,21 +184,94 @@
         push(items, "usage", "Service de données", "Persistance", "FAIL", safeMessage(error));
       }
 
-      push(items, "ksp-save", "Lecture de carrière KSP", "Kerbal Space Program",
-        health.ksp === true ? "PASS" : "SKIP",
-        health.ksp === true ? "Des données récentes de sauvegarde sont accessibles." : "Aucune donnée de carrière récente n’est disponible.");
+      let kspDiagnostics = null;
+      try {
+        kspDiagnostics = await getJson("/api/diagnostics/ksp");
+        push(items, "ksp-diagnostic-api", "Service de diagnostic KSP", "Kerbal Space Program", "PASS",
+          "L’API de diagnostic KSP fournit un instantané expurgé, sans chemin local ni nom de sauvegarde.");
+      } catch (error) {
+        push(items, "ksp-diagnostic-api", "Service de diagnostic KSP", "Kerbal Space Program", "FAIL", safeMessage(error));
+      }
 
-      push(items, "ksp-live", "Télémétrie en direct", "Kerbal Space Program",
-        health.live === true ? "PASS" : "SKIP",
-        health.live === true ? "La télémétrie kRPC est déclarée disponible." :
-          "Non vérifiable tant qu’un vol KSP avec kRPC actif n’est pas détecté.");
-
-      if (health.ksp !== true) {
-        push(items, "mod", "Mod natif DTK", "Kerbal Space Program", "SKIP", "Aucune carrière KSP n’est disponible pour vérifier le mod.");
+      if (!kspDiagnostics) {
+        push(items, "ksp-bridge", "Pont Python et découverte KSP", "Kerbal Space Program", "SKIP", "L’instantané détaillé du pont n’est pas disponible.");
+        push(items, "ksp-save", "Sélection et lecture de carrière", "Kerbal Space Program", "SKIP", "L’instantané détaillé de la carrière n’est pas disponible.");
+        push(items, "ksp-dll", "Intégrité de la DLL DTK", "Kerbal Space Program", "SKIP", "L’instantané détaillé du mod n’est pas disponible.");
+        push(items, "ksp-version", "Version du mod DTK", "Kerbal Space Program", "SKIP", "L’instantané détaillé du mod n’est pas disponible.");
+        push(items, "ksp-game", "Processus KSP réel", "Kerbal Space Program", "SKIP", "L’instantané détaillé du jeu n’est pas disponible.");
+        push(items, "ksp-mod", "Communication avec le mod natif", "Kerbal Space Program", "SKIP", "L’instantané détaillé du mod n’est pas disponible.");
+        push(items, "ksp-telemetry", "Télémétrie kRPC", "Kerbal Space Program", "SKIP", "L’instantané détaillé de la télémétrie n’est pas disponible.");
+        push(items, "ksp-link", "Correspondance de la sauvegarde", "Kerbal Space Program", "SKIP", "L’instantané détaillé de la partie n’est pas disponible.");
       } else {
-        push(items, "mod", "Mod natif DTK", "Kerbal Space Program",
-          health.mod === true ? "PASS" : "FAIL",
-          health.mod === true ? "Le mod est déclaré prêt par le service local." : "Le mod DTK n’est pas déclaré prêt.");
+        const testMode = kspDiagnostics.testMode === true;
+        push(items, "ksp-bridge", "Pont Python et découverte KSP", "Kerbal Space Program",
+          kspDiagnostics.bridgeConnected && kspDiagnostics.kspRootConfigured ? "PASS" : "FAIL",
+          kspDiagnostics.bridgeConnected && kspDiagnostics.kspRootConfigured ?
+            "Le pont embarqué publie un dossier KSP." : "Le pont ne publie pas de dossier KSP utilisable.");
+
+        if (!kspDiagnostics.selectedSaveConfigured) {
+          push(items, "ksp-save", "Sélection et lecture de carrière", "Kerbal Space Program", "SKIP",
+            "Aucune sauvegarde n’est sélectionnée dans DTK.");
+        } else if (!kspDiagnostics.selectedSaveFound) {
+          push(items, "ksp-save", "Sélection et lecture de carrière", "Kerbal Space Program", "FAIL",
+            "La sauvegarde sélectionnée n’est pas présente dans la liste fournie par le pont.");
+        } else if (kspDiagnostics.parsedSaveMatchesSelection) {
+          push(items, "ksp-save", "Sélection et lecture de carrière", "Kerbal Space Program", "PASS",
+            "La carrière sélectionnée est trouvée et ses données récentes correspondent à cette sélection.");
+        } else {
+          push(items, "ksp-save", "Sélection et lecture de carrière", "Kerbal Space Program", "SKIP",
+            "La sauvegarde est découverte ; sa lecture récente n’est pas encore confirmée.");
+        }
+
+        if (kspDiagnostics.dllHashesMatch === true) {
+          push(items, "ksp-dll", "Intégrité de la DLL DTK", "Kerbal Space Program", "PASS",
+            "La DLL installée dans GameData est identique à celle livrée avec l’application (SHA-256).");
+        } else if (kspDiagnostics.dllHashesMatch === false) {
+          push(items, "ksp-dll", "Intégrité de la DLL DTK", "Kerbal Space Program", "FAIL",
+            "La DLL installée ne correspond pas à celle de l’application.");
+        } else {
+          push(items, "ksp-dll", "Intégrité de la DLL DTK", "Kerbal Space Program", "SKIP",
+            "La comparaison SHA-256 nécessite les deux DLL accessibles.");
+        }
+
+        if (kspDiagnostics.versionsMatch === true) {
+          push(items, "ksp-version", "Version du mod DTK", "Kerbal Space Program", "PASS",
+            "Les fichiers de version du paquet et du GameData correspondent.");
+        } else if (kspDiagnostics.versionsMatch === false) {
+          push(items, "ksp-version", "Version du mod DTK", "Kerbal Space Program", "FAIL",
+            "La version du mod installé diffère de celle attendue par l’application.");
+        } else {
+          push(items, "ksp-version", "Version du mod DTK", "Kerbal Space Program", "SKIP",
+            "Les deux fichiers de version ne sont pas disponibles pour comparaison.");
+        }
+
+        push(items, "ksp-game", "Processus KSP réel", "Kerbal Space Program",
+          testMode ? "SKIP" : kspDiagnostics.gameRunning ? "PASS" : "SKIP",
+          testMode ? "Mode de test synthétique : aucun vrai processus KSP n’est exigé." :
+            kspDiagnostics.gameRunning ? "Le processus KSP est détecté." : "KSP n’est pas lancé ; le contrôle en direct est différé.");
+
+        push(items, "ksp-mod", "Communication avec le mod natif", "Kerbal Space Program",
+          testMode || !kspDiagnostics.gameRunning ? "SKIP" : kspDiagnostics.modReady ? "PASS" : "FAIL",
+          testMode ? "Le contrôle du mod chargé dans le vrai jeu est ignoré en mode synthétique." :
+            !kspDiagnostics.gameRunning ? "Lance KSP pour vérifier le mod chargé." :
+              kspDiagnostics.modReady ? "Le mod natif répond avec la version attendue." : "Le mod natif ne confirme pas son état prêt.");
+
+        push(items, "ksp-telemetry", "Télémétrie kRPC", "Kerbal Space Program",
+          testMode || !kspDiagnostics.gameRunning ? "SKIP" : kspDiagnostics.telemetryLive ? "PASS" : "FAIL",
+          testMode ? "La télémétrie d’un vrai vol est ignorée en mode synthétique." :
+            !kspDiagnostics.gameRunning ? "Lance KSP et charge une partie pour vérifier kRPC." :
+              kspDiagnostics.telemetryLive ? "Des données de télémétrie sont disponibles." :
+                "Aucune télémétrie kRPC récente n’est disponible.");
+
+        push(items, "ksp-link", "Correspondance de la sauvegarde", "Kerbal Space Program",
+          testMode || !kspDiagnostics.gameRunning ? "SKIP" :
+            kspDiagnostics.linkMismatch ? "FAIL" :
+              kspDiagnostics.selectedSaveMatchesMod ? "PASS" : "SKIP",
+          testMode ? "Le contrôle de correspondance réelle est ignoré en mode synthétique." :
+            !kspDiagnostics.gameRunning ? "Lance KSP pour comparer la partie ouverte à celle de DTK." :
+              kspDiagnostics.linkMismatch ? "Le jeu et DTK ne pointent pas vers la même sauvegarde." :
+                kspDiagnostics.selectedSaveMatchesMod ? "Le mod confirme la sauvegarde sélectionnée dans DTK." :
+                  "La correspondance n’est pas encore confirmée par le mod.");
       }
 
       const provider = String(health.ttsProvider || "none").toLowerCase();
