@@ -62,3 +62,16 @@ test("les Kerbals et les visiteurs ne deviennent pas des employés de l'organigr
   assert.equal(view.counts.active, 14);
   assert.equal(view.people.some(p => p.id === "jeb" || p.id === "notaire"), false);
 });
+
+test("les permissions séparent la coordination de Noémie de l'autorité du directeur", () => {
+  const noemie = base.people.find(p => p.id === "noemie");
+  const esteban = base.people.find(p => p.id === "esteban");
+  const ingrid = base.people.find(p => p.id === "ingrid");
+  assert.equal(organisation.can(noemie, "hr:propose"), true);
+  assert.equal(organisation.can(noemie, "hr:manage"), false);
+  assert.equal(organisation.can(noemie, "org:reassign"), false);
+  assert.equal(organisation.can(esteban, "hr:manage"), true);
+  assert.equal(organisation.can(esteban, "org:reassign"), true);
+  assert.equal(organisation.can(ingrid, "risk:audit"), true);
+  assert.equal(organisation.can(ingrid, "hr:manage"), false);
+});
