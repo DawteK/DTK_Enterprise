@@ -11,13 +11,13 @@
 #organizationRefresh{min-height:29px;padding:0 10px;border:1px solid #45545a;border-radius:5px;background:#263239;color:#d4dfdc;font-size:10px;font-weight:650}
 #organizationRefresh:disabled{opacity:.55}
 .organization-status{margin:0;padding:8px 10px;border-left:2px solid #86b59d;background:#202c30;color:#b9c9c2;font-size:10px;line-height:1.45}
-.organization-status:has(+ .organization-unassigned:not([hidden])){border-left-color:#c97f76}
+#organizationPanel:has(#organizationUnassigned:not([hidden])) .organization-status{border-left-color:#c97f76}
 .org-chart{min-width:0;overflow-x:auto;padding:9px 5px 12px}
 .org-level,.org-children{display:flex;justify-content:center;align-items:flex-start;gap:15px;list-style:none;margin:0;padding:0}
 .org-level-root>.org-node{flex:0 0 auto}
 .org-node{position:relative;display:flex;flex-direction:column;align-items:center;min-width:160px;max-width:245px;padding-top:16px}
 .org-level-root>.org-node{padding-top:0}
-.org-node:not(.org-level-root)>.org-person:before{content:"";position:absolute;top:0;left:50%;height:16px;border-left:1px solid #53636a}
+.org-node:not(.org-level-root):before{content:"";position:absolute;top:0;left:50%;height:16px;border-left:1px solid #53636a}
 .org-person{position:relative;display:grid;gap:4px;width:100%;min-height:72px;padding:10px 11px;border:1px solid #405057;border-radius:7px;background:#222e33}
 .org-level-root>.org-node>.org-person{border-color:#806344;background:#2b2924}
 .org-person-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:6px}
@@ -26,7 +26,7 @@
 .org-role{color:#b5c2c1;font-size:9px;line-height:1.35}
 .org-department{color:#829498;font-size:8px;font-weight:650;letter-spacing:.05em;text-transform:uppercase}
 .org-children{position:relative;display:flex;gap:10px;justify-content:center;margin-top:16px;padding-top:12px}
-.org-children:before{content:"";position:absolute;top:0;left:calc(50% - 1px);right:calc(50% - 1px);height:1px;background:#53636a}
+.org-children:before{content:"";position:absolute;top:0;left:80px;right:80px;height:1px;background:#53636a}
 .org-children>.org-node:before{content:"";position:absolute;top:0;left:50%;height:12px;border-left:1px solid #53636a}
 .org-unassigned{display:grid;gap:6px;padding:10px 11px;border:1px solid #674743;border-radius:7px;background:#2b2322}
 .org-unassigned[hidden]{display:none}
