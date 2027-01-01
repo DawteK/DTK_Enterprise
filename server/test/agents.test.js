@@ -48,6 +48,32 @@ test("un spécialiste peut proposer automatiquement un fait sourcé sans l'appro
     "le spécialiste ne doit pas connaître une proposition non approuvée");
 });
 
+test("Noémie peut faire proposer un fait par un spécialiste consulté et le conserver en attente", async () => {
+  ai = [
+    use("transmettre", {
+      prenom: "Dimitri",
+      message: "Tu viens de vérifier un fait technique dans ton rapport. Propose-le au registre avec sa preuve, sans l'approuver."
+    }),
+    use("proposer_connaissance", {
+      statement: "Le composant CONSULT-ENGINE-4 possède un débit mesuré de 4.2 unités par seconde dans le rapport synthétique.",
+      category: "propulsion",
+      sourceType: "calcul",
+      source: "Rapport de test CONSULT-ENGINE-4"
+    }),
+    say("J'ai soumis le résultat du rapport au registre pour validation."),
+    say("Dimitri a vérifié le point et l'a soumis à la direction.")
+  ];
+  await rp("noemie", "Demande à Dimitri de soumettre son constat technique au registre.", { game: "knowledge-through-secretary" });
+  assert.ok(calls.length >= 4, "Noémie consulte le spécialiste puis reçoit son retour");
+  assert.ok(calls[1].tools.some(tool => tool.name === "proposer_connaissance"),
+    "le spécialiste consulté reçoit l'outil de proposition");
+  const record = await (await fetch(base + "/api/knowledge?game=knowledge-through-secretary")).json();
+  assert.equal(record.stats.pending, 1);
+  assert.equal(record.stats.verified, 0);
+  assert.equal(record.items[0].proposedBy, "Dimitri Rohan");
+  assert.match(record.items[0].statement, /CONSULT-ENGINE-4/);
+});
+
 test("connaissances KSP : proposition, validation humaine, partage dans la carrière et persistance", async () => {
   const fact = "Le moteur LV-909 utilise du propergol liquide et un oxydant dans la configuration KSP testée.";
   const proposed = await post("/api/knowledge/proposals", {
