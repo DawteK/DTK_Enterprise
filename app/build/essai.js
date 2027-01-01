@@ -117,11 +117,47 @@ const ps = c => execFileSync("powershell", ["-NoProfile", "-Command", c], { enco
     assert.ok(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden")), "le panneau assistant peut être masqué");
     await page.click("#layoutReset");
     assert.ok(!(await page.locator("#app").evaluate(el => el.classList.contains("inspector-hidden"))), "la disposition peut être restaurée");
-    await page.click('#nav button[data-view="mission"]');
-    await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Missions");
+    // Redimensionnement accessible au clavier : le séparateur modifie et mémorise la largeur.
+    const initialSidebarWidth = await page.evaluate(() => parseInt(getComputedStyle(document.getElementById("app")).getPropertyValue("--dtk-sidebar-w"), 10));
+    await page.locator('[data-resize="sidebar"]').focus();
+    await page.keyboard.press("ArrowRight");
+    assert.equal(await page.locator('[data-resize="sidebar"]').getAttribute("aria-valuenow"), String(initialSidebarWidth + 12));
+    assert.equal(await page.evaluate(() => JSON.parse(localStorage.getItem("dtk_console_layout_v1")).sidebarWidth), initialSidebarWidth + 12);
+    await page.click("#layoutToggle");
+    await page.click("#layoutReset");
+    // Tous les espaces métier doivent être accessibles et garder leur vrai contenu.
+    const moduleViews = [
+      ["mission", "Missions"],
+      ["fusees", "Véhicules"],
+      ["equipage", "Personnel"],
+      ["reseau", "Données et réseau"],
+      ["finances", "Finances"]
+    ];
+    for (const [view, title] of moduleViews) {
+      await page.click('#nav button[data-view="' + view + '"]');
+      await page.waitForFunction(expected => document.getElementById("viewHeading")?.textContent === expected, title);
+      assert.ok(await page.locator("#v-" + view).isVisible(), "vue visible : " + view);
+      await page.screenshot({ path: path.join(shots, "ui-" + view + ".png") });
+    }
     await page.click('#nav button[data-view="bureau"]');
+    await page.waitForFunction(() => document.getElementById("viewHeading").textContent === "Tableau de bord");
+    await page.click('#nav button[data-view="mission"]');
     await until("le bureau affiche les vrais fonds", async () => /123.?456/.test(await page.evaluate(() => document.body.innerText)));
     await page.waitForTimeout(1500); await page.screenshot({ path: path.join(shots, "4-bureau.png") });
+    await page.screenshot({ path: path.join(shots, "ui-tableau-de-bord.png") });
+    // Sur largeur intermédiaire, Noémie devient un tiroir accessible et refermable.
+    await page.setViewportSize({ width: 1000, height: 800 });
+    await page.click("#inspectorToggle");
+    await page.waitForFunction(() => document.getElementById("app").classList.contains("inspector-open"));
+    assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "true");
+    await page.click("#inspectorBackdrop");
+    await page.waitForFunction(() => !document.getElementById("app").classList.contains("inspector-open"));
+    assert.equal(await page.locator("#inspectorToggle").getAttribute("aria-expanded"), "false");
+    // Écran étroit : la navigation reste accessible et la fenêtre ne déborde pas horizontalement.
+    await page.setViewportSize({ width: 760, height: 820 });
+    assert.ok(await page.locator("#nav").isVisible(), "navigation disponible en format étroit");
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth + 2), "pas de débordement horizontal de la fenêtre");
+    await page.setViewportSize({ width: 1440, height: 900 });
     // Menu principal : ouverture accessible au clavier, fermeture Échap et retour du focus.
     await page.click("#menuBtn");
     await page.waitForFunction(() => document.querySelector("#tools").classList.contains("open"));
