@@ -272,7 +272,7 @@ function rosterStaff(){ return rosterActive().filter(p=>!p.visitor); }   // sans
 function rosterPool(){ return rosterAll().filter(p=>staffStatus(p.id)==="pool"); }
 function rosterFired(){ return rosterAll().filter(p=>staffStatus(p.id)==="fired"); }
 async function syncStaff(id,patch){
-  const response=await fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(patch)});
+  const response=await fetch('/api/staff/'+encodeURIComponent(id),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(Object.assign({actor:"esteban"},patch))});
   let result={}; try{result=await response.json();}catch(e){}
   if(!response.ok) throw new Error(result.error||((result.errors||[]).join(" "))||"Le serveur a refusé la modification du personnel.");
   return result;
@@ -369,7 +369,7 @@ async function openOrg(){
     if(!boss)return toast("Choisis un responsable valide.","bad");
     button.disabled=true;
     try{
-      const response=await fetch("/api/staff/"+encodeURIComponent(id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({boss})});
+      const response=await fetch("/api/staff/"+encodeURIComponent(id),{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({boss,actor:"esteban"})});
       const result=await response.json();
       if(!response.ok)throw new Error(result.error||((result.errors||[]).join(" "))||"Rattachement refusé.");
       toast("Rattachement de "+(byId.get(id)?.name||id)+" enregistré.","ok");
