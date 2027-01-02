@@ -1,0 +1,21 @@
+# Paquet pour le Microsoft Store (MSIX) : Microsoft le signe après sa vérification, Windows n'affiche alors plus d'alerte.
+# identityName, publisher et publisherDisplayName viennent du compte de l'auteur (Partner Center, « Product identity »).
+# Tant qu'ils valent « A-REMPLACER », le paquet sert aux essais seulement.
+extends: ./electron-builder.yml
+directories: { output: dist-store, buildResources: build }
+win:
+  icon: build/icon.ico
+  target: [{ target: appx, arch: [x64] }]
+appx:
+  applicationId: DTKEnterprise
+  identityName: DTK.A-REMPLACER
+  publisher: CN=A-REMPLACER
+  publisherDisplayName: DawteK
+  displayName: DTK Enterprise
+  languages: [fr-FR]
+  backgroundColor: "#0d1417"
+  capabilities: [internetClient, microphone]
+  minVersion: 10.0.19041.0
+  maxVersionTested: 10.0.26100.0
+  artifactName: DTK-Enterprise-Store.${ext}
+publish: null

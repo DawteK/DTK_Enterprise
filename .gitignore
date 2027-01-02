@@ -1,7 +1,9 @@
 .DS_Store
 node_modules/
 server/node_modules/
-server/.env
+.env
+*.env
+cles.bin
 server/saves.json
 server/usage.json
 
@@ -9,10 +11,37 @@ server/usage.json
 ksp-bridge/config.ini
 ksp-bridge/parts_index.json
 ksp-bridge/__pycache__/
-ksp-bridge/dtk_progress.json
+ksp-bridge/dtk_contrats_*.json
 
 # Mémoire RP du serveur (données de jeu locales)
-server/dtk.db
+server/dtk.db*
+server/carnet.json
+server/registre.json
+server/dossiers.json
+server/plans.json
+server/entreprise.json
+server/univers.json
+server/vols.json*
 server/rpmem.json
 server/rpmem.json.migrated
 ksp-bridge/fly_pending.json
+
+# Mod natif : fichiers compilés
+mod/bin/
+mod/obj/
+mod/GameData/DTKEnterprise/DTKEnterprise.dll
+
+# Partie en cours (local)
+server/staff.local.json
+server/ksp_choice.json
+ksp-bridge/dtk_progress*.json
+server/history.json
+server/rapport.json
+server/rapports-git/
+__pycache__/
+
+# Application Windows : ressources téléchargées et résultat
+app/build/ressources/
+app/dist/
+app/dist-essai/
+app/dist-store/

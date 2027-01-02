@@ -4,18 +4,29 @@ cd /d "%~dp0"
 
 where node >nul 2>nul
 if errorlevel 1 (
-  echo Node.js est requis ^(18+^). Installe-le depuis https://nodejs.org puis relance play.bat
+  echo Node.js est requis ^(22 ou plus^). Installe-le depuis https://nodejs.org puis relance play.bat
   pause
   exit /b 1
+)
+
+REM La voix OpenAI a besoin de Node 22 : on previent sans bloquer, le reste marche avec une version plus ancienne.
+node -e "process.exit(typeof WebSocket==='undefined'?1:0)"
+if errorlevel 1 (
+  echo Ta version de Node.js est trop ancienne pour la nouvelle voix. Installe la version 22 ou plus depuis https://nodejs.org
+  echo Le jeu demarre quand meme.
 )
 
 if not exist server\node_modules (
   echo Installation des dependances du serveur...
   call npm --prefix server install
+  if errorlevel 1 (
+    echo L'installation a echoue. Verifie ta connexion internet puis relance play.bat
+    pause
+    exit /b 1
+  )
 )
 if not exist server\.env (
   copy server\.env.example server\.env >nul
-  echo server\.env cree : ouvre-le et colle ta cle ANTHROPIC_API_KEY ^(et une cle TTS pour la voix^).
 )
 if not exist ksp-bridge\config.ini (
   copy ksp-bridge\config.example.ini ksp-bridge\config.ini >nul
@@ -30,22 +41,6 @@ if not errorlevel 1 (
   popd
 )
 
-echo Demarrage du serveur...
-start "DTK - serveur" cmd /c "cd /d %~dp0server && node server.js"
-timeout /t 2 >nul
-
-where python >nul 2>nul
-if not errorlevel 1 (
-  echo Demarrage du pont KSP...
-  start "DTK - pont KSP" cmd /c "cd /d %~dp0ksp-bridge && python bridge.py serve"
-)
-
-start "" http://localhost:8787
-echo.
-echo DTK Enterprise tourne sur http://localhost:8787
-echo Ferme les fenetres "DTK - serveur" et "DTK - pont KSP" pour tout arreter.
-echo.
-echo Astuce : la prochaine fois, double-clique play-silent.vbs pour tout lancer SANS
-echo fenetre CMD visible (et stop.vbs pour arreter proprement).
-echo.
-pause
+REM Le serveur et le pont tournent en arriere-plan : aucune fenetre ne reste ouverte.
+REM Tout le reste ^(cles, GitHub, choix de la partie^) se regle sur la page qui s'ouvre. Arret : stop.vbs
+start "" wscript "%~dp0play-silent.vbs"

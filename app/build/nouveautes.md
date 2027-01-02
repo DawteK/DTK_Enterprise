@@ -1,0 +1,9 @@
+- Le panneau latéral est désormais plus fiable au clavier.
+- Les demandes de présence nominatives sont mieux distinguées des consignes portant sur les fusées.
+- La secrétaire oriente les demandes vers le spécialiste compétent ; si plusieurs collègues sont concernés, elle demande qui doit répondre.
+- Mission, onglet Vols : chaque vol a son nom, sa date, sa fiche et ses étapes, avec les records et les premières de l'entreprise
+- Ton équipe raconte tes vrais vols. Un vol annulé par un retour en arrière disparaît du journal
+- Carrière déjà commencée : indique une fois combien de fusées avaient décollé avant, et les vols reçoivent leur numéro
+- Le journal s'écrit pendant que tu joues, avec kRPC et le mod DTK actifs dans KSP
+- Si tu viens d'une version avant la 0.9.2 : ferme KSP avant la mise à jour
+- Version d'essai : essayé avec un faux KSP et une fausse IA, pas encore dans le vrai jeu

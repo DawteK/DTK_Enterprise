@@ -2,8 +2,7 @@
 
 Ce mod lève la seule vraie limite de DTK : avec kRPC, l'économie du jeu était en **lecture
 seule**. Le mod natif, lui, **écrit** dans KSP — fonds, science, réputation — pour que les
-récompenses de quêtes DTK et les actions confirmées par le directeur touchent vraiment la
-carrière.
+actions confirmées par le directeur touchent vraiment la carrière.
 
 > La secrétaire du site ne peut donc plus seulement *parler* de ton économie : via ce mod,
 > une action validée peut réellement créditer tes fonds, ajouter de la science, etc.
@@ -20,6 +19,8 @@ Au démarrage de KSP, le mod ouvre un petit serveur **local** `http://127.0.0.1:
 |-------|----------------|
 | `GET /ping` | vérifie que le mod tourne |
 | `GET /state` | lit l'état réel : `funds`, `science`, `reputation`, `vessels`, mode, sauvegarde |
+| `GET /vessel` | lit la fusée ouverte au hangar ou en vol : pièces, masse, delta-v par étage affiché par KSP |
+| `GET /parts` | lit les pièces utilisables en ce moment, d'après le jeu lui-même |
 | `POST /funds` `{"delta": 25000, "reason": "..."}` | `Funding.Instance.AddFunds` (Carrière) |
 | `POST /science` `{"delta": 12}` | `ResearchAndDevelopment.Instance.AddScience` |
 | `POST /reputation` `{"delta": 3}` | `Reputation.Instance.AddReputation` (Carrière) |
@@ -28,23 +29,29 @@ Garde-fous intégrés : écoute **127.0.0.1 uniquement**, écritures faites sur 
 principal Unity**, **plafonds** par action (`MAX_FUNDS`/`MAX_SCIENCE`/`MAX_REP` dans
 `src/DTKEnterprise.cs`), et **journal** de chaque action (log KSP).
 
+Trois retouches, sans modifier de fichier du jeu : les missions DTK pas encore
+débloquées sont cachées au Centre de contrôle, et avec Real Solar System « Kerbin » et « Mun » deviennent
+« la Terre » et « la Lune » dans les textes (français et anglais). Une demande
+DTK acceptée ne compte pas parmi les contrats actifs, limités à deux en début de carrière. Chacune laisse une ligne dans `KSP.log`.
+
 ---
 
-## Compiler (chez toi — le seul chemin fiable)
+## Compiler et synchroniser la DLL
 
-Un mod KSP se compile contre les DLL de **ton** install.
+La DLL doit être compilée contre les bibliothèques de **ton installation KSP**. Depuis la racine du dépôt, lance sous PowerShell :
 
-1. Installe le **.NET SDK** (`dotnet`) ou MSBuild/Mono.
-2. Repère tes DLL managées : `<KSP>/KSP_x64_Data/Managed/`.
-3. Compile :
+```powershell
+.\mod\build.ps1 -KspManaged "C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\KSP_x64_Data\Managed"
+```
 
-   ```bash
-   dotnet build mod/DTKEnterprise.csproj -c Release \
-     -p:KSPManaged="C:\Program Files (x86)\Steam\steamapps\common\Kerbal Space Program\KSP_x64_Data\Managed"
-   ```
+Le script :
+- compile `mod/src/DTKEnterprise.cs` en .NET Framework 4.7.2 ;
+- copie la DLL compilée dans `mod/GameData/DTKEnterprise` et `app/build/mod-ksp` ;
+- vérifie que les deux DLL sont identiques et que les versions C# / `.version` concordent ;
+- génère `app/build/mod-ksp/DTKEnterprise.build.json`, qui lie l'empreinte de la DLL au code source et au projet.
 
-   (ou renseigne une fois `KSPManaged` dans `DTKEnterprise.csproj`.)
-4. La DLL est copiée dans `mod/GameData/DTKEnterprise/DTKEnterprise.dll`.
+**Ne construis pas l'EXE après une modification C# tant que ce script n'a pas réussi.** Le packaging refuse désormais une DLL absente, périmée ou différente de celle compilée.
+
 
 ## Installer
 
@@ -63,13 +70,16 @@ Tu dois voir « Mod natif détecté » + l'état réel. Dans les logs KSP, cherc
 ## Comment ça se branche au reste
 
 ```
-Site web (secrétaire)  →  propose une action, le directeur valide
-        │  (serveur Node, modèle « proposition → feu vert », comme pour le vol)
+Secrétaire (site)  →  propose ; une carte s'affiche, le directeur valide (bouton ou voix)
         ▼
-Pont Python (ksp-bridge/dtkmod.py)  →  POST /funds|/science|/reputation
+Serveur Node (server/mod.js)  →  vérifie l'accord, puis POST /funds|/science|/reputation
         ▼
 Mod natif (DTKEnterprise.dll dans KSP)  →  écrit RÉELLEMENT dans la partie
 ```
+
+`play.bat` compile et copie le mod tout seul (KSP fermé, SDK .NET installé, `ksp_root` renseigné
+dans `ksp-bridge/config.ini`). `ksp-bridge/dtkmod.py` reste un outil de test manuel.
+Tests du serveur : `npm --prefix server test`.
 
 Le mod **remplace à terme** le pont kRPC pour l'accès profond (il lit *et* écrit à la source).
 Le serveur Node, le site et la secrétaire restent inchangés.

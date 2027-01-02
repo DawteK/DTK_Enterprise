@@ -1,12 +1,13 @@
 """
-Pilotage MechJeb à distance via le mod kRPC.MechJeb (KRPC.MechJeb.dll dans GameData/kRPC).
+Pilotage MechJeb à distance, par le service MechJeb livré avec kRPC (0.8 et plus).
 L'ingénieur fait le gros du travail — ascension, manœuvres, atterrissage — MAIS rien ne
 s'exécute sans validation du directeur (toi). Le flux est toujours :
   proposer  ->  tu valides  ->  exécution  ->  compte-rendu.
 
 Ce module ne fait qu'exécuter une action déjà validée, et lire l'état pour le rapport.
-Il échoue proprement si kRPC ou kRPC.MechJeb n'est pas là (aucune action lancée).
+Il échoue proprement si kRPC ou MechJeb n'est pas là (aucune action lancée).
 """
+import reglages
 
 def _connect(address="127.0.0.1"):
     import krpc
@@ -22,10 +23,10 @@ def available(address="127.0.0.1"):
     except Exception as e:
         return (False, "serveur kRPC injoignable dans KSP (" + str(e)[:80] + ")")
     try:
-        _ = conn.mech_jeb
-        ok = True; reason = "ok"
+        ok = bool(conn.mech_jeb.available)
+        reason = "ok" if ok else "MechJeb n'est pas installé dans KSP"
     except Exception:
-        ok = False; reason = "mod kRPC.MechJeb absent (copie KRPC.MechJeb.dll dans GameData/kRPC) ou MechJeb pas installé"
+        ok = False; reason = "le mod kRPC installé dans KSP ne sait pas parler à MechJeb"
     try: conn.close()
     except Exception: pass
     return (ok, reason)
@@ -50,12 +51,29 @@ def status(address="127.0.0.1"):
         out["note"] = "aucun vaisseau actif"
     try:
         mj = conn.mech_jeb
-        out["ascent_active"] = bool(mj.ascent_autopilot.enabled)
+        out["ascent_active"] = bool(mj.ascent_guidance.enabled)
     except Exception:
         pass
     try: conn.close()
     except Exception: pass
     return out
+
+
+def prepare(req, address="127.0.0.1", **ctx):
+    """Calcule les réglages d'une action sans rien écrire. Rend toujours {ok, text, ...}."""
+    ok, reason = available(address)
+    if not ok:
+        return {"ok": False, "text": reason[:1].upper() + reason[1:] + "."}
+    conn = None
+    try:
+        conn = _connect(address)
+        return reglages.prepare(conn, req, **ctx)
+    except Exception as e:
+        return {"ok": False, "text": "Le jeu n'a pas répondu à la lecture du vaisseau (" + str(e)[:100] + "). Aucun réglage à donner de mémoire."}
+    finally:
+        if conn:
+            try: conn.close()
+            except Exception: pass
 
 
 def do_action(action, params=None, address="127.0.0.1"):
@@ -72,38 +90,34 @@ def do_action(action, params=None, address="127.0.0.1"):
         mj = conn.mech_jeb
         sc = conn.space_center
         v = sc.active_vessel
-        if action == "ascent":
-            alt = float(params.get("altitude_m", 100000))
-            inc = float(params.get("inclination", 0))
-            ap = mj.ascent_autopilot
-            try: ap.desired_orbit_altitude = alt
-            except Exception: pass
-            try: ap.desired_inclination = inc
-            except Exception: pass
-            try: ap.autostage = True
-            except Exception: pass
-            ap.enabled = True
-            try: v.control.activate_next_stage()  # allumage
-            except Exception: pass
-            msg = f"Ascension MechJeb lancée vers {round(alt/1000)} km, inclinaison {inc}°."
+        if not mj.ready:
+            raise RuntimeError("MechJeb ne pilote pas ce vaisseau")
+        done = ""
+        if action != "abort":
+            # Un réglage refusé arrête tout : on ne part pas vers autre chose que ce qui a été validé.
+            done = f"{reglages.apply(conn, params)} réglages appliqués et relus dans MechJeb. "
+        if action == "regler":
+            msg = done + "Rien n'est lancé."
+        elif action == "ascent":
+            mj.ascent_guidance.enabled = True
+            if reglages.situation(v) == "pre_launch":
+                v.control.activate_next_stage()  # allumage
+            msg = done + f"Ascension lancée vers {round(params['settings']['altitude'] / 1000)} km."
         elif action == "exec_node":
-            mj.node_executor.execute_all_nodes()
-            msg = "Exécution des manœuvres planifiées lancée."
+            mj.maneuver_planner.execute_all_nodes()
+            msg = done + "Exécution des manœuvres planifiées lancée."
         elif action == "land":
-            la = mj.landing_autopilot
-            la.enabled = True
-            try: la.land_untargeted()
-            except Exception:
-                try: la.land_at_position_target()
-                except Exception: pass
-            msg = "Descente et atterrissage automatiques enclenchés."
+            mj.landing_guidance.land_somewhere()
+            msg = done + "Descente et atterrissage automatiques enclenchés."
         elif action == "abort":
-            try: mj.ascent_autopilot.enabled = False
-            except Exception: pass
-            try: mj.node_executor.enabled = False
-            except Exception: pass
-            try: mj.landing_autopilot.enabled = False
-            except Exception: pass
+            failed = []
+            for stop in (lambda: setattr(mj.ascent_guidance, "enabled", False),
+                         lambda: mj.maneuver_planner.abort_node_execution(),
+                         lambda: mj.landing_guidance.abort_autoland()):
+                try: stop()
+                except Exception as e: failed.append(str(e)[:60])
+            if failed:
+                raise RuntimeError("tout n'a pas pu être coupé, reprends la main dans KSP (" + failed[0] + ")")
             msg = "Pilotage automatique coupé. Contrôle rendu au directeur."
         else:
             msg = None
@@ -116,11 +130,12 @@ def do_action(action, params=None, address="127.0.0.1"):
     except Exception as e:
         try: conn.close()
         except Exception: pass
-        return (False, "échec de l'action : " + str(e)[:100])
+        return (False, "échec de l'action : " + str(e)[:250])
 
 
 # Actions reconnues + libellé lisible (pour les propositions et le garde-fou).
 ACTIONS = {
+    "regler": "Régler MechJeb sans rien lancer",
     "ascent": "Mise en orbite (ascension guidée)",
     "exec_node": "Exécuter les manœuvres planifiées",
     "land": "Atterrissage automatique",

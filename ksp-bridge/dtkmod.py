@@ -44,10 +44,28 @@ def connected():
     return ping() is not None
 
 
-def state():
+def state(timeout=3):
     """État réel du jeu (lecture), ou None si le mod ne répond pas."""
     try:
-        return _call("/state", None, 3)
+        return _call("/state", None, timeout)
+    except Exception:
+        return None
+
+
+def vessel(timeout=4):
+    """La fusée ouverte dans le hangar ou en vol, avec les chiffres de KSP. None si rien d'ouvert ou mod trop ancien."""
+    try:
+        v = _call("/vessel", None, timeout)
+        return v if v.get("ok") else None
+    except Exception:
+        return None
+
+
+def parts(timeout=3):
+    """{folder, parts} : les pièces utilisables en ce moment, d'après le jeu. None s'il ne répond pas ou mod trop ancien."""
+    try:
+        v = _call("/parts", None, timeout)
+        return v if v.get("ok") and v.get("parts") else None
     except Exception:
         return None
 

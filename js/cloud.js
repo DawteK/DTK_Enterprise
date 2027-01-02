@@ -26,14 +26,12 @@
 
   // Retrouve un gist de sauvegarde existant sur le compte (reprise multi-appareils)
   async function findGist() {
-    try {
       var r = await fetch(API + "/gists?per_page=100", { headers: hdr() });
-      if (!r.ok) return "";
+      if (!r.ok) throw new Error("GitHub " + r.status); // ne pas confondre « rien » et « illisible »
       var list = await r.json();
       for (var i = 0; i < list.length; i++) {
         if (list[i] && list[i].files && list[i].files[FNAME]) return list[i].id;
       }
-    } catch (e) {}
     return "";
   }
 
@@ -79,12 +77,14 @@
     try {
       var id = gistId();
       if (!id) { id = await findGist(); if (id) set(LS_GIST, id); }
-      if (!id) return { error: "Aucune sauvegarde trouvée sur ce compte." };
-      var r = await fetch(API + "/gists/" + id, { headers: hdr() });
+      if (!id) return { none: true, error: "Aucune sauvegarde trouvée sur ce compte." };
+      var r = await fetch(API + "/gists/" + id, { headers: hdr(), cache: "no-store" });
+      if (r.status === 404) { set(LS_GIST, null); return { none: true, error: "Sauvegarde supprimée sur GitHub." }; }
+      if (r.status === 401) return { error: "GitHub ne te reconnaît plus. Déconnecte-toi, puis reconnecte-toi." };
       if (!r.ok) return { error: "Chargement échoué (" + r.status + ")." };
       var j = await r.json();
       var f = j && j.files && j.files[FNAME];
-      if (!f || !f.content) return { error: "Sauvegarde vide." };
+      if (!f || !f.content) return { none: true, error: "Sauvegarde vide." };
       return { ok: true, data: JSON.parse(f.content) };
     } catch (e) { return { error: "Chargement impossible (réseau)." }; }
   }

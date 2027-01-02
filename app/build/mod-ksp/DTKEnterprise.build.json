@@ -1,0 +1,9 @@
+﻿{
+    "schema":  1,
+    "assembly":  "DTKEnterprise",
+    "version":  "0.6.0",
+    "dllSha256":  "15a3280d8aa6c5c6698e1a9d9af67a77fb4ba7d13c8030902072e2eb61f6a631",
+    "inputSha256":  "6f9f58979606b742c3ebe39e3de4f17cfea5ae3bc86ff5af20ba7ce6a424b73c",
+    "targetFramework":  "net472",
+    "builtAtUtc":  "2026-12-31T01:47:18.2752280Z"
+}

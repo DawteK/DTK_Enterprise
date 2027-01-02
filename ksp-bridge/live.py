@@ -4,22 +4,95 @@ poussée, et une estimation du delta-v vide restant (Tsiolkovski).
 Si kRPC n'est pas installé/lancé, read_live() renvoie None sans planter :
 le pont fonctionne alors avec le seul fichier .craft.
 
-Mod kRPC : à installer dans KSP (GameData/kRPC) et à démarrer dans le jeu
-(fenêtre kRPC -> Start server). Côté Python : pip install krpc.
+Mod kRPC : à installer dans KSP (GameData/kRPC). Son serveur démarre avec la partie (kRPC 0.9). Côté Python : pip install krpc.
 """
-import math
+import math, re, time
 
 _G0 = 9.80665  # gravité standard, pour Tsiolkovski (Δv = Isp · g0 · ln(m_pleine / m_sèche))
 
+import commnet
 
-def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
+
+def connect(krpc, address, rpc_port, stream_port):
+    """kRPC 0.9 n'a plus qu'un seul port ; les versions d'avant en ont deux."""
+    try:
+        return krpc.connect(name="DTK Bridge", address=address, port=rpc_port)
+    except TypeError:
+        return krpc.connect(name="DTK Bridge", address=address, rpc_port=rpc_port, stream_port=stream_port)
+
+
+def _plain(s):
+    """Les textes de KSP contiennent des balises de couleur."""
+    return re.sub(r"\s+", " ", re.sub(r"<[^>]+>", "", s or "")).strip()
+
+
+_last_contracts = 0.0    # temps du jeu à la dernière lecture : ce qui a fini depuis est nouveau
+
+def read_contracts(sc, watch=()):
+    """Les contrats que le jeu propose ou suit en ce moment, d'origine ou d'un mod. watch : titres suivis
+    à la lecture précédente ; ceux qui ne sont plus acceptés sont cherchés parmi les contrats finis."""
+    global _last_contracts
+    m, ut = sc.contract_manager, float(sc.ut)
+    def read(c, steps):
+        out = {"title": _plain(c.title), "main": c.type.endswith("ExplorationContract"), "objective": _plain(c.synopsis),
+               "funds": round(float(c.funds_completion)), "rep": round(float(c.reputation_completion))}
+        if steps:
+            out["steps"] = [{"title": _plain(p.title), "done": bool(p.completed)} for p in c.parameters[:8] if p.title]
+        return out
+    # Les missions DTK proposées ne sont pas ici : Contract Configurator garde ses offres à part, dans la sauvegarde.
+    out = {"active": [read(c, True) for c in m.active_contracts[:12]], "offered": [read(c, False) for c in m.offered_contracts[:16]]}
+    if not out["active"] and not out["offered"]:
+        return None      # menu principal, ou partie sans contrats
+    gone, out["ended"] = set(watch) - {c["title"] for c in out["active"]}, []
+    for ok, done in ((True, m.completed_contracts), (False, m.failed_contracts)) if gone else ():
+        for c in list(reversed(done))[:12]:
+            t = _plain(c.title)
+            if t in gone and float(c.date_finished) >= _last_contracts:
+                gone.discard(t); out["ended"].append({"title": t, "ok": ok})
+    _last_contracts = ut
+    return out
+
+
+_net = {"at": 0.0, "val": None}      # chaque engin coûte une dizaine de questions au jeu : relu toutes les 30 secondes
+
+def read_network(sc):
+    """Qui est relié au sol, et par quel chemin, d'après le jeu ; où sont les satellites de la planète de départ (commnet.py)."""
+    if _net["val"] and time.time() - _net["at"] < 30: return _net["val"]
+    out, world = [], None
+    for v in sc.vessels:
+        kind = str(v.type).split(".")[-1]
+        if commnet.junk(kind): continue
+        o, situation = v.orbit, str(v.situation).split(".")[-1]
+        body = o.body
+        c = {"name": v.name, "type": kind, "situation": situation, "body": body.name, "home": body.name in commnet.HOME}
+        try:
+            path = v.comms.control_path
+            nodes = [n for link in path for n in (link.start, link.end)]
+            c["link"] = any(n.is_home for n in nodes)
+            c["via"] = [n for n in dict.fromkeys(n.vessel.name for n in nodes if n.is_vessel) if n != c["name"]]
+        except Exception: pass                 # réseau coupé dans la difficulté, ou remplacé par un mod : liaison inconnue
+        if c["home"] and situation == "orbiting":
+            world = world or (float(body.equatorial_radius), float(body.gravitational_parameter), float(body.rotational_period))
+            x, y, z = v.position(body.reference_frame)      # axes de kRPC : x vers 0° de longitude, y vers le nord, z vers 90° est
+            r = math.sqrt(x * x + y * y + z * z)
+            c.update(r=r, lat=math.degrees(math.asin(y / r)), lon=math.degrees(math.atan2(z, x)), sma=float(o.semi_major_axis), ecc=float(o.eccentricity),
+                     inc=math.degrees(o.inclination), lpe=math.degrees(o.argument_of_periapsis), mean=math.degrees(o.mean_anomaly))
+        out.append(c)
+        if len(out) >= 40: break
+    _net.update(at=time.time(), val={"craft": out, "world": world})
+    return _net["val"]
+
+
+def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001, watch=None):
     try:
         import krpc
     except ImportError:
         return {"available": False, "reason": "module python 'krpc' non installé (pip install krpc)"}
     try:
-        conn = krpc.connect(name="DTK Bridge", address=address, rpc_port=rpc_port, stream_port=stream_port)
+        conn = connect(krpc, address, rpc_port, stream_port)
     except Exception as e:
+        if "protocol version" in str(e) or "did not answer the connection request" in str(e):
+            return {"available": False, "reason": "le mod kRPC de KSP répond mal : DTK attend la version " + getattr(krpc, "__version__", "?")[:3] + ", mets-le à jour avec CKAN"}
         return {"available": False, "reason": "serveur kRPC injoignable dans KSP (" + str(e)[:80] + ")"}
 
     out = {"available": True}
@@ -35,6 +108,11 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
     for attr in ("funds", "science", "reputation"):
         try: out[attr] = round(float(getattr(sc, attr)), 1)
         except Exception: pass
+    if watch is not None:
+        try: out["contracts"] = read_contracts(sc, watch)
+        except Exception as e: out["contracts_note"] = str(e)[:100]
+        try: out["network"] = read_network(sc)
+        except Exception as e: out["network_note"] = str(e)[:100]
     try:
         v = sc.active_vessel
     except Exception:
@@ -99,39 +177,6 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001):
     return out
 
 
-_SIT_CHANGE = {
-    "orbiting": "a atteint l'orbite", "sub_orbital": "est en vol suborbital",
-    "landed": "s'est posé", "splashed": "a amerri", "flying": "est en vol",
-    "escaping": "file vers une autre sphère d'influence", "docked": "s'est amarré",
-    "pre_launch": "est sur le pas de tir",
-}
-
-def flight_events(prev, curr):
-    """Compare deux relevés de la carte et renvoie les moments clés, en français
-    (décollage, mise en orbite, changement de sphère d'influence, atterrissage, perte).
-    Fonction pure, pour que le directeur de vol réagisse en temps réel."""
-    pm = {v["name"]: v for v in (prev or [])}
-    cm = {v["name"]: v for v in (curr or [])}
-    ev = []
-    for name, c in cm.items():
-        sit = (c.get("situation") or "").lower()
-        body = c.get("body")
-        p = pm.get(name)
-        if not p:
-            if sit in ("pre_launch", "flying"):
-                ev.append(f"Décollage : {name} s'élance.")
-            continue
-        if (p.get("situation") or "").lower() != sit and sit in _SIT_CHANGE:
-            around = f" autour de {body}" if body and body not in ("Kerbin", "Earth") else ""
-            ev.append(f"{name} {_SIT_CHANGE[sit]}{around}.")
-        if body and p.get("body") and p.get("body") != body:
-            ev.append(f"{name} entre dans la sphère d'influence de {body}.")
-    for name, p in pm.items():
-        if name not in cm:
-            ev.append(f"{name} a disparu de la carte (récupéré, ou perdu).")
-    return ev
-
-
 def map_summary_fr(live):
     """Résumé « carte » : répartition des vaisseaux par astre."""
     allv = (live or {}).get("vessels_all") or []
@@ -150,7 +195,7 @@ def summary_fr(live):
         return ""
     if "vessel" not in live:
         bits = ["Au centre spatial (aucun vaisseau en vol)."]
-        if "funds" in live: bits.append(f"Fonds : {live['funds']:.0f}.")
+        if "funds" in live: bits.append(f"Caisse : {live['funds']:.0f} $.")
         wr = live.get("warp_rate")
         if wr and wr > 1.5: bits.append(f"Temps accéléré ×{wr:g}.")
         return " ".join(bits)

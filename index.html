@@ -3,68 +3,242 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>DTK Enterprise — carrière spatiale KSP</title>
-<meta name="claude:search" content="Interface d'entreprise reliée en direct à une vraie partie Kerbal Space Program (KSP). Affiche les données réelles du jeu — fonds, science, réputation, flotte de vaisseaux et satellites — pilote des quêtes DTK calées sur l'état réel des contrats KSP, et offre une secrétaire IA vocale qui accompagne le directeur. Pas d'économie fictive : tout vient de la vraie partie. Thème sombre, français.">
-
+<title>DTK Enterprise — centre de contrôle KSP</title>
+<meta name="claude:search" content="DTK Enterprise : centre de contrôle et assistant de gestion relié à la carrière Kerbal Space Program active. Données réelles de KSP, missions, véhicules, personnel, rapports, finances et conversations avec les employés.">
 <link rel="stylesheet" href="css/dtk.css">
+<link rel="stylesheet" href="css/bureau.css">
+<link rel="stylesheet" href="css/console.css">
 </head>
 <body>
-<div id="stars"></div>
-<div class="wrap" id="app">
+<div class="wrap app-shell" id="app" data-view="bureau">
+  <!-- Le moteur de scène historique reste chargé pour préserver ses données et ses interactions de compatibilité.
+       La nouvelle interface de travail n'utilise plus cette scène décorative comme navigation. -->
+  <div class="scene" id="scene" aria-hidden="true"></div>
 
-<div class="topbar">
-  <div class="logo" id="logo" title="DTK">DTK</div>
-  <div style="flex:1">
-    <h1 id="coName">DTK Enterprise</h1>
-    <div class="sub muted" id="coSub">Direction générale — Esteban</div>
-    <div class="phasePill" id="phasePill">Programme spatial</div>
+  <aside class="sidebar" id="sidebar" aria-label="Navigation principale">
+    <div class="brand-lockup">
+      <button class="logo" id="logo" title="DTK Enterprise">DTK</button>
+      <div class="topId">
+        <h1 id="coName">DTK Enterprise</h1>
+        <div class="sub muted" id="coSub"></div>
+      </div>
+    </div>
+
+    <div class="side-kicker">Espace de travail</div>
+    <nav class="nav" id="nav" aria-label="Modules de l'entreprise">
+      <button data-view="bureau" aria-current="page">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg></span>
+        <span class="nav-copy"><b>Tableau de bord</b><small>Vue générale</small></span>
+      </button>
+      <button data-view="mission">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3"/><path d="M12 2v3M22 12h-3"/></svg></span>
+        <span class="nav-copy"><b>Missions</b><small>Contrats et vols</small></span>
+      </button>
+      <button data-view="fusees">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M12 3c3.8 3.4 5.1 7.2 4.2 12.1L12 19l-4.2-3.9C6.9 10.2 8.2 6.4 12 3Z"/><path d="m8 13-3 2 1 4 4-2M16 13l3 2-1 4-4-2M10 21l2-2 2 2"/></svg></span>
+        <span class="nav-copy"><b>Véhicules</b><small>Plans et flotte</small></span>
+      </button>
+      <button data-view="equipage">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3"/><path d="M3.5 20c.4-3.2 2.2-5 5.5-5s5.1 1.8 5.5 5M16 5.5a3 3 0 0 1 0 5.8M17 15c2.3.2 3.5 1.8 3.8 4"/></svg></span>
+        <span class="nav-copy"><b>Personnel</b><small>Agents et Kerbals</small></span>
+      </button>
+      <button data-view="reseau">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><circle cx="5" cy="12" r="2"/><circle cx="19" cy="5" r="2"/><circle cx="19" cy="19" r="2"/><path d="m7 11 10-5M7 13l10 5"/></svg></span>
+        <span class="nav-copy"><b>Données & réseau</b><small>Relevés et liaisons</small></span>
+      </button>
+      <button data-view="finances">
+        <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 19V5M4 19h17M8 15l4-4 3 2 5-7"/></svg></span>
+        <span class="nav-copy"><b>Finances</b><small>Ressources de carrière</small></span>
+      </button>
+    </nav>
+
+    <div class="sidebar-divider"></div>
+    <button class="side-report" id="t-rapport" data-rap="open">
+      <span class="nav-ico" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M6 3h8l4 4v14H6z"/><path d="M14 3v5h4M9 13h6M9 17h6"/></svg></span>
+      <span class="nav-copy"><b>Rapports</b><small>Analyses et comptes rendus</small></span>
+    </button>
+
+    <div class="sidebar-bottom">
+      <div class="sidebar-sync" role="status">
+        <span class="status-dot" aria-hidden="true"></span>
+        <span id="sidebarKspText">Connexion KSP en attente</span>
+      </div>
+      <div class="menu">
+        <button class="rpbtn" id="menuBtn" aria-expanded="false" aria-controls="tools" aria-label="Ouvrir les paramètres et les outils">
+          <span>Paramètres et outils</span><span aria-hidden="true">···</span>
+        </button>
+        <div class="tools" id="tools" role="group" aria-label="Actions et préférences">
+          <section class="toolGroup" aria-label="Espace de travail">
+            <h2 class="toolGroupTitle">Espace de travail</h2>
+            <button class="tool" id="t-staff">Gestion du personnel</button>
+            <button class="tool" id="t-rp">Parler à un employé</button>
+            <button class="tool" id="t-carnet">Carnet de Noémie</button>
+            <button class="tool" id="t-firm">Parts et décisions</button>
+            <button class="tool" id="t-life">Vie de l'entreprise</button>
+          </section>
+          <section class="toolGroup" aria-label="Préférences">
+            <h2 class="toolGroupTitle">Préférences</h2>
+            <button class="tool" id="t-voix">Voix : coupée</button>
+            <button class="tool" id="t-recit">Mise en scène : racontée</button>
+            <button class="tool" id="t-couper">L'interrompre : oui</button>
+            <button class="tool" id="t-son">Bruitages : activés</button>
+            <button class="tool" id="settings">Réglages</button>
+          </section>
+          <section class="toolGroup" aria-label="Partie et sauvegardes">
+            <h2 class="toolGroupTitle">Partie et sauvegardes</h2>
+            <button class="tool" id="savemenu">Sauvegarde</button>
+            <button class="tool" id="switch">Changer de partie</button>
+          </section>
+          <section class="toolGroup" aria-label="Aide et suivi">
+            <h2 class="toolGroupTitle">Aide et suivi</h2>
+            <button class="tool" id="t-aide">Aide</button>
+            <button class="tool" id="t-maj" hidden>Rechercher une mise à jour</button>
+          </section>
+        </div>
+      </div>
+    </div>
+  </aside>
+
+  <div class="grid-resize" data-resize="sidebar" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Redimensionner la navigation" aria-valuemin="190" aria-valuemax="340" aria-valuenow="248"></div>
+
+  <div class="workspace" id="workspace">
+    <header class="topbar">
+      <div class="page-context">
+        <div class="eyebrow">DTK ENTERPRISE / <span id="viewBreadcrumb">TABLEAU DE BORD</span></div>
+        <h1 id="viewHeading">Tableau de bord</h1>
+        <p id="viewDescription">Vue d'ensemble de la carrière et de l'entreprise</p>
+      </div>
+      <div class="topbar-right">
+        <div class="system-chip" id="kspStatusPill" data-state="offline" role="status">
+          <span class="status-dot" aria-hidden="true"></span>
+          <span class="system-copy"><b id="kspStatusText">KSP non connecté</b><small id="shellCareer">Aucune carrière active</small></span>
+        </div>
+        <div class="resource-strip" aria-label="Ressources de la carrière active">
+          <div class="resource-chip"><span>Fonds</span><b id="shellFunds">—</b></div>
+          <div class="resource-chip"><span>Science</span><b id="shellScience">—</b></div>
+          <div class="resource-chip"><span>Réputation</span><b id="shellReputation">—</b></div>
+        </div>
+        <button id="inspectorToggle" aria-controls="inspector" aria-expanded="false" title="Afficher ou masquer le panneau Noémie">Noémie</button>
+        <div class="layout-control">
+          <button id="layoutToggle" aria-expanded="false" aria-controls="layoutMenu">Disposition</button>
+          <div class="layout-menu" id="layoutMenu" hidden>
+            <div class="menu-caption">Espaces de travail</div>
+            <button data-layout="direction" aria-pressed="true">Direction — vue équilibrée</button>
+            <button data-layout="mission" aria-pressed="false">Mission — espace central élargi</button>
+            <button data-layout="analysis" aria-pressed="false">Analyse — panneau détaillé</button>
+            <button data-layout="focus" aria-pressed="false">Concentration — sans panneau latéral</button>
+            <div class="layout-separator"></div>
+            <div class="menu-caption">Panneaux</div>
+            <button data-toggle-panel="sidebar" aria-pressed="true">Masquer navigation</button>
+            <button data-toggle-panel="inspector" aria-pressed="true">Masquer panneau assistant</button>
+            <button id="layoutReset">Restaurer la disposition</button>
+          </div>
+        </div>
+      </div>
+    </header>
+
+    <div class="linkWarn" id="kspLink" role="status" hidden></div>
+
+    <main class="stage">
+<!-- Vue d'ensemble : mission, fonds, équipage, lus dans KSP -->
+<section class="homeView" id="v-bureau" aria-label="Vue d'ensemble">
+  <div class="dtkSetup" id="dtkSetup" hidden></div>
+  <section class="mission" id="mission"></section>
+  <section class="kspLive" id="kspLive" hidden></section>
+  <button class="crewStrip" id="crewStrip" hidden></button>
+</section>
+
+<section class="pan" id="v-mission" aria-label="Mission" hidden>
+  <div id="missionHead"></div>
+  <div class="tabs" role="group" aria-label="Rubriques de la mission"><button data-tab="plan" aria-pressed="true">Plan de vol</button><button data-tab="autres" aria-pressed="false">Autres contrats</button><button data-tab="vols" aria-pressed="false">Vols</button><button data-tab="journal" aria-pressed="false">Journal de bord</button></div>
+  <div data-pane="plan" id="missionPlan"></div>
+  <div data-pane="autres" hidden><section class="questBox" id="questBox" hidden></section><p class="note big">Aucun autre contrat pour l'instant.</p></div>
+  <div data-pane="vols" id="flights" hidden></div>
+  <div data-pane="journal" hidden><div class="log" id="log"></div></div>
+</section>
+<section class="pan" id="v-fusees" aria-label="Fusées" hidden>
+  <div id="shopHead"></div>
+  <div class="tabs" id="shopTabs" role="group" aria-label="Rubriques des fusées"><button data-tab="atelier" aria-pressed="true">Atelier</button><button data-tab="etude" aria-pressed="false">Simulation</button><button data-tab="plans" aria-pressed="false">Plans</button><button data-tab="hangar" aria-pressed="false">Hangar</button><button data-tab="flotte" aria-pressed="false">Flotte</button></div>
+  <div data-pane="atelier" id="workshop"></div>
+  <div data-pane="etude" id="study" hidden></div>
+  <div data-pane="plans" id="plans" hidden></div>
+  <div data-pane="hangar" hidden><section class="fleetBox" id="kspHangar" hidden></section></div>
+  <div data-pane="flotte" hidden><section class="fleetBox" id="kspFleet" hidden></section></div>
+</section>
+<section class="pan" id="v-reseau" aria-label="Réseau" hidden>
+  <div id="netHead"></div>
+  <div class="tabs" id="netTabs" role="group" aria-label="Rubriques du réseau"><button data-tab="carte" aria-pressed="true">Carte</button><button data-tab="telecom" aria-pressed="false">DTK Télécom</button></div>
+  <div data-pane="carte" id="netMap"></div>
+  <div data-pane="telecom" id="netTowns" hidden></div>
+</section>
+<section class="pan" id="v-finances" aria-label="Finances" hidden><div id="money"></div></section>
+<section class="pan" id="v-equipage" aria-label="Équipage" hidden>
+  <div id="people"></div>
+  <section class="fleetBox" id="kspCrew" hidden></section>
+</section>
+</main>
   </div>
+
+  <div class="grid-resize" data-resize="inspector" role="separator" tabindex="0" aria-orientation="vertical" aria-label="Redimensionner le panneau Noémie" aria-valuemin="260" aria-valuemax="480" aria-valuenow="326"></div>
+
+  <button class="inspector-backdrop" id="inspectorBackdrop" type="button" aria-label="Fermer le panneau Noémie"></button>
+
+  <aside class="inspector" id="inspector" aria-label="Noémie et activité de l’entreprise">
+    <div class="inspector-heading">
+      <div><div class="eyebrow">Direction générale</div><h2>Votre bras droit</h2></div>
+    </div>
+
+    <section class="assistant-card" aria-label="Noémie, bras droit">
+      <div class="assistant-profile">
+        <div class="assistant-portrait" id="assistantPortrait" aria-label="Portrait de Noémie"></div>
+        <div class="assistant-meta">
+          <div class="eyebrow">Bras droit · Coordination générale</div>
+          <h3 id="assistantName">Noémie</h3>
+          <p>Interlocutrice principale de la direction</p>
+        </div>
+      </div>
+      <div class="assistant-presence"><span class="status-dot live" aria-hidden="true"></span><span id="assistantPresence">Disponible dans DTK</span></div>
+      <div class="talk">
+<!-- Action proposée dans KSP : rien ne part sans validation -->
+<section class="kspAction" id="flyAction" aria-live="polite" hidden></section>
+<section class="kspAction" id="teamAction" aria-live="polite" hidden></section>
+<section class="kspAction" id="firmAction" aria-live="polite" hidden></section>
+<section class="kspAction" id="kspAction" aria-live="polite" hidden></section>
+<!-- Conversation : la secrétaire, un collègue ou une réunion -->
+<section class="secBox" id="secBox" aria-label="Conversation"></section>
+</div>
+    </section>
+
+    <section class="activity-card" aria-label="Activité récente">
+      <div class="activity-card-head"><h3>Activité récente</h3><span>Événements enregistrés</span></div>
+      <div id="shellActivity"><div class="activity-empty">Aucun événement récent enregistré pour cette carrière.</div></div>
+    </section>
+
+    <div class="inspector-footer">Les données affichées proviennent de la carrière active ou des journaux DTK. Une information absente n'est pas remplacée par une valeur fictive.</div>
+  </aside>
+
+
+  <div class="modal" id="modal"><div class="card" id="card"></div></div>
+  <div id="toasts"></div>
+  <canvas id="confetti"></canvas>
 </div>
 
-<div class="tools">
-  <button class="tool" id="t-staff">Personnel</button>
-  <button class="tool" id="t-rp">Équipe</button>
-  <button class="tool" id="t-aide">Aide</button>
-  <button class="tool" id="t-voix">Voix : off</button>
-  <button class="tool" id="t-son">Son : on</button>
-</div>
-
-<div class="ticker"><span class="live">EN DIRECT</span><span class="txt" id="ticker">DTK Enterprise — relie ta partie KSP pour piloter l'entreprise en direct.</span></div>
-
-<div class="dtkSetup" id="dtkSetup" hidden></div>
-
-<!-- Secrétaire : interface vocale, à égalité avec le tableau de bord -->
-<section class="secBox" id="secBox"></section>
-
-<!-- Tableau de bord RÉEL (alimenté par KSP via le pont) -->
-<section class="kspLive" id="kspLive" hidden></section>
-
-<!-- Quêtes DTK : pilotées par l'état réel des contrats KSP -->
-<section class="questBox" id="questBox"></section>
-
-<div class="board">
-  <h3>Journal de bord</h3>
-  <div class="log" id="log"></div>
-</div>
-
-<div class="footer">
-  <span class="faint" style="font-size:11px;flex:1">Sauvegarde auto · tout vient de ta vraie partie KSP</span>
-  <button class="ghost" id="savemenu">Sauvegarde</button>
-  <button class="ghost" id="reset">Nouvelle partie</button>
-</div>
-
-<div class="modal" id="modal"><div class="card" id="card"></div></div>
-
-<div id="toasts"></div>
-<canvas id="confetti"></canvas>
-
-</div>
-
+<script src="js/art.js"></script>
+<script src="js/bureau.js"></script>
+<script src="js/rocket-inspector.js"></script>
 <script src="js/tts.js"></script>
+<script src="js/micro.js"></script>
 <script src="js/cloud.js"></script>
+<script src="js/games.js"></script>
 <script src="js/onboarding.js"></script>
+<script src="js/rapport.js"></script>
+<script src="js/maj.js"></script>
+<script src="js/home.js"></script>
+<script src="js/loading.js"></script>
 <script src="js/setup.js"></script>
 <script src="js/ksp.js"></script>
 <script src="js/dtk.js"></script>
+<script src="js/mod.js"></script>
+<script src="js/console.js"></script>
 </body>
 </html>

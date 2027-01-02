@@ -44,14 +44,26 @@
       <HintPath>$(KSPManaged)\UnityEngine.CoreModule.dll</HintPath>
       <Private>false</Private>
     </Reference>
+    <Reference Include="UnityEngine.UI">
+      <HintPath>$(KSPManaged)\UnityEngine.UI.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
     <!-- System.Net (HttpListener) et System.Text.RegularExpressions viennent du framework net472. -->
   </ItemGroup>
 
-  <!-- Après compilation, copie la DLL dans GameData/DTKEnterprise pour l'install. -->
+  <!-- Après compilation, synchronise la DLL source ET celle embarquée dans l'application.
+       Sans cette seconde copie, DTK peut installer une ancienne DLL alors que le mod source compile. -->
+  <PropertyGroup>
+    <PackagedModDirectory Condition="'$(PackagedModDirectory)'==''">$(MSBuildProjectDirectory)\..\app\build\mod-ksp</PackagedModDirectory>
+  </PropertyGroup>
   <Target Name="CopyToGameData" AfterTargets="Build">
     <MakeDir Directories="$(MSBuildProjectDirectory)\GameData\DTKEnterprise" />
     <Copy SourceFiles="$(OutputPath)DTKEnterprise.dll"
           DestinationFolder="$(MSBuildProjectDirectory)\GameData\DTKEnterprise" />
+    <MakeDir Directories="$(PackagedModDirectory)" />
+    <Copy SourceFiles="$(OutputPath)DTKEnterprise.dll"
+          DestinationFolder="$(PackagedModDirectory)" />
+    <Message Importance="high" Text="DTKEnterprise.dll synchronisée vers GameData et $(PackagedModDirectory)." />
   </Target>
 
 </Project>

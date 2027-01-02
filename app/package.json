@@ -1,0 +1,27 @@
+{
+  "name": "dtk-enterprise",
+  "productName": "DTK Enterprise",
+  "version": "0.10.1",
+  "private": true,
+  "description": "Ton équipe IA pour Kerbal Space Program",
+  "author": "DawteK",
+  "homepage": "https://github.com/DawteK/DTK_Enterprise",
+  "license": "SEE LICENSE IN ../LICENSE.md",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "python": "node build/python.js",
+    "dist": "electron-builder --win nsis --x64 --publish never",
+    "store": "node build/store.js"
+  },
+  "dependencies": {
+    "dotenv": "^16.6.1",
+    "electron-updater": "6.8.11",
+    "express": "^4.22.3"
+  },
+  "devDependencies": {
+    "electron": "^45.8.2",
+    "electron-builder": "^26.18.0",
+    "playwright-core": "^1.66.1"
+  }
+}

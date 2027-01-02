@@ -13,7 +13,7 @@ soit concret, cohérent, et accessible à n'importe qui depuis GitHub.
 - **DTK Enterprise (l'appli web)** : une couche de gestion/RP posée **par-dessus**, qui **lit**
   KSP et l'affiche comme ton entreprise spatiale. Elle ne peut pas casser KSP.
 
-Le site **lit** KSP. Il ne modifie jamais ton économie (voir §4).
+Le site **lit** KSP. Il ne modifie ton économie qu'avec ton accord, via le mod natif (voir §4).
 
 ---
 
@@ -25,7 +25,7 @@ Chaque chiffre du HUD porte une étiquette qui dit d'où il vient. Rien n'est am
 |-------|------|----------|
 | **KSP** (vert) | **Réel**, lu depuis ta partie, **lecture seule** | Trésorerie (fonds √), science, réputation, vaisseaux, en orbite, satellites, employés (Kerbals) |
 | **calc** (bleu) | **Calculé** à partir du réel, avec une règle transparente | Revenus réseau (fonction des satellites réels en orbite) |
-| **RP** (ambre) | **Couche entreprise/jeu**, ne vient pas de KSP | Moral équipe, sécurité, concurrence, fortune personnelle, trame narrative |
+| **RP** (ambre) | **Couche entreprise/jeu**, ne vient pas de KSP | Moral équipe, sécurité, fortune personnelle, trame narrative |
 
 Règle d'or : **si une donnée existe dans KSP, on affiche la vraie.** Sinon, c'est du RP, et
 c'est badgé comme tel. Pas de chiffre inventé présenté comme réel.
@@ -38,7 +38,7 @@ c'est badgé comme tel. Pas de chiffre inventé présenté comme réel.
 KSP ──persistent.sfs──┐
      └──kRPC (direct)──┤
                        ▼
-          ksp-bridge/ (Python)   lit la sauvegarde + le temps réel, choisit les quêtes
+          ksp-bridge/ (Python)   lit la sauvegarde + le temps réel, suit les contrats
                        │          (auto-détecte ta partie active depuis ksp_root)
                        ▼
           server/ (Node)         garde l'état (/api/ksp), parle à l'IA (RP), TTS
@@ -49,6 +49,9 @@ KSP ──persistent.sfs──┐
 
 - **Lecture** : `ksp-bridge/save.py` (fonds, science, réputation, vaisseaux, crew, contrats),
   `live.py` (vol en direct via kRPC, tous les vaisseaux, carte), `craft.py` (fusée en cours).
+- **Le calcul des fusées** se fait à la demande : l'IA appelle `simuler_fusee` (`server/simulation.js`), le serveur
+  interroge le pont sur un port local tiré au démarrage, `etude.py` reconnaît les pièces et `simulateur.py` calcule
+  masse, delta-v, poussée et altitude. L'IA explique, elle ne calcule jamais.
 - **Le pont pousse l'état à chaque tour** (~6 s) vers `server/ /api/ksp`, pour que le HUD reste
   « en direct » même quand rien ne bouge.
 - **Le serveur préserve la dernière flotte connue** quand une notification arrive à vide.
@@ -59,11 +62,11 @@ KSP ──persistent.sfs──┐
 
 ## 4. Ce qui est lecture seule vs pilotable
 
-kRPC expose les fonds, la science et la réputation en **lecture seule** : le site ne peut pas
-les modifier. C'est volontaire et sain — ta carrière reste réaliste, sans triche.
-
-- **Économie (fonds/science/réputation)** → **lecture seule**. Le site reflète, ne change pas.
-  Pour gagner des fonds, tu joues (contrats, missions) ; le site suit.
+- **Économie (fonds/science/réputation)** → **modifiable avec ton accord**, si le mod natif
+  (`mod/`) est installé. La secrétaire propose, une carte montre le total avant et après, et rien
+  ne s'applique sans « Valider » ou un oui à la voix. Le serveur vérifie lui-même cet accord,
+  plafonne le montant et n'applique une proposition qu'une seule fois (`server/mod.js`).
+  Sans le mod, ces données restent en lecture seule.
 - **Pilotage (lancer, étager, manœuvrer)** → **pilotable** depuis le site via kRPC (+ MechJeb,
   optionnel). C'est la seule chose que le site peut faire *dans* le jeu, et toujours avec ta
   validation (l'ingénieur propose, tu confirmes).
@@ -73,18 +76,18 @@ les modifier. C'est volontaire et sain — ta carrière reste réaliste, sans tr
 
 ---
 
-## 5. Le lien contrat → quête
+## 5. Les contrats
 
-Les quêtes DTK (55) sont générées en **contrats natifs KSP** via Contract Configurator
-(`ksp-bridge/contracts.py` → `GameData/DTKContracts/DTKEnterprise.cfg`). Quand un contrat DTK
-**réussit** dans KSP, le pont le détecte dans la sauvegarde et **valide la quête** côté
-entreprise (et débloque la suite) ; un échec est noté. Rien au hasard : tout vient de KSP.
+La carrière du jeu est la seule progression. DTK montre les contrats que le Centre de contrôle propose
+ou suit en ce moment, avec leurs étapes, lus en direct par kRPC (`ksp-bridge/live.py`). Il n'annonce
+jamais la suite. KSP fermé, il garde la dernière liste vue.
 
-Les **contrats du jeu de base sont neutralisés** (`DTK_NoStockContracts.cfg`, patch Module Manager)
-pour laisser la **priorité aux quêtes DTK** (alternative garantie : les décocher dans les réglages
-de Contract Configurator en jeu). Le **sélecteur reste cohérent** avec ta vraie situation : jamais
-une quête hors de portée (plus d'un palier au-dessus de ta progression), et priorité aux quêtes qui
-**rapportent des fonds quand tu es à court** — jamais te demander l'impossible.
+Les missions DTK sont **à côté et facultatives**, comme des demandes d'investisseurs et de clients : des contrats Contract Configurator
+(`ksp-bridge/contracts.py` → `GameData/DTKContracts/DTKEnterprise.cfg`), trois au plus à la fois,
+proposés selon ses vols, ses pièces et son pas de tir, sans avance ni pénalité. Aucun contrat d'origine n'est modifié.
+
+Le mod (`mod/`) cache au Centre de contrôle les missions DTK pas encore débloquées, et remplace
+« Kerbin » et « Mun » par « la Terre » et « la Lune » dans les textes du jeu avec Real Solar System.
 
 ---
 
@@ -95,15 +98,14 @@ une quête hors de portée (plus d'un palier au-dessus de ta progression), et pr
 
 1. **Récupérer le projet** : `git clone https://github.com/DawteK/DTK_Enterprise.git`
 2. **Mods KSP** (via CKAN) : **kRPC**, **MechJeb 2**, **Contract Configurator**.
-   *Ne pas installer KRPC MechJeb* (conflit CKAN connu avec kRPC ; le pilotage assisté reste
-   optionnel et s'installe à la main). Ou ouvrir `ksp-bridge/DTK-Enterprise.ckan` dans CKAN.
+   *Ne pas installer KRPC MechJeb* (ancien mod, en conflit avec kRPC 0.9, qui le contient déjà). Ou ouvrir `ksp-bridge/DTK-Enterprise.ckan` dans CKAN.
 3. **Clé API** : copier `server/.env.example` en `server/.env`, y coller sa propre clé
    Anthropic (chaque joueur la sienne). Optionnel : le HUD marche sans.
 4. **Dossier KSP** : dans `ksp-bridge/config.ini`, renseigner `ksp_root` (le dossier qui
    contient `GameData`). Le pont détecte seul la partie active.
 5. **Lancer** : `play.bat` (Windows) / `play.sh` — installe/vérifie les mods, copie les
    contrats DTK, démarre serveur + pont, ouvre le jeu sur http://localhost:8787.
-6. **Dans KSP** : charger sa partie, ouvrir la fenêtre **kRPC → Start server**.
+6. **Dans KSP** : charger sa partie. kRPC démarre tout seul.
 
 Le serveur n'écoute que la machine locale (127.0.0.1) : rien n'est exposé sur le réseau.
 

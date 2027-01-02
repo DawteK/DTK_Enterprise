@@ -1,0 +1,38 @@
+appId: ch.dawtek.dtkenterprise
+productName: DTK Enterprise
+copyright: © 2026 Esteban (DawteK)
+directories: { output: dist, buildResources: build }
+electronLanguages: [fr, en-US]
+asar: true
+# Liste blanche : aucun fichier du joueur (.env, parties, conversations) ne peut entrer dans l'application.
+files:
+  - main.js
+  - ancienne.js
+  - maj.js
+  - cles.js
+  - package.json
+  - build/icon.ico
+  - { from: .., to: ., filter: [index.html, "css/**/*", "js/**/*.js", LICENSE.md] }
+  - { from: ../server, to: server, filter: ["*.js", staff.json, .env.example] }
+extraResources:
+  - { from: build/ressources, to: . }
+win:
+  icon: build/icon.ico
+  target: [{ target: nsis, arch: [x64] }]
+nsis:
+  oneClick: true
+  perMachine: false
+  deleteAppDataOnUninstall: false
+  createDesktopShortcut: true
+  shortcutName: DTK Enterprise
+  artifactName: Installer-DTK-Enterprise.${ext}
+  language: "1036"
+releaseInfo: { releaseNotesFile: build/nouveautes.md }
+publish: { provider: github, owner: DawteK, repo: DTK_Enterprise }
+electronFuses:
+  runAsNode: false
+  enableNodeCliInspectArguments: false
+  enableNodeOptionsEnvironmentVariable: false
+  onlyLoadAppFromAsar: true
+  enableEmbeddedAsarIntegrityValidation: true
+  grantFileProtocolExtraPrivileges: false

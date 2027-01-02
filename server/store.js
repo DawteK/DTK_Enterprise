@@ -11,7 +11,7 @@
 const fs = require("fs");
 const path = require("path");
 
-const DIR = __dirname;
+const DIR = require("./paths").DATA;
 const DB_PATH = path.join(DIR, "dtk.db");
 const JSON_PATH = path.join(DIR, "rpmem.json");
 
@@ -70,6 +70,12 @@ function getMemory(company, character) {
   return (c[_k(company, character)] || {}).messages || [];
 }
 
+// Date du dernier échange avec ce personnage, 0 s'il n'y en a pas.
+function lastAt(company, character) {
+  if (mode === "sqlite") return (db.prepare("SELECT updated FROM rpmem WHERE company=? AND character=?").get(String(company || ""), String(character || "")) || {}).updated || 0;
+  return (_loadJson()[_k(company, character)] || {}).updated || 0;
+}
+
 function setMemory(company, character, messages) {
   const trimmed = (messages || []).slice(-80); // borne : on garde les 80 derniers tours
   const now = Date.now();
@@ -93,4 +99,26 @@ function clearMemory(company, character) {
   _saveJson();
 }
 
-module.exports = { init, getMemory, setMemory, clearMemory, backend: () => mode };
+// ---- Historique des chiffres KSP (fonds, science, réputation), par partie DTK ----
+// Un point seulement quand un chiffre change : la courbe reste légère et ne contient que du vrai.
+const HIST_PATH = path.join(DIR, "history.json");
+const HIST_MAX = 1500;
+let hist = null;
+function _hist() {
+  if (!hist) { try { hist = JSON.parse(fs.readFileSync(HIST_PATH, "utf8")); } catch (e) { hist = {}; } }
+  return hist;
+}
+function addPoint(game, save, now) {
+  const num = v => typeof v === "number" ? Math.round(v) : null;   // pas de fonds en mode Science : null, jamais 0
+  if (!game || !save || (num(save.funds) === null && num(save.science) === null)) return false;
+  const h = _hist(), l = h[game] || (h[game] = []), last = l[l.length - 1];
+  const p = [now || Date.now(), num(save.funds), num(save.science), num(save.reputation)];
+  if (last && last[1] === p[1] && last[2] === p[2] && last[3] === p[3]) return false;
+  l.push(p);
+  if (l.length > HIST_MAX) l.splice(1, l.length - HIST_MAX);   // on garde toujours le point de départ
+  try { fs.writeFileSync(HIST_PATH + ".tmp", JSON.stringify(h)); fs.renameSync(HIST_PATH + ".tmp", HIST_PATH); } catch (e) {}
+  return true;
+}
+const getHistory = game => _hist()[game] || [];
+
+module.exports = { init, getMemory, lastAt, setMemory, clearMemory, addPoint, getHistory, backend: () => mode };

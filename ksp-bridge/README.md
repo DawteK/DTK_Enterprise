@@ -22,7 +22,7 @@ avec **ta** clé API ; rien ne transite par le dépôt.
    pip install -r requirements.txt       # installe le client kRPC (optionnel mais recommandé)
    ```
 2. **Mod kRPC** (pour le vol en direct) : installe-le dans KSP (`GameData/kRPC`), lance
-   KSP, ouvre la fenêtre kRPC et clique **Start server** (port 50000 par défaut).
+   KSP et charge ta partie. kRPC 0.9 démarre tout seul (port 50000) ; avant, clique **Start server**.
 3. Copie `config.example.ini` en `config.ini` et renseigne :
    - `ships_dir` = le dossier `Ships` de ta sauvegarde (contient `VAB/` et `SPH/`) ;
    - `gamedata` = le dossier `GameData` (pour l'index des pièces) ;
@@ -37,6 +37,10 @@ masses et poussées — stock **et** mods type RO/RP-1 :
 ```
 python bridge.py index --gamedata "C:\...\Kerbal Space Program\GameData"
 ```
+
+L'index lit d'abord `GameData/ModuleManager.ConfigCache` : les pièces telles que KSP les charge, mods compris.
+`simulateur.py` s'en sert pour calculer masse, delta-v, poussée et altitude. La traînée vient de `PartDatabase.cfg` et
+`Physics.cfg`, que KSP écrit dans son dossier. Non calculés : tuyaux de carburant, réacteurs, vol penché.
 
 ## Utilisation
 
@@ -72,39 +76,24 @@ personnages intègrent ces données naturellement, sans les réciter.
 - L'API Claude ne renvoie que du texte ; la voix passe par le serveur DTK (voir le
   README principal, section voix).
 
-## Mode carrière DTK : banque de quêtes (quests.json)
+## Les contrats : la carrière d'abord, DTK à côté
 
-En plus des contrats de ta carrière RP-1 (qu'on **ne remplace pas** : son équilibrage
-reste intact), DTK ajoute sa propre **banque de quêtes** scénarisées — `quests.json`,
-55 quêtes rangées en 8 directions (conquête de l'orbite, le réseau de 40 satellites,
-clients privés, contrats d'État, science, vol habité, face à la concurrence,
-renseignement). Chaque quête a une fiche complète : contexte RP, qui la donne,
-l'objectif concret à réaliser dans KSP, ses prérequis, ses récompenses et les
-conséquences d'un échec sur l'entreprise.
+Les contrats de KSP sont la carrière. `live.py` les lit dans le jeu par kRPC, `quests.py` les range
+(acceptés, puis proposés, la carrière avant DTK) et dit ce qui vient de réussir ou d'échouer.
 
-Rien n'est inventé en direct : l'IA **pioche** dans cette banque les 2-3 quêtes les
-plus logiques selon ta progression (quêtes déjà accomplies → palier courant) et
-l'état de ta partie, en variant les directions. Tu acceptes le contrat et tu le
-réalises pour de vrai dans KSP.
+`quests.json` contient les missions DTK : des demandes d'investisseurs et de clients, facultatives.
+Une seule est proposée d'abord (`invest1`) : tant que le joueur ne la réussit pas, aucune autre n'arrive.
+Ensuite, chaque demande attend les vols, les pièces et le pas de tir qui la rendent faisable.
 
-Chaque quête est **rattachée à un jalon de la carrière de base** (RP-1 / KSP :
-premiers pas, orbite, satellites et rentrée, réseaux, vol habité, au-delà de
-Kerbin). Les quêtes DTK s'alignent ainsi sur la progression principale du jeu, pour
-que tout reste cohérent — elles racontent l'histoire DTK par-dessus les jalons que
-tu franchis de toute façon.
+- `client` : qui demande. `record` : l'altitude (km) déjà atteinte. `crewed` : un Kerbal déjà ramené en vie.
+- Pièces (antenne, électricité) et niveau du pas de tir : déduits de `check` par `contracts.py`.
 
-```
-python bridge.py quests              # voir les quêtes proposées maintenant
-python bridge.py quests --accept sub1  # tu prends la mission
-python bridge.py quests --done sub1    # tu l'as réussie -> débloque la suite
-```
+- `after` : ce qu'il faut avoir accompli avant (`launch`, `space`, `orbit`, `dock`, `moon`). `requires` : les missions DTK à réussir avant.
+- `check` : l'objectif vérifié dans KSP. `{base|RSS}` donne la variante d'un texte pour Real Solar System.
+- `retired` : double emploi avec un contrat du jeu. Elle n'est plus proposée, mais son type reste pour qui l'a acceptée.
+- Un identifiant de mission ne se renomme et ne se retire jamais.
 
-En mode `serve`, ces propositions partent aussi au jeu DTK : la secrétaire et
-l'ingénieur peuvent te les présenter en RP, à la voix.
-
-**À venir (prochaine étape) :** exporter une quête acceptée en contrat natif via le
-mod **Contract Configurator**, pour qu'elle apparaisse directement dans les contrats
-de KSP. C'est une couche en plus, à écrire et tester avec ton install.
+Après une modification, `python ksp-bridge/contracts.py` régénère `DTKContracts/DTKEnterprise.cfg`.
 
 ## Les Kerbals deviennent tes employés
 
@@ -118,36 +107,42 @@ renommer un Kerbal, il faut éditer la sauvegarde jeu fermé.
 
 ## Lien avec la carte & directeur de vol
 
-Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre et dans quelle situation (une ligne « Carte : N engins — X autour de Kerbin, 1 autour de Mun… »). En mode `serve`, il détecte les **moments clés** d'un relevé à l'autre — décollage, mise en orbite, changement de sphère d'influence, atterrissage, perte d'un engin — et les signale en priorité au RP (préfixe « DIRECTEUR DE VOL »), pour que l'équipe réagisse en direct à ce qui se passe sur la carte.
+Via kRPC, le pont lit toute la **carte** : chaque vaisseau, autour de quel astre et dans quelle situation (une ligne « Carte : N engins — X autour de Kerbin, 1 autour de Mun… »). En mode `serve`, `vols.py` envoie en plus un relevé court par seconde en vol : le serveur en tire le **journal des vols** (décollage, étages, orbite, changement d'astre, atterrissage, amarrage, perte), dans `server/journal.js`. Il faut le mod DTK, qui confirme la partie ouverte.
 
 ## Piloter MechJeb (l'ingénieur fait le vol — tu valides)
 
-Avec le mod **kRPC.MechJeb** (copie `KRPC.MechJeb.dll` dans `GameData/kRPC`),
+MechJeb est d'abord **réglé** pour la fusée et la planète ouvertes : orbite, inclinaison possible depuis le pas de tir,
+virage, pression de l'air, accélération, étages automatiques, puis atterrissage ou manœuvres (`reglages.py`). Chaque réglage est
+relu dans MechJeb ; si un seul ne prend pas, les anciens sont remis et rien ne part. Une orbite hors de portée est refusée, chiffres à l'appui.
+Pas réglés par DTK : l'ordre des étages, la poussée des propulseurs à poudre, le mode PVG, Real Fuels, l'amarrage, les avions, la création de manœuvres.
+
+Avec **MechJeb2** et **kRPC 0.8 ou plus** (qui contient déjà le lien entre les deux),
 l'ingénieur peut piloter le vol pour toi : ascension guidée, exécution des manœuvres,
 atterrissage. Règle de sécurité : **l'ingénieur propose, tu valides, puis ça s'exécute,
 et il te rend compte** — rien ne touche ta fusée sans ton feu vert.
 
 ```
-python bridge.py fly --propose "ascent 200 0"   # proposition : mise en orbite à 200 km, inclinaison 0° (rien n'est lancé)
+python bridge.py fly --propose "regler ascension" # proposition : les bons réglages seulement (aussi : manoeuvres, atterrissage)
+python bridge.py fly --propose "ascent 200"      # proposition : régler puis décoller vers 200 km (rien n'est lancé)
 python bridge.py fly --confirm                   # TON feu vert -> MechJeb exécute, puis compte-rendu
 python bridge.py fly --cancel                    # annuler la proposition
 python bridge.py fly --status                    # état du vol + proposition en attente
 ```
 
-Actions : `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `land`, `abort`.
+Actions : `regler <pour>`, `ascent <km> <inclinaison>`, `exec_node` (manœuvres planifiées), `land`, `abort`.
 À la proposition, l'ingénieur l'annonce en RP (« en attente de validation ») ; après ton
-feu vert, il confirme et demande la prochaine étape. Sans kRPC.MechJeb, la commande le dit
+feu vert, il confirme et demande la prochaine étape. Sans MechJeb, la commande le dit
 et ne lance rien.
 
 ### Piloter en RP (à la voix)
 
-Plus besoin des commandes : parle à ton **ingénieur** (ou à l'équipe de vol — Rafael,
+Plus besoin des commandes : parle à ta **secrétaire** ou à l'équipe de vol (Rafael,
 Sofia, Yara, Dimitri) dans une scène RP. Si tu dis « préparez la mise en orbite à 180 km »,
 il **propose** la manœuvre (outil `propose_flight`) et attend ; il ne lance rien. Quand tu
 donnes ton feu vert (« go », « validez », « lancez »), il **confirme** (`confirm_flight`),
 le pont exécute MechJeb pour de vrai, puis l'ingénieur te fait son **compte-rendu** et
 propose la suite. C'est le centre de contrôle : l'équipe fait le travail, te rend compte,
-et attend ta validation aux moments clés. (Nécessite le serveur + le mod kRPC.MechJeb ;
+et attend ta validation aux moments clés. (Nécessite le serveur, kRPC et MechJeb2 ;
 le mode `serve` du pont doit tourner pour exécuter les manœuvres validées.)
 
 ## Installer les mods KSP automatiquement (via CKAN)
@@ -159,20 +154,18 @@ gestionnaire de mods de KSP, qui gère versions et dépendances).
    contient `GameData/`). Si tu as déjà CKAN, tu peux donner `ckan_path`.
 2. Lance :
    ```
-   python setup_ksp.py            # installe kRPC + MechJeb2 via CKAN, puis kRPC.MechJeb
+   python setup_ksp.py            # installe kRPC, MechJeb2 et Contract Configurator via CKAN
    python setup_ksp.py --check    # vérifie seulement ce qui est déjà en place
    ```
 
-Le script installe **kRPC** et **MechJeb2** depuis CKAN. Pour **kRPC.MechJeb** (pas
-toujours dans CKAN), il tente CKAN puis, en repli, télécharge la dernière release
-GitHub et copie `KRPC.MechJeb.dll` dans `GameData/kRPC`. Si CKAN n'est pas installé, le
-script te donne le lien officiel et fait quand même le repli GitHub. Ensuite : lance KSP,
-« Start server » dans la fenêtre kRPC, puis `python bridge.py serve`.
+N'installe pas l'ancien mod **kRPC-MechJeb** : il occupe un fichier de kRPC 0.9 et empêche sa mise
+à jour. Si CKAN n'est pas installé, le script te donne le lien officiel. Ensuite : lance KSP, charge ta
+partie, puis `python bridge.py serve`.
 
 ## Contrats KSP natifs (Contract Configurator)
 
-Les 55 quêtes DTK peuvent apparaître comme de **vrais contrats dans KSP**, via le mod
-**Contract Configurator**. Le générateur crée un fichier de config prêt à l'emploi :
+Les missions DTK deviennent de **vrais contrats dans KSP**, via le mod **Contract
+Configurator**. Le générateur crée un fichier de config prêt à l'emploi :
 
 ```
 python contracts.py                 # écrit ksp-bridge/DTKContracts/DTKEnterprise.cfg
@@ -180,24 +173,26 @@ python contracts.py "<...>/GameData" # écrit directement dans ton GameData
 ```
 
 Puis copie le dossier `DTKContracts/` dans le `GameData` de KSP (le mod Contract
-Configurator doit être installé). Les contrats DTK forment un **groupe séparé** : ils
-s'ajoutent à ceux de RP-1 sans les remplacer. Chaque contrat reprend le titre, la
-description RP, les récompenses (fonds/réputation/science) et **chaîne les prérequis**
-(un contrat ne s'ouvre qu'une fois les précédents validés). L'objectif est mappé au mieux
-vers un paramètre `ReachState` (orbite, suborbital, atterrissage, survol, + équipage si
-besoin) ; comme les objectifs sont rédigés en français, ce mapping est une **base** à
-ajuster en jeu si un contrat ne se valide pas exactement comme tu veux. Un fichier
+Configurator doit être installé). Ils forment un **groupe séparé**, marqué facultatif, de trois
+missions au plus à la fois ; les contrats du jeu ne sont pas touchés.
+
+Chaque objectif est vérifié par KSP à partir du champ `check` de la quête (altitude,
+inclinaison, équipage, antenne, données scientifiques, retour au sol, nombre de
+satellites...), jamais deviné depuis le texte. Dans `quests.json`, `[a, b]` et `{a|b}`
+donnent la valeur du jeu de base puis celle de **Real Solar System** : la même mission vise
+Kerbin et 70 km d'atmosphère, ou la Terre et 140 km. Le fichier produit contient les deux ;
+ModuleManager applique la version RSS toute seule. Après une modification, relance
+`python contracts.py` et les tests (`python -m unittest discover -s ksp-bridge/tests`).
+
+Un contrat **déjà accepté** garde les conditions qu'il avait ce jour-là. Ne renomme et ne
+retire jamais un `id` de quête : KSP ferait échouer le contrat en cours. Un fichier
 `DTKContracts/DTKEnterprise.cfg` déjà généré est fourni dans le dépôt.
 
 ## Le lien KSP → entreprise (rien au hasard)
 
-C'est **KSP qui décide**. En mode `serve`, le pont lit l'état réel des contrats dans ta
-sauvegarde : dès qu'un contrat DTK passe **« Completed »**, la quête correspondante est
-**validée côté entreprise** (et débloque automatiquement la suite dans l'arbre des
-quêtes) ; s'il passe **« Failed »**, l'échec est enregistré. À chaque fois, l'équipe réagit
-en RP (félicitations et étape suivante, ou revers encaissé). Aucune progression inventée :
-tout vient de ce qui se passe vraiment dans le jeu. (Nécessite les contrats natifs
-installés — voir la section Contract Configurator.)
+C'est **KSP qui décide**. En mode `serve`, dès qu'un contrat accepté, d'origine ou DTK, réussit
+ou échoue dans le jeu, le pont le signale et l'équipe réagit. La fin des missions DTK se lit aussi dans la
+sauvegarde ; celle des contrats d'origine demande la liaison directe (kRPC).
 
 ## Installer tous les mods d'un coup (le « pack »)
 
@@ -205,7 +200,7 @@ Deux façons, au choix :
 
 - **Automatique (recommandé)** : lance `play.sh` / `play.bat`. Si `ksp_root` est
   renseigné dans `ksp-bridge/config.ini`, il installe via CKAN le pack complet
-  (kRPC, MechJeb2, kRPC.MechJeb, Contract Configurator) **et** copie les 55 contrats
+  (kRPC, MechJeb2, Contract Configurator) **et** copie les contrats
   DTK dans `GameData/DTKContracts/`. Déjà en place → il saute l'étape (rapide).
 - **En un fichier** : ouvre CKAN → *File ▸ Install from .ckan…* et choisis
   `ksp-bridge/DTK-Enterprise.ckan`. Ce métapaquet tire tous les mods utiles, et rien

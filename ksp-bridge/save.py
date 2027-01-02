@@ -1,7 +1,6 @@
 """
-Lecture du fichier de sauvegarde KSP (persistent.sfs) : mode de jeu (Carrière /
-Science / Bac à sable), fonds, science, réputation, arbre techno débloqué
-(nœuds + pièces), et la liste des vaisseaux existants avec leur situation. Marche même sans kRPC :
+Lecture du fichier de sauvegarde KSP (persistent.sfs) : fonds, science, réputation,
+et la liste des vaisseaux existants avec leur situation. Marche même sans kRPC :
 c'est la source "tous les fichiers / en direct" quand le jeu écrit sa sauvegarde.
 
 Extraction par balayage ciblé (pas de parse complet du fichier, qui peut faire plusieurs Mo).
@@ -28,6 +27,42 @@ def _blocks(text, name):
         i = j
 
 
+def _split(text):
+    """Un bloc : (ses propres lignes, {sous-bloc: contenu}), sans descendre plus bas."""
+    own, subs, i = "", {}, 0
+    for m in re.finditer(r"([^\s{}]+)\s*\{", text):
+        if m.start() < i:
+            continue       # à l'intérieur du sous-bloc précédent
+        own += text[i:m.start()]
+        depth, j = 1, m.end()
+        while j < len(text) and depth:
+            depth += {"{": 1, "}": -1}.get(text[j], 0); j += 1
+        subs[m.group(1)], i = text[m.end():j-1], j
+    return own + text[i:], subs
+
+
+# Les premières de la carrière, telles que KSP les date (scénario ProgressTracking) : nœuds généraux, puis nœuds d'un astre.
+_FIRSTS = {"FirstLaunch", "FirstCrewToSurvive", "ReachedSpace"}
+_BODY_FIRSTS = {"Flyby", "Orbit", "Escape", "Suborbit", "Landing", "Splashdown", "ReturnFromFlyBy", "ReturnFromOrbit", "ReturnFromSurface",
+                "Rendezvous", "Docking", "Spacewalk", "SurfaceEVA", "FlagPlant", "StationConstruction", "BaseConstruction"}
+
+def _progress(block):
+    out = []
+    def add(what, body, node):
+        top, sub = _split(node)
+        dates = [d for d in (_num(top, k) for k in ("completed", "completedManned", "completedUnmanned")) if d is not None]
+        if dates:
+            out.append({"what": what, "body": body, "ut": min(dates), "vessel": _first(sub.get("vessel", ""), "name") or "", "crew": re.findall(r"(?m)^\s*crews\s*=\s*(.+?)\s*$", sub.get("crew", ""))})
+    for prog in _blocks(block, "Progress"):
+        for name, node in _split(prog)[1].items():
+            if name in _FIRSTS: add(name, "", node)
+            elif not name.startswith("Records"):
+                for what, sub in _split(node)[1].items():
+                    if what in _BODY_FIRSTS: add(what, name, sub)
+        break
+    return sorted(out, key=lambda f: f["ut"])
+
+
 def _first(text, key):
     m = re.search(r"(?m)^\s*" + re.escape(key) + r"\s*=\s*(.+?)\s*$", text)
     return m.group(1) if m else None
@@ -43,58 +78,23 @@ def _num(text, key):
         return None
 
 
-# Modes KSP -> code normalisé + libellé FR.
-_MODE_MAP = {
-    "CAREER": ("CAREER", "Carrière"),
-    "SCIENCE_SANDBOX": ("SCIENCE", "Science"),
-    "SANDBOX": ("SANDBOX", "Bac à sable"),
-}
-
-
-def _read_mode(text):
-    """Mode de jeu lu dans le bloc GAME (clé `Mode`), ou None si introuvable."""
-    for gb in _blocks(text, "GAME"):
-        raw = _first(gb, "Mode")
-        if raw:
-            code, label = _MODE_MAP.get(raw.strip().upper(), (None, None))
-            if code:
-                return {"code": code, "label": label, "raw": raw.strip()}
-        break  # le premier bloc GAME porte le mode
-    return None
-
-
-def _read_tech(rd_text):
-    """Arbre techno débloqué, lu dans le SCENARIO ResearchAndDevelopment.
-    Chaque nœud acheté y figure comme un bloc `Tech { id = ... part = ... }`.
-    On renvoie la liste des nœuds et la liste des pièces réellement débloquées
-    (pour répondre, plus tard, à « as-tu la pièce ? » sans inventer)."""
-    nodes, parts = [], []
-    for tb in _blocks(rd_text, "Tech"):
-        tid = _first(tb, "id")
-        if not tid:
-            continue
-        nodes.append(tid.strip())
-        for m in re.finditer(r"(?m)^\s*part\s*=\s*(.+?)\s*$", tb):
-            parts.append(m.group(1).strip())
-    uniq_parts = sorted(set(parts))
-    return {
-        "nodes": sorted(set(nodes)),
-        "node_count": len(set(nodes)),
-        "parts": uniq_parts,
-        "part_count": len(uniq_parts),
-    }
+def _radio(vessel):
+    """Position, orbite (angles en degrés, anomalie moyenne en radians) et antennes d'un engin : [pièce, peut émettre]."""
+    orbit = next(_blocks(vessel, "ORBIT"), "")
+    out = {k: _num(vessel, k) for k in ("lat", "lon", "alt")}
+    out.update({k.lower(): _num(orbit, k) for k in ("SMA", "ECC", "INC", "LPE", "MNA", "EPH", "REF")})
+    out["comm"] = [[_first(p, "name"), (_first(m, "canComm") or "True").lower() != "false"] for p in _blocks(vessel, "PART")
+                   for m in _blocks(p, "MODULE") if (_first(m, "name") or "").startswith("ModuleDataTransmitter")]
+    return out
 
 
 def read_save(path, max_vessels=40):
     with open(path, "r", encoding="utf-8", errors="replace") as f:
         text = f.read()
 
-    out = {}
-    # Mode de jeu : Carrière / Science / Bac à sable. Lu dans le bloc GAME (clé `Mode`).
-    # C'est ce qui décide ce qui compte : en Carrière tout pèse (fonds, science, réputation),
-    # en Science seule la science est une contrainte, en Bac à sable rien n'est limité.
-    out["mode"] = _read_mode(text)
-
+    out = {"mode": _first(text[:20000], "Mode") or ""}
+    # Compteur de lancements du jeu : le prochain numéro qu'il donnera. Chaque pièce en porte un aussi, d'où la recherche dans l'en-tête seul.
+    out["launch_id"] = _num(re.split(r"\b(?:PARAMETERS|SCENARIO|FLIGHTSTATE)\b", text, maxsplit=1)[0], "launchID")
     # Fonds / science / réputation : on cible le bon SCENARIO pour éviter les faux positifs
     for block in _blocks(text, "SCENARIO"):
         nm = _first(block, "name")
@@ -102,24 +102,27 @@ def read_save(path, max_vessels=40):
             out["funds"] = _num(block, "funds")
         elif nm == "ResearchAndDevelopment" and out.get("science") is None:
             out["science"] = _num(block, "sci")
-            out["tech"] = _read_tech(block)
+            # Pièces débloquées : chaque technologie recherchée liste les siennes. Absent en Bac à sable.
+            out["parts"] = sorted({m.strip() for t in _blocks(block, "Tech")
+                                   for m in re.findall(r"^\s*part\s*=\s*(.+)$", t, re.M)})
+            # Selon la difficulté, une technologie recherchée donne ses pièces sans achat, même non listées ici.
+            if re.search(r"(?mi)^\s*BypassEntryPurchaseAfterResearch\s*=\s*True", text):
+                out["techs"] = sorted({_first(t, "id") for t in _blocks(block, "Tech") if _first(t, "id")})
+        elif nm == "ScenarioUpgradeableFacilities":      # niveau des bâtiments : 0, 0.5 ou 1
+            out["sites"] = {k: _num(b, "lvl") for k in ("LaunchPad", "VehicleAssemblyBuilding") for b in _blocks(block, "SpaceCenter/" + k)}
+        elif nm == "ProgressTracking":
+            out["firsts"] = _progress(block)
         elif nm == "Reputation" and out.get("reputation") is None:
-            out["reputation"] = _num(block, "reputation")
-
-    # Repli si le mode n'a pas été lu explicitement : on déduit des modules présents.
-    # (Funding n'existe qu'en Carrière ; R&D existe en Carrière et en Science ; rien en Bac à sable.)
-    if out.get("mode") is None:
-        if out.get("funds") is not None:
-            out["mode"] = {"code": "CAREER", "label": "Carrière", "raw": None}
-        elif out.get("science") is not None:
-            out["mode"] = {"code": "SCIENCE", "label": "Science", "raw": None}
-        else:
-            out["mode"] = {"code": "SANDBOX", "label": "Bac à sable", "raw": None}
+            rep = _num(block, "rep")   # le nom réel dans persistent.sfs
+            out["reputation"] = rep if rep is not None else _num(block, "reputation")
 
     active_idx = None
     vessels = []
+    # Le réseau : où est chaque engin, quelles antennes il porte et si elles sont déployées (commnet.py). Coupé dans la difficulté ?
+    net = out["net"] = {"ut": None, "on": (_first(text, "EnableCommNet") or "True").lower() != "false", "craft": []}
     for fs in _blocks(text, "FLIGHTSTATE"):
         ai = _first(fs, "activeVessel")
+        out["ut"] = net["ut"] = _num(fs, "UT")
         if ai is not None:
             try: active_idx = int(ai)
             except ValueError: pass
@@ -131,6 +134,7 @@ def read_save(path, max_vessels=40):
                 "type": _first(vb, "type") or "",
                 "situation": (_first(vb, "sit") or "").upper(),
             })
+            net["craft"].append(dict(vessels[-1], **_radio(vb)))
         break  # un seul FLIGHTSTATE
     out["vessels"] = vessels
     if active_idx is not None and 0 <= active_idx < len(vessels):
@@ -152,22 +156,22 @@ def read_save(path, max_vessels=40):
         break  # un seul ROSTER
     out["crew"] = crew
 
-    # Contrats : état des contrats DTK (ceux nommés DTK_<id>) dans le système de contrats.
-    contracts = []
-    seen = set()
-    for cs in _blocks(text, "CONTRACTS"):
-        for c in _blocks(cs, "CONTRACT"):
-            m = re.search(r"DTK_([A-Za-z0-9_]+)", c)
-            if not m:
+    # Contrats DTK (DTK_<id>). KSP range les contrats finis dans CONTRACT_FINISHED, et Contract Configurator
+    # garde ses offres dans son propre scénario. Une mission reprise après un échec y est plusieurs fois :
+    # on rend son état le plus utile, et le nombre d'échecs.
+    order = ["Completed", "Active", "Offered", "Failed", "DeadlineExpired"]
+    best, failed = {}, {}
+    for cs in [*_blocks(text, "CONTRACTS"), *(b for b in _blocks(text, "SCENARIO") if _first(b, "name") == "ContractPreLoader")]:
+        for c in [*_blocks(cs, "CONTRACT"), *_blocks(cs, "CONTRACT_FINISHED")]:
+            m, state = re.search(r"(?m)^\s*subtype\s*=\s*DTK_(\w+)", c), _first(c, "state")
+            if not m or state not in order:
                 continue
             qid = m.group(1)
-            state = (_first(c, "state") or "").strip()
-            key = (qid, state)
-            if key in seen:
-                continue
-            seen.add(key)
-            contracts.append({"id": qid, "state": state})
-    out["contracts"] = contracts
+            if qid not in best or order.index(state) < order.index(best[qid]):
+                best[qid] = state
+            if state in ("Failed", "DeadlineExpired"):
+                failed[qid] = failed.get(qid, 0) + 1
+    out["contracts"] = [dict({"id": i, "state": s}, **({"failed": failed[i]} if i in failed else {})) for i, s in best.items()]
     return out
 
 
@@ -182,18 +186,12 @@ def summary_fr(s):
     if not s:
         return ""
     bits = []
-    mode = s.get("mode")
-    if mode and mode.get("label"):
-        bits.append(f"Mode de jeu : {mode['label']}")
     econ = []
-    if s.get("funds") is not None: econ.append(f"fonds {s['funds']:.0f}")
+    if s.get("funds") is not None: econ.append(f"caisse {s['funds']:.0f} $")
     if s.get("science") is not None: econ.append(f"science {s['science']:.0f}")
     if s.get("reputation") is not None: econ.append(f"réputation {s['reputation']:.0f}")
     if econ:
         bits.append("Programme : " + ", ".join(econ))
-    tech = s.get("tech")
-    if tech and tech.get("node_count"):
-        bits.append(f"Techno : {tech['node_count']} nœuds débloqués, {tech['part_count']} pièces disponibles")
     vs = s.get("vessels", [])
     if vs:
         flying = [v for v in vs if v["situation"] in ("ORBITING", "FLYING", "SUB_ORBITAL", "ESCAPING", "DOCKED")]
