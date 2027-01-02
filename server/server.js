@@ -170,6 +170,74 @@ function officeInject() {
   return "\n\n[INTERFACE : tu peux AGIR sur l'interface du directeur, pas seulement parler. Quand il demande quelque chose que tu peux faire, UTILISE tes outils : ouvrir un panneau (personnel, aide, sauvegarde), embaucher une recrue, mettre en avant les quêtes ou le tableau de bord, activer/couper la voix ou le son — puis confirme en une phrase naturelle. En revanche tu ne peux PAS agir à l'intérieur de Kerbal Space Program (lancer une fusée, dépenser des fonds, accepter un contrat dans le jeu) : ça se pilote dans KSP. Guide le directeur, ne prétends jamais l'exécuter à sa place.]";
 }
 
+// ---- Outils de LECTURE : la secrétaire interroge elle-même l'état réel de la partie
+// (tool use), au lieu de tout recevoir en bloc. Elle appelle ce qu'il lui faut, quand il le faut.
+const READ_TOOL_NAMES = new Set(["get_etat", "get_techno", "get_vol", "get_flotte", "get_quetes", "get_equipage"]);
+function readTools() {
+  return [
+    { name: "get_etat", description: "Lire l'état courant de la partie : mode de jeu (Carrière/Science/Bac à sable), fonds, science, réputation, nombre de contrats et de vaisseaux. À appeler avant d'avancer un chiffre.", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "get_techno", description: "Lire l'arbre techno débloqué : nœuds R&D achetés et pièces disponibles. Passe 'piece' (nom interne ou mot-clé) pour vérifier qu'une pièce précise est débloquée avant de la conseiller.", input_schema: { type: "object", properties: { piece: { type: "string", description: "mot-clé de pièce à vérifier (optionnel)" } }, required: [] } },
+    { name: "get_vol", description: "Lire le vol en direct (kRPC) : situation, corps, altitude, vitesse, apoapside, périapside, masse, et delta-v vide restant estimé. Vide si aucun vaisseau en vol ou kRPC non lancé.", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "get_flotte", description: "Lister les vaisseaux/plans du hangar (VAB/SPH) avec pièces et étages.", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "get_quetes", description: "Lister les missions DTK actuellement envisageables selon la progression réelle.", input_schema: { type: "object", properties: {}, required: [] } },
+    { name: "get_equipage", description: "Lister les astronautes (Kerbals) : nom, métier, état.", input_schema: { type: "object", properties: {}, required: [] } }
+  ];
+}
+function kspData() {
+  if (!kspState || !kspState.data) return null;
+  if (Date.now() - kspState.at > 15 * 60 * 1000) return null; // périmé (>15 min)
+  return kspState.data;
+}
+function readToolRun(name, input) {
+  const d = kspData();
+  if (!d) return JSON.stringify({ indisponible: "Aucune donnée récente de la partie (KSP non connecté ou pont arrêté)." });
+  const save = d.save || {};
+  try {
+    if (name === "get_etat") {
+      return JSON.stringify({
+        mode: (save.mode && save.mode.label) || null,
+        fonds: save.funds != null ? save.funds : null,
+        science: save.science != null ? save.science : null,
+        reputation: save.reputation != null ? save.reputation : null,
+        vaisseaux: (save.vessels || []).length,
+        contrats: (save.contracts || []).length
+      });
+    }
+    if (name === "get_techno") {
+      const t = save.tech || {};
+      const piece = ((input && input.piece) || "").toString().trim().toLowerCase();
+      const out = { noeuds_debloques: t.node_count || 0, pieces_disponibles: t.part_count || 0, noeuds: t.nodes || [] };
+      if (piece) {
+        const hit = (t.parts || []).filter(p => p.toLowerCase().includes(piece));
+        out.piece_cherchee = piece;
+        out.piece_debloquee = hit.length > 0;
+        out.correspondances = hit.slice(0, 10);
+      } else {
+        out.pieces = (t.parts || []).slice(0, 60);
+      }
+      return JSON.stringify(out);
+    }
+    if (name === "get_vol") {
+      const l = d.live || {};
+      if (!l.available) return JSON.stringify({ en_vol: false, raison: l.reason || d.live_note || "kRPC non connecté" });
+      return JSON.stringify({
+        vaisseau: l.vessel != null ? l.vessel : null, situation: l.situation != null ? l.situation : null,
+        corps: l.body != null ? l.body : null, altitude_m: l.altitude_m != null ? l.altitude_m : null,
+        vitesse_ms: l.speed_ms != null ? l.speed_ms : null, apoapside_m: l.apoapsis_m != null ? l.apoapsis_m : null,
+        periapside_m: l.periapsis_m != null ? l.periapsis_m : null, masse_t: l.mass_t != null ? l.mass_t : null,
+        delta_v_vide_ms: l.delta_v_vac_ms != null ? l.delta_v_vac_ms : null
+      });
+    }
+    if (name === "get_flotte") return JSON.stringify((d.fleet || []).slice(0, 20));
+    if (name === "get_quetes") return JSON.stringify((d.quests || []).map(q => ({ titre: q.title, direction: q.direction, objectif: q.objective, par: q.giver })));
+    if (name === "get_equipage") return JSON.stringify((save.crew || []).slice(0, 30).map(k => ({ nom: k.name, metier: k.trait, etat: k.state })));
+  } catch (e) { return JSON.stringify({ erreur: String((e && e.message) || e).slice(0, 120) }); }
+  return JSON.stringify({ erreur: "outil de lecture inconnu" });
+}
+function kspToolsInject() {
+  return "\n\n[OUTILS DE LECTURE : tu peux interroger TOI-MÊME la partie réelle avant de répondre — get_etat (mode/fonds/science/réputation), get_techno (nœuds et pièces débloqués, avec vérif d'une pièce précise), get_vol (orbite et delta-v en direct), get_flotte, get_quetes, get_equipage. Sers-t'en dès que tu as besoin d'un chiffre ou d'un fait précis, AVANT de l'affirmer. Avant de conseiller une pièce ou une manœuvre, vérifie avec get_techno qu'elle est débloquée et avec get_vol que le delta-v suffit. Ne devine jamais un chiffre que ces outils peuvent te donner.]";
+}
+
 // ---- Scène RP (proxy API Claude, prompt construit depuis la fiche) ----
 function sysFor(p, ctx) {
   ctx = ctx || {};
@@ -214,10 +282,10 @@ app.post("/api/rp", async (req, res) => {
   const model = process.env.MODEL || "claude-3-5-haiku-latest";
   const maxt = +(process.env.MAX_TOKENS || 240); // réponses plus courtes -> voix plus rapide + moins de coût
   const isFlight = FLIGHT_CREW.includes(character);
-  const tools = isFlight ? flyTools() : officeTools(); // équipe de vol : pilotage ; les autres (dont la secrétaire) : actions d'interface
+  const tools = (isFlight ? flyTools() : officeTools()).concat(readTools()); // vol ou bureau + outils de lecture de l'état réel (tool use)
   // Réponses lues à voix haute : on impose la concision pour réduire la latence de synthèse.
   const voiceRule = "\n\n[VOIX : tes réponses sont lues à voix haute. Garde-les COURTES et naturelles — 1 à 3 phrases, droit au but, pas de listes. Développe seulement si le directeur le demande explicitement.]";
-  const system = sysFor(p, ctx) + voiceRule + kspInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
+  const system = sysFor(p, ctx) + voiceRule + kspInject() + kspToolsInject() + crewInject(director) + flyInject() + (isFlight ? "" : officeInject());
   const callAPI = async (mm) => {
     const body = { model, max_tokens: maxt, system, messages: mm };
     if (tools) body.tools = tools;
@@ -241,17 +309,21 @@ app.post("/api/rp", async (req, res) => {
     let j = await callAPI(msgs);
     if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
     if (j.usage) addSpent(priceFor(j.usage));
-    // Un tour d'outil au plus. Vol : exécuté côté serveur (proposition). Bureau : renvoyé au
-    // client qui l'exécute VRAIMENT sur l'interface, puis la personne confirme en une phrase.
+    // Boucle d'agent : la secrétaire peut enchaîner plusieurs lectures (get_etat, get_techno, get_vol…)
+    // avant de répondre. Lectures exécutées côté serveur ; actions d'interface renvoyées au client ;
+    // vol proposé côté serveur. Garde-fou à 6 tours pour borner le coût.
     const actions = [];
-    if (j.stop_reason === "tool_use") {
+    let convo = msgs;
+    let guard = 0;
+    while (j.stop_reason === "tool_use" && guard++ < 6) {
       const tus = (j.content || []).filter(c => c.type === "tool_use");
       const toolResults = tus.map(t => {
+        if (READ_TOOL_NAMES.has(t.name)) return { type: "tool_result", tool_use_id: t.id, content: readToolRun(t.name, t.input || {}) };
         if (OFFICE_TOOL_NAMES.has(t.name)) { actions.push({ name: t.name, input: t.input || {} }); return { type: "tool_result", tool_use_id: t.id, content: "Fait — action exécutée sur l'interface du directeur." }; }
         return { type: "tool_result", tool_use_id: t.id, content: flyToolRun(t.name, t.input) };
       });
-      const mm2 = msgs.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
-      j = await callAPI(mm2);
+      convo = convo.concat([{ role: "assistant", content: j.content }, { role: "user", content: toolResults }]);
+      j = await callAPI(convo);
       if (j.error) return res.status(502).json({ error: j.error.message || "erreur API" });
       if (j.usage) addSpent(priceFor(j.usage));
     }
