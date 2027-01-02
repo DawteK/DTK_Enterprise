@@ -582,3 +582,34 @@ body{font-size:14px;line-height:1.5;background:var(--bg);color:var(--ink)}
 #app.inspector-hidden .inspector{display:none!important}
 #app.sidebar-hidden .grid-resize[data-resize="sidebar"],
 #app.inspector-hidden .grid-resize[data-resize="inspector"]{display:none!important}
+
+/* ===== Écran d'accueil : aube orbitale (sombre, sans or, remplit l'écran) ===== */
+.ob.home{
+  background:
+    radial-gradient(130% 80% at 50% 116%, rgba(40,160,158,.20) 0, rgba(40,160,158,0) 52%),   /* lueur d'atmosphère, bas */
+    radial-gradient(90% 62% at 82% -18%, rgba(96,150,255,.15) 0, rgba(96,150,255,0) 58%),      /* halo froid, haut */
+    radial-gradient(1500px 860px at 50% -36%, #0c1a31 0, #05080f 56%), #04060c;
+}
+.ob.home::before{                 /* capture 4K du joueur déposée en css/accueil.jpg ; absente, les dégradés suffisent */
+  content:""; position:fixed; inset:0; z-index:0; pointer-events:none;
+  background:url("accueil.jpg") center/cover no-repeat; opacity:.55;
+  -webkit-mask-image:linear-gradient(180deg,rgba(0,0,0,.92) 0,rgba(0,0,0,.30) 100%);
+          mask-image:linear-gradient(180deg,rgba(0,0,0,.92) 0,rgba(0,0,0,.30) 100%);
+}
+.ob.home>.ob-card{
+  position:relative; z-index:1;
+  background:rgba(10,16,28,.74);
+  border-color:rgba(150,180,220,.12);
+  -webkit-backdrop-filter:blur(12px) saturate(1.05); backdrop-filter:blur(12px) saturate(1.05);
+  box-shadow:0 30px 90px rgba(0,0,0,.6);
+}
+.ob.home .hm-title{ letter-spacing:-.01em; }
+.ob.home .hm-sub{ color:#9fb2c9; }
+.hm-stage{ margin-top:2px; }
+.hm-foot{ display:flex; align-items:center; justify-content:space-between; gap:14px; margin-top:20px; padding-top:14px; border-top:1px solid rgba(150,180,220,.10); }
+.hm-foot-r{ display:flex; align-items:center; gap:10px; }
+.hm-wait{ display:inline-flex; align-items:center; color:#9fb2c9; font-size:13px; min-height:18px; }
+.breath{ display:inline-block; width:9px; height:9px; border-radius:50%; margin-right:9px; flex:none;
+  background:#5bc8c0; box-shadow:0 0 12px rgba(91,200,192,.85); animation:breath 2.4s ease-in-out infinite; }
+@keyframes breath{ 0%,100%{ opacity:.3; transform:scale(.72);} 50%{ opacity:1; transform:scale(1);} }
+@media (prefers-reduced-motion:reduce){ .breath{ animation:none; opacity:.8; } }

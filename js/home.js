@@ -19,7 +19,7 @@
   }
   const saveLabel=s=>h(s.name)+(MODES[s.mode]?" · "+MODES[s.mode]:"")+" · jouée "+when(s.at);
 
-  let ov=null, st=null, ksp=null, onPlay=null, onBack=null, view="home", timer=null, asking=null, linking=null, notice="", gh=null, last="";
+  let ov=null, st=null, ksp=null, onPlay=null, onBack=null, view="home", timer=null, asking=null, linking=null, notice="", gh=null, last="", watch=false;
   function overlay(){
     if(ov) return;
     ov=document.createElement("div"); ov.className="ob home"; ov.innerHTML='<main class="ob-card" aria-label="Accueil"></main>';
@@ -39,16 +39,24 @@
     if(typing&&!force) return;
     if(view==="home"&&st) now=window.DTK_GAMES.pair(ksp);
     const any=now.rows.length+now.loose.length>0, html=view==="settings"?settingsHtml():homeHtml();
-    card().classList.toggle("wide",view==="home"&&!!st&&any);
+    card().classList.toggle("wide",view==="home"&&!!st&&any&&false);   // accueil épuré : une seule colonne, la carte reste étroite
     if(html===last&&!force) return;
     const act=card().contains(document.activeElement)&&document.activeElement.dataset.a, id=act&&document.activeElement.dataset.id;
     last=html; card().innerHTML=html;
     if(act){ const b=[...card().querySelectorAll("[data-a]")].find(x=>x.dataset.a===act&&x.dataset.id===id); if(b) b.focus(); }
   }
+  // Détection auto : si une sauvegarde KSP est ouverte (current) et reliée à un bureau, on entre sans passer par le menu.
+  function autoEnter(){
+    if(!st||!ksp||!ksp.bridge||!ksp.current) return false;   // KSP fermé ou au menu : on attend la bonne partie
+    const r=window.DTK_GAMES.pair(ksp).rows.find(x=>x.save&&x.save.name===ksp.current&&x.game);
+    if(!r) return false;                                     // partie ouverte mais pas encore de bureau : l'accueil s'en charge
+    delete r.game.auto; play(r.game); return true;
+  }
   async function refresh(){
     clearTimeout(timer);
     [st,ksp]=await Promise.all([api("/api/status"),api("/api/ksp/saves")]);
     if(st&&st.app) await appStep();
+    if(watch&&onPlay&&view==="home"&&autoEnter()) return;    // carrière ouverte : bureau direct, pas de menu
     draw(); if(ov) timer=setTimeout(refresh,4000);
   }
 
@@ -160,16 +168,17 @@
   const adult=()=>{ try{ return localStorage.getItem("dtk_adulte")==="1"; }catch(e){ return true; } };
   function homeHtml(){
     const none=!(now.rows.length+now.loose.length), first=!window.DTK_GAMES.list().length;
-    const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Tes parties KSP, chacune avec son bureau. Choisis-en une pour entrer."}</p>`;
+    const head=`<h1 class="hm-title">DTK Enterprise</h1><p class="hm-sub">${first?"Ta carrière Kerbal Space Program, dirigée comme une vraie entreprise. Une secrétaire t'accueille, suit ta partie et te parle.":"Ouvre ta partie dans KSP : son bureau s'affiche ici tout seul."}</p>`;
     if(!st) return head+(st===null&&refreshed?`<p class="hm-err" role="alert">Le programme DTK n'est pas démarré. Relance DTK, puis reviens ici : la page se mettra à jour toute seule.</p>`:`<p class="hm-wait" role="status"><span class="spin"></span> Vérification de ton installation…</p>`);
     if(!adult()) return head+window.DTK_MAJ.note()+`<section class="hm-field"><label>Réservé aux 18 ans et plus</label><p>Tes employés parlent en adultes : humour noir, rivalités, alcool, sujets graves. Cette question ne revient pas.</p><div class="hm-actions"><button class="ob-next" data-a="adulte">J'ai 18 ans ou plus</button></div></section>`;
     const ready=!!st.anthropic;
-    return head+window.DTK_MAJ.note()+repNote()+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+
-      `<div class="${none?"":"hm-cols"}"><div>`+(none?'<div class="hm-actions"><button class="ob-next" data-a="new">Créer ma première partie</button></div>':gamesHtml())+`</div>
-      <div><h2 class="hm-h">Préparation</h2><ul class="hm-rows">
-      ${row(ready,"Conversation",ready?"Clé Claude enregistrée.":"Ajoute ta clé Claude pour que la secrétaire te réponde.",setBtn(ready?"Modifier":"Ajouter"))}
-      ${row(st.tts&&st.openai,"Voix et micro",st.tts&&st.openai?"Clé OpenAI enregistrée.":"Ajoute ta clé OpenAI pour lui parler et l'entendre. Sans elle, tu discutes par écrit.",setBtn(st.openai?"Modifier":"Ajouter"))}
-      ${kspRow()}</ul>${ghHtml()}${window.DTK_MAJ.foot()}${window.DTK_RAPPORT.foot()}</div></div>`;
+    const body=none?'<div class="hm-actions"><button class="ob-next" data-a="new">Créer ma première partie</button></div>':gamesHtml();
+    const wait=ksp&&ksp.bridge&&!ksp.current&&!none;   // KSP là mais au menu / pas encore en carrière
+    const keyWarn=ready?"":`<section class="hm-field"><label>Une dernière chose</label><p>Ajoute ta clé Claude pour que ton équipe te réponde.</p><div class="hm-actions"><button class="ob-next" data-a="settings">Ajouter ma clé</button></div></section>`;
+    return head+window.DTK_MAJ.note()+repNote()+(notice?`<p class="hm-note" role="status">${h(notice)}</p>`:"")+keyWarn+
+      `<div class="hm-stage">${body}</div>
+      <div class="hm-foot"><span class="hm-wait" role="status">${wait?`<span class="breath"></span>En attente de ta partie KSP…`:""}</span>
+      <span class="hm-foot-r"><button class="hm-text" data-a="settings" aria-label="Réglages">Réglages</button>${window.DTK_MAJ.foot()}${window.DTK_RAPPORT.foot()}</span></div>`;
   }
 
   /* ---- Réglages ---- */
@@ -318,7 +327,7 @@
     else if(a==="vstop"){ stopVoice(); setMsg.voice=null; return draw(true); }
     else if(a==="vset") return setVoice(id);
     else if(a==="mset") return setModel(id);
-    else if(a==="back"){ stopVoice(); if(!onPlay) return close(); view="home"; }
+    else if(a==="back"){ stopVoice(); if(!onPlay) return close(); watch=false; view="home"; }   // choix manuel : on coupe la détection auto
     else if(a==="pick"){ picking=true; linking=asking=null; }
     else if(a==="picked") picking=false;
     else if(a==="keep"&&g) window.DTK_GAMES.link(g,now.rows.find(r=>r.game&&r.game.id===id).save);
@@ -348,8 +357,10 @@
     ov.onkeydown=e=>{ if(e.key==="Enter"&&e.target.tagName==="INPUT"){ const b=e.target.closest("section").querySelector("button"); if(b) b.click(); } };
   }
   async function open(cb){
-    onPlay=cb; view="home"; overlay(); wire(); draw(true);
-    await refresh(); refreshed=true; draw();
+    onPlay=cb; watch=true; view="home"; overlay(); wire();
+    await refresh(); refreshed=true;
+    if(!ov) return;                 // entré automatiquement pendant le refresh : le bureau est déjà ouvert
+    draw();
     let want=""; try{ want=sessionStorage.getItem("dtk_open")||""; sessionStorage.removeItem("dtk_open"); }catch(e){}
     const r=want&&now.rows.find(x=>x.save.name===want);   // « Ouvrir la partie X » depuis un autre bureau
     if(r&&!r.reborn){ window.DTK_GAMES.hide("s:"+want,false); return r.game?play(r.game):begin(r.save); }
