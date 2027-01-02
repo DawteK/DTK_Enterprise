@@ -1,11 +1,14 @@
 """
-Lecture en direct de KSP via le mod kRPC (optionnel).
+Lecture en direct de KSP via le mod kRPC (optionnel) : orbite, situation, masse,
+poussée, et une estimation du delta-v vide restant (Tsiolkovski).
 Si kRPC n'est pas installé/lancé, read_live() renvoie None sans planter :
 le pont fonctionne alors avec le seul fichier .craft.
 
 Mod kRPC : à installer dans KSP (GameData/kRPC). Son serveur démarre avec la partie (kRPC 0.9). Côté Python : pip install krpc.
 """
 import math, re, time
+
+_G0 = 9.80665  # gravité standard, pour Tsiolkovski (Δv = Isp · g0 · ln(m_pleine / m_sèche))
 
 import commnet
 
@@ -126,6 +129,17 @@ def read_live(address="127.0.0.1", rpc_port=50000, stream_port=50001, watch=None
     except Exception: pass
     try: out["thrust_kN"] = round(float(v.thrust) / 1000.0, 1)
     except Exception: pass
+    # Delta-v vide (estimé) : ce dont le vaisseau dispose contre ce qu'exige une manœuvre.
+    # Tsiolkovski sur la masse totale / masse à sec avec l'Isp vide des moteurs actifs.
+    # Estimation « vaisseau entier » (pas par étage) : honnête tant que les moteurs tournent.
+    try:
+        dry = float(v.dry_mass)
+        wet = float(v.mass)
+        isp_vac = float(v.vacuum_specific_impulse)
+        out["dry_mass_t"] = round(dry / 1000.0, 2)
+        if isp_vac > 0 and dry > 0 and wet > dry:
+            out["delta_v_vac_ms"] = round(isp_vac * _G0 * math.log(wet / dry))
+    except Exception: pass
     try:
         body = v.orbit.body
         out["body"] = body.name
@@ -197,6 +211,7 @@ def summary_fr(live):
     if live.get("speed_ms") is not None: bits.append(f"vitesse {live['speed_ms']} m/s")
     if live.get("apoapsis_m") is not None: bits.append(f"apoapside {live['apoapsis_m']} m")
     if live.get("periapsis_m") is not None: bits.append(f"périapside {live['periapsis_m']} m")
+    if live.get("delta_v_vac_ms") is not None: bits.append(f"Δv ~{live['delta_v_vac_ms']} m/s (vide, estimé)")
     if live.get("met") is not None: bits.append(f"T+{live['met']} s")
     wr = live.get("warp_rate")
     if wr and wr > 1.5: bits.append(f"temps accéléré ×{wr:g}")
