@@ -1,7 +1,7 @@
 """
-Lecture du fichier de sauvegarde KSP (persistent.sfs) : fonds, science, réputation,
-arbre techno débloqué (nœuds + pièces), et la liste des vaisseaux existants avec
-leur situation. Marche même sans kRPC :
+Lecture du fichier de sauvegarde KSP (persistent.sfs) : mode de jeu (Carrière /
+Science / Bac à sable), fonds, science, réputation, arbre techno débloqué
+(nœuds + pièces), et la liste des vaisseaux existants avec leur situation. Marche même sans kRPC :
 c'est la source "tous les fichiers / en direct" quand le jeu écrit sa sauvegarde.
 
 Extraction par balayage ciblé (pas de parse complet du fichier, qui peut faire plusieurs Mo).
@@ -43,6 +43,26 @@ def _num(text, key):
         return None
 
 
+# Modes KSP -> code normalisé + libellé FR.
+_MODE_MAP = {
+    "CAREER": ("CAREER", "Carrière"),
+    "SCIENCE_SANDBOX": ("SCIENCE", "Science"),
+    "SANDBOX": ("SANDBOX", "Bac à sable"),
+}
+
+
+def _read_mode(text):
+    """Mode de jeu lu dans le bloc GAME (clé `Mode`), ou None si introuvable."""
+    for gb in _blocks(text, "GAME"):
+        raw = _first(gb, "Mode")
+        if raw:
+            code, label = _MODE_MAP.get(raw.strip().upper(), (None, None))
+            if code:
+                return {"code": code, "label": label, "raw": raw.strip()}
+        break  # le premier bloc GAME porte le mode
+    return None
+
+
 def _read_tech(rd_text):
     """Arbre techno débloqué, lu dans le SCENARIO ResearchAndDevelopment.
     Chaque nœud acheté y figure comme un bloc `Tech { id = ... part = ... }`.
@@ -70,6 +90,11 @@ def read_save(path, max_vessels=40):
         text = f.read()
 
     out = {}
+    # Mode de jeu : Carrière / Science / Bac à sable. Lu dans le bloc GAME (clé `Mode`).
+    # C'est ce qui décide ce qui compte : en Carrière tout pèse (fonds, science, réputation),
+    # en Science seule la science est une contrainte, en Bac à sable rien n'est limité.
+    out["mode"] = _read_mode(text)
+
     # Fonds / science / réputation : on cible le bon SCENARIO pour éviter les faux positifs
     for block in _blocks(text, "SCENARIO"):
         nm = _first(block, "name")
@@ -80,6 +105,16 @@ def read_save(path, max_vessels=40):
             out["tech"] = _read_tech(block)
         elif nm == "Reputation" and out.get("reputation") is None:
             out["reputation"] = _num(block, "reputation")
+
+    # Repli si le mode n'a pas été lu explicitement : on déduit des modules présents.
+    # (Funding n'existe qu'en Carrière ; R&D existe en Carrière et en Science ; rien en Bac à sable.)
+    if out.get("mode") is None:
+        if out.get("funds") is not None:
+            out["mode"] = {"code": "CAREER", "label": "Carrière", "raw": None}
+        elif out.get("science") is not None:
+            out["mode"] = {"code": "SCIENCE", "label": "Science", "raw": None}
+        else:
+            out["mode"] = {"code": "SANDBOX", "label": "Bac à sable", "raw": None}
 
     active_idx = None
     vessels = []
@@ -147,6 +182,9 @@ def summary_fr(s):
     if not s:
         return ""
     bits = []
+    mode = s.get("mode")
+    if mode and mode.get("label"):
+        bits.append(f"Mode de jeu : {mode['label']}")
     econ = []
     if s.get("funds") is not None: econ.append(f"fonds {s['funds']:.0f}")
     if s.get("science") is not None: econ.append(f"science {s['science']:.0f}")
